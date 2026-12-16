@@ -186,7 +186,7 @@ td button { min-height: 38px; padding: 6px 12px; }
 
 /* Openings report */
 .op-filters { margin-bottom: 20px; }
-.hls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.hls { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .hl { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
 .hl .big { font-size: 34px; font-weight: 800; line-height: 1.1; }
 .as { color: var(--muted); font-weight: 400; font-size: .9em; white-space: nowrap; }
