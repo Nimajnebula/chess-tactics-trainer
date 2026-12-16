@@ -58,6 +58,30 @@ try {
   check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
 
+  // Master games: analyze Réti vs Tartakower and solve its famous queen sacrifice.
+  await page.goto('http://127.0.0.1:8765/#masters');
+  check((await page.locator('#m-classic input').count()) >= 10, 'classic games are listed');
+  await page.click('#m-all'); // all are checked at first, so this clears them
+  await page.check('#m-classic input[value="reti"]');
+  await page.selectOption('#m-depth', '10');
+  await page.click('#m-go');
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('m-head')?.textContent || ''), null, { timeout: 60000 });
+  check(true, 'master analysis finished: ' + await page.textContent('#m-head'));
+  await page.click('#m-status a');
+  await page.waitForSelector('.chip.master');
+  check(/famous move/.test(await page.textContent('.prompt')), 'master puzzle prompt: ' + await page.textContent('.prompt'));
+  await page.screenshot({ path: '/tmp/e2e-master.png' });
+  for (const [from, to] of [['d3', 'd8'], ['d2', 'g5'], ['g5', 'd8']]) {
+    await page.waitForTimeout(700);
+    await page.click(`[data-sq="${from}"]`); await page.click(`[data-sq="${to}"]`);
+  }
+  await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'master puzzle solved: ' + await page.textContent('.status'));
+  check(/Réti played/.test(await page.textContent('.explain')), 'explanation names the master');
+  await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
+  await page.goto('http://127.0.0.1:8765/#library');
+  check((await page.locator('tbody .chip.master').count()) >= 1, 'library lists the master puzzle');
+
   // Every square is the same size, even on empty ranks, and the panel fits the window.
   for (const [w, h] of [[1400, 860], [1120, 700], [900, 1000], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });

@@ -4,11 +4,12 @@ import { getEngine } from './engine.js';
 import { analyzeGame, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import * as store from './store.js';
+import { initMasters } from './masters-view.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move' };
-const PRIORITY = { missed_win: 0, blunder: 1, positional: 2 }; // Ben's order of importance
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game' };
+const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3 }; // Ben's order of importance
 const PROMPT = {
   missed_win: 'You had a winning move here. Find it.',
   blunder: 'Your move here threw away the position. Find a better one.',
@@ -19,7 +20,7 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'library'];
+const VIEWS = ['train', 'import', 'masters', 'library'];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
@@ -39,7 +40,7 @@ function queue() {
   const dueOnly = $('f-due').checked;
   const now = Date.now();
   return store.all()
-    .filter((p) => (cat === 'all' || p.category === cat) && (!dueOnly || p.due <= now))
+    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')) && (!dueOnly || p.due <= now))
     .sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
 }
 
@@ -53,8 +54,9 @@ function nextPuzzle(id) {
     $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'All caught up' : 'No puzzles yet'}</h2>
       <p class="meta">${total
         ? 'Nothing in this list is due for review. Clear the checkbox above to practise anything, or import more games.'
-        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here.'}</p>
-      <a href="#import"><button type="button" class="primary">Import games</button></a></div>`;
+        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or start with tactics from famous master games.'}</p>
+      <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
+      <a href="#masters"><button type="button">Master games</button></a></div></div>`;
     return;
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '' };
@@ -62,13 +64,33 @@ function nextPuzzle(id) {
   renderCard();
 }
 
+// Text for a puzzle from a master game: [prompt, meta line, explanation].
+function masterText(p) {
+  const who = p.player || sideName(p.userColor);
+  const prompt = p.famous ? `${who} found the famous move of this game. Find it.`
+    : p.playedWin >= 80 ? `${who} found a winning move here. Find it.`
+    : `Only one move keeps ${who}'s advantage here. Find it.`;
+  const when = p.year || fmtDate(p.date);
+  const meta = `${esc(p.white || 'White')} vs ${esc(p.black || 'Black')} · ${esc([p.event, when].filter(Boolean).join(' '))} · move ${p.moveNo}`;
+  const lines = [`${esc(who)} played <b>${esc(moveLabel(p, p.playedSan))}</b>.`];
+  if (p.altSan && p.altWin != null && p.playedWin - p.altWin >= 5) {
+    lines.push(`${p.mate > 0 ? `It forces mate in ${p.mate}.` : `It kept ${p.playedWin}% winning chances.`} The next-best move, ${esc(p.altSan)}, would have left ${p.altWin}%.`);
+  }
+  return { prompt, meta, lines };
+}
+
 function renderCard() {
   const { p, done, msg, cls } = cur;
+  const master = p.category === 'master' ? masterText(p) : null;
   const remaining = queue().length;
   const userMoves = Math.ceil(p.solution.length / 2);
   const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
   let explain = '';
-  if (done) {
+  if (done && master) {
+    const lines = [...master.lines];
+    if (p.solution.length > 1) lines.push(`${p.famous ? 'In the game' : 'Full line'}: ${esc(lineSan(p))}.`);
+    explain = `<p class="explain">${lines.join(' ')}</p>`;
+  } else if (done) {
     const lines = [`In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
     lines.push(`Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.`);
     if (p.category === 'blunder' && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
@@ -77,8 +99,8 @@ function renderCard() {
   }
   $('puzzle-card').innerHTML = `<div class="card">
     <div><span class="chip ${p.category}">${CAT[p.category]}</span></div>
-    <p class="prompt">${sideName(p.userColor)} to move. ${PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
-    <p class="meta">Move ${p.moveNo} vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)} ${gameLink ? '· ' + gameLink : ''}</p>
+    <p class="prompt">${sideName(p.userColor)} to move. ${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
+    <p class="meta">${master ? master.meta : `Move ${p.moveNo} vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</p>
     ${done ? `<div class="tags">${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
     ${explain}
@@ -283,13 +305,17 @@ function renderLibrary() {
     const due = ps.filter((p) => p.due <= now).length;
     return `<div class="${k}"><b>${ps.length}</b>${CAT[k]}${ps.length === 1 ? '' : 's'}<br><span class="meta">${due} due now</span></div>`;
   }).join('')}</div>`;
-  if (!all.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>'; return; }
+  if (!all.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> or <a href="#masters">study master games</a> to make some.</p>'; return; }
   const rows = all.sort((a, b) => PRIORITY[a.category] - PRIORITY[b.category] || (b.date || 0) - (a.date || 0));
-  $('lib-list').innerHTML = `<table class="stack"><thead><tr><th>Type</th><th>Game</th><th>You played</th><th>Best</th><th>Review</th><th></th></tr></thead><tbody>${
-    rows.map((p) => `<tr>
+  $('lib-list').innerHTML = `<table class="stack"><thead><tr><th>Type</th><th>Game</th><th>Played</th><th>Best</th><th>Review</th><th></th></tr></thead><tbody>${
+    rows.map((p) => p.category === 'master' ? `<tr>
+      <td data-l="Type"><span class="chip master">${CAT.master}</span></td>
+      <td data-l="Game">${esc(p.white)} vs ${esc(p.black)}<br><span class="meta">${esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' '))}</span></td>
+      <td data-l="Played">${esc(p.player || '')} ${esc(moveLabel(p, p.playedSan))}</td>
+      <td data-l="Best">${p.famous ? 'The famous move' : 'The only good move'}${p.altWin != null ? ` <span class="meta">${p.playedWin}% vs ${p.altWin}%</span>` : ''}</td>` : `<tr>
       <td data-l="Type"><span class="chip ${p.category}">${CAT[p.category]}</span></td>
       <td data-l="Game">vs ${esc(p.opponent || 'opponent')}<br><span class="meta">${fmtDate(p.date)} · ${esc(p.site || '')}</span></td>
-      <td data-l="You played">${esc(moveLabel(p, p.playedSan))}</td>
+      <td data-l="Played">You: ${esc(moveLabel(p, p.playedSan))}</td>
       <td data-l="Best">${esc(p.bestSan)} <span class="meta">${p.bestWin}% → ${p.playedWin}%</span></td>
       <td data-l="Review">${p.due <= now ? 'Due now' : `In ${Math.ceil((p.due - now) / 86400000)} d`}<br><span class="meta">${p.solved}/${p.attempts} solved</span></td>
       <td><button type="button" data-go="${esc(p.id)}">Practise</button> <button type="button" class="danger" data-del="${esc(p.id)}" aria-label="Delete puzzle">Delete</button></td>
@@ -319,4 +345,5 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
+initMasters({ onAdded: () => { cur = null; } });
 route();
