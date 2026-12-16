@@ -1,7 +1,8 @@
-// Browser test: imports a whole Chess.com history ("All my games", Auto analysis) with the API
+// Browser test: imports the newest 500 games of a long Chess.com history (Auto analysis) with the API
 // faked, and checks it finishes in time with several engines working at once.
 // Run: node test/e2e-history.mjs            (24 games, about a minute)
-//      GAMES=500 node test/e2e-history.mjs  (a bigger history, to time the 5-minute goal)
+//      GAMES=500 node test/e2e-history.mjs  (the full 500, to time the 5-minute goal)
+//      GAMES=500 HISTORY=2000 node test/e2e-history.mjs  (a longer history: only the newest 500 run)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -11,16 +12,17 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 
-const COUNT = +process.env.GAMES || 24;
+const COUNT = +process.env.GAMES || 24; // games expected to be analyzed
+const HISTORY = +process.env.HISTORY || COUNT; // games the fake account has
 const PER_MONTH = 30;
 const pgns = JSON.parse(readFileSync(new URL('./fixtures/sample-games.json', import.meta.url)));
-const months = Array.from({ length: Math.ceil(COUNT / PER_MONTH) }, (_, i) => `https://api.chess.com/pub/player/testuser/games/m${String(i).padStart(3, '0')}`);
+const months = Array.from({ length: Math.ceil(HISTORY / PER_MONTH) }, (_, i) => `https://api.chess.com/pub/player/testuser/games/m${String(i).padStart(3, '0')}`);
 const monthGames = (m) => {
   const out = [];
-  for (let k = m * PER_MONTH; k < Math.min(COUNT, (m + 1) * PER_MONTH); k++) {
+  for (let k = m * PER_MONTH; k < Math.min(HISTORY, (m + 1) * PER_MONTH); k++) {
     const white = k % 2 === 0;
     const pgn = `[Event "Live Chess"]\n[White "${white ? 'TestUser' : 'Rival'}"]\n[Black "${white ? 'Rival' : 'TestUser'}"]\n[Result "*"]\n\n${pgns[k % pgns.length].replace(/^\[.*\]\n/gm, '').trim()}`;
-    out.push({ url: `https://www.chess.com/game/live/${k}`, uuid: `h${k}`, pgn, rules: 'chess', time_class: 'blitz', end_time: 1700000000 + k,
+    out.push({ url: `https://www.chess.com/game/live/${k}`, uuid: `h${k}`, pgn, rules: 'chess', time_class: 'blitz', end_time: 1800000000 - k,
       white: { username: white ? 'TestUser' : 'Rival', result: 'win' }, black: { username: white ? 'Rival' : 'TestUser', result: 'resigned' } });
   }
   return out;
@@ -49,8 +51,10 @@ try {
 
   await page.goto('http://127.0.0.1:8766/#import');
   check(await page.$eval('#i-depth', (s) => s.value) === 'auto', 'Auto analysis is the default');
+  const choices = await page.$$eval('#i-max option', (os) => os.map((o) => o.value));
+  check(choices.at(-1) === '500' && !choices.includes('all'), `most games offered is 500 (${choices.join(', ')})`);
   await page.fill('#i-user', 'TestUser');
-  await page.selectOption('#i-max', 'all');
+  await page.selectOption('#i-max', COUNT > 250 ? '500' : COUNT > 100 ? '250' : COUNT > 50 ? '100' : COUNT > 25 ? '50' : '25');
   const t0 = Date.now();
   await page.click('#i-go');
   await page.waitForFunction(() => /\d+:\d\d so far/.test(document.getElementById('st-sub')?.textContent || ''), null, { timeout: 30000 });

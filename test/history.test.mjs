@@ -1,7 +1,7 @@
 // Downloading a whole history (Chess.com months in parallel, Lichess streaming) and batched saves.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chessComGames, lichessGames, lichessGameCount } from '../js/importers.js';
+import { chessComGames, lichessGames, lichessGameCount, MAX_GAMES } from '../js/importers.js';
 
 const mem = new Map();
 let full = false;
@@ -33,25 +33,25 @@ function chessCom(count, { per = 2, limitAt = Infinity, delay = 10 } = {}) {
     live--;
     if (live + 1 > limitAt && stats.limited < 2) { stats.limited++; return new Response('', { status: 429 }); }
     const i = list.indexOf(url);
-    return json({ games: Array.from({ length: per }, (_, k) => cc(i * 10 + k)) });
+    return json({ games: Array.from({ length: per }, (_, k) => cc(i * 100 + k)) });
   };
   return stats;
 }
 
-test('chess.com all games: downloads every month', async () => {
+test('chess.com 500 games: downloads every month', async () => {
   chessCom(9);
-  const gs = await chessComGames('me', { max: Infinity });
+  const gs = await chessComGames('me', { max: 500 });
   assert.equal(gs.length, 18);
 });
-test('chess.com all games: several months at once', async () => {
+test('chess.com 500 games: several months at once', async () => {
   const st = chessCom(9);
-  await chessComGames('me', { max: Infinity });
+  await chessComGames('me', { max: 500 });
   assert.ok(st.peak > 1, `peak ${st.peak}`);
   assert.ok(st.peak <= 4);
 });
-test('chess.com all games: still newest first', async () => {
+test('chess.com 500 games: still newest first', async () => {
   chessCom(5);
-  const gs = await chessComGames('me', { max: Infinity });
+  const gs = await chessComGames('me', { max: 500 });
   const dates = gs.map((g) => g.date);
   assert.deepEqual(dates, [...dates].sort((a, b) => b - a));
 });
@@ -64,12 +64,12 @@ test('chess.com: a limited download still goes one month at a time', async () =>
 test('chess.com: each month reaches onGames as it arrives', async () => {
   chessCom(4, { per: 3 });
   const batches = [];
-  await chessComGames('me', { max: Infinity, onGames: (b) => batches.push(b.length) });
+  await chessComGames('me', { max: 500, onGames: (b) => batches.push(b.length) });
   assert.deepEqual(batches, [3, 3, 3, 3]);
 });
-test('chess.com all games: waits and retries when rate-limited', async () => {
+test('chess.com 500 games: waits and retries when rate-limited', async () => {
   const st = chessCom(4, { limitAt: 2, delay: 5 });
-  const gs = await chessComGames('me', { max: Infinity });
+  const gs = await chessComGames('me', { max: 500 });
   assert.ok(st.limited > 0);
   assert.equal(gs.length, 8);
 });
@@ -85,7 +85,7 @@ function streamOf(chunks) {
 test('lichess: games split across stream chunks are read whole', async () => {
   const text = [li('a'), li('b'), li('c')].map((g) => JSON.stringify(g)).join('\n') + '\n';
   globalThis.fetch = async () => streamOf([text.slice(0, 17), text.slice(17, 160), text.slice(160)]);
-  const gs = await lichessGames('me', { max: Infinity });
+  const gs = await lichessGames('me', { max: 500 });
   assert.deepEqual(gs.map((g) => g.id), ['lichess:a', 'lichess:b', 'lichess:c']);
 });
 test('lichess: a last line without a newline is kept', async () => {
@@ -98,12 +98,27 @@ test('lichess: games reach onGames while streaming', async () => {
   await lichessGames('me', { onGames: (b) => batches.push(b.map((g) => g.id)) });
   assert.deepEqual(batches, [['lichess:a'], ['lichess:b']]);
 });
-test('lichess: all games leaves out the max', async () => {
+test('the most games one import takes is 500', () => assert.equal(MAX_GAMES, 500));
+test('lichess: never asks for more than 500 games', async () => {
   let asked = '';
   globalThis.fetch = async (url) => { asked = String(url); return new Response(''); };
   await lichessGames('me', { max: Infinity });
-  assert.doesNotMatch(asked, /max=/);
+  assert.match(asked, /max=500/);
   assert.match(asked, /evals=true/);
+});
+test('lichess: asking for 50,000 games still gets 500', async () => {
+  let asked = '';
+  globalThis.fetch = async (url) => { asked = String(url); return new Response(''); };
+  await lichessGames('me', { max: 50000 });
+  assert.match(asked, /max=500(&|$)/);
+});
+test('chess.com: stops at the newest 500 games of a long history', async () => {
+  const st = chessCom(40, { per: 30, delay: 1 });
+  const gs = await chessComGames('me', { max: Infinity });
+  assert.equal(gs.length, 500);
+  assert.ok(st.calls < 40, `${st.calls} of 40 months downloaded`);
+  const dates = gs.map((g) => g.date);
+  assert.deepEqual(dates, [...dates].sort((a, b) => b - a));
 });
 test('lichess: a limited download asks for that many', async () => {
   let asked = '';

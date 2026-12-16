@@ -12,15 +12,19 @@ async function getJson(url, init) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Chess.com: list monthly archives, then walk back from the newest month. With no limit
-// (`max: Infinity`, the whole history) a few months download at once. `onGames(batch)`
+// The most games one import takes: the newest 500 (some players have tens of thousands).
+export const MAX_GAMES = 500;
+
+// Chess.com: list monthly archives, then walk back from the newest month. For big imports
+// (over 100 games) a few months download at once. `onGames(batch)`
 // receives each month's games as soon as they arrive, so analysis can start early.
 export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
   const user = lower(username);
+  max = Math.min(max, MAX_GAMES);
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user)}`;
   const { archives = [] } = await (await getJson(`${base}/games/archives`, { signal })).json();
   const months = [...archives].reverse();
-  const parallel = max === Infinity ? 4 : 1;
+  const parallel = max > 100 ? 4 : 1;
   const month = async (url) => {
     for (let tries = 0; ; tries++) {
       try {
@@ -105,7 +109,7 @@ function lichessGame(g, user) {
 export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
   const user = lower(username);
   const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true' });
-  if (max !== Infinity) q.set('max', String(max));
+  q.set('max', String(Math.min(max, MAX_GAMES)));
   const perf = LICHESS_PERF[timeClass];
   if (perf) q.set('perfType', perf);
   const res = await getJson(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, {
@@ -144,6 +148,7 @@ export async function lichessGames(username, { max = 10, timeClass = 'all', sign
 
 // Games pasted as PGN text (fallback / offline). The player is matched by name in the headers.
 export function pgnGames(text, username) {
+  // (the caller keeps at most MAX_GAMES of these)
   const user = lower(username);
   const chunks = text.replace(/\r/g, '').split(/\n\s*\n(?=\[Event )/).map((s) => s.trim()).filter(Boolean);
   return chunks.map((pgn, i) => {

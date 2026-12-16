@@ -52,15 +52,15 @@ python3 -m http.server 8000
 
 Opening `index.html` straight from disk will not work, because browsers block modules and workers on `file://` pages.
 
-## Your whole history in five minutes
+## 500 games in five minutes
 
-Pick **All my games** and leave Analysis on **Auto: done in 5 minutes**. Three things make that possible:
+An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: done in 5 minutes**. Three things make that possible:
 
 - **A quick screen first.** Stockfish takes one small look at every position of the game. Only your moves where that look shows a drop in winning chances, or where it preferred a check, capture or promotion, get the full two-line check. Most moves need nothing more, so a game takes a fraction of the time.
 - **Several engines at once.** One Stockfish per processor core (leaving one free, up to eight; fewer on low-memory phones) analyzes games side by side.
 - **Pacing.** Auto measures how fast your computer is going and picks the depth so the whole batch finishes within five minutes: a handful of games get the deepest check, thousands get a lighter one. Newest games go first.
 
-Downloads stream in while analysis runs (Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half. The lightest setting handles roughly 2,000 games in five minutes with three engines and about 5,000 with seven. Beyond that the import keeps going and shows the time left. The Quick, Standard and Deep settings still work as before: Deep checks every move fully.
+Downloads stream in while analysis runs (for imports over 100 games, Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half. The Quick, Standard and Deep settings still work as before: Deep checks every move fully.
 
 ## How the analysis works
 
@@ -74,7 +74,7 @@ Missed-win puzzles follow the engine's line while it stays forcing (checks, capt
 node --test test/*.test.mjs          # all unit tests (analysis with the real engine, importers, opening report)
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
-node test/e2e-history.mjs            # whole-history import in the browser (GAMES=500 to time a big one)
+node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 ```
 
 ## Code
