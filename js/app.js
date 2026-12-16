@@ -2,7 +2,7 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
-import { chessComGames, lichessGames, lichessGameCount, pgnGames } from './importers.js';
+import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from './batch.js';
 import * as store from './store.js';
 import { initMasters } from './masters-view.js';
@@ -241,7 +241,8 @@ if (last) {
   const r = document.querySelector(`input[name=site][value="${last.site}"]`);
   if (r) r.checked = true;
   $('i-user').value = last.user || '';
-  if (last.max) $('i-max').value = last.max;
+  // Older saves may hold a choice that no longer exists ("All my games", 1000): use the most.
+  if (last.max) $('i-max').value = Math.min(+last.max || MAX_GAMES, MAX_GAMES);
 }
 syncSite();
 
@@ -252,7 +253,7 @@ $('import-form').addEventListener('submit', async (e) => {
   const s = site();
   if (s !== 'pgn' && !user) { $('i-user').focus(); return; }
   const maxVal = $('i-max').value;
-  const max = maxVal === 'all' ? Infinity : +maxVal;
+  const max = Math.min(+maxVal || MAX_GAMES, MAX_GAMES);
   const timeClass = $('i-tc').value;
   const mode = $('i-depth').value;
   const skip = $('i-skip').checked;
