@@ -97,3 +97,19 @@ test('master puzzles keep their extra fields', () => {
   assert.equal(store.get('m').player, 'Paul Morphy');
   assert.equal(store.get('m').famous, true);
 });
+
+test('counts: empty store', () => assert.deepEqual(store.counts(), { all: 0, due: 0 }));
+test('counts: new puzzles are all due', () => {
+  store.addGame('g1', [P('a'), P('b')]);
+  assert.deepEqual(store.counts(), { all: 2, due: 2 });
+});
+test('counts: a solved puzzle is no longer due', () => {
+  store.addGame('g1', [P('a'), P('b')]);
+  store.record('a', true);
+  assert.deepEqual(store.counts(), { all: 2, due: 1 });
+});
+test('counts: it is due again once its review date passes', () => {
+  store.addGame('g1', [P('a')]);
+  store.record('a', true);
+  assert.equal(store.counts(Date.now() + 40 * DAY).due, 1);
+});

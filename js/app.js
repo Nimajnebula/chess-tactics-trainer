@@ -31,8 +31,17 @@ function route() {
   if (v === 'library') renderLibrary();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'train' && !cur) nextPuzzle();
+  badges();
 }
 addEventListener('hashchange', route);
+
+// Menu badges: puzzles due now next to Train, the total next to Puzzles.
+function badges() {
+  const { all, due } = store.counts();
+  const set = (id, n) => { const el = $(id); if (el) { el.textContent = n > 999 ? '999+' : String(n); el.hidden = !n; } };
+  set('n-due', due);
+  set('n-all', all);
+}
 
 /* ---------- Training ---------- */
 const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
@@ -49,6 +58,7 @@ function queue() {
 }
 
 function nextPuzzle(id) {
+  badges();
   const list = queue();
   let p = id ? store.get(id) : list.find((x) => x.id !== cur?.p.id) || list[0];
   if (!p) {
@@ -191,6 +201,7 @@ function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
   store.record(cur.p.id, correct && cur.clean);
+  badges();
   board.set({ locked: true });
   setMsg(cur.clean ? msg : `${msg} It counts as a miss, so it comes back soon.`, 'ok');
 }
@@ -202,6 +213,7 @@ function showSolution() {
     if (cur.step >= cur.p.solution.length) {
       cur.done = true;
       store.record(cur.p.id, false);
+      badges();
       return setMsg('Here is the solution. This one comes back soon.', 'no');
     }
     const u = cur.p.solution[cur.step++];
@@ -391,6 +403,7 @@ $('import-form').addEventListener('submit', async (e) => {
 
 /* ---------- Library ---------- */
 function renderLibrary() {
+  badges();
   const all = store.all();
   const now = Date.now();
   $('lib-summary').innerHTML = `<div class="sum">${Object.keys(CAT).map((k) => {

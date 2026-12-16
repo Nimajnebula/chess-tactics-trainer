@@ -6,50 +6,55 @@
 <title>Tactics from your games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="34" height="34"><span>Tactics from your games</span></a>
+<div class="app">
+<aside class="side">
+  <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="30" height="30"><span>Tactics<small>from your games</small></span></a>
   <nav aria-label="Main">
-    <a href="#train" data-view="train">Train</a>
-    <a href="#library" data-view="library">Puzzles</a>
-    <a href="#openings" data-view="openings">Openings</a>
-    <span class="sep" aria-hidden="true"></span>
-    <a href="#import" data-view="import" class="add">Import<span class="long"> games</span></a>
-    <a href="#masters" data-view="masters" class="add">Master<span class="long"> games</span></a>
+    <p class="grp">Practice</p>
+    <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span><span class="badge" id="n-due" hidden></span></a>
+    <a href="#library" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
+    <p class="grp">Insights</p>
+    <a href="#openings" data-view="openings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Openings</span><span class="short" aria-hidden="true">Openings</span></a>
+    <p class="grp">Add games</p>
+    <a href="#import" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import your games</span><span class="short" aria-hidden="true">Import</span></a>
+    <a href="#masters" data-view="masters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Master games</span><span class="short" aria-hidden="true">Masters</span></a>
   </nav>
-</header>
-
+  <p class="side-foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device.</p>
+</aside>
 <main>
   <section id="view-train" class="view">
+    <header class="head">
+      <div><h1>Train</h1><p class="lede">Find the move you missed. Solved puzzles come back less often.</p></div>
+      <div class="filters">
+        <label><span class="sr">Show</span>
+          <select id="f-cat">
+            <option value="all">All puzzles</option>
+            <option value="mine">From my games</option>
+            <option value="missed_win">Missed wins</option>
+            <option value="blunder">Blunders</option>
+            <option value="positional">Critical positional moves</option>
+            <option value="master">Master games</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="f-due" checked> Due only</label>
+      </div>
+    </header>
     <div class="train">
       <div class="board-wrap"><div id="board" aria-label="Puzzle board"></div></div>
       <aside class="panel">
         <div id="puzzle-card"></div>
-        <div class="filters">
-          <label>Show
-            <select id="f-cat">
-              <option value="all">All puzzles</option>
-              <option value="mine">From my games</option>
-              <option value="missed_win">Missed wins</option>
-              <option value="blunder">Blunders</option>
-              <option value="positional">Critical positional moves</option>
-              <option value="master">Master games</option>
-            </select>
-          </label>
-          <label class="check"><input type="checkbox" id="f-due" checked> Only puzzles due for review</label>
-        </div>
       </aside>
     </div>
   </section>
 
   <section id="view-import" class="view" hidden>
-    <div class="head">
-      <h1>Import your games</h1>
-      <p class="lede">Your recent games download straight from Chess.com or Lichess and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p>
-    </div>
+    <header class="head">
+      <div><h1>Import your games</h1><p class="lede">Your recent games download straight from Chess.com or Lichess and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p></div>
+    </header>
     <div class="import">
     <div>
       <form id="import-form" class="form">
@@ -92,10 +97,9 @@
   </section>
 
   <section id="view-masters" class="view" hidden>
-    <div class="head">
-      <h1>Tactics from master games</h1>
-      <p class="lede">Stockfish picks out the moments where one move wins and the others don't. Each one becomes a puzzle: find what the master found.</p>
-    </div>
+    <header class="head">
+      <div><h1>Tactics from master games</h1><p class="lede">Stockfish picks out the moments where one move wins and the others don't. Each one becomes a puzzle: find what the master found.</p></div>
+    </header>
     <div>
       <form id="m-form" class="form">
         <fieldset class="sites">
@@ -140,10 +144,9 @@
   </section>
 
   <section id="view-library" class="view" hidden>
-    <div class="head">
-      <h1>Your puzzles</h1>
-      <p class="lede">Everything you've collected, with when each one comes back for review.</p>
-    </div>
+    <header class="head">
+      <div><h1>Your puzzles</h1><p class="lede">Everything you've collected, with when each one comes back for review.</p></div>
+    </header>
     <div>
       <div id="lib-summary"></div>
       <div id="lib-list"></div>
@@ -193,12 +196,9 @@
     </div>
   </section>
   <section id="view-openings" class="view" hidden>
-    <div class="head">
-      <h1>Your openings</h1>
-      <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
-    </div>
-    <div>
-      <div class="row op-filters">
+    <header class="head">
+      <div><h1>Your openings</h1><p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p></div>
+  <div class="filters op-filters">
         <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
         <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
         <label>Time control <select id="o-tc">
@@ -206,11 +206,14 @@
           <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
         </select></label>
       </div>
+    </header>
+    <div>
       <div id="op-high"></div>
       <div id="op-list"></div>
     </div>
   </section>
 </main>
+</div>
 
 <script type="module" src="js/app.js"></script>
 </body>
