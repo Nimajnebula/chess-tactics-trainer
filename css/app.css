@@ -260,6 +260,52 @@ td button { min-height: 34px; padding: 5px 12px; font-size: 13px; }
 .backup textarea { width: 100%; }
 .empty { padding: 32px; text-align: center; color: var(--muted); }
 
+/* Puzzles page, condensed: kind tabs, one-line rows, a pager, tools folded away */
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 14px; padding-bottom: 2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border-radius: 99px; font-weight: 500; font-size: 13.5px; box-shadow: none; }
+.tab b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.tab .meta { font-size: 12px; }
+.tab::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.tab.all::before { display: none; }
+.tab.missed_win::before { background: var(--win); }
+.tab.blunder::before { background: var(--blunder); }
+.tab.positional::before { background: var(--pos); }
+.tab.master::before { background: var(--master); }
+.tab.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.tab.on .meta { color: color-mix(in srgb, var(--card) 70%, transparent); }
+#l-q { width: min(300px, 100%); min-height: 38px; padding: 6px 12px; font-size: 14px; }
+table.lib td { padding-block: 8px; font-size: 13.5px; }
+table.lib td .meta { margin-left: 4px; }
+table.lib .due { font-weight: 600; color: var(--accent); }
+table.lib .acts { text-align: right; white-space: nowrap; }
+table.lib .acts button { min-height: 30px; padding: 3px 10px; font-size: 12.5px; margin-left: 4px; box-shadow: none; }
+table.lib .acts .danger { border-color: transparent; background: none; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.pager button { min-height: 34px; padding: 5px 14px; font-size: 13px; }
+.lib-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 20px; align-items: start; }
+.lib-tools > details { margin: 0; padding: 0 18px; }
+.lib-tools > details[open] { padding-bottom: 16px; grid-column: 1 / -1; }
+.lib-tools summary { cursor: pointer; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-weight: 600; font-size: 14.5px; list-style: none; }
+.lib-tools summary::-webkit-details-marker { display: none; }
+.lib-tools summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.lib-tools details[open] summary::after { content: "▴"; }
+.lib-tools summary .meta { font-weight: 400; }
+.lib-tools .export > p:first-of-type { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) {
+  /* Each puzzle is a compact two-line card: kind and review on top, game and move below. */
+  table.lib tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  table.lib tbody tr:last-child { border-bottom: 0; }
+  table.lib td { display: block; padding: 0; border: 0; }
+  table.lib td::before { display: none; }
+  table.lib td[data-l="Review"] { grid-row: 1; grid-column: 2; text-align: right; font-size: 12.5px; }
+  table.lib td[data-l="Game"], table.lib td[data-l="Move"] { grid-column: 1; }
+  table.lib td[data-l="Game"] .meta { display: block; margin: 0; }
+  table.lib .acts { grid-column: 2; grid-row: 2 / 4; align-self: end; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+  table.lib .acts button { margin: 0; }
+  #l-q { width: 100%; }
+}
+
 /* ---------- Openings ---------- */
 .hls { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .hl { padding: 16px 18px; display: grid; gap: 4px; align-content: start; font-size: 14px; }
