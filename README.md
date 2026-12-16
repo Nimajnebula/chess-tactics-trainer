@@ -60,4 +60,4 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 
 ## Licences
 
-Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`).
+Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`). The piece images in `img/pieces` are by Colin M.L. Burnett, GPLv2+ (via Lichess).

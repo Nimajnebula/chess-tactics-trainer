@@ -11,7 +11,7 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#train">Tactics from your games</a>
+  <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="34" height="34"><span>Tactics from your games</span></a>
   <nav>
     <a href="#train" data-view="train">Train</a>
     <a href="#import" data-view="import">Import games</a>
@@ -44,6 +44,7 @@
   </section>
 
   <section id="view-import" class="view" hidden>
+    <div class="import">
     <div class="narrow">
       <h1>Import your games</h1>
       <p class="lede">Enter your username. Your recent games download straight from the site and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p>
@@ -74,6 +75,16 @@
       </form>
       <div id="import-status" aria-live="polite"></div>
     </div>
+    <aside class="how">
+      <h2>What you'll get</h2>
+      <ol>
+        <li class="missed_win"><b>Missed wins</b><span>A winning tactic or mate you had and didn't play.</span></li>
+        <li class="blunder"><b>Blunders</b><span>Moves that threw away a good or equal position.</span></li>
+        <li class="positional"><b>Critical positional moves</b><span>Quiet moves that decided whether you won, drew or lost.</span></li>
+      </ol>
+      <p>Puzzles you miss come back sooner. Ones you solve cleanly wait longer before your next review.</p>
+    </aside>
+    </div>
   </section>
 
   <section id="view-masters" class="view" hidden>
@@ -91,7 +102,7 @@
           <div id="m-classic"></div>
           <button type="button" id="m-all">Select all or none</button>
         </div>
-        <div id="m-online" class="form" hidden>
+        <div id="m-online" class="online" hidden>
           <div class="presets" id="m-presets" aria-label="Suggested players"></div>
           <div class="row">
             <label>Site <select id="m-site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>

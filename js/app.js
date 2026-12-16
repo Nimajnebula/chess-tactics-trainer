@@ -89,17 +89,23 @@ function renderCard() {
   if (done && master) {
     const lines = [...master.lines];
     if (p.solution.length > 1) lines.push(`${p.famous ? 'In the game' : 'Full line'}: ${esc(lineSan(p))}.`);
-    explain = `<p class="explain">${lines.join(' ')}</p>`;
+    const bar = (label, v, cls) => `<div class="wc ${cls}"><span>${label}</span><div><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
+    const bars = p.altSan && p.altWin != null
+      ? `<div class="wcs" aria-label="Winning chances">${bar(esc(p.playedSan), p.playedWin, 'best')}${bar(esc(p.altSan), p.altWin, 'played')}</div>
+        <p class="meta">${esc(p.player || 'The player')}'s winning chances: the move played, then the next-best move</p>` : '';
+    explain = `<div class="explain"><p>${lines.join(' ')}</p>${bars}</div>`;
   } else if (done) {
     const lines = [`In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
-    lines.push(`Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.`);
     if (p.category === 'blunder' && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
     if (p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
-    explain = `<p class="explain">${lines.join(' ')}</p>`;
+    const bar = (label, v, cls) => `<div class="wc ${cls}"><span>${label}</span><div><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
+    explain = `<div class="explain"><p>${lines.join(' ')}</p>
+      <div class="wcs" aria-label="Winning chances">${bar(esc(p.bestSan), p.bestWin, 'best')}${bar(esc(p.playedSan), p.playedWin, 'played')}</div>
+      <p class="meta">Your winning chances after each move</p></div>`;
   }
-  $('puzzle-card').innerHTML = `<div class="card">
-    <div><span class="chip ${p.category}">${CAT[p.category]}</span></div>
-    <p class="prompt">${sideName(p.userColor)} to move. ${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
+  $('puzzle-card').innerHTML = `<div class="card cat-${p.category}">
+    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="turn ${p.userColor}">${sideName(p.userColor)} to move</span></div>
+    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
     <p class="meta">${master ? master.meta : `Move ${p.moveNo} vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</p>
     ${done ? `<div class="tags">${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
