@@ -8,9 +8,9 @@ let state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.puzzles) return { analysed: {}, ...s };
+    if (s && s.puzzles) return { analysed: {}, games: {}, ...s };
   } catch {}
-  return { puzzles: {}, analysed: {}, lastImport: null };
+  return { puzzles: {}, analysed: {}, games: {}, lastImport: null };
 }
 
 export function save() {
@@ -23,8 +23,13 @@ export const isAnalysed = (gameId) => !!state.analysed[gameId];
 export const lastImport = () => state.lastImport;
 export function setLastImport(v) { state.lastImport = v; save(); }
 
-export function addGame(gameId, puzzles) {
+// Per-game records for the opening report (result, opening, winning chances by move).
+export const games = () => Object.values(state.games);
+export const hasGame = (gameId) => !!state.games[gameId];
+
+export function addGame(gameId, puzzles, summary) {
   state.analysed[gameId] = Date.now();
+  if (summary) state.games[gameId] = { id: gameId, ...summary };
   for (const p of puzzles) {
     if (!state.puzzles[p.id]) state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() };
   }
@@ -44,12 +49,12 @@ export function record(id, correct) {
 
 export function remove(id) { delete state.puzzles[id]; save(); }
 
-export function clearAll() { state = { puzzles: {}, analysed: {}, lastImport: state.lastImport }; save(); }
+export function clearAll() { state = { puzzles: {}, analysed: {}, games: {}, lastImport: state.lastImport }; save(); }
 
 export function exportJson() { return JSON.stringify(state); }
 export function importJson(text) {
   const s = JSON.parse(text);
   if (!s || typeof s.puzzles !== 'object') throw new Error('That is not a puzzle backup.');
-  state = { analysed: {}, ...s };
+  state = { analysed: {}, games: {}, ...s };
   save();
 }
