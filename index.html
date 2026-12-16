@@ -16,6 +16,7 @@
     <a href="#train" data-view="train">Train</a>
     <a href="#import" data-view="import">Import games</a>
     <a href="#library" data-view="library">Puzzles</a>
+    <a href="#openings" data-view="openings">Openings</a>
   </nav>
 </header>
 
@@ -100,6 +101,22 @@
         </div>
         <p id="b-msg" aria-live="polite"></p>
       </details>
+    </div>
+  </section>
+  <section id="view-openings" class="view" hidden>
+    <div class="wide">
+      <h1>Your openings</h1>
+      <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game. Built from every game you import.</p>
+      <div class="filters row op-filters">
+        <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
+        <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
+        <label>Time control <select id="o-tc">
+          <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+          <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
+        </select></label>
+      </div>
+      <div id="op-high"></div>
+      <div id="op-list"></div>
     </div>
   </section>
 </main>

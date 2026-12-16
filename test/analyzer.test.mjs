@@ -61,3 +61,16 @@ test('multi-move solutions follow forcing lines', () => {
   // A blunder puzzle only asks for the first move.
   assert.deepEqual(buildSolution(fen, { pv: ['e2e8', 'a8e8', 'e1e8'], cp: 900 }, 'blunder'), ['e2e8']);
 });
+
+test('game summary has the first moves, a winning-chance curve and move-15 chances', async () => {
+  const { analyzeGameFull } = await import('../js/analyzer.js');
+  const pgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 '
+    + '11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 *';
+  const { puzzles, summary } = await analyzeGameFull({ id: 'g5', pgn, userColor: 'w' }, engine, { cfg: { ...DEFAULTS, depth: 8 } });
+  assert.ok(Array.isArray(puzzles));
+  assert.equal(summary.line.slice(0, 3).join(' '), 'e4 e5 Nf3');
+  assert.ok(summary.at15 > 25 && summary.at15 < 85, String(summary.at15));
+  assert.equal(summary.curve[0][0], DEFAULTS.skipMoves);
+  const short = await analyzeGameFull({ id: 'g6', pgn: '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0', userColor: 'b' }, engine, { cfg: { ...DEFAULTS, depth: 8 } });
+  assert.equal(short.summary.at15, null);
+});

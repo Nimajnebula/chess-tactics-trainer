@@ -1,9 +1,10 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { analyzeGame, winPct, uciToMove, DEFAULTS } from './analyzer.js';
+import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import * as store from './store.js';
+import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -19,12 +20,13 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'library'];
+const VIEWS = ['train', 'import', 'library', 'openings'];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
+  if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'train' && !cur) nextPuzzle();
 }
 addEventListener('hashchange', route);
@@ -226,8 +228,9 @@ $('import-form').addEventListener('submit', async (e) => {
       : s === 'lichess' ? await lichessGames(user, { max, timeClass, signal })
       : pgnGames($('i-pgn').value, user).slice(0, max);
     if (!games.length) throw new Error('No standard chess games were found for that search.');
-    const skipped = $('i-skip').checked ? games.filter((g) => store.isAnalysed(g.id)).length : 0;
-    if ($('i-skip').checked) games = games.filter((g) => !store.isAnalysed(g.id));
+    // Games analyzed before the opening report existed have no record yet, so they run again.
+    const skipped = $('i-skip').checked ? games.filter((g) => store.hasGame(g.id)).length : 0;
+    if ($('i-skip').checked) games = games.filter((g) => !store.hasGame(g.id));
     if (skipped) log(`Skipped ${skipped} game${skipped === 1 ? '' : 's'} analyzed before.`);
     if (!games.length) { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); return; }
 
@@ -237,12 +240,12 @@ $('import-form').addEventListener('submit', async (e) => {
       const g = games[i];
       head(`Analyzing game ${i + 1} of ${games.length} (vs ${g.opponent || 'opponent'})…`);
       try {
-        const puzzles = await analyzeGame(g, engine, {
+        const { puzzles, summary } = await analyzeGameFull(g, engine, {
           cfg: { ...DEFAULTS, depth },
           signal,
           onProgress: (f) => bar((i + f) / games.length),
         });
-        store.addGame(g.id, puzzles);
+        store.addGame(g.id, puzzles, gameRecord(g, summary));
         found += puzzles.length;
         const kinds = Object.keys(CAT).map((k) => [k, puzzles.filter((p) => p.category === k).length]).filter(([, n]) => n);
         log(`${fmtDate(g.date)} vs ${g.opponent || 'opponent'}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
@@ -253,13 +256,12 @@ $('import-form').addEventListener('submit', async (e) => {
     }
     bar(1);
     head(`Done. ${found} new puzzle${found === 1 ? '' : 's'} from ${games.length} game${games.length === 1 ? '' : 's'}.`);
-    if (found) {
-      const b = document.createElement('a');
-      b.href = '#train';
-      b.innerHTML = '<button type="button" class="primary">Start training</button>';
-      st.append(b);
-      cur = null;
-    }
+    const next = document.createElement('div');
+    next.className = 'row';
+    next.innerHTML = `${found ? '<a href="#train"><button type="button" class="primary">Start training</button></a>' : ''}
+      <a href="#openings"><button type="button"${found ? '' : ' class="primary"'}>See your openings</button></a>`;
+    st.append(next);
+    if (found) cur = null;
   } catch (err) {
     if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept.`);
     else {
@@ -321,4 +323,5 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
+wireOpenings();
 route();

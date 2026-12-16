@@ -12,6 +12,16 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage. Use the backup box on the Puzzles page to move them to another browser.
 
+## Openings report
+
+The **Openings** page groups every imported game by opening (or by variation) and colour, and shows:
+
+- your score with each opening, and which ones you do best and worst with;
+- your **winning chances after move 15** (Stockfish's evaluation once both sides have played 15 moves, on the Lichess win-chance scale, where 50% is level), plus a move-by-move chart of your average winning chances;
+- **why**: how often you came out of the opening better or worse, how often you converted a good position, and what decided each loss (worse out of the opening, an early mistake, a mistake after move 15, the clock, or a slow slide). Mistakes you repeated in the same position are called out, with buttons to practise them.
+
+Opening names come from Chess.com's and Lichess's own opening data. Games analyzed before this page existed are checked once more on the next import, to fill it in.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -33,7 +43,9 @@ Missed-win puzzles follow the engine's line while it stays forcing (checks, capt
 
 ```sh
 node --test test/analyzer.test.mjs   # analysis logic, with the real engine in Node
+node --test test/openings.test.mjs   # opening report logic
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
+node test/e2e-openings.mjs           # Openings page in the browser
 ```
 
 ## Code
@@ -44,7 +56,9 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 | `js/analyzer.js` | Finds and classifies puzzle moments, builds solutions and theme tags |
 | `js/uci.js`, `js/engine.js` | Talks to Stockfish over UCI in a Web Worker |
 | `js/board.js` | Click or drag chessboard |
-| `js/store.js` | Saved puzzles and review schedule |
+| `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
+| `js/openings-view.js` | The Openings screen and its chart |
+| `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
 
 ## Licences
