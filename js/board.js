@@ -1,5 +1,4 @@
 // A small click-or-drag chessboard drawn with HTML squares.
-const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const FILES = 'abcdefgh';
 
 export class Board {
@@ -52,7 +51,7 @@ export class Board {
       const label = p ? `${p.color === 'w' ? 'White' : 'Black'} ${NAMES[p.type]} on ${sq}` : sq;
       const coordR = fi === 0 ? `<i class="cr">${r}</i>` : '';
       const coordF = ri === 7 ? `<i class="cf">${f}</i>` : '';
-      const piece = p ? `<b class="pc ${p.color}">${GLYPH[p.type]}\uFE0E</b>` : '';
+      const piece = p ? `<b class="pc ${p.color}${p.type.toUpperCase()}"></b>` : '';
       html += `<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" tabindex="-1" aria-label="${label}">${coordR}${coordF}${piece}</div>`;
     }));
     this.el.innerHTML = html;
