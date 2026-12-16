@@ -23,6 +23,8 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
       if (g.rules !== 'chess' || !g.pgn) continue;
       if (timeClass !== 'all' && g.time_class !== timeClass) continue;
       const isWhite = lower(g.white?.username) === user;
+      const mine = (isWhite ? g.white : g.black)?.result;
+      const theirs = (isWhite ? g.black : g.white)?.result;
       games.push({
         id: `chesscom:${g.uuid || g.url}`,
         site: 'Chess.com',
@@ -32,7 +34,9 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
         timeClass: g.time_class,
         userColor: isWhite ? 'w' : 'b',
         opponent: isWhite ? g.black?.username : g.white?.username,
-        result: (isWhite ? g.white : g.black)?.result,
+        result: mine,
+        how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
+        opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
       });
       if (games.length >= max) break;
     }
@@ -67,7 +71,9 @@ export async function lichessGames(username, { max = 10, timeClass = 'all', sign
       timeClass: g.speed,
       userColor: isWhite ? 'w' : 'b',
       opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
-      result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : 'draw',
+      result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
+      how: g.status, // mate, resign, outoftime, draw, ...
+      opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,
     });
   }
   return games;
@@ -89,6 +95,7 @@ export function pgnGames(text, username) {
       timeClass: null,
       userColor: isWhite ? 'w' : 'b',
       opponent: isWhite ? tag('Black') : tag('White'),
+      how: tag('Termination'),
     };
   });
 }

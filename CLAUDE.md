@@ -1,0 +1,10 @@
+# Working on this repo
+
+- Ben's rule: every update must pass at least 100 test cases before it is pushed or merged. Run the whole suite and report the count:
+  ```sh
+  node --test test/*.test.mjs   # unit tests (keep this above 100 passing)
+  node test/e2e.mjs             # browser run (needs Playwright and Chrome)
+  node test/e2e-openings.mjs    # Openings page in the browser
+  ```
+- Add tests for every new feature or fix. Never skip or delete a test to get green.
+- It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.

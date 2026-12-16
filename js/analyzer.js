@@ -126,7 +126,13 @@ async function evaluate(engine, fen, multipv, depth, cache) {
 }
 
 // game: { id, pgn, userColor: 'w'|'b', ... }  Returns puzzle objects.
-export async function analyzeGame(game, engine, { cfg = DEFAULTS, onProgress, signal } = {}) {
+export async function analyzeGame(game, engine, opts) {
+  return (await analyzeGameFull(game, engine, opts)).puzzles;
+}
+
+// Same as analyzeGame, plus { summary } for the opening report: the first moves, the user's
+// winning chances before each of their moves, and their winning chances after move `atMove`.
+export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress, signal, atMove = 15 } = {}) {
   const chess = new Chess();
   chess.loadPgn(game.pgn);
   const moves = chess.history({ verbose: true });
@@ -134,6 +140,7 @@ export async function analyzeGame(game, engine, { cfg = DEFAULTS, onProgress, si
   const puzzles = [];
   const userPlies = moves.filter((m) => m.color === game.userColor).length;
   let done = 0;
+  const curve = [];
   if (engine.newGame) await engine.newGame();
 
   for (let i = 0; i < moves.length; i++) {
@@ -147,6 +154,7 @@ export async function analyzeGame(game, engine, { cfg = DEFAULTS, onProgress, si
 
     const before = await evaluate(engine, m.before, 2, cfg.depth, cache);
     const best = before.lines[0];
+    curve.push([moveNo, Math.round(before.win)]);
     if (!best) continue;
     const played = m.lan;
     if (best.pv[0] === played) continue;
@@ -194,8 +202,17 @@ export async function analyzeGame(game, engine, { cfg = DEFAULTS, onProgress, si
       mate: best.mate ?? null,
     });
   }
+  // Winning chances once both sides have played `atMove` moves (white to move).
+  let at15 = null;
+  const ply = 2 * atMove;
+  if (moves.length >= ply && moves[0].before.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')) {
+    const fen = moves[ply - 1].after;
+    const ev = await evaluate(engine, fen, game.userColor === 'w' ? 2 : 1, cfg.depth, cache);
+    at15 = Math.round(game.userColor === 'w' ? ev.win : 100 - ev.win);
+  }
   onProgress?.(1);
-  return puzzles;
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve };
+  return { puzzles, summary };
 }
 
 /* ---------- Master games ---------- */

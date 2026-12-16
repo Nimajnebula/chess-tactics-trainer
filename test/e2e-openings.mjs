@@ -1,0 +1,96 @@
+// Browser test for the Openings page: imports three fake Chess.com games and checks the report.
+// Run: node test/e2e-openings.mjs   (needs playwright and Chrome; starts python's http.server on :8766)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+
+const ruy = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 c4 17. Bg5 h6 18. Be3 Nc5';
+const mk = (n, moves, result, eco, white = 'TestUser', black = 'Rival') => ({
+  url: `https://www.chess.com/game/live/${n}`, uuid: `u${n}`, rules: 'chess', time_class: 'blitz', end_time: 1765900000 + n,
+  eco, pgn: `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n\n${moves} ${result}`,
+  white: { username: white, result: result === '1-0' ? 'win' : result === '0-1' ? 'resigned' : 'agreed' },
+  black: { username: black, result: result === '0-1' ? 'win' : result === '1-0' ? 'resigned' : 'agreed' },
+});
+const RUY = 'https://www.chess.com/openings/Ruy-Lopez-Opening-Morphy-Defense-Closed-Variation-6.Re1';
+const games = [
+  mk(1, ruy, '1-0', RUY),
+  mk(2, ruy, '1/2-1/2', RUY),
+  mk(3, '1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 4. Nc3 Bg4 5. h3 Bh5 6. Nxe5 Bxd1 7. a3 Nxe5', '0-1', 'https://www.chess.com/openings/Italian-Game-Paris-Defense-4.Nc3'),
+  mk(4, '1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6', '0-1', 'https://www.chess.com/openings/Queens-Gambit-Declined-Tartakower', 'Rival', 'TestUser'),
+];
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    const body = url.endsWith('/archives') ? { archives: ['https://api.chess.com/pub/player/testuser/games/2026/12'] } : { games };
+    route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+
+  await page.goto('http://127.0.0.1:8766/#openings');
+  check(/Import your games/.test(await page.textContent('#op-list')), 'empty state points to import');
+
+  await page.goto('http://127.0.0.1:8766/#import');
+  await page.fill('#i-user', 'TestUser');
+  await page.selectOption('#i-depth', '10');
+  await page.click('#i-go');
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 120000 });
+  await page.click('text=See your openings');
+  await page.waitForSelector('details.op');
+  const names = await page.$$eval('.op-name', (els) => els.map((e) => e.textContent.trim()));
+  check(names[0].startsWith('Ruy Lopez'), 'most played opening first: ' + names.join(' | '));
+  check(names.some((n) => /Queen's Gambit Declined\s*as Black/.test(n)), 'black opening labelled');
+  const high = await page.textContent('#op-high');
+  check(/Your favorite/.test(high) && /after move 15/i.test(high), 'highlights show favourite and move-15 chances');
+  await page.click('details.op >> nth=0 >> summary');
+  await page.waitForSelector('details.op[open] .chart svg');
+  const why = await page.textContent('details.op[open] .why');
+  check(/After move 15 your winning chances average \d+%/.test(why), 'why: ' + why.replace(/\s+/g, ' ').slice(0, 160));
+  const box = await page.locator('details.op[open] .chart .hit').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+  check(/Move \d+/.test(await page.textContent('details.op[open] .tip')), 'chart tooltip on hover');
+  await page.screenshot({ path: '/tmp/openings.png', fullPage: true });
+
+  await page.selectOption('#o-color', 'b');
+  check((await page.locator('details.op').count()) === 1, 'filter to Black');
+  await page.selectOption('#o-color', 'all');
+  await page.selectOption('#o-level', 'variation');
+  check(/Morphy Defense/.test(await page.textContent('#op-list')), 'variation grouping');
+
+  const italian = page.locator('details.op', { hasText: 'Italian Game' });
+  await italian.locator('summary').click();
+  const practise = italian.locator('[data-go]');
+  if (await practise.count()) {
+    await practise.first().click();
+    await page.waitForFunction(() => location.hash === '#train');
+    check(true, 'practise button opens the puzzle');
+  } else check(false, 'Italian loss lists a mistake to practise');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('http://127.0.0.1:8766/#openings');
+  await page.click('details.op >> nth=0 >> summary');
+  await page.screenshot({ path: '/tmp/openings-phone.png', fullPage: true });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone (report open)');
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await mobile.goto('http://127.0.0.1:8766/#openings');
+  check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone (empty)');
+
+  check(errors.length === 0, 'no page errors ' + errors.join(' | '));
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(ok ? 0 : 1);
