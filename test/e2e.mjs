@@ -54,8 +54,27 @@ try {
   check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
   await page.screenshot({ path: '/tmp/e2e-solved.png' });
 
+  const lich = await page.getAttribute('.analyse a[href*="lichess.org"]', 'href');
+  check(/^https:\/\/lichess\.org\/analysis\/standard\/r2qkbnr\/ppp2ppp\/.*_w_KQkq_-_0_\d+\?color=white$/.test(lich), 'solved card links the position on Lichess: ' + lich);
+  const ccom = await page.getAttribute('.analyse a[href*="chess.com"]', 'href');
+  check(new URL(ccom).searchParams.get('fen')?.startsWith('r2qkbnr/ppp2ppp/'), 'solved card links the position on Chess.com');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('#p-pgn');
+  await page.waitForFunction(() => /copied|failed/i.test(document.getElementById('p-pgn')?.textContent || ''));
+  const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  check(/\[FEN "r2qkbnr/.test(clip) && /Bxf7\+/.test(clip), 'Copy PGN puts the puzzle on the clipboard');
+
   await page.goto('http://127.0.0.1:8765/#library');
   check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
+  check(/1 puzzle\b/.test(await page.textContent('#x-msg')), 'export counts my puzzles: ' + await page.textContent('#x-msg'));
+  check(await page.isHidden('#x-part-box'), 'no part picker for a small set');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#x-download')]);
+  check(/^tactics-mine-\d{4}-\d\d-\d\d\.pgn$/.test(download.suggestedFilename()), 'PGN download is named ' + download.suggestedFilename());
+  const file = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  check(/\[White "TestUser"\]/.test(file) && /\[SetUp "1"\]/.test(file) && /Bxf7\+/.test(file), 'downloaded PGN has the puzzle, the user name and the solution');
+  await page.selectOption('#x-which', 'master');
+  check(/No puzzles/.test(await page.textContent('#x-msg')) && await page.isDisabled('#x-download'), 'export is off when the selection is empty');
+  await page.screenshot({ path: '/tmp/e2e-export.png', fullPage: true });
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
 
   // Master games: analyze Réti vs Tartakower and solve its famous queen sacrifice.

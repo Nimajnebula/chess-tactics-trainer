@@ -147,6 +147,38 @@
     <div>
       <div id="lib-summary"></div>
       <div id="lib-list"></div>
+      <section class="export" aria-labelledby="x-title">
+        <h2 id="x-title">Study them on Lichess or Chess.com</h2>
+        <p>Save your puzzles as a PGN file. Each puzzle starts at the position before your move, with the best line as the main line and the move you played as a side line.</p>
+        <div class="row">
+          <label>Which puzzles <select id="x-which">
+            <option value="mine" selected>From my games</option>
+            <option value="missed_win">Missed wins</option>
+            <option value="blunder">Blunders</option>
+            <option value="positional">Critical positional moves</option>
+            <option value="master">Master games</option>
+            <option value="all">All puzzles</option>
+          </select></label>
+          <label id="x-part-box" hidden>Part <select id="x-part"></select></label>
+        </div>
+        <div class="row">
+          <button type="button" id="x-download" class="primary">Download PGN</button>
+          <button type="button" id="x-copy">Copy PGN</button>
+        </div>
+        <p id="x-msg" class="meta" aria-live="polite"></p>
+        <div class="x-how">
+          <div><h3>Lichess</h3><ol>
+            <li>Open <a href="https://lichess.org/study" target="_blank" rel="noopener">lichess.org/study</a> and create a study (you need to be signed in).</li>
+            <li>Choose <b>Add chapter</b>, then the <b>PGN</b> tab, and paste the PGN or upload the file. Each puzzle becomes its own chapter.</li>
+            <li>A study holds up to 64 chapters, so bigger sets come in parts.</li>
+          </ol></div>
+          <div><h3>Chess.com</h3><ol>
+            <li>Open <a href="https://www.chess.com/analysis" target="_blank" rel="noopener">Chess.com analysis</a>, choose <b>Load PGN</b> (or <b>Import</b>), and paste one puzzle's PGN.</li>
+            <li>To keep a whole set, add the file to a collection in your <a href="https://www.chess.com/library" target="_blank" rel="noopener">Chess.com Library</a>.</li>
+          </ol></div>
+        </div>
+        <p class="meta">Every puzzle card also has links that open its position on either site.</p>
+      </section>
       <details class="backup">
         <summary>Back up or move your puzzles</summary>
         <p>Puzzles are saved in this browser only. Copy the backup text to keep it or to move it to another browser, then paste it here to restore.</p>
