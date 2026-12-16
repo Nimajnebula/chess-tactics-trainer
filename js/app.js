@@ -7,6 +7,7 @@ import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE
 import * as store from './store.js';
 import { initMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
+import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -113,12 +114,25 @@ function renderCard() {
     ${done ? `<div class="tags">${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
     ${explain}
+    ${done ? siteLinks(p) : ''}
     <div class="row">
       ${done ? '<button type="button" id="p-next" class="primary">Next puzzle</button><button type="button" id="p-retry">Try again</button>'
              : '<button type="button" id="p-hint">Hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip">Skip</button>'}
     </div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
   </div>`;
+}
+
+const me = () => store.lastImport()?.user || '';
+function siteLinks(p) {
+  return `<p class="analyse">Analyse this position on
+    <a href="${esc(lichessAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Lichess</a> ·
+    <a href="${esc(chessComAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Chess.com</a> ·
+    <button type="button" class="link" id="p-pgn">Copy PGN</button></p>`;
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
 function lineSan(p) {
@@ -208,6 +222,10 @@ $('puzzle-card').addEventListener('click', (e) => {
   } else if (id === 'p-show') showSolution();
   else if (id === 'p-skip' || id === 'p-next') nextPuzzle();
   else if (id === 'p-retry') nextPuzzle(cur.p.id);
+  else if (id === 'p-pgn') {
+    const btn = e.target;
+    copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
+  }
 });
 $('f-cat').addEventListener('change', () => nextPuzzle());
 $('f-due').addEventListener('change', () => nextPuzzle());
@@ -379,6 +397,7 @@ function renderLibrary() {
     const due = ps.filter((p) => p.due <= now).length;
     return `<div class="${k}"><b>${ps.length}</b>${CAT[k]}${ps.length === 1 ? '' : 's'}<br><span class="meta">${due} due now</span></div>`;
   }).join('')}</div>`;
+  renderExport();
   if (!all.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> or <a href="#masters">study master games</a> to make some.</p>'; return; }
   const rows = all.sort((a, b) => PRIORITY[a.category] - PRIORITY[b.category] || (b.date || 0) - (a.date || 0));
   $('lib-list').innerHTML = `<table class="stack"><thead><tr><th>Type</th><th>Game</th><th>Played</th><th>Best</th><th>Review</th><th></th></tr></thead><tbody>${
@@ -395,6 +414,53 @@ function renderLibrary() {
       <td><button type="button" data-go="${esc(p.id)}">Practise</button> <button type="button" class="danger" data-del="${esc(p.id)}" aria-label="Delete puzzle">Delete</button></td>
     </tr>`).join('')}</tbody></table>`;
 }
+
+/* ---------- Export to Lichess / Chess.com ---------- */
+function exportParts() {
+  return chunks(selectPuzzles(store.all(), $('x-which').value), LICHESS_STUDY_MAX);
+}
+function renderExport() {
+  const parts = exportParts();
+  const n = parts.reduce((a, c) => a + c.length, 0);
+  const keep = +$('x-part').value || 0;
+  $('x-part').innerHTML = parts.map((c, i) => {
+    const from = i * LICHESS_STUDY_MAX + 1;
+    return `<option value="${i}">Part ${i + 1} (puzzles ${from} to ${from + c.length - 1})</option>`;
+  }).join('');
+  $('x-part').value = String(Math.min(keep, Math.max(parts.length - 1, 0)));
+  $('x-part-box').hidden = parts.length < 2;
+  $('x-download').disabled = $('x-copy').disabled = !n;
+  $('x-msg').textContent = n
+    ? `${n} puzzle${n === 1 ? '' : 's'}${parts.length > 1 ? `, in ${parts.length} parts of up to ${LICHESS_STUDY_MAX} (one Lichess study each)` : ''}.`
+    : 'No puzzles of this kind yet.';
+}
+function exportChoice() {
+  const parts = exportParts();
+  const part = Math.min(+$('x-part').value || 0, Math.max(parts.length - 1, 0));
+  return { list: parts[part] || [], part, parts: parts.length };
+}
+$('x-which').addEventListener('change', () => { $('x-part').value = '0'; renderExport(); });
+$('x-part').addEventListener('change', renderExport);
+$('x-download').addEventListener('click', () => {
+  const { list, part, parts } = exportChoice();
+  if (!list.length) return;
+  const blob = new Blob([puzzlesToPgn(list, { me: me() })], { type: 'application/x-chess-pgn' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = exportFileName($('x-which').value, part, parts);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('x-msg').textContent = `Saved ${a.download} with ${list.length} puzzle${list.length === 1 ? '' : 's'}.`;
+});
+$('x-copy').addEventListener('click', async () => {
+  const { list } = exportChoice();
+  if (!list.length) return;
+  const ok = await copyText(puzzlesToPgn(list, { me: me() }));
+  $('x-msg').textContent = ok ? `Copied ${list.length} puzzle${list.length === 1 ? '' : 's'} as PGN. Paste it into a Lichess study chapter or Chess.com analysis.`
+    : 'Your browser blocked copying. Use Download PGN instead.';
+});
 
 $('lib-list').addEventListener('click', (e) => {
   const go = e.target.dataset.go;

@@ -12,6 +12,15 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage. Use the backup box on the Puzzles page to move them to another browser.
 
+## Study your puzzles on Lichess or Chess.com
+
+The **Puzzles** page can save your puzzles as a PGN file (or copy it), for your own games, one kind of puzzle, master games, or everything. Each puzzle is one game in the file: it starts at the position before your move, the best line is the main line, and the move you played is a side line with both moves' winning chances in comments.
+
+- **Lichess**: create a study at lichess.org/study, choose *Add chapter*, then the *PGN* tab, and paste or upload. Each puzzle becomes a chapter. A study holds 64 chapters, so bigger sets are offered in parts of 64.
+- **Chess.com**: paste a puzzle's PGN into the analysis board (*Load PGN*), or add the file to a collection in your Chess.com Library.
+
+Once you have solved a puzzle, its card also links straight to that position on the Lichess and Chess.com analysis boards, and can copy that one puzzle's PGN. The code is in `js/export.js`.
+
 ## Master games
 
 The **Master games** page turns strong players' games into puzzles, so you can practise finding what they found. Pick from:
@@ -79,6 +88,7 @@ node test/e2e-history.mjs            # whole-history import in the browser (GAME
 | `js/board.js` | Click or drag chessboard |
 | `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
 | `js/openings-view.js` | The Openings screen and its chart |
+| `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
 | `js/masters.js`, `js/masters-view.js` | Famous games, suggested top players and the Master games screen |

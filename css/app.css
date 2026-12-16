@@ -328,3 +328,15 @@ label.classic b { font-size: 15px; }
   .sites { grid-template-columns: minmax(0, 1fr); }
   .op-filters label { flex: 1 1 140px; }
 }
+
+/* Export to Lichess / Chess.com */
+.export { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 16px 18px; }
+.export h2 { margin: 0 0 6px; font-size: 20px; }
+.export > .row { margin-top: 12px; }
+.x-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 8px; }
+.x-how h3 { margin: 8px 0 4px; font-size: 16px; }
+.x-how ol { margin: 0; padding-left: 20px; }
+.x-how li { margin: 4px 0; }
+.analyse { margin: 10px 0; font-size: 14px; color: var(--muted); }
+button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: inherit; text-decoration: underline; cursor: pointer; }
+button.link:hover { background: none; }
