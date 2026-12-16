@@ -68,6 +68,8 @@ try {
   check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
   check(/1 puzzle\b/.test(await page.textContent('#x-msg')), 'export counts my puzzles: ' + await page.textContent('#x-msg'));
   check(await page.isHidden('#x-part-box'), 'no part picker for a small set');
+  check(!(await page.isVisible('#x-download')), 'export tools start folded away');
+  await page.click('#x-panel summary');
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#x-download')]);
   check(/^tactics-mine-\d{4}-\d\d-\d\d\.pgn$/.test(download.suggestedFilename()), 'PGN download is named ' + download.suggestedFilename());
   const file = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
@@ -75,6 +77,53 @@ try {
   await page.selectOption('#x-which', 'master');
   check(/No puzzles/.test(await page.textContent('#x-msg')) && await page.isDisabled('#x-download'), 'export is off when the selection is empty');
   await page.screenshot({ path: '/tmp/e2e-export.png', fullPage: true });
+  await page.selectOption('#x-which', 'mine');
+
+  // Condensed list: kind tabs, search and paging, checked on a seeded set of 45 puzzles.
+  const saved = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    const kinds = ['missed_win', 'blunder', 'positional'];
+    const base = Object.values(s.puzzles)[0];
+    for (let i = 0; i < 44; i++) {
+      const id = `seed#${i}`;
+      s.puzzles[id] = { ...base, id, gameId: `seed${i}`, category: kinds[i % 3], opponent: i === 7 ? 'Zugzwanger' : 'Seed', date: i, due: Date.now() + (i % 2 ? 9e8 : -1) };
+    }
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.goto('http://127.0.0.1:8765/#import');
+  await page.goto('http://127.0.0.1:8765/#library');
+  await page.reload();
+  await page.waitForSelector('#lib-list tbody tr');
+  check((await page.locator('#lib-list tbody tr').count()) === 20, 'list shows 20 puzzles a page');
+  check((await page.textContent('#l-range')) === '1–20 of 45', 'pager says 1–20 of 45: ' + await page.textContent('#l-range'));
+  check(await page.isDisabled('#l-prev'), 'Previous is off on the first page');
+  await page.click('#l-next'); await page.click('#l-next');
+  check((await page.locator('#lib-list tbody tr').count()) === 5 && await page.isDisabled('#l-next'), 'last page holds the other 5');
+  await page.click('[data-cat="blunder"]');
+  const blunderTab = await page.textContent('[data-cat="blunder"] b');
+  check((await page.locator('#lib-list tbody tr').count()) === +blunderTab && (await page.locator('#lib-list .chip:not(.blunder)').count()) === 0,
+    'Blunders tab shows only blunders: ' + blunderTab.trim());
+  check(await page.getAttribute('[data-cat="blunder"]', 'aria-selected') === 'true', 'chosen tab is marked selected');
+  await page.click('[data-cat="all"]');
+  await page.fill('#l-q', 'zugzwang');
+  check((await page.locator('#lib-list tbody tr').count()) === 1 && await page.isHidden('#lib-pager'), 'search finds the one opponent and hides the pager');
+  await page.fill('#l-q', 'nobody-at-all');
+  check(/No puzzles match/.test(await page.textContent('#lib-list')), 'empty search says so');
+  await page.fill('#l-q', '');
+  await page.check('#l-due');
+  // 22 seeded puzzles are due; the one solved earlier in this run is not.
+  check(/of 22$/.test(await page.textContent('#l-range')), 'Due only keeps the 22 due puzzles: ' + await page.textContent('#l-range'));
+  await page.uncheck('#l-due');
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  check(h < 1800, `45 puzzles fit in a short page (${h}px)`);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const hp = await page.evaluate(() => document.documentElement.scrollHeight);
+  check(hp < 3400, `and on a phone (${hp}px)`);
+  await page.screenshot({ path: '/tmp/e2e-library-phone.png', fullPage: true });
+  await page.setViewportSize({ width: 1200, height: 850 });
+  await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), saved);
+  await page.reload();
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
 
   // Master games: analyze Réti vs Tartakower and solve its famous queen sacrifice.

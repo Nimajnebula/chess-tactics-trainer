@@ -1,0 +1,51 @@
+// Puzzles page: filtering, ordering and paging the list.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { filterPuzzles, sortPuzzles, pageOf, kindCounts, PAGE_SIZE } from '../js/library.js';
+
+const NOW = 1_000_000;
+const P = (id, category, extra = {}) => ({ id, category, due: NOW - 1, date: 0, ...extra });
+const list = [
+  P('a', 'blunder', { opponent: 'Rival', playedSan: 'Qxb2', bestSan: 'Rd1+', date: 3 }),
+  P('b', 'missed_win', { opponent: 'shkaba1', bestSan: 'Nxc7+', themes: ['fork', 'check'], date: 1 }),
+  P('c', 'positional', { opponent: 'Rival', due: NOW + 5, date: 2 }),
+  P('d', 'master', { white: 'Paul Morphy', black: 'Duke Karl', event: 'Paris Opera' }),
+  P('e', 'missed_win', { opponent: 'Other', date: 9, due: NOW + 1 }),
+];
+
+test('filter: all returns everything', () => assert.equal(filterPuzzles(list, { now: NOW }).length, 5));
+test('filter: by kind', () => assert.deepEqual(filterPuzzles(list, { cat: 'missed_win', now: NOW }).map((p) => p.id), ['b', 'e']));
+test('filter: master kind', () => assert.deepEqual(filterPuzzles(list, { cat: 'master', now: NOW }).map((p) => p.id), ['d']));
+test('filter: due only', () => assert.deepEqual(filterPuzzles(list, { dueOnly: true, now: NOW }).map((p) => p.id), ['a', 'b', 'd']));
+test('filter: search by opponent, any case', () => assert.deepEqual(filterPuzzles(list, { q: 'rIVaL', now: NOW }).map((p) => p.id), ['a', 'c']));
+test('filter: search by move', () => assert.deepEqual(filterPuzzles(list, { q: 'nxc7', now: NOW }).map((p) => p.id), ['b']));
+test('filter: search by theme', () => assert.deepEqual(filterPuzzles(list, { q: 'fork', now: NOW }).map((p) => p.id), ['b']));
+test('filter: search a master game by player', () => assert.deepEqual(filterPuzzles(list, { q: 'morphy', now: NOW }).map((p) => p.id), ['d']));
+test('filter: every word must match', () => assert.deepEqual(filterPuzzles(list, { q: 'rival qxb2', now: NOW }).map((p) => p.id), ['a']));
+test('filter: blank search matches all', () => assert.equal(filterPuzzles(list, { q: '   ', now: NOW }).length, 5));
+test('filter: kind, due and search combine', () => assert.deepEqual(filterPuzzles(list, { cat: 'positional', dueOnly: true, q: 'rival', now: NOW }), []));
+test('filter: no match gives an empty list', () => assert.deepEqual(filterPuzzles(list, { q: 'zzz', now: NOW }), []));
+
+test('sort: missed wins first, then blunders, positional, master', () =>
+  assert.deepEqual(sortPuzzles(list).map((p) => p.category), ['missed_win', 'missed_win', 'blunder', 'positional', 'master']));
+test('sort: newest game first within a kind', () => assert.deepEqual(sortPuzzles(list).slice(0, 2).map((p) => p.id), ['e', 'b']));
+test('sort: does not change the input', () => { const ids = list.map((p) => p.id); sortPuzzles(list); assert.deepEqual(list.map((p) => p.id), ids); });
+
+const many = Array.from({ length: 45 }, (_, i) => i);
+test('page: first page holds PAGE_SIZE items', () => { const r = pageOf(many); assert.equal(r.items.length, PAGE_SIZE); assert.equal(r.from, 1); assert.equal(r.to, 20); });
+test('page: counts pages', () => assert.equal(pageOf(many).pages, 3));
+test('page: last page holds the rest', () => { const r = pageOf(many, 2); assert.deepEqual(r.items, [40, 41, 42, 43, 44]); assert.equal(r.to, 45); });
+test('page: past the end shows the last page', () => assert.equal(pageOf(many, 99).page, 2));
+test('page: negative page shows the first', () => assert.equal(pageOf(many, -3).page, 0));
+test('page: empty list has one empty page', () => assert.deepEqual(pageOf([]), { items: [], page: 0, pages: 1, from: 0, to: 0, total: 0 }));
+test('page: exact multiple has no empty page', () => assert.equal(pageOf(many.slice(0, 40)).pages, 2));
+test('page: custom size', () => assert.equal(pageOf(many, 0, 10).pages, 5));
+
+test('kindCounts: totals and due per kind', () => {
+  const c = kindCounts(list, NOW);
+  assert.deepEqual(c.all, { n: 5, due: 3 });
+  assert.deepEqual(c.missed_win, { n: 2, due: 1 });
+  assert.deepEqual(c.positional, { n: 1, due: 0 });
+  assert.deepEqual(c.master, { n: 1, due: 1 });
+});
+test('kindCounts: empty list', () => assert.deepEqual(kindCounts([], NOW).all, { n: 0, due: 0 }));
