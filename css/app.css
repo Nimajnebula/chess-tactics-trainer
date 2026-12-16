@@ -374,3 +374,46 @@ table.lib .acts .danger { border-color: transparent; background: none; }
   .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -7.5em; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Export to Lichess / Chess.com */
+.export { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 16px 18px; }
+.export h2 { margin: 0 0 6px; font-size: 20px; }
+.export > .row { margin-top: 12px; }
+.x-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 8px; }
+.x-how h3 { margin: 8px 0 4px; font-size: 16px; }
+.x-how ol { margin: 0; padding-left: 20px; }
+.x-how li { margin: 4px 0; }
+.analyse { margin: 10px 0; font-size: 14px; color: var(--muted); }
+button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: inherit; text-decoration: underline; cursor: pointer; }
+button.link:hover { background: none; }
+
+/* Weaknesses and How it works (kept plain on purpose) */
+#wk-body > h2, .how-page h2 { margin: 28px 0 10px; }
+.wks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.wk { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.wk.core { border-top: 4px solid var(--blunder); }
+.wk h3 { margin: 0; font-size: 17px; display: flex; gap: 8px; align-items: center; }
+.wk p { margin: 0; }
+.wk .rank { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blunder); color: #fff; font-size: 13px; }
+.wk-stat { font-size: 20px; font-weight: 800; }
+.wk button { justify-self: start; }
+.phase { display: flex; gap: 2px; height: 14px; max-width: 560px; }
+.phase i { border-radius: 3px; min-width: 4px; }
+.phase .opening { background: var(--win); }
+.phase .middlegame { background: var(--pos); }
+.phase .endgame { background: var(--blunder); }
+button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; }
+.set-note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; }
+.how-page { max-width: 72ch; }
+.how-page section { margin-bottom: 8px; }
+.how-page .steps { padding-left: 22px; display: grid; gap: 8px; }
+.kinds { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.kind { box-shadow: var(--shadow); background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.kind h3 { margin: 0 0 6px; font-size: 17px; }
+.kind.missed_win { border-top-color: var(--win); }
+.kind.blunder { border-top-color: var(--blunder); }
+.kind.positional { border-top-color: var(--pos); }
+@media (max-width: 860px) {
+  nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  nav .nav-extra { display: none; }
+}
