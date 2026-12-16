@@ -58,6 +58,20 @@ try {
   check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
 
+  // Every square is the same size, even on empty ranks, and the panel fits the window.
+  for (const [w, h] of [[1400, 860], [1120, 700], [900, 1000], [390, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('http://127.0.0.1:8765/#train');
+    await page.waitForSelector('.sq');
+    // Windows' chess glyphs are taller and wider than Linux's; inflate them to mimic that.
+    await page.addStyleTag({ content: '.pc { line-height: 1.9 !important; padding: 0 .5em; }' });
+    const sizes = await page.$$eval('.sq', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const fits = await page.evaluate(() => document.querySelector('.panel').getBoundingClientRect().right <= innerWidth + 1
+      && document.documentElement.scrollWidth <= innerWidth);
+    check(Math.max(...sizes) - Math.min(...sizes) <= 1, `${w}x${h}: all 64 squares equal height (${Math.min(...sizes)}-${Math.max(...sizes)}px)`);
+    check(fits, `${w}x${h}: panel fits in the window`);
+  }
+
   const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
   await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await mobile.goto('http://127.0.0.1:8765/#import');
