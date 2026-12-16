@@ -62,13 +62,13 @@
         <label>Username <input id="i-user" autocomplete="off" spellcheck="false" placeholder="Your username"></label>
         <label id="pgn-box" hidden>PGN of one or more games <textarea id="i-pgn" rows="8" spellcheck="false"></textarea></label>
         <div class="row">
-          <label>Games <select id="i-max"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select></label>
+          <label>Games <select id="i-max"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option><option>250</option><option>1000</option><option value="all">All my games</option></select></label>
           <label>Time control <select id="i-tc">
             <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
             <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
           </select></label>
           <label>Analysis <select id="i-depth">
-            <option value="10">Quick</option><option value="14" selected>Standard</option><option value="18">Deep (slow)</option>
+            <option value="auto" selected>Auto: done in 5 minutes</option><option value="10">Quick</option><option value="14">Standard</option><option value="18">Deep (slow)</option>
           </select></label>
         </div>
         <label class="check"><input type="checkbox" id="i-skip" checked> Skip games already analyzed</label>
@@ -126,7 +126,7 @@
         <div class="row">
           <label id="m-side-box">Whose moves <select id="m-side"><option value="winner" selected>The winner's</option><option value="both">Both players'</option></select></label>
           <label>Analysis <select id="m-depth">
-            <option value="10">Quick</option><option value="14" selected>Standard</option><option value="18">Deep (slow)</option>
+            <option value="auto" selected>Auto: done in 5 minutes</option><option value="10">Quick</option><option value="14">Standard</option><option value="18">Deep (slow)</option>
           </select></label>
         </div>
         <label class="check"><input type="checkbox" id="m-skip" checked> Skip games already analyzed</label>

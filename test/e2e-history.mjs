@@ -1,0 +1,90 @@
+// Browser test: imports a whole Chess.com history ("All my games", Auto analysis) with the API
+// faked, and checks it finishes in time with several engines working at once.
+// Run: node test/e2e-history.mjs            (24 games, about a minute)
+//      GAMES=500 node test/e2e-history.mjs  (a bigger history, to time the 5-minute goal)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+
+const COUNT = +process.env.GAMES || 24;
+const PER_MONTH = 30;
+const pgns = JSON.parse(readFileSync(new URL('./fixtures/sample-games.json', import.meta.url)));
+const months = Array.from({ length: Math.ceil(COUNT / PER_MONTH) }, (_, i) => `https://api.chess.com/pub/player/testuser/games/m${String(i).padStart(3, '0')}`);
+const monthGames = (m) => {
+  const out = [];
+  for (let k = m * PER_MONTH; k < Math.min(COUNT, (m + 1) * PER_MONTH); k++) {
+    const white = k % 2 === 0;
+    const pgn = `[Event "Live Chess"]\n[White "${white ? 'TestUser' : 'Rival'}"]\n[Black "${white ? 'Rival' : 'TestUser'}"]\n[Result "*"]\n\n${pgns[k % pgns.length].replace(/^\[.*\]\n/gm, '').trim()}`;
+    out.push({ url: `https://www.chess.com/game/live/${k}`, uuid: `h${k}`, pgn, rules: 'chess', time_class: 'blitz', end_time: 1700000000 + k,
+      white: { username: white ? 'TestUser' : 'Rival', result: 'win' }, black: { username: white ? 'Rival' : 'TestUser', result: 'resigned' } });
+  }
+  return out;
+};
+
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    const body = url.endsWith('/archives') ? { archives: months } : { games: monthGames(months.indexOf(url)) };
+    route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  // Count the engines the page starts.
+  await page.addInitScript(() => {
+    const W = window.Worker;
+    window.__workers = 0;
+    window.Worker = class extends W { constructor(...a) { super(...a); window.__workers++; } };
+  });
+
+  await page.goto('http://127.0.0.1:8766/#import');
+  check(await page.$eval('#i-depth', (s) => s.value) === 'auto', 'Auto analysis is the default');
+  await page.fill('#i-user', 'TestUser');
+  await page.selectOption('#i-max', 'all');
+  const t0 = Date.now();
+  await page.click('#i-go');
+  await page.waitForFunction(() => /\d+:\d\d so far/.test(document.getElementById('st-sub')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'progress shows the time so far: ' + await page.textContent('#st-sub'));
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 330000 });
+  const secs = (Date.now() - t0) / 1000;
+  const headText = await page.textContent('#st-head');
+  check(new RegExp(`from ${COUNT} games`).test(headText), headText);
+  check(secs < 300, `${COUNT} games analyzed in ${secs.toFixed(0)} s (limit 300 s)`);
+  const cores = await page.evaluate(() => navigator.hardwareConcurrency);
+  const workers = await page.evaluate(() => window.__workers);
+  check(workers === Math.max(1, Math.min(cores - 1, 8)), `${workers} engines on ${cores} cores`);
+  const stored = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).games).length);
+  check(stored === COUNT, `all ${COUNT} games saved for the openings report (${stored})`);
+  await page.screenshot({ path: '/tmp/e2e-history.png' });
+
+  // Running it again skips everything.
+  await page.click('#i-go');
+  await page.waitForFunction(() => /already analyzed/.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'second run: ' + await page.textContent('#st-head'));
+
+  // Stop works part-way through.
+  await page.uncheck('#i-skip');
+  await page.click('#i-go');
+  await page.waitForFunction(() => /games done|Analyzing game/.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await page.click('#i-cancel');
+  await page.waitForFunction(() => /Stopped\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 60000 });
+  check(true, 'stop: ' + await page.textContent('#st-head'));
+  check(await page.isEnabled('#i-go'), 'the import button works again after stopping');
+
+  check(errors.length === 0, 'no page errors ' + errors.join(' | '));
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(ok ? 0 : 1);

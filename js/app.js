@@ -1,8 +1,9 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
-import { getEngine } from './engine.js';
+import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
-import { chessComGames, lichessGames, pgnGames } from './importers.js';
+import { chessComGames, lichessGames, lichessGameCount, pgnGames } from './importers.js';
+import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from './batch.js';
 import * as store from './store.js';
 import { initMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
@@ -232,56 +233,116 @@ $('import-form').addEventListener('submit', async (e) => {
   const user = $('i-user').value.trim();
   const s = site();
   if (s !== 'pgn' && !user) { $('i-user').focus(); return; }
-  const max = +$('i-max').value;
+  const maxVal = $('i-max').value;
+  const max = maxVal === 'all' ? Infinity : +maxVal;
   const timeClass = $('i-tc').value;
-  const depth = +$('i-depth').value;
-  store.setLastImport({ site: s, user, max });
+  const mode = $('i-depth').value;
+  const skip = $('i-skip').checked;
+  store.setLastImport({ site: s, user, max: maxVal });
 
   abort = new AbortController();
   const signal = abort.signal;
   $('i-go').disabled = true;
   $('i-cancel').hidden = false;
   const st = $('import-status');
-  st.innerHTML = '<p id="st-head"></p><div class="bar"><i id="st-bar" style="width:0%"></i></div><div class="log" id="st-log"></div>';
+  st.innerHTML = '<p id="st-head"></p><div class="bar"><i id="st-bar" style="width:0%"></i></div><p class="meta" id="st-sub"></p><div class="log" id="st-log"></div>';
   const head = (t) => ($('st-head').textContent = t);
+  const sub = (t) => ($('st-sub').textContent = t);
   const bar = (f) => ($('st-bar').style.width = `${Math.round(f * 100)}%`);
-  const log = (t, cls = '') => { const d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; $('st-log').prepend(d); };
+  const log = (t, cls = '') => {
+    const d = document.createElement('div');
+    d.textContent = t;
+    if (cls) d.className = cls;
+    const box = $('st-log');
+    box.prepend(d);
+    while (box.childElementCount > 200) box.lastElementChild.remove(); // keep the page light on big imports
+  };
 
-  let found = 0;
+  const started = Date.now();
+  const saves = store.holdSaves();
+  const flusher = setInterval(saves.flush, 5000);
+  const queue = new GameQueue();
+  let found = 0, analysed = 0, skipped = 0, downloaded = 0, downloading = s !== 'pgn', hint = null;
+  const accept = (batch) => {
+    downloaded += batch.length;
+    const fresh = skip ? batch.filter((g) => !store.hasGame(g.id)) : batch;
+    skipped += batch.length - fresh.length;
+    queue.push(fresh);
+  };
+  const totalGuess = () => {
+    if (!downloading) return queue.added;
+    // While downloading, guess the rest from the player's game count (minus skipped ones).
+    const expected = Math.min(max, hint ?? 0) - skipped;
+    return Math.max(queue.added, expected);
+  };
+  let pace = null;
+  let analysisStart = started;
+  const progress = () => {
+    const total = totalGuess();
+    const left = Math.max(0, total - analysed);
+    bar(total ? analysed / total : 0);
+    head(downloading
+      ? `Downloading and analyzing… ${analysed} of ${downloaded - skipped}${hint ? ` (about ${Math.max(0, Math.min(max, hint) - skipped)})` : ''} games done`
+      : `Analyzing game ${Math.min(analysed + 1, total)} of ${total}…`);
+    const eta = analysed >= 3 ? ((Date.now() - analysisStart) / analysed) * left : null;
+    sub(`${clock(Date.now() - started)} so far${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
+  };
+  const ticker = setInterval(progress, 1000);
+
   try {
     head(s === 'pgn' ? 'Reading your games…' : `Downloading games from ${s === 'lichess' ? 'Lichess' : 'Chess.com'}…`);
-    let games = s === 'chesscom' ? await chessComGames(user, { max, timeClass, signal })
-      : s === 'lichess' ? await lichessGames(user, { max, timeClass, signal })
-      : pgnGames($('i-pgn').value, user).slice(0, max);
-    if (!games.length) throw new Error('No standard chess games were found for that search.');
-    // Games analyzed before the opening report existed have no record yet, so they run again.
-    const skipped = $('i-skip').checked ? games.filter((g) => store.hasGame(g.id)).length : 0;
-    if ($('i-skip').checked) games = games.filter((g) => !store.hasGame(g.id));
-    if (skipped) log(`Skipped ${skipped} game${skipped === 1 ? '' : 's'} analyzed before.`);
-    if (!games.length) { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); return; }
+    const n = engineCount(navigator.hardwareConcurrency, navigator.deviceMemory);
+    const engines = getEngines(n);
+    let download;
+    if (s === 'pgn') {
+      accept(pgnGames($('i-pgn').value, user).slice(0, max));
+      download = Promise.resolve();
+    } else {
+      if (s === 'lichess' && max > 100) lichessGameCount(user, timeClass, { signal }).then((c) => { hint = c; });
+      const fetchGames = s === 'chesscom' ? chessComGames : lichessGames;
+      download = fetchGames(user, { max, timeClass, signal, onGames: accept });
+    }
+    download = download.then(
+      () => { downloading = false; queue.close(); },
+      (err) => { downloading = false; queue.close(); throw err; },
+    );
+    download.catch(() => {});
 
-    head('Loading Stockfish…');
-    const engine = await getEngine();
-    for (let i = 0; i < games.length; i++) {
-      const g = games[i];
-      head(`Analyzing game ${i + 1} of ${games.length} (vs ${g.opponent || 'opponent'})…`);
-      try {
-        const { puzzles, summary } = await analyzeGameFull(g, engine, {
-          cfg: { ...DEFAULTS, depth },
-          signal,
-          onProgress: (f) => bar((i + f) / games.length),
-        });
+    const pool = await engines;
+    // Stop early if the download fails before any game arrives (e.g. unknown username).
+    await Promise.race([download, new Promise((r) => { const t = setInterval(() => { if (queue.added || !downloading) { clearInterval(t); r(); } }, 100); })]);
+    if (!downloading && !queue.added) {
+      await download;
+      throw new Error(skipped ? 'NOTHING_NEW' : 'No standard chess games were found for that search.');
+    }
+    analysisStart = Date.now();
+    if (mode === 'auto') pace = new Pace({ deadlineMs: AUTO_DEADLINE_MS - (Date.now() - started), workers: pool.length });
+    progress();
+
+    await analyzeMany({
+      engines: pool,
+      queue,
+      pace,
+      signal,
+      total: totalGuess,
+      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(mode, level), signal }),
+      onResult: (g, { puzzles, summary }) => {
+        analysed++;
         store.addGame(g.id, puzzles, gameRecord(g, summary));
         found += puzzles.length;
         const kinds = Object.keys(CAT).map((k) => [k, puzzles.filter((p) => p.category === k).length]).filter(([, n]) => n);
         log(`${fmtDate(g.date)} vs ${g.opponent || 'opponent'}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
-      } catch (err) {
-        if (err.name === 'AbortError') throw err;
+        progress();
+      },
+      onError: (g, err) => {
+        analysed++;
         log(`Couldn't read the game vs ${g.opponent || 'opponent'}: ${err.message}`, 'err');
-      }
-    }
+      },
+    });
+    await download;
     bar(1);
-    head(`Done. ${found} new puzzle${found === 1 ? '' : 's'} from ${games.length} game${games.length === 1 ? '' : 's'}.`);
+    head(`Done. ${found} new puzzle${found === 1 ? '' : 's'} from ${analysed} game${analysed === 1 ? '' : 's'} in ${clock(Date.now() - started)}.`);
+    sub(skipped ? `Skipped ${skipped} game${skipped === 1 ? '' : 's'} analyzed before.` : '');
     const next = document.createElement('div');
     next.className = 'row';
     next.innerHTML = `${found ? '<a href="#train"><button type="button" class="primary">Start training</button></a>' : ''}
@@ -289,7 +350,8 @@ $('import-form').addEventListener('submit', async (e) => {
     st.append(next);
     if (found) cur = null;
   } catch (err) {
-    if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept.`);
+    if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept from ${analysed} game${analysed === 1 ? '' : 's'}.`);
+    else if (err.message === 'NOTHING_NEW') { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); }
     else {
       const msg = err instanceof TypeError && /fetch/i.test(err.message)
         ? 'Could not reach the site. Check your connection, and open this app from its web address rather than as a file.'
@@ -298,6 +360,10 @@ $('import-form').addEventListener('submit', async (e) => {
       log(msg, 'err');
     }
   } finally {
+    clearInterval(ticker);
+    clearInterval(flusher);
+    saves.release();
+    if (store.saveError) log('Your browser ran out of room to save everything. Delete some puzzles or use the backup box on the Puzzles page.', 'err');
     $('i-go').disabled = false;
     $('i-cancel').hidden = true;
     abort = null;
