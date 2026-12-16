@@ -41,6 +41,20 @@ The **Openings** page groups every imported game by opening (or by variation) an
 
 Opening names come from Chess.com's and Lichess's own opening data. Games analyzed before this page existed are checked once more on the next import, to fill it in.
 
+## Core weaknesses
+
+The **Weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practise exactly those puzzles. It looks for:
+
+- **tactics you missed or walked into**: knight forks, other forks, pins, skewers, discovered attacks and checks, checkmates, back-rank mates, free (hanging) pieces and promotions. Each puzzle's best line is checked for the tactic you missed, and the opponent's best reply for the one your move allowed (`js/motifs.js`);
+- **trouble out of the opening**: a blunder by move 15, or already worse at move 15;
+- **letting winning positions slip**, **endgame mistakes**, **losing on time**, **missing the key quiet move**, a **weaker colour**, and **more mistakes in one time control**.
+
+It also shows when your big mistakes happen (opening, middlegame, endgame), a table of every tactic pattern, and what is going well. Thresholds are in `RULES` in `js/weaknesses.js`.
+
+## How puzzles are chosen
+
+The **How it works** page explains, in plain words, which moves become puzzles, the three kinds and their thresholds, what you must find, the order puzzles come in and the review schedule. Its numbers are read from the analyzer's settings (`js/how.js`), so it stays in step with the code.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -75,6 +89,7 @@ node --test test/*.test.mjs          # all unit tests (analysis with the real en
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
+node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 ```
 
 ## Code
@@ -89,6 +104,9 @@ node test/e2e-history.mjs            # big import in the browser (GAMES=500 to t
 | `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
+| `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
+| `js/weaknesses.js`, `js/weaknesses-view.js` | Core weaknesses report and its screen |
+| `js/how.js` | The How it works page, built from the analyzer's settings |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
 | `js/masters.js`, `js/masters-view.js` | Famous games, suggested top players and the Master games screen |

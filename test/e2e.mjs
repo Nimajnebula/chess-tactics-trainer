@@ -124,17 +124,18 @@ try {
   // Layout: sidebar menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['train', 'library', 'openings', 'import', 'masters']) {
+    for (const v of ['train', 'library', 'openings', 'weaknesses', 'how', 'import', 'masters']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      const nav = await page.$$eval('nav a', (as) => as.map((a) => { const r = a.getBoundingClientRect();
+      // On phones the How page leaves the bottom bar (it is linked from Train and Weaknesses).
+      const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      if (w > 860) check(nav.length === 5 && onScreen && nav.every((n) => n.right <= 240) && new Set(nav.map((n) => n.top)).size === 5,
-        `${w}px ${v}: sidebar lists all 5 pages`);
-      else check(nav.length === 5 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
-        `${w}px ${v}: bottom bar holds all 5 pages`);
-      check(nav.filter((n) => n.on).length === 1, `${w}px ${v}: exactly one page marked as current`);
+      if (w > 860) check(nav.length === 7 && onScreen && nav.every((n) => n.right <= 240) && new Set(nav.map((n) => n.top)).size === 7,
+        `${w}px ${v}: sidebar lists all 7 pages`);
+      else check(nav.length === 6 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
+        `${w}px ${v}: bottom bar holds the 6 main pages`);
+      check(nav.filter((n) => n.on).length === (w <= 860 && v === 'how' ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
