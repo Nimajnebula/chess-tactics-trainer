@@ -1,0 +1,52 @@
+# Tactics from your games
+
+A browser app that downloads your games from **Chess.com** or **Lichess**, has Stockfish check every move you made, and turns the important moments into puzzles you can study.
+
+It finds three kinds of puzzles, in this order of priority:
+
+1. **Missed wins**: you had a winning move (often a tactic or a mate) and played something else.
+2. **Blunders**: your move threw away a good or equal position.
+3. **Critical positional moves**: a quiet move (no capture or check) that kept the game balanced or winning, where your move changed the likely result.
+
+Puzzles come back on a spaced-repetition schedule: solve one cleanly and it waits longer before the next review; miss it and it returns soon.
+
+Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage. Use the backup box on the Puzzles page to move them to another browser.
+
+## Run it
+
+It is a static site, so any static host works (GitHub Pages included). To run it locally:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+Opening `index.html` straight from disk will not work, because browsers block modules and workers on `file://` pages.
+
+## How the analysis works
+
+For each of your moves (from move 5 on), Stockfish evaluates the position before the move with its two best lines and the position after your move. Evaluations become winning chances with the same curve Lichess uses, and the drop between the best move and your move decides the category. Thresholds live in `DEFAULTS` in `js/analyzer.js`.
+
+Missed-win puzzles follow the engine's line while it stays forcing (checks, captures, promotions, or a forced mate), so some ask for several moves. If you find a different move that is just as good, the app checks it with Stockfish and accepts it.
+
+## Tests
+
+```sh
+node --test test/analyzer.test.mjs   # analysis logic, with the real engine in Node
+node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
+```
+
+## Code
+
+| Path | What it does |
+| --- | --- |
+| `js/importers.js` | Chess.com and Lichess game download, plus pasted PGN |
+| `js/analyzer.js` | Finds and classifies puzzle moments, builds solutions and theme tags |
+| `js/uci.js`, `js/engine.js` | Talks to Stockfish over UCI in a Web Worker |
+| `js/board.js` | Click or drag chessboard |
+| `js/store.js` | Saved puzzles and review schedule |
+| `js/app.js` | The Train, Import and Puzzles screens |
+
+## Licences
+
+Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`).

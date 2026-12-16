@@ -1,0 +1,72 @@
+// Browser test: serves the app, fakes the Chess.com API, imports, solves a puzzle.
+// Run: node test/e2e.mjs   (needs playwright and Chrome; starts python's http.server on :8765)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+
+const pgn = '[Event "Live Chess"]\n[Site "Chess.com"]\n[White "TestUser"]\n[Black "Rival"]\n[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 4. Nc3 Bg4 5. h3 Bh5 6. Nxe5 Bxd1 7. a3 Nxe5 0-1';
+const archive = 'https://api.chess.com/pub/player/testuser/games/2026/12';
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    const body = url.endsWith('/archives') ? { archives: [archive] }
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
+          white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
+    route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+
+  await page.goto('http://127.0.0.1:8765/#import');
+  await page.fill('#i-user', 'TestUser');
+  await page.selectOption('#i-depth', '10');
+  await page.click('#i-go');
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 60000 });
+  check(true, 'import finished: ' + await page.textContent('#st-head'));
+
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.waitForSelector('.chip');
+  check((await page.textContent('.chip')) === 'Missed win', 'first puzzle is a missed win');
+  await page.screenshot({ path: '/tmp/e2e-puzzle.png' });
+
+  // Wrong move first, then the right one (Bxf7+ starts the Legal's mate line).
+  await page.click('[data-sq="a2"]'); await page.click('[data-sq="a3"]');
+  await page.waitForFunction(() => /isn't it/.test(document.querySelector('.status')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'wrong move rejected');
+  await page.click('[data-sq="c4"]'); await page.click('[data-sq="f7"]');
+  await page.waitForFunction(() => /Keep going|Solved/.test(document.querySelector('.status')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'first move accepted: ' + await page.textContent('.status'));
+  await page.waitForTimeout(900);
+  await page.click('[data-sq="c3"]'); await page.click('[data-sq="d5"]');
+  await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''));
+  check(true, 'solution accepted: ' + await page.textContent('.status'));
+  check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
+  await page.screenshot({ path: '/tmp/e2e-solved.png' });
+
+  await page.goto('http://127.0.0.1:8765/#library');
+  check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
+  await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await mobile.goto('http://127.0.0.1:8765/#import');
+  await mobile.screenshot({ path: '/tmp/e2e-mobile.png', fullPage: true });
+  check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
+
+  check(errors.length === 0, 'no page errors ' + errors.join(' | '));
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(ok ? 0 : 1);

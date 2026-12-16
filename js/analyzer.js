@@ -1,0 +1,199 @@
+// Finds puzzle-worthy moments in a game: missed wins, blunders and critical positional moves.
+import { Chess } from './vendor/chess.js';
+
+export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+// Lichess's win-chance curve: centipawns -> 0..100 for the side to move.
+export function winPct(score) {
+  if (score.mate != null) return score.mate > 0 ? 100 : 0;
+  const cp = Math.max(-1500, Math.min(1500, score.cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+}
+
+export const DEFAULTS = {
+  depth: 12,
+  skipMoves: 5, // ignore the opening: user moves before this move number
+  missedWin: { bestAtLeast: 75, dropAtLeast: 20 },
+  blunder: { dropAtLeast: 25 },
+  positional: { dropAtLeast: 12, onlyMoveGap: 10 },
+};
+
+const band = (w) => (w >= 70 ? 'win' : w <= 30 ? 'loss' : 'draw');
+
+// Pure decision: which kind of puzzle (if any) this moment is.
+export function classify(m, cfg = DEFAULTS) {
+  const drop = m.bestWin - m.playedWin;
+  if (m.bestWin >= cfg.missedWin.bestAtLeast && drop >= cfg.missedWin.dropAtLeast && m.playedWin < 70) {
+    return 'missed_win';
+  }
+  if (drop >= cfg.blunder.dropAtLeast) return 'blunder';
+  if (drop >= cfg.positional.dropAtLeast && m.bestIsQuiet && m.materialSwing < 2) {
+    const changesResult = band(m.bestWin) !== band(m.playedWin);
+    const onlyMove = m.secondWin == null || m.bestWin - m.secondWin >= cfg.positional.onlyMoveGap;
+    if (changesResult || onlyMove) return 'positional';
+  }
+  return null;
+}
+
+export const uciToMove = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+
+function material(chess, color) {
+  let s = 0;
+  for (const row of chess.board()) for (const p of row) if (p) s += (p.color === color ? 1 : -1) * VALUES[p.type];
+  return s;
+}
+
+// Largest material change (in pawns, for `color`) over the first plies of a line.
+export function materialSwing(fen, pv, color, plies = 6) {
+  const c = new Chess(fen);
+  const start = material(c, color);
+  let max = 0;
+  for (const u of pv.slice(0, plies)) {
+    try { c.move(uciToMove(u)); } catch { break; }
+    max = Math.max(max, Math.abs(material(c, color) - start));
+  }
+  return max;
+}
+
+const isForcing = (mv) => mv.san.includes('+') || mv.san.includes('#') || !!mv.captured || !!mv.promotion;
+
+// The moves a solver must find (user moves at even indexes, replies at odd ones).
+export function buildSolution(fen, line, category) {
+  const pv = line.pv;
+  const mateLine = line.mate != null && line.mate > 0 && line.mate <= 5;
+  const maxUser = mateLine ? line.mate : category === 'missed_win' ? 3 : 1;
+  const c = new Chess(fen);
+  const sol = [];
+  for (let k = 0; 2 * k < pv.length && k < maxUser; k++) {
+    let mv;
+    try { mv = c.move(uciToMove(pv[2 * k])); } catch { break; }
+    sol.push(pv[2 * k]);
+    if (c.isGameOver() || k + 1 >= maxUser) break;
+    const reply = pv[2 * k + 1];
+    const next = pv[2 * k + 2];
+    if (!reply || !next) break;
+    // Only keep going while the follow-up stays forcing (or it is a forced mate).
+    const probe = new Chess(c.fen());
+    try {
+      probe.move(uciToMove(reply));
+      const nextMv = probe.move(uciToMove(next));
+      if (!mateLine && !isForcing(nextMv)) break;
+    } catch { break; }
+    c.move(uciToMove(reply));
+    sol.push(reply);
+  }
+  return sol;
+}
+
+export function themesFor(fen, line) {
+  const c = new Chess(fen);
+  const mv = c.move(uciToMove(line.pv[0]));
+  const themes = [];
+  if (line.mate != null && line.mate > 0) themes.push(`mate in ${line.mate}`);
+  if (mv.promotion) themes.push('promotion');
+  if (mv.captured) themes.push('capture');
+  if (mv.san.includes('+')) themes.push('check');
+  // Fork: the moved piece now attacks two or more of the opponent's valuable pieces.
+  const them = mv.color === 'w' ? 'b' : 'w';
+  let targets = 0;
+  for (const row of c.board()) {
+    for (const p of row) {
+      if (!p || p.color !== them) continue;
+      if ((p.type === 'k' || VALUES[p.type] > VALUES[mv.piece] || p.type === 'r' || p.type === 'q') &&
+          c.attackers(p.square, mv.color).includes(mv.to)) targets++;
+    }
+  }
+  if (targets >= 2 && mv.piece !== 'k') themes.push('fork');
+  if (!mv.captured && !mv.promotion && !mv.san.includes('+')) themes.push('quiet move');
+  return themes;
+}
+
+// Evaluate a position for the side to move, handling finished positions without the engine.
+async function evaluate(engine, fen, multipv, depth, cache) {
+  const key = `${fen}|${multipv}`;
+  if (cache.has(key)) return cache.get(key);
+  const c = new Chess(fen);
+  let res;
+  if (c.isCheckmate()) res = { win: 0, lines: [] };
+  else if (c.isDraw() || c.isStalemate()) res = { win: 50, lines: [] };
+  else {
+    const { lines } = await engine.analyse(fen, { depth, multipv });
+    lines.forEach((l) => (l.win = winPct(l)));
+    res = { win: lines[0] ? lines[0].win : 50, lines };
+  }
+  cache.set(key, res);
+  return res;
+}
+
+// game: { id, pgn, userColor: 'w'|'b', ... }  Returns puzzle objects.
+export async function analyzeGame(game, engine, { cfg = DEFAULTS, onProgress, signal } = {}) {
+  const chess = new Chess();
+  chess.loadPgn(game.pgn);
+  const moves = chess.history({ verbose: true });
+  const cache = new Map();
+  const puzzles = [];
+  const userPlies = moves.filter((m) => m.color === game.userColor).length;
+  let done = 0;
+  if (engine.newGame) await engine.newGame();
+
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i];
+    if (m.color !== game.userColor) continue;
+    if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+    done++;
+    onProgress?.(done / userPlies);
+    const moveNo = +m.before.split(' ')[5];
+    if (moveNo < cfg.skipMoves) continue;
+
+    const before = await evaluate(engine, m.before, 2, cfg.depth, cache);
+    const best = before.lines[0];
+    if (!best) continue;
+    const played = m.lan;
+    if (best.pv[0] === played) continue;
+
+    const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
+    const playedWin = 100 - after.win;
+    const bestWin = best.win;
+    const second = before.lines[1];
+    // If the move played was the engine's second choice and nearly as good, nothing to learn.
+    if (second && second.pv[0] === played && bestWin - second.win < 8) continue;
+
+    const bestMove = new Chess(m.before).move(uciToMove(best.pv[0]));
+    const bestIsQuiet = !isForcing(bestMove);
+    const swing = materialSwing(m.before, best.pv, m.color);
+    const category = classify({ bestWin, secondWin: second?.win, playedWin, bestIsQuiet, materialSwing: swing }, cfg);
+    if (!category) continue;
+
+    const prev = moves[i - 1];
+    const refutation = after.lines[0]?.pv[0];
+    let refutationSan = null;
+    if (refutation) {
+      try { refutationSan = new Chess(m.after).move(uciToMove(refutation)).san; } catch {}
+    }
+    puzzles.push({
+      id: `${game.id}#${i}`,
+      gameId: game.id,
+      site: game.site,
+      gameUrl: game.url,
+      date: game.date,
+      opponent: game.opponent,
+      timeClass: game.timeClass,
+      userColor: game.userColor,
+      ply: i,
+      moveNo,
+      fen: m.before,
+      lastMove: prev ? prev.lan : null,
+      category,
+      themes: themesFor(m.before, best),
+      solution: buildSolution(m.before, best, category),
+      bestSan: bestMove.san,
+      playedSan: m.san,
+      refutationSan,
+      bestWin: Math.round(bestWin),
+      playedWin: Math.round(playedWin),
+      mate: best.mate ?? null,
+    });
+  }
+  onProgress?.(1);
+  return puzzles;
+}

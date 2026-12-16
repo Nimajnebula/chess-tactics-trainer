@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tactics from your games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#train">Tactics from your games</a>
+  <nav>
+    <a href="#train" data-view="train">Train</a>
+    <a href="#import" data-view="import">Import games</a>
+    <a href="#library" data-view="library">Puzzles</a>
+  </nav>
+</header>
+
+<main>
+  <section id="view-train" class="view">
+    <div class="train">
+      <div class="board-wrap"><div id="board" aria-label="Puzzle board"></div></div>
+      <aside class="panel">
+        <div class="filters">
+          <label>Show
+            <select id="f-cat">
+              <option value="all">All puzzles</option>
+              <option value="missed_win">Missed wins</option>
+              <option value="blunder">Blunders</option>
+              <option value="positional">Critical positional moves</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="f-due" checked> Only puzzles due for review</label>
+        </div>
+        <div id="puzzle-card"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="view-import" class="view" hidden>
+    <div class="narrow">
+      <h1>Import your games</h1>
+      <p class="lede">Enter your username. Your recent games download straight from the site and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p>
+      <form id="import-form" class="form">
+        <fieldset class="sites">
+          <legend>Where do you play?</legend>
+          <label><input type="radio" name="site" value="chesscom" checked> Chess.com</label>
+          <label><input type="radio" name="site" value="lichess"> Lichess</label>
+          <label><input type="radio" name="site" value="pgn"> Paste PGN</label>
+        </fieldset>
+        <label>Username <input id="i-user" autocomplete="off" spellcheck="false" placeholder="Your username"></label>
+        <label id="pgn-box" hidden>PGN of one or more games <textarea id="i-pgn" rows="8" spellcheck="false"></textarea></label>
+        <div class="row">
+          <label>Games <select id="i-max"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select></label>
+          <label>Time control <select id="i-tc">
+            <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+            <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
+          </select></label>
+          <label>Analysis <select id="i-depth">
+            <option value="10">Quick</option><option value="14" selected>Standard</option><option value="18">Deep (slow)</option>
+          </select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="i-skip" checked> Skip games already analyzed</label>
+        <div class="row">
+          <button type="submit" id="i-go" class="primary">Find my tactics</button>
+          <button type="button" id="i-cancel" hidden>Stop</button>
+        </div>
+      </form>
+      <div id="import-status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="view-library" class="view" hidden>
+    <div class="wide">
+      <h1>Your puzzles</h1>
+      <div id="lib-summary"></div>
+      <div id="lib-list"></div>
+      <details class="backup">
+        <summary>Back up or move your puzzles</summary>
+        <p>Puzzles are saved in this browser only. Copy the backup text to keep it or to move it to another browser, then paste it here to restore.</p>
+        <textarea id="b-text" rows="4" spellcheck="false"></textarea>
+        <div class="row">
+          <button type="button" id="b-copy">Copy backup</button>
+          <button type="button" id="b-restore">Restore from text</button>
+          <button type="button" id="b-clear" class="danger">Delete all puzzles</button>
+        </div>
+        <p id="b-msg" aria-live="polite"></p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

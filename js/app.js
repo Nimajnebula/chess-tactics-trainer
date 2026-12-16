@@ -1,0 +1,322 @@
+import { Chess } from './vendor/chess.js';
+import { Board } from './board.js';
+import { getEngine } from './engine.js';
+import { analyzeGame, winPct, uciToMove, DEFAULTS } from './analyzer.js';
+import { chessComGames, lichessGames, pgnGames } from './importers.js';
+import * as store from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move' };
+const PRIORITY = { missed_win: 0, blunder: 1, positional: 2 }; // Ben's order of importance
+const PROMPT = {
+  missed_win: 'You had a winning move here. Find it.',
+  blunder: 'Your move here threw away the position. Find a better one.',
+  positional: 'A quiet move decided this game. Find it.',
+};
+const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const sideName = (c) => (c === 'w' ? 'White' : 'Black');
+const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
+
+/* ---------- Views ---------- */
+const VIEWS = ['train', 'import', 'library'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
+  VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
+  if (v === 'library') renderLibrary();
+  if (v === 'train' && !cur) nextPuzzle();
+}
+addEventListener('hashchange', route);
+
+/* ---------- Training ---------- */
+const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
+let cur = null; // { p, chess, step, clean, done, msg, cls }
+let forcedId = null;
+
+function queue() {
+  const cat = $('f-cat').value;
+  const dueOnly = $('f-due').checked;
+  const now = Date.now();
+  return store.all()
+    .filter((p) => (cat === 'all' || p.category === cat) && (!dueOnly || p.due <= now))
+    .sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
+}
+
+function nextPuzzle(id) {
+  const list = queue();
+  let p = id ? store.get(id) : list.find((x) => x.id !== cur?.p.id) || list[0];
+  if (!p) {
+    cur = null;
+    board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+    const total = store.all().length;
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'All caught up' : 'No puzzles yet'}</h2>
+      <p class="meta">${total
+        ? 'Nothing in this list is due for review. Clear the checkbox above to practise anything, or import more games.'
+        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here.'}</p>
+      <a href="#import"><button type="button" class="primary">Import games</button></a></div>`;
+    return;
+  }
+  cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '' };
+  board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
+  renderCard();
+}
+
+function renderCard() {
+  const { p, done, msg, cls } = cur;
+  const remaining = queue().length;
+  const userMoves = Math.ceil(p.solution.length / 2);
+  const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
+  let explain = '';
+  if (done) {
+    const lines = [`In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
+    lines.push(`Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.`);
+    if (p.category === 'blunder' && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
+    if (p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
+    explain = `<p class="explain">${lines.join(' ')}</p>`;
+  }
+  $('puzzle-card').innerHTML = `<div class="card">
+    <div><span class="chip ${p.category}">${CAT[p.category]}</span></div>
+    <p class="prompt">${sideName(p.userColor)} to move. ${PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
+    <p class="meta">Move ${p.moveNo} vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)} ${gameLink ? '· ' + gameLink : ''}</p>
+    ${done ? `<div class="tags">${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
+    ${explain}
+    <div class="row">
+      ${done ? '<button type="button" id="p-next" class="primary">Next puzzle</button><button type="button" id="p-retry">Try again</button>'
+             : '<button type="button" id="p-hint">Hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip">Skip</button>'}
+    </div>
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
+  </div>`;
+}
+
+function lineSan(p) {
+  const c = new Chess(p.fen);
+  return p.solution.map((u) => { try { return c.move(uciToMove(u)).san; } catch { return u; } }).join(' ');
+}
+
+function setMsg(msg, cls = '') { cur.msg = msg; cur.cls = cls; renderCard(); }
+
+function play(uci, marks = {}) {
+  const mv = cur.chess.move(uciToMove(uci));
+  board.set({ lastMove: mv.lan, marks });
+  return mv;
+}
+
+async function userMove(uci) {
+  if (!cur || cur.done) return;
+  const { p } = cur;
+  const expected = p.solution[cur.step];
+  if (uci.slice(0, 4) === expected.slice(0, 4)) return advance(expected);
+
+  // A different move: maybe it mates, or (on the first move) is just as good.
+  const probe = new Chess(cur.chess.fen());
+  const mv = probe.move(uciToMove(uci));
+  if (probe.isCheckmate()) return finish(true, `${mv.san} is checkmate. Solved!`, uci);
+  if (cur.step === 0) {
+    board.set({ locked: true });
+    setMsg('Checking your move…');
+    try {
+      const eng = await getEngine();
+      const { lines } = await eng.analyse(probe.fen(), { depth: 12 });
+      const yours = lines[0] ? 100 - winPct(lines[0]) : 50;
+      const goodEnough = yours >= p.bestWin - 5 && (p.category !== 'missed_win' || yours >= DEFAULTS.missedWin.bestAtLeast);
+      if (goodEnough) return finish(true, `${mv.san} works too. Solved!`, uci);
+    } catch (e) { console.warn(e); }
+  }
+  cur.clean = false;
+  board.set({ locked: false, marks: { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' } });
+  setMsg(`${mv.san} isn't it. Try again.`, 'no');
+}
+
+function advance(uci) {
+  const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
+  cur.step++;
+  if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
+  setMsg(`${mv.san} is right. Keep going.`, 'ok');
+  board.set({ locked: true });
+  setTimeout(() => {
+    play(cur.p.solution[cur.step]);
+    cur.step++;
+    board.set({ locked: false });
+  }, 500);
+}
+
+function finish(correct, msg, altUci) {
+  if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
+  cur.done = true;
+  store.record(cur.p.id, correct && cur.clean);
+  board.set({ locked: true });
+  setMsg(cur.clean ? msg : `${msg} It counts as a miss, so it comes back soon.`, 'ok');
+}
+
+function showSolution() {
+  cur.clean = false;
+  board.set({ locked: true });
+  const run = () => {
+    if (cur.step >= cur.p.solution.length) {
+      cur.done = true;
+      store.record(cur.p.id, false);
+      return setMsg('Here is the solution. This one comes back soon.', 'no');
+    }
+    const u = cur.p.solution[cur.step++];
+    play(u, { [u.slice(2, 4)]: 'good' });
+    setTimeout(run, 650);
+  };
+  run();
+}
+
+$('puzzle-card').addEventListener('click', (e) => {
+  const id = e.target.id;
+  if (!cur) return;
+  if (id === 'p-hint') {
+    cur.clean = false;
+    const from = cur.p.solution[cur.step].slice(0, 2);
+    board.set({ marks: { [from]: 'hint' } });
+    setMsg('Hint: move the highlighted piece.');
+  } else if (id === 'p-show') showSolution();
+  else if (id === 'p-skip' || id === 'p-next') nextPuzzle();
+  else if (id === 'p-retry') nextPuzzle(cur.p.id);
+});
+$('f-cat').addEventListener('change', () => nextPuzzle());
+$('f-due').addEventListener('change', () => nextPuzzle());
+
+/* ---------- Import ---------- */
+let abort = null;
+const site = () => document.querySelector('input[name=site]:checked').value;
+function syncSite() { $('pgn-box').hidden = site() !== 'pgn'; $('i-user').placeholder = site() === 'pgn' ? 'Your name in the PGN (optional)' : 'Your username'; }
+document.querySelectorAll('input[name=site]').forEach((r) => r.addEventListener('change', syncSite));
+
+const last = store.lastImport();
+if (last) {
+  const r = document.querySelector(`input[name=site][value="${last.site}"]`);
+  if (r) r.checked = true;
+  $('i-user').value = last.user || '';
+  if (last.max) $('i-max').value = last.max;
+}
+syncSite();
+
+$('i-cancel').addEventListener('click', () => abort?.abort());
+$('import-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const user = $('i-user').value.trim();
+  const s = site();
+  if (s !== 'pgn' && !user) { $('i-user').focus(); return; }
+  const max = +$('i-max').value;
+  const timeClass = $('i-tc').value;
+  const depth = +$('i-depth').value;
+  store.setLastImport({ site: s, user, max });
+
+  abort = new AbortController();
+  const signal = abort.signal;
+  $('i-go').disabled = true;
+  $('i-cancel').hidden = false;
+  const st = $('import-status');
+  st.innerHTML = '<p id="st-head"></p><div class="bar"><i id="st-bar" style="width:0%"></i></div><div class="log" id="st-log"></div>';
+  const head = (t) => ($('st-head').textContent = t);
+  const bar = (f) => ($('st-bar').style.width = `${Math.round(f * 100)}%`);
+  const log = (t, cls = '') => { const d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; $('st-log').prepend(d); };
+
+  let found = 0;
+  try {
+    head(s === 'pgn' ? 'Reading your games…' : `Downloading games from ${s === 'lichess' ? 'Lichess' : 'Chess.com'}…`);
+    let games = s === 'chesscom' ? await chessComGames(user, { max, timeClass, signal })
+      : s === 'lichess' ? await lichessGames(user, { max, timeClass, signal })
+      : pgnGames($('i-pgn').value, user).slice(0, max);
+    if (!games.length) throw new Error('No standard chess games were found for that search.');
+    const skipped = $('i-skip').checked ? games.filter((g) => store.isAnalysed(g.id)).length : 0;
+    if ($('i-skip').checked) games = games.filter((g) => !store.isAnalysed(g.id));
+    if (skipped) log(`Skipped ${skipped} game${skipped === 1 ? '' : 's'} analyzed before.`);
+    if (!games.length) { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); return; }
+
+    head('Loading Stockfish…');
+    const engine = await getEngine();
+    for (let i = 0; i < games.length; i++) {
+      const g = games[i];
+      head(`Analyzing game ${i + 1} of ${games.length} (vs ${g.opponent || 'opponent'})…`);
+      try {
+        const puzzles = await analyzeGame(g, engine, {
+          cfg: { ...DEFAULTS, depth },
+          signal,
+          onProgress: (f) => bar((i + f) / games.length),
+        });
+        store.addGame(g.id, puzzles);
+        found += puzzles.length;
+        const kinds = Object.keys(CAT).map((k) => [k, puzzles.filter((p) => p.category === k).length]).filter(([, n]) => n);
+        log(`${fmtDate(g.date)} vs ${g.opponent || 'opponent'}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        log(`Couldn't read the game vs ${g.opponent || 'opponent'}: ${err.message}`, 'err');
+      }
+    }
+    bar(1);
+    head(`Done. ${found} new puzzle${found === 1 ? '' : 's'} from ${games.length} game${games.length === 1 ? '' : 's'}.`);
+    if (found) {
+      const b = document.createElement('a');
+      b.href = '#train';
+      b.innerHTML = '<button type="button" class="primary">Start training</button>';
+      st.append(b);
+      cur = null;
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept.`);
+    else {
+      const msg = err instanceof TypeError && /fetch/i.test(err.message)
+        ? 'Could not reach the site. Check your connection, and open this app from its web address rather than as a file.'
+        : err.message;
+      head('');
+      log(msg, 'err');
+    }
+  } finally {
+    $('i-go').disabled = false;
+    $('i-cancel').hidden = true;
+    abort = null;
+  }
+});
+
+/* ---------- Library ---------- */
+function renderLibrary() {
+  const all = store.all();
+  const now = Date.now();
+  $('lib-summary').innerHTML = `<div class="sum">${Object.keys(CAT).map((k) => {
+    const ps = all.filter((p) => p.category === k);
+    const due = ps.filter((p) => p.due <= now).length;
+    return `<div class="${k}"><b>${ps.length}</b>${CAT[k]}${ps.length === 1 ? '' : 's'}<br><span class="meta">${due} due now</span></div>`;
+  }).join('')}</div>`;
+  if (!all.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>'; return; }
+  const rows = all.sort((a, b) => PRIORITY[a.category] - PRIORITY[b.category] || (b.date || 0) - (a.date || 0));
+  $('lib-list').innerHTML = `<table class="stack"><thead><tr><th>Type</th><th>Game</th><th>You played</th><th>Best</th><th>Review</th><th></th></tr></thead><tbody>${
+    rows.map((p) => `<tr>
+      <td data-l="Type"><span class="chip ${p.category}">${CAT[p.category]}</span></td>
+      <td data-l="Game">vs ${esc(p.opponent || 'opponent')}<br><span class="meta">${fmtDate(p.date)} · ${esc(p.site || '')}</span></td>
+      <td data-l="You played">${esc(moveLabel(p, p.playedSan))}</td>
+      <td data-l="Best">${esc(p.bestSan)} <span class="meta">${p.bestWin}% → ${p.playedWin}%</span></td>
+      <td data-l="Review">${p.due <= now ? 'Due now' : `In ${Math.ceil((p.due - now) / 86400000)} d`}<br><span class="meta">${p.solved}/${p.attempts} solved</span></td>
+      <td><button type="button" data-go="${esc(p.id)}">Practise</button> <button type="button" class="danger" data-del="${esc(p.id)}" aria-label="Delete puzzle">Delete</button></td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+$('lib-list').addEventListener('click', (e) => {
+  const go = e.target.dataset.go;
+  const del = e.target.dataset.del;
+  if (go) { location.hash = '#train'; nextPuzzle(go); }
+  if (del) { store.remove(del); renderLibrary(); }
+});
+
+$('b-copy').addEventListener('click', async () => {
+  $('b-text').value = store.exportJson();
+  try { await navigator.clipboard.writeText($('b-text').value); $('b-msg').textContent = 'Backup copied.'; }
+  catch { $('b-text').select(); $('b-msg').textContent = 'Backup is in the box above. Copy it from there.'; }
+});
+$('b-restore').addEventListener('click', () => {
+  try { store.importJson($('b-text').value); $('b-msg').textContent = 'Puzzles restored.'; renderLibrary(); cur = null; }
+  catch (err) { $('b-msg').textContent = err.message || 'That backup could not be read.'; }
+});
+let clearArmed = false;
+$('b-clear').addEventListener('click', () => {
+  if (!clearArmed) { clearArmed = true; $('b-clear').textContent = 'Click again to delete everything'; return; }
+  store.clearAll(); clearArmed = false; $('b-clear').textContent = 'Delete all puzzles'; renderLibrary(); cur = null;
+  $('b-msg').textContent = 'All puzzles deleted.';
+});
+
+route();

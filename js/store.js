@@ -1,0 +1,55 @@
+// Puzzles and review schedule, kept in this browser's localStorage.
+const KEY = 'tactics-trainer.v1';
+const DAY = 86400000;
+export const INTERVALS = [0, 1, 3, 7, 16, 35]; // days until the next review, by box
+
+let state = load();
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.puzzles) return { analysed: {}, ...s };
+  } catch {}
+  return { puzzles: {}, analysed: {}, lastImport: null };
+}
+
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('Could not save', e); }
+}
+
+export const all = () => Object.values(state.puzzles);
+export const get = (id) => state.puzzles[id];
+export const isAnalysed = (gameId) => !!state.analysed[gameId];
+export const lastImport = () => state.lastImport;
+export function setLastImport(v) { state.lastImport = v; save(); }
+
+export function addGame(gameId, puzzles) {
+  state.analysed[gameId] = Date.now();
+  for (const p of puzzles) {
+    if (!state.puzzles[p.id]) state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() };
+  }
+  save();
+}
+
+export function record(id, correct) {
+  const p = state.puzzles[id];
+  if (!p) return;
+  p.attempts++;
+  if (correct) p.solved++;
+  p.box = correct ? Math.min(p.box + 1, INTERVALS.length - 1) : 0;
+  p.due = Date.now() + (correct ? INTERVALS[p.box] * DAY : 10 * 60000);
+  p.last = Date.now();
+  save();
+}
+
+export function remove(id) { delete state.puzzles[id]; save(); }
+
+export function clearAll() { state = { puzzles: {}, analysed: {}, lastImport: state.lastImport }; save(); }
+
+export function exportJson() { return JSON.stringify(state); }
+export function importJson(text) {
+  const s = JSON.parse(text);
+  if (!s || typeof s.puzzles !== 'object') throw new Error('That is not a puzzle backup.');
+  state = { analysed: {}, ...s };
+  save();
+}
