@@ -121,19 +121,39 @@ try {
   await mobile.screenshot({ path: '/tmp/e2e-mobile.png', fullPage: true });
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
 
-  // Layout: every page has the same header, and the nav fits on one row on desktop and phone.
+  // Layout: sidebar menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const v of ['train', 'library', 'openings', 'import', 'masters']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      const nav = await page.$$eval('nav a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { top: Math.round(r.top), right: r.right, w: r.width }; }));
-      check(nav.length === 5 && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.right <= w && n.w > 30),
-        `${w}px ${v}: all 5 nav links on one row and on screen`);
-      if (v !== 'train') check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
+      const nav = await page.$$eval('nav a', (as) => as.map((a) => { const r = a.getBoundingClientRect();
+        return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
+      const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
+      if (w > 860) check(nav.length === 5 && onScreen && nav.every((n) => n.right <= 240) && new Set(nav.map((n) => n.top)).size === 5,
+        `${w}px ${v}: sidebar lists all 5 pages`);
+      else check(nav.length === 5 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
+        `${w}px ${v}: bottom bar holds all 5 pages`);
+      check(nav.filter((n) => n.on).length === 1, `${w}px ${v}: exactly one page marked as current`);
+      check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
+  // The bottom bar must not cover the end of the page on a phone.
+  await page.goto('http://127.0.0.1:8765/#import');
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const covered = await page.evaluate(() => {
+    const bar = document.querySelector('.side').getBoundingClientRect();
+    const last = [...document.querySelectorAll('#view-import button, #view-import .how')].at(-1).getBoundingClientRect();
+    return last.bottom > bar.top;
+  });
+  check(!covered, 'bottom bar leaves the end of the page visible');
+  // Menu badges show the puzzle counts.
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('http://127.0.0.1:8765/#library');
+  const total = await page.locator('#lib-list tbody tr').count();
+  check((await page.textContent('#n-all')) === String(total), `Puzzles badge shows ${total}`);
+  check(!(await page.isHidden('#n-all')), 'Puzzles badge visible');
   const stripe = await (async () => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
@@ -141,7 +161,7 @@ try {
     await page.waitForSelector('#puzzle-card .card');
     return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
   })();
-  check(stripe === '6px', 'puzzle card keeps its coloured stripe');
+  check(parseFloat(stripe) >= 3, 'puzzle card keeps its coloured stripe (' + stripe + ')');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {

@@ -91,3 +91,9 @@ export function importJson(text) {
   state = { analysed: {}, games: {}, ...s };
   save();
 }
+
+// Totals for the menu badges: all puzzles, and those due for review now.
+export function counts(now = Date.now()) {
+  const ps = Object.values(state.puzzles);
+  return { all: ps.length, due: ps.filter((p) => p.due <= now).length };
+}
