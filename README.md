@@ -12,6 +12,16 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage. Use the backup box on the Puzzles page to move them to another browser.
 
+## Master games
+
+The **Master games** page turns strong players' games into puzzles, so you can practise finding what they found. Pick from:
+
+- **Famous games**: eleven classics, from Morphy's Opera Game (1858) to Kasparov vs Topalov (1999). Each game's celebrated move is always a puzzle, and the puzzle follows the game.
+- **A top player's online games**: any Chess.com or Lichess username, with suggestions such as Magnus Carlsen and Hikaru Nakamura. Only that player's moves are studied.
+- **Pasted PGN** of any game.
+
+Stockfish looks for the moves where one move keeps a clear advantage (at least 65% winning chances) and the next-best move is at least 20 points worse, or where the move starts a mate in five or fewer. Plain recaptures and forced replies to check are skipped, and the moves inside one combination become a single puzzle. Master puzzles appear in Train under "Master games" and use the same review schedule as your own. The game list lives in `js/masters.js` and the thresholds in `MASTER_DEFAULTS` in `js/analyzer.js`.
+
 ## Openings report
 
 The **Openings** page groups every imported game by opening (or by variation) and colour, and shows:
@@ -59,6 +69,7 @@ node test/e2e-openings.mjs           # Openings page in the browser
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
+| `js/masters.js`, `js/masters-view.js` | Famous games, suggested top players and the Master games screen |
 
 ## Licences
 

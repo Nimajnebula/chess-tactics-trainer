@@ -61,3 +61,28 @@ test('multi-move solutions follow forcing lines', () => {
   // A blunder puzzle only asks for the first move.
   assert.deepEqual(buildSolution(fen, { pv: ['e2e8', 'a8e8', 'e1e8'], cp: 900 }, 'blunder'), ['e2e8']);
 });
+
+test('master games: the famous moves and the only winning moves become puzzles', async () => {
+  const { CLASSICS, classicPgn } = await import('../js/masters.js');
+  const { analyzeMasterGame, MASTER_DEFAULTS } = await import('../js/analyzer.js');
+  const g = CLASSICS.find((x) => x.id === 'opera');
+  const ps = await analyzeMasterGame({ ...g, id: 'm1', pgn: classicPgn(g), studyColor: 'w' }, engine, { cfg: { ...MASTER_DEFAULTS, depth: 12 } });
+  const qb8 = ps.find((p) => p.playedSan === 'Qb8+');
+  assert.ok(qb8 && qb8.famous, JSON.stringify(ps.map((p) => p.playedSan)));
+  assert.deepEqual(qb8.solution, ['b3b8', 'd7b8', 'd1d8']);
+  assert.equal(qb8.category, 'master');
+  assert.equal(qb8.player, 'Paul Morphy');
+  assert.ok(ps.every((p) => p.userColor === 'w'));
+  assert.ok(!ps.some((p) => p.playedSan === 'Rd8#'), 'the final mate is part of the Qb8+ puzzle');
+});
+
+test('every classic game loads and its famous moves are found', async () => {
+  const { CLASSICS, classicPgn } = await import('../js/masters.js');
+  const { Chess } = await import('../js/vendor/chess.js');
+  for (const g of CLASSICS) {
+    const c = new Chess();
+    c.loadPgn(classicPgn(g));
+    const labels = c.history({ verbose: true }).map((m) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '...'}${m.san}`);
+    for (const k of g.keys) assert.ok(labels.includes(k.at), `${g.id}: ${k.at}`);
+  }
+});

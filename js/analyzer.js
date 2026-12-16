@@ -92,7 +92,7 @@ export function themesFor(fen, line) {
   if (line.mate != null && line.mate > 0) themes.push(`mate in ${line.mate}`);
   if (mv.promotion) themes.push('promotion');
   if (mv.captured) themes.push('capture');
-  if (mv.san.includes('+')) themes.push('check');
+  if (/[+#]/.test(mv.san)) themes.push('check');
   // Fork: the moved piece now attacks two or more of the opponent's valuable pieces.
   const them = mv.color === 'w' ? 'b' : 'w';
   let targets = 0;
@@ -104,7 +104,7 @@ export function themesFor(fen, line) {
     }
   }
   if (targets >= 2 && mv.piece !== 'k') themes.push('fork');
-  if (!mv.captured && !mv.promotion && !mv.san.includes('+')) themes.push('quiet move');
+  if (!mv.captured && !mv.promotion && !/[+#]/.test(mv.san)) themes.push('quiet move');
   return themes;
 }
 
@@ -213,4 +213,122 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   onProgress?.(1);
   const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve };
   return { puzzles, summary };
+}
+
+/* ---------- Master games ---------- */
+
+export const MASTER_DEFAULTS = {
+  depth: 14,
+  skipMoves: 6,
+  atLeast: 65, // the move must leave its side clearly better (winning chances %)
+  onlyMoveGap: 20, // ...and the next-best move must be this much worse
+};
+
+// Finds the moments where a strong player found the one move that wins (or keeps a win):
+// they played the engine's choice and every other move was clearly worse.
+// game: { id, pgn, white, black, studyColor: 'w'|'b'|'both', ... }
+export async function analyzeMasterGame(game, engine, { cfg = MASTER_DEFAULTS, onProgress, signal } = {}) {
+  const chess = new Chess();
+  chess.loadPgn(game.pgn);
+  const moves = chess.history({ verbose: true });
+  const studied = (m) => game.studyColor === 'both' || m.color === game.studyColor;
+  const total = moves.filter(studied).length;
+  const cache = new Map();
+  const puzzles = [];
+  const coveredUntil = { w: -1, b: -1 }; // plies already inside an earlier puzzle's line
+  const keys = new Map();
+  for (const k of game.keys || []) {
+    const i = moves.findIndex((m) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '...'}${m.san}` === k.at);
+    if (i >= 0) keys.set(i, k.moves || 1);
+  }
+  let done = 0;
+  if (engine.newGame) await engine.newGame();
+
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i];
+    const key = keys.get(i);
+    if (!studied(m) && !key) continue;
+    if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+    if (studied(m)) onProgress?.(++done / total);
+    const moveNo = +m.before.split(' ')[5];
+    if (!key && (moveNo < cfg.skipMoves || i <= coveredUntil[m.color])) continue;
+
+    const pos = new Chess(m.before);
+    const prev = moves[i - 1];
+    if (!key) {
+      if (pos.inCheck() && pos.moves().length <= 2) continue; // forced, nothing to find
+      if (prev?.captured && m.captured && prev.to === m.to && !m.san.includes('#')) continue; // plain recapture
+    }
+
+    const before = await evaluate(engine, m.before, 2, cfg.depth, cache);
+    const [best, second] = before.lines;
+    if (!best || (!second && !key)) continue;
+
+    let line, playedWin, alt;
+    if (best.pv[0] === m.lan) {
+      line = best;
+      playedWin = best.win;
+      alt = second || best;
+    } else {
+      // A different but possibly equal move: score it, and compare against the engine's choice.
+      const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
+      playedWin = 100 - after.win;
+      const reply = after.lines[0];
+      line = { pv: [m.lan, ...(reply?.pv || [])], mate: reply?.mate < 0 ? 1 - reply.mate : null };
+      alt = best;
+    }
+
+    let solution;
+    if (key) {
+      // A celebrated move: the puzzle follows the game itself.
+      solution = moves.slice(i, i + 2 * key - 1).map((x) => x.lan);
+    } else {
+      const fastMate = line.mate != null && line.mate > 0 && line.mate <= 5 && alt.mate == null;
+      if (!fastMate && (playedWin < cfg.atLeast || playedWin - alt.win < cfg.onlyMoveGap)) continue;
+      solution = buildSolution(m.before, line, 'missed_win');
+      // The run-up to a celebrated move belongs to that move's puzzle.
+      if ([...keys.keys()].some((k) => k > i && k < i + solution.length)) continue;
+      // A mate in one right after another puzzle is just the end of that combination.
+      if (line.mate === 1 && coveredUntil[m.color] >= i - 6) continue;
+    }
+    // Later moves of the same combination are part of this puzzle, not new ones.
+    coveredUntil[m.color] = i + Math.max(solution.length, key ? 0 : 2 * (line.mate ?? 0)) - 1;
+
+    let altSan = null;
+    if (alt.pv[0] !== m.lan) try { altSan = new Chess(m.before).move(uciToMove(alt.pv[0])).san; } catch {}
+    const player = m.color === 'w' ? game.white : game.black;
+    puzzles.push({
+      id: `${game.id}#${i}`,
+      gameId: game.id,
+      source: 'master',
+      category: 'master',
+      site: game.site,
+      gameUrl: game.url,
+      date: game.date,
+      event: game.event,
+      year: game.year,
+      white: game.white,
+      black: game.black,
+      player,
+      opponent: m.color === 'w' ? game.black : game.white,
+      timeClass: game.timeClass,
+      userColor: m.color,
+      ply: i,
+      moveNo,
+      fen: m.before,
+      lastMove: prev ? prev.lan : null,
+      themes: themesFor(m.before, line),
+      solution,
+      famous: !!key,
+      bestSan: m.san,
+      playedSan: m.san,
+      altSan,
+      altWin: altSan ? Math.round(alt.win) : null,
+      bestWin: Math.round(playedWin),
+      playedWin: Math.round(playedWin),
+      mate: line.mate ?? null,
+    });
+  }
+  onProgress?.(1);
+  return puzzles;
 }

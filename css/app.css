@@ -182,6 +182,20 @@ td button { min-height: 38px; padding: 6px 12px; }
   .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -7.5em; color: var(--muted); }
   .prompt { font-size: 19px; }
 }
+/* Master games */
+:root { --master: #7b4fd6; }
+.chip.master { background: var(--master); }
+.sum div.master { border-left-color: var(--master); }
+.card.cat-master { border-top-color: var(--master); }
+.classics { display: grid; gap: 10px; justify-items: start; }
+#m-classic { display: grid; gap: 6px; width: 100%; }
+label.classic { align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
+label.classic input { margin-top: 3px; flex: none; }
+.online { display: grid; gap: 16px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.presets button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.status-box { margin-top: 24px; display: grid; gap: 10px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* Openings report */
