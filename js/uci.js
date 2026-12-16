@@ -53,13 +53,14 @@ export class UciEngine {
   }
 
   // Returns { lines: [{ multipv, depth, cp | mate, pv: [uci] }] }, scores from the side to move.
-  analyse(fen, { depth = 12, multipv = 1, movetime } = {}) {
+  // `nodes` caps the search by size instead of depth (a fast, predictable check).
+  analyse(fen, { depth = 12, multipv = 1, movetime, nodes } = {}) {
     return this.#serial(async () => {
       this.lines = new Map();
       this.send(`setoption name MultiPV value ${multipv}`);
       this.send(`position fen ${fen}`);
       const done = this.#waitFor((l) => l.startsWith('bestmove'));
-      this.send(movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
+      this.send(nodes ? `go nodes ${nodes}` : movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
       await done;
       const lines = [...this.lines.values()]
         .filter((l) => l.multipv <= multipv && l.pv.length)

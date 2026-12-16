@@ -13,6 +13,11 @@ export function winPct(score) {
 export const DEFAULTS = {
   depth: 12,
   skipMoves: 5, // ignore the opening: user moves before this move number
+  // Fast screen: one small search per position finds the moves worth a full check, so only
+  // those get the deep two-line analysis. Set `screen: false` to check every move deeply.
+  screen: true,
+  screenNodes: 20000,
+  screenDrop: 6, // winning chances lost (by the quick search) that earn a full check
   missedWin: { bestAtLeast: 75, dropAtLeast: 20 },
   blunder: { dropAtLeast: 25 },
   positional: { dropAtLeast: 12, onlyMoveGap: 10 },
@@ -132,6 +137,51 @@ export async function analyzeGame(game, engine, opts) {
 
 // Same as analyzeGame, plus { summary } for the opening report: the first moves, the user's
 // winning chances before each of their moves, and their winning chances after move `atMove`.
+// Winning chances for the side to move in every position from ply `from` to the end, with the
+// quick search's best move. Uses evaluations that came with the game (Lichess) when present.
+// Returns { win: [], best: [] } indexed by ply (position before that ply; index n = final).
+export async function screenGame(fens, from, engine, { nodes = DEFAULTS.screenNodes, evals, signal } = {}) {
+  const win = [];
+  const best = [];
+  for (let k = Math.max(0, from); k < fens.length; k++) {
+    if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+    const c = new Chess(fens[k]);
+    if (c.isCheckmate()) { win[k] = 0; continue; }
+    if (c.isDraw() || c.isStalemate()) { win[k] = 50; continue; }
+    const given = k > 0 ? evals?.[k - 1] : null;
+    if (given && (given.eval != null || given.mate != null)) {
+      // Lichess gives scores from White's side; turn them to the side to move.
+      const white = winPct(given.mate != null ? { mate: given.mate } : { cp: given.eval });
+      win[k] = c.turn() === 'w' ? white : 100 - white;
+      continue;
+    }
+    const { lines } = await engine.analyse(fens[k], { nodes, multipv: 1 });
+    win[k] = lines[0] ? winPct(lines[0]) : 50;
+    best[k] = lines[0]?.pv[0];
+  }
+  return { win, best };
+}
+
+// Pure decision for the screen: does the user's move at ply i need the full check?
+export function needsCheck(screen, i, played, before, cfg = DEFAULTS) {
+  const b = screen.win[i];
+  const a = screen.win[i + 1];
+  if (b == null || a == null) return true;
+  const drop = b - (100 - a);
+  if (drop >= cfg.screenDrop) return true;
+  // The quick search wanted a check, capture or promotion instead: maybe a tactic it cut short.
+  const bm = screen.best[i];
+  if (bm && bm !== played) {
+    try {
+      const mv = new Chess(before).move(uciToMove(bm));
+      if (isForcing(mv) && b >= 40) return true;
+    } catch {}
+  }
+  return false;
+}
+
+// Same as analyzeGame, plus { summary } for the opening report: the first moves, the user's
+// winning chances before each of their moves, and their winning chances after move `atMove`.
 export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress, signal, atMove = 15 } = {}) {
   const chess = new Chess();
   chess.loadPgn(game.pgn);
@@ -142,16 +192,34 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   let done = 0;
   const curve = [];
   if (engine.newGame) await engine.newGame();
+  const fens = moves.map((m) => m.before);
+  if (moves.length) fens.push(moves[moves.length - 1].after);
+  const moveNoAt = (k) => +fens[k].split(' ')[5];
+  const ply15 = 2 * atMove;
+  const standardStart = moves.length > 0 && moves[0].before.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w');
+
+  let screen = null;
+  if (cfg.screen !== false && moves.length) {
+    let from = moves.findIndex((m, k) => m.color === game.userColor && moveNoAt(k) >= cfg.skipMoves);
+    if (from < 0) from = moves.length;
+    screen = await screenGame(fens, from, engine, { nodes: cfg.screenNodes, evals: game.evals, signal });
+    onProgress?.(0.4);
+  }
+  const progress = (f) => onProgress?.(screen ? 0.4 + 0.6 * f : f);
 
   for (let i = 0; i < moves.length; i++) {
     const m = moves[i];
     if (m.color !== game.userColor) continue;
     if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
     done++;
-    onProgress?.(done / userPlies);
+    progress(done / userPlies);
     const moveNo = +m.before.split(' ')[5];
     if (moveNo < cfg.skipMoves) continue;
 
+    if (screen && !needsCheck(screen, i, m.lan, m.before, cfg)) {
+      curve.push([moveNo, Math.round(screen.win[i])]);
+      continue;
+    }
     const before = await evaluate(engine, m.before, 2, cfg.depth, cache);
     const best = before.lines[0];
     curve.push([moveNo, Math.round(before.win)]);
@@ -204,11 +272,10 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   }
   // Winning chances once both sides have played `atMove` moves (white to move).
   let at15 = null;
-  const ply = 2 * atMove;
-  if (moves.length >= ply && moves[0].before.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')) {
-    const fen = moves[ply - 1].after;
-    const ev = await evaluate(engine, fen, game.userColor === 'w' ? 2 : 1, cfg.depth, cache);
-    at15 = Math.round(game.userColor === 'w' ? ev.win : 100 - ev.win);
+  if (moves.length >= ply15 && standardStart) {
+    let w = screen?.win[ply15];
+    if (w == null) w = (await evaluate(engine, fens[ply15], game.userColor === 'w' ? 2 : 1, cfg.depth, cache)).win;
+    at15 = Math.round(game.userColor === 'w' ? w : 100 - w);
   }
   onProgress?.(1);
   const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve };

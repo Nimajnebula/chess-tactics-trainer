@@ -13,8 +13,41 @@ function load() {
   return { puzzles: {}, analysed: {}, games: {}, lastImport: null };
 }
 
+// While a big import runs, saves are held and written every few seconds instead of after
+// every game (writing the whole store thousands of times would slow the import down).
+let held = 0;
+let dirty = false;
+export let saveError = null;
+
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('Could not save', e); }
+  if (held) { dirty = true; return; }
+  write();
+}
+
+function write() {
+  dirty = false;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    saveError = null;
+  } catch (e) {
+    saveError = e;
+    console.warn('Could not save', e);
+  }
+}
+
+// Returns { flush, release }: flush writes pending changes now, release ends the hold.
+export function holdSaves() {
+  held++;
+  let open = true;
+  return {
+    flush: () => { if (dirty) write(); },
+    release: () => {
+      if (!open) return;
+      open = false;
+      held--;
+      if (!held && dirty) write();
+    },
+  };
 }
 
 export const all = () => Object.values(state.puzzles);

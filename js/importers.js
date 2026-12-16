@@ -10,71 +10,134 @@ async function getJson(url, init) {
   return res;
 }
 
-// Chess.com: list monthly archives, then walk back from the newest month.
-export async function chessComGames(username, { max = 10, timeClass = 'all', signal } = {}) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Chess.com: list monthly archives, then walk back from the newest month. With no limit
+// (`max: Infinity`, the whole history) a few months download at once. `onGames(batch)`
+// receives each month's games as soon as they arrive, so analysis can start early.
+export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
   const user = lower(username);
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user)}`;
   const { archives = [] } = await (await getJson(`${base}/games/archives`, { signal })).json();
+  const months = [...archives].reverse();
+  const parallel = max === Infinity ? 4 : 1;
+  const month = async (url) => {
+    for (let tries = 0; ; tries++) {
+      try {
+        return (await (await getJson(url, { signal })).json()).games || [];
+      } catch (err) {
+        // Several downloads at once can hit Chess.com's rate limit: wait and try again.
+        if (parallel === 1 || tries >= 3 || !/rate-limiting/.test(err.message)) throw err;
+        await sleep(1500 * (tries + 1));
+      }
+    }
+  };
   const games = [];
-  for (const url of [...archives].reverse()) {
-    if (games.length >= max) break;
-    const { games: month = [] } = await (await getJson(url, { signal })).json();
-    for (const g of [...month].reverse()) {
-      if (g.rules !== 'chess' || !g.pgn) continue;
-      if (timeClass !== 'all' && g.time_class !== timeClass) continue;
-      const isWhite = lower(g.white?.username) === user;
-      const mine = (isWhite ? g.white : g.black)?.result;
-      const theirs = (isWhite ? g.black : g.white)?.result;
-      games.push({
-        id: `chesscom:${g.uuid || g.url}`,
-        site: 'Chess.com',
-        url: g.url,
-        pgn: g.pgn,
-        date: g.end_time ? g.end_time * 1000 : null,
-        timeClass: g.time_class,
-        userColor: isWhite ? 'w' : 'b',
-        opponent: isWhite ? g.black?.username : g.white?.username,
-        result: mine,
-        how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
-        opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
-      });
-      if (games.length >= max) break;
+  for (let m = 0; m < months.length && games.length < max; m += parallel) {
+    const chunk = await Promise.all(months.slice(m, m + parallel).map(month));
+    for (const list of chunk) {
+      const batch = [];
+      for (const g of [...list].reverse()) {
+        if (games.length >= max) break;
+        if (g.rules !== 'chess' || !g.pgn) continue;
+        if (timeClass !== 'all' && g.time_class !== timeClass) continue;
+        const isWhite = lower(g.white?.username) === user;
+        const mine = (isWhite ? g.white : g.black)?.result;
+        const theirs = (isWhite ? g.black : g.white)?.result;
+        const game = {
+          id: `chesscom:${g.uuid || g.url}`,
+          site: 'Chess.com',
+          url: g.url,
+          pgn: g.pgn,
+          date: g.end_time ? g.end_time * 1000 : null,
+          timeClass: g.time_class,
+          userColor: isWhite ? 'w' : 'b',
+          opponent: isWhite ? g.black?.username : g.white?.username,
+          result: mine,
+          how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
+          opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
+        };
+        games.push(game);
+        batch.push(game);
+      }
+      if (batch.length) onGames?.(batch);
     }
   }
   return games;
 }
 
-// Lichess: one streaming NDJSON export, newest first.
-export async function lichessGames(username, { max = 10, timeClass = 'all', signal } = {}) {
+const LICHESS_PERF = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', daily: 'correspondence', classical: 'classical' };
+
+// How many games a Lichess player has (for the progress estimate). Null if unknown.
+export async function lichessGameCount(username, timeClass = 'all', { signal } = {}) {
+  try {
+    const res = await fetch(`https://lichess.org/api/user/${encodeURIComponent(lower(username))}`, { signal });
+    if (!res.ok) return null;
+    const u = await res.json();
+    const perf = LICHESS_PERF[timeClass];
+    const n = perf ? u.perfs?.[perf]?.games : u.count?.all;
+    return Number.isFinite(n) ? n : null;
+  } catch { return null; }
+}
+
+function lichessGame(g, user) {
+  if (g.variant !== 'standard' || !g.pgn) return null;
+  const isWhite = lower(g.players?.white?.user?.name) === user;
+  const opp = isWhite ? g.players?.black : g.players?.white;
+  return {
+    id: `lichess:${g.id}`,
+    site: 'Lichess',
+    url: `https://lichess.org/${g.id}${isWhite ? '' : '/black'}`,
+    pgn: g.pgn,
+    date: g.createdAt || null,
+    timeClass: g.speed,
+    userColor: isWhite ? 'w' : 'b',
+    opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
+    result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
+    how: g.status, // mate, resign, outoftime, draw, ...
+    opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,
+    // Lichess's own analysis, if the game was analyzed there: one score per move, from White's side.
+    ...(Array.isArray(g.analysis) && g.analysis.length ? { evals: g.analysis.map((a) => ({ eval: a.eval, mate: a.mate })) } : {}),
+  };
+}
+
+// Lichess: one streaming NDJSON export, newest first. Games reach `onGames` as they stream in.
+export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
   const user = lower(username);
-  const q = new URLSearchParams({ max: String(max), pgnInJson: 'true', clocks: 'false', evals: 'false', opening: 'true' });
-  const perf = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', daily: 'correspondence', classical: 'classical' }[timeClass];
+  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true' });
+  if (max !== Infinity) q.set('max', String(max));
+  const perf = LICHESS_PERF[timeClass];
   if (perf) q.set('perfType', perf);
   const res = await getJson(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, {
     headers: { Accept: 'application/x-ndjson' },
     signal,
   });
-  const text = await res.text();
   const games = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    const g = JSON.parse(line);
-    if (g.variant !== 'standard' || !g.pgn) continue;
-    const isWhite = lower(g.players?.white?.user?.name) === user;
-    const opp = isWhite ? g.players?.black : g.players?.white;
-    games.push({
-      id: `lichess:${g.id}`,
-      site: 'Lichess',
-      url: `https://lichess.org/${g.id}${isWhite ? '' : '/black'}`,
-      pgn: g.pgn,
-      date: g.createdAt || null,
-      timeClass: g.speed,
-      userColor: isWhite ? 'w' : 'b',
-      opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
-      result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
-      how: g.status, // mate, resign, outoftime, draw, ...
-      opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,
-    });
+  const take = (lines) => {
+    const batch = [];
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const g = lichessGame(JSON.parse(line), user);
+      if (g) { games.push(g); batch.push(g); }
+    }
+    if (batch.length) onGames?.(batch);
+  };
+  if (res.body?.getReader) {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const cut = buf.lastIndexOf('\n');
+      if (cut < 0) continue;
+      take(buf.slice(0, cut).split('\n'));
+      buf = buf.slice(cut + 1);
+    }
+    take([buf + dec.decode()]);
+  } else {
+    take((await res.text()).split('\n'));
   }
   return games;
 }
