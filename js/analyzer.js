@@ -92,7 +92,7 @@ export function themesFor(fen, line) {
   if (line.mate != null && line.mate > 0) themes.push(`mate in ${line.mate}`);
   if (mv.promotion) themes.push('promotion');
   if (mv.captured) themes.push('capture');
-  if (mv.san.includes('+')) themes.push('check');
+  if (/[+#]/.test(mv.san)) themes.push('check');
   // Fork: the moved piece now attacks two or more of the opponent's valuable pieces.
   const them = mv.color === 'w' ? 'b' : 'w';
   let targets = 0;
@@ -104,7 +104,7 @@ export function themesFor(fen, line) {
     }
   }
   if (targets >= 2 && mv.piece !== 'k') themes.push('fork');
-  if (!mv.captured && !mv.promotion && !mv.san.includes('+')) themes.push('quiet move');
+  if (!mv.captured && !mv.promotion && !/[+#]/.test(mv.san)) themes.push('quiet move');
   return themes;
 }
 

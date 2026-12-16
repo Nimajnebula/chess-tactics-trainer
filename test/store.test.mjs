@@ -1,0 +1,99 @@
+// Saved puzzles and the review schedule, with an in-memory localStorage.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const store = await import('../js/store.js');
+const DAY = 86400000;
+const P = (id, extra = {}) => ({ id, category: 'blunder', fen: 'x', solution: ['e2e4'], ...extra });
+test.beforeEach(() => store.clearAll());
+
+test('starts empty', () => assert.deepEqual(store.all(), []));
+test('addGame saves its puzzles', () => {
+  store.addGame('g1', [P('a'), P('b')]);
+  assert.equal(store.all().length, 2);
+});
+test('addGame marks the game analysed', () => {
+  store.addGame('g1', []);
+  assert.ok(store.isAnalysed('g1'));
+  assert.ok(!store.isAnalysed('g2'));
+});
+test('new puzzles are due now and start in box 0', () => {
+  store.addGame('g1', [P('a')]);
+  const p = store.get('a');
+  assert.equal(p.box, 0);
+  assert.ok(p.due <= Date.now());
+  assert.equal(p.attempts, 0);
+});
+test('re-adding a puzzle keeps its progress', () => {
+  store.addGame('g1', [P('a')]);
+  store.record('a', true);
+  store.addGame('g1', [P('a')]);
+  assert.equal(store.get('a').attempts, 1);
+});
+test('a solve moves it up a box and schedules it later', () => {
+  store.addGame('g1', [P('a')]);
+  store.record('a', true);
+  const p = store.get('a');
+  assert.equal(p.box, 1);
+  assert.equal(p.solved, 1);
+  assert.ok(p.due > Date.now() + DAY - 1000);
+});
+test('each box waits longer', () => {
+  store.addGame('g1', [P('a')]);
+  let last = 0;
+  for (let i = 1; i < store.INTERVALS.length; i++) {
+    store.record('a', true);
+    const wait = store.get('a').due - Date.now();
+    assert.ok(wait > last);
+    last = wait;
+  }
+});
+test('the top box is the limit', () => {
+  store.addGame('g1', [P('a')]);
+  for (let i = 0; i < 20; i++) store.record('a', true);
+  assert.equal(store.get('a').box, store.INTERVALS.length - 1);
+});
+test('a miss sends it back to box 0, due within minutes', () => {
+  store.addGame('g1', [P('a')]);
+  store.record('a', true); store.record('a', true);
+  store.record('a', false);
+  const p = store.get('a');
+  assert.equal(p.box, 0);
+  assert.ok(p.due - Date.now() <= 10 * 60000);
+  assert.equal(p.attempts, 3);
+  assert.equal(p.solved, 2);
+});
+test('recording an unknown puzzle does nothing', () => assert.doesNotThrow(() => store.record('nope', true)));
+test('remove deletes one puzzle', () => {
+  store.addGame('g1', [P('a'), P('b')]);
+  store.remove('a');
+  assert.deepEqual(store.all().map((p) => p.id), ['b']);
+});
+test('clearAll keeps the last import settings', () => {
+  store.setLastImport({ site: 'lichess', user: 'Me' });
+  store.addGame('g1', [P('a')]);
+  store.clearAll();
+  assert.deepEqual(store.all(), []);
+  assert.equal(store.lastImport().user, 'Me');
+});
+test('everything is written to localStorage', () => {
+  store.addGame('g1', [P('a')]);
+  assert.ok(JSON.parse(mem.get('tactics-trainer.v1')).puzzles.a);
+});
+test('a backup restores the same puzzles', () => {
+  store.addGame('g1', [P('a'), P('m', { category: 'master' })]);
+  const backup = store.exportJson();
+  store.clearAll();
+  store.importJson(backup);
+  assert.deepEqual(store.all().map((p) => p.id).sort(), ['a', 'm']);
+  assert.ok(store.isAnalysed('g1'));
+});
+test('a bad backup is refused', () => assert.throws(() => store.importJson('{"x":1}'), /not a puzzle backup/));
+test('broken JSON is refused', () => assert.throws(() => store.importJson('{oops')));
+test('master puzzles keep their extra fields', () => {
+  store.addGame('classic:opera', [P('m', { category: 'master', player: 'Paul Morphy', famous: true })]);
+  assert.equal(store.get('m').player, 'Paul Morphy');
+  assert.equal(store.get('m').famous, true);
+});
