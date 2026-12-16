@@ -7,6 +7,8 @@ import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE
 import * as store from './store.js';
 import { initMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
+import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
+import { howHtml } from './how.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,13 +25,15 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'masters', 'library', 'openings'];
+const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how'];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
+  if (v === 'weaknesses') renderWeaknesses(practiseSet);
+  if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
   badges();
 }
@@ -47,8 +51,26 @@ function badges() {
 const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
+let practising = null; // { title, ids: Set } from the Weaknesses page
+
+// Train on one set of puzzles (a weakness), whether or not they are due.
+function practiseSet({ title, ids }) {
+  practising = { title, ids: new Set(ids) };
+  $('f-set-name').textContent = title;
+  $('f-set').hidden = false;
+  cur = null;
+  location.hash = '#train';
+  if (!$('view-train').hidden) nextPuzzle();
+}
+function endPractice() {
+  practising = null;
+  $('f-set').hidden = true;
+}
 
 function queue() {
+  if (practising) {
+    return store.all().filter((p) => practising.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
+  }
   const cat = $('f-cat').value;
   const dueOnly = $('f-due').checked;
   const now = Date.now();
@@ -239,8 +261,9 @@ $('puzzle-card').addEventListener('click', (e) => {
     copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
   }
 });
-$('f-cat').addEventListener('change', () => nextPuzzle());
-$('f-due').addEventListener('change', () => nextPuzzle());
+$('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
+$('f-due').addEventListener('change', () => { endPractice(); nextPuzzle(); });
+$('f-set-clear').addEventListener('click', () => { endPractice(); nextPuzzle(); });
 
 /* ---------- Import ---------- */
 let abort = null;
@@ -501,4 +524,5 @@ $('b-clear').addEventListener('click', () => {
 
 initMasters({ onAdded: () => { cur = null; } });
 wireOpenings();
+wireWeaknesses();
 route();

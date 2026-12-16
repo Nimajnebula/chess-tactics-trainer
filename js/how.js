@@ -1,0 +1,79 @@
+// The "How puzzles are chosen" page. The numbers come straight from the analyzer's settings,
+// so the page always says what the code does.
+import { DEFAULTS, MASTER_DEFAULTS } from './analyzer.js';
+import { INTERVALS } from './store.js';
+import { MAX_GAMES } from './importers.js';
+import { AT_MOVE } from './openings.js';
+
+const days = (d) => (d === 0 ? 'the same day' : `${d} day${d === 1 ? '' : 's'}`);
+
+export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = INTERVALS, maxGames = MAX_GAMES) {
+  const mw = cfg.missedWin, bl = cfg.blunder, po = cfg.positional;
+  return `
+<section aria-labelledby="h-steps">
+  <h2 id="h-steps">From your games to a puzzle</h2>
+  <ol class="steps">
+    <li><b>Download.</b> Your newest games (up to ${maxGames}) come from Chess.com or Lichess, or from PGN you paste in.</li>
+    <li><b>Which moves are checked.</b> Only your own moves, from move ${cfg.skipMoves} on, so opening book moves are left alone.</li>
+    <li><b>A quick screen.</b> Stockfish takes a short look at every position (up to ${cfg.screenNodes.toLocaleString('en')} positions searched). A move gets the full check if your winning chances fell by ${cfg.screenDrop} points or more, or if Stockfish wanted a check, capture or promotion there and you were not already losing. The <i>Deep</i> setting skips the screen and checks every move fully.</li>
+    <li><b>The full check.</b> Stockfish searches the position before your move to a depth set by the Analysis choice (Quick 10, Standard 14, Deep 18; Auto picks 8 to 14 so the import finishes in about five minutes), finds its two best moves, and also scores the position after the move you played.</li>
+    <li><b>Nothing to learn?</b> If you played Stockfish's first choice, or its second choice and that was within 8 points of the best, the move is skipped.</li>
+    <li><b>Sorting.</b> What is left is compared with the rules below. The first rule that fits names the puzzle; a move that fits none is not a puzzle.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="h-chances">
+  <h2 id="h-chances">Winning chances</h2>
+  <p>Every evaluation is turned into <b>winning chances</b> from 0% to 100% for the side to move, with the same curve Lichess uses: 50% is a level game, 75% is roughly a piece up in a quiet position, and a forced mate is 100%. Comparing the best move's winning chances with your move's says how much your move cost.</p>
+</section>
+
+<section aria-labelledby="h-kinds">
+  <h2 id="h-kinds">The three kinds of puzzle, in order</h2>
+  <div class="kinds">
+    <div class="kind missed_win">
+      <h3>1. Missed win</h3>
+      <p>The best move gave you at least <b>${mw.bestAtLeast}%</b> winning chances, your move cost at least <b>${mw.dropAtLeast} points</b>, and it left you below 70%.</p>
+      <p class="meta">Example: the best move kept 92%, you played one worth 55%.</p>
+    </div>
+    <div class="kind blunder">
+      <h3>2. Blunder</h3>
+      <p>Your move cost at least <b>${bl.dropAtLeast} points</b> of winning chances, from any position that was not already a missed win.</p>
+      <p class="meta">Example: a level game at 50% that your move turned into 20%.</p>
+    </div>
+    <div class="kind positional">
+      <h3>3. Critical positional move</h3>
+      <p>The best move was <b>quiet</b> (no check, capture or promotion) and did not win material quickly (less than 2 pawns in Stockfish's line), your move cost at least <b>${po.dropAtLeast} points</b>, and either:</p>
+      <ul>
+        <li>it changed the likely result: winning (70%+), drawn, or losing (30% or less); or</li>
+        <li>it was the only good move: the next-best was at least ${po.onlyMoveGap} points worse.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-solve">
+  <h2 id="h-solve">What you have to find</h2>
+  <ul>
+    <li><b>Missed wins</b> follow Stockfish's line for up to 3 of your moves, while the line stays forcing (checks, captures, promotions). A forced mate in 5 or fewer is played out to the mate.</li>
+    <li><b>Blunders and positional moves</b> ask for one move.</li>
+    <li>A different first move counts if it gives checkmate, or if Stockfish rates it within 5 points of the best (and, for a missed win, still winning).</li>
+    <li>Tags such as <i>fork</i>, <i>mate in 2</i> or <i>quiet move</i> describe the best move and appear once you have solved the puzzle.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="h-order">
+  <h2 id="h-order">Which puzzle you see next</h2>
+  <p>Train shows puzzles that are due for review first, the longest-waiting first. Among puzzles due at the same time, missed wins come before blunders, then critical positional moves, then master games.</p>
+  <p>Solve a puzzle cleanly (no wrong moves, no hint) and it waits longer each time: ${intervals.slice(1).map(days).join(', then ')}. Miss it, or use the hint, and it starts again and comes back in about 10 minutes.</p>
+</section>
+
+<section aria-labelledby="h-master">
+  <h2 id="h-master">Master game puzzles</h2>
+  <p>For master games, Stockfish (depth ${master.depth}, from move ${master.skipMoves}) looks for moves the player <i>found</i>: the move leaves them at least <b>${master.atLeast}%</b> winning chances and the next-best move is at least <b>${master.onlyMoveGap} points</b> worse, or it starts a mate in 5 or fewer. Plain recaptures and forced replies to check are skipped, the moves inside one combination become a single puzzle, and a famous game's celebrated move is always a puzzle.</p>
+</section>
+
+<section aria-labelledby="h-weak">
+  <h2 id="h-weak">How the weaknesses page uses them</h2>
+  <p>The <a href="#weaknesses">Weaknesses</a> page looks across all your puzzles at once. It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
+</section>`;
+}
