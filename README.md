@@ -42,8 +42,7 @@ Missed-win puzzles follow the engine's line while it stays forcing (checks, capt
 ## Tests
 
 ```sh
-node --test test/analyzer.test.mjs   # analysis logic, with the real engine in Node
-node --test test/openings.test.mjs   # opening report logic
+node --test test/*.test.mjs          # all unit tests (analysis with the real engine, importers, opening report)
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
 ```
