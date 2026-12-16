@@ -102,6 +102,28 @@ try {
   await mobile.screenshot({ path: '/tmp/e2e-mobile.png', fullPage: true });
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
 
+  // Layout: every page has the same header, and the nav fits on one row on desktop and phone.
+  for (const [w, h] of [[1400, 860], [390, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const v of ['train', 'library', 'openings', 'import', 'masters']) {
+      await page.goto(`http://127.0.0.1:8765/#${v}`);
+      await page.waitForTimeout(150);
+      const nav = await page.$$eval('nav a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { top: Math.round(r.top), right: r.right, w: r.width }; }));
+      check(nav.length === 5 && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.right <= w && n.w > 30),
+        `${w}px ${v}: all 5 nav links on one row and on screen`);
+      if (v !== 'train') check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
+    }
+  }
+  const stripe = await (async () => {
+    await page.setViewportSize({ width: 1400, height: 860 });
+    await page.goto('http://127.0.0.1:8765/#train');
+    await page.uncheck('#f-due');
+    await page.waitForSelector('#puzzle-card .card');
+    return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
+  })();
+  check(stripe === '6px', 'puzzle card keeps its coloured stripe');
+
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {
   await browser.close();

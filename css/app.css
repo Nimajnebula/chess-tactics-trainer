@@ -252,3 +252,79 @@ label.classic input { margin-top: 3px; flex: none; }
 .chart .tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px 10px; font-size: 13px; box-shadow: 0 6px 18px rgb(0 0 0 / .15); white-space: nowrap; }
 .chart .meta { margin-top: 4px; font-size: 13px; }
+
+/* ---------- Layout: one rhythm for every page ---------- */
+:root { --gap: 16px; --r: 12px; }
+h1 { font-size: clamp(28px, 3.4vw, 38px); margin: 0 0 6px; }
+.lede { font-size: 16px; margin: 0; max-width: 64ch; }
+.head { margin-bottom: 24px; }
+main > .view { padding-top: 32px; }
+
+/* Header: practice pages first, then the two ways to add games */
+.top { flex-wrap: nowrap; min-height: 60px; }
+.brand { flex: none; }
+nav { flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav a { flex: none; }
+nav .sep { flex: none; width: 1px; height: 24px; background: #3a3f47; margin: 0 8px; }
+nav a.add { color: #9fb8ec; }
+nav .long { margin-inline-start: .28em; }
+nav a.add.on { color: var(--top); }
+@media (max-width: 720px) {
+  .top { flex-direction: column; align-items: stretch; gap: 4px; padding-block: 8px 4px; }
+  .brand { font-size: 17px; }
+  .brand img { width: 28px; height: 28px; }
+  nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; overflow: visible; }
+  nav .sep, nav .long { display: none; }
+  nav a { justify-content: center; padding: 8px 4px; font-size: 14px; }
+}
+
+/* Cards share one look */
+.card, .form, .filters, .hl, .op, .sum div, table, .backup, .empty, .log div { border: 1px solid var(--line); border-radius: var(--r); }
+#view-train .filters { border-color: transparent; }
+#view-train .card { border-width: 6px 0 0; }
+.sum div { border-left-width: 6px; }
+.sum div.missed_win { border-left-color: var(--win); }
+.sum div.blunder { border-left-color: var(--blunder); }
+.sum div.positional { border-left-color: var(--pos); }
+.sum div.master { border-left-color: var(--master); }
+
+/* Train: board and panel sit together, centred as a pair */
+.train { grid-template-columns: minmax(0, min(100%, calc(100vh - 140px))) minmax(300px, 380px); justify-content: center; gap: 24px; }
+.board-wrap { width: 100%; }
+@media (max-width: 880px) { .train { grid-template-columns: minmax(0, 1fr); } .board-wrap { max-width: 560px; } }
+.panel { gap: 12px; }
+.filters { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px; background: light-dark(#ffffff1a, #ffffff0d); color: #e6e9ed; }
+.filters label { color: #e6e9ed; font-size: 14px; }
+.filters select { min-height: 40px; padding: 6px 10px; font-size: 15px; }
+.card { gap: 12px; }
+.card .row { gap: 8px; }
+
+/* Import and Master games: form on the left, explanation or status on the right */
+.import { gap: 32px; }
+#m-classic { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+label.classic { height: 100%; font-size: 14px; }
+label.classic b { font-size: 15px; }
+.form { gap: 16px; padding: 20px; }
+.form .row label { flex: 1 1 140px; max-width: 260px; }
+.form .row select { width: 100%; }
+.sites { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* Puzzles list and Openings: filters as a plain row, tiles in a tidy grid */
+.sum { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.sum div { padding: 14px 16px; }
+.sum b { font-size: 32px; }
+.op-filters { margin-bottom: 20px; gap: 12px; }
+.op-filters label { flex: 0 1 200px; }
+.op-filters select { width: 100%; }
+.hls { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.hl .big { font-size: 30px; }
+#op-high > .meta { margin: 8px 0 20px; font-size: 13px; }
+.op summary { padding: 12px 16px; }
+@media (max-width: 600px) {
+  main > .view { padding-top: 22px; }
+  .head { margin-bottom: 18px; }
+  .form { padding: 16px; }
+  .sites { grid-template-columns: minmax(0, 1fr); }
+  .op-filters label { flex: 1 1 140px; }
+}

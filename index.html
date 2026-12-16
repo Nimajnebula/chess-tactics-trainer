@@ -12,12 +12,13 @@
 <body>
 <header class="top">
   <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="34" height="34"><span>Tactics from your games</span></a>
-  <nav>
+  <nav aria-label="Main">
     <a href="#train" data-view="train">Train</a>
-    <a href="#import" data-view="import">Import games</a>
-    <a href="#masters" data-view="masters">Master games</a>
     <a href="#library" data-view="library">Puzzles</a>
     <a href="#openings" data-view="openings">Openings</a>
+    <span class="sep" aria-hidden="true"></span>
+    <a href="#import" data-view="import" class="add">Import<span class="long"> games</span></a>
+    <a href="#masters" data-view="masters" class="add">Master<span class="long"> games</span></a>
   </nav>
 </header>
 
@@ -26,6 +27,7 @@
     <div class="train">
       <div class="board-wrap"><div id="board" aria-label="Puzzle board"></div></div>
       <aside class="panel">
+        <div id="puzzle-card"></div>
         <div class="filters">
           <label>Show
             <select id="f-cat">
@@ -39,16 +41,17 @@
           </label>
           <label class="check"><input type="checkbox" id="f-due" checked> Only puzzles due for review</label>
         </div>
-        <div id="puzzle-card"></div>
       </aside>
     </div>
   </section>
 
   <section id="view-import" class="view" hidden>
-    <div class="import">
-    <div class="narrow">
+    <div class="head">
       <h1>Import your games</h1>
-      <p class="lede">Enter your username. Your recent games download straight from the site and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p>
+      <p class="lede">Your recent games download straight from Chess.com or Lichess and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p>
+    </div>
+    <div class="import">
+    <div>
       <form id="import-form" class="form">
         <fieldset class="sites">
           <legend>Where do you play?</legend>
@@ -89,9 +92,11 @@
   </section>
 
   <section id="view-masters" class="view" hidden>
-    <div class="narrow">
+    <div class="head">
       <h1>Tactics from master games</h1>
-      <p class="lede">Study the moves strong players found. Stockfish goes through each game and picks out the moments where one move wins and the others don't. Each one becomes a puzzle: find what the master found.</p>
+      <p class="lede">Stockfish picks out the moments where one move wins and the others don't. Each one becomes a puzzle: find what the master found.</p>
+    </div>
+    <div>
       <form id="m-form" class="form">
         <fieldset class="sites">
           <legend>Which games?</legend>
@@ -135,8 +140,11 @@
   </section>
 
   <section id="view-library" class="view" hidden>
-    <div class="wide">
+    <div class="head">
       <h1>Your puzzles</h1>
+      <p class="lede">Everything you've collected, with when each one comes back for review.</p>
+    </div>
+    <div>
       <div id="lib-summary"></div>
       <div id="lib-list"></div>
       <details class="backup">
@@ -153,10 +161,12 @@
     </div>
   </section>
   <section id="view-openings" class="view" hidden>
-    <div class="wide">
+    <div class="head">
       <h1>Your openings</h1>
-      <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game. Built from every game you import.</p>
-      <div class="filters row op-filters">
+      <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
+    </div>
+    <div>
+      <div class="row op-filters">
         <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
         <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
         <label>Time control <select id="o-tc">
