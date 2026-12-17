@@ -160,11 +160,25 @@
         <p class="eyebrow">Masters</p>
         <h1>Find the masters' moves</h1>
         <p class="lede" id="m-lede">Play through some of the most famous games ever played. At each turning point the game stops and you find the move the master found. No timers and no schedule: just great chess.</p>
+        <p class="m-jump" id="m-jump" hidden><button type="button" class="link" id="m-jump-btn">Jump to <span id="m-jump-n"></span> games from top events ↓</button></p>
       </div>
     </header>
     <div id="m-gallery">
       <div id="m-players" class="tabs" role="tablist" aria-label="Player"></div>
       <div id="m-games" class="mgrid"></div>
+      <section class="mlib" id="m-lib" aria-labelledby="m-lib-h">
+        <div class="mlib-head">
+          <div>
+            <h2 id="m-lib-h">Games from top events</h2>
+            <p class="meta" id="m-lib-sub">Decisive classical games from World Championships, Candidates and super tournaments. Stockfish has already found the moments, so they open right away.</p>
+          </div>
+          <label class="mlib-search">Find a player <input id="m-lib-q" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. Gukesh"></label>
+        </div>
+        <div id="m-events" class="tabs" role="tablist" aria-label="Event"></div>
+        <div id="m-lib-games" class="mgrid" aria-live="polite"></div>
+        <div class="row mlib-more"><button type="button" id="m-lib-more" hidden>Show more games</button></div>
+        <p class="meta mlib-credit">Games from <a href="https://lichess.org/broadcast" target="_blank" rel="noopener">Lichess broadcasts</a>, released under CC0.</p>
+      </section>
       <details class="export madd" id="m-add">
         <summary><span>Add more games</span><span class="meta">A top player's online games or any PGN, checked by Stockfish</span></summary>
         <form id="m-form" class="form">

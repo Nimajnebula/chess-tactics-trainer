@@ -8,6 +8,7 @@ import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import { CLASSICS, TOP_PLAYERS } from './masters.js';
 import { miniBoardHtml } from './lounge.js';
 import { mountExplorer } from './explore.js';
+import { libraryIndex, libraryGames, loadedGame, collectionOf, searchGames, PAGE_SIZE } from './master-library.js';
 import {
   buildStudy, positionAt, judge, movesText, resultText, markFound, foundIn, progressOf, resetProgress,
   addStudyGames, addedGames, removeAdded, studyGameFrom, playerFilters, depthOf,
@@ -20,12 +21,16 @@ const winner = (pgn) => ({ '1-0': 'w', '0-1': 'b' })[tag(pgn, 'Result')] || 'bot
 const yearOf = (pgn) => parseInt(tag(pgn, 'Date'), 10) || null;
 const lastName = (n) => String(n || '').split(/[\s&]+/).filter(Boolean).pop() || n;
 const allGames = () => [...CLASSICS, ...addedGames()];
-const findGame = (id) => allGames().find((g) => g.id === id);
+const findGame = (id) => allGames().find((g) => g.id === id) || loadedGame(id);
+// "Event, year" for the famous games; "Event, round 5" for games from the library
+// (broadcasts number boards too, "5.2", which readers don't need).
+const placeOf = (g) => (g.collection ? [g.event, g.round && `round ${String(g.round).split('.')[0]}`] : [g.event, g.year]).filter(Boolean).join(', ');
 
 let filter = 'All';
 let board = null;
 let explorer = null; // the analysis board shown once a moment is over
 let s = null; // { game, study, k, step, chess, clean, done, msg, cls, end }
+const lib = { events: null, event: null, games: [], q: '', shown: PAGE_SIZE, error: '', gen: 0 };
 
 export function initMasters() {
   board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
@@ -51,16 +56,27 @@ export function initMasters() {
     else if (id === 'm-skip') goMoment(s.k + 1);
   });
   wireAdd();
+  wireLibrary();
 }
 
 // Called by the router with what follows "#masters/".
-export function showMasters(arg) {
-  const game = arg && findGame(decodeURIComponent(arg));
+export async function showMasters(arg) {
+  const id = arg && decodeURIComponent(arg);
+  let game = id && findGame(id);
+  if (id && !game) {
+    // A link straight to a library game: download its event first.
+    try {
+      const events = await libraryIndex();
+      if (events.some((e) => e.id === collectionOf(id))) { await libraryGames(collectionOf(id)); game = findGame(id); }
+    } catch (err) { console.warn(err); }
+    if (decodeURIComponent(location.hash.replace(/^#masters\/?/, '')) !== id) return; // the reader moved on meanwhile
+  }
   $('m-gallery').hidden = !!game;
   $('m-study').hidden = !game;
   $('m-lede').hidden = !!game;
+  $('m-jump').hidden = !!game || !lib.events?.length;
   if (game) { if (s?.game.id !== game.id) openGame(game.id); else render(); }
-  else renderGallery();
+  else { renderGallery(); loadLibrary(); }
 }
 
 /* ---------- Gallery ---------- */
@@ -90,40 +106,100 @@ function renderGallery() {
   // The first few boards are drawn now; the rest fill in over the next frames, so the page opens at once.
   const gen = ++galleryGen;
   const later = [];
-  $('m-games').innerHTML = shown.map((g, i) => {
-    const board = i < THUMBS_NOW || thumbs.has(thumbKey(g)) ? thumb(g) : (later.push(g), '<div class="mini mwait"></div>');
-    const pr = progressOf(g);
-    const dots = (g.keys || []).map((k) => `<i class="${foundIn(g.id)[k.at] || ''}"></i>`).join('');
-    return `<article class="mcard">
-      <a href="#masters/${encodeURIComponent(g.id)}" class="mcard-link" aria-label="Play ${esc(g.title)}">
-        <div class="mboard" aria-hidden="true" data-g="${esc(g.id)}">${board}</div>
-        <div class="mcard-body">
-          <h3>${esc(g.title)}</h3>
-          <p class="meta">${esc(g.white)} vs ${esc(g.black)}<br>${esc([g.event, g.year].filter(Boolean).join(', '))}</p>
-          <p class="mcard-foot"><span class="found" aria-label="${pr.found} of ${pr.total} moves found">${dots}</span>
-            <span class="meta">${pr.total ? (pr.found === pr.total ? 'All found' : `${pr.found} of ${pr.total} found`) : 'No moments'}</span></p>
-        </div>
-      </a>
-      ${(g.stars || []).includes('Added') ? `<button type="button" class="mcard-del" data-del="${esc(g.id)}" aria-label="Remove ${esc(g.title)}">Remove</button>` : ''}
-    </article>`;
-  }).join('') || '<p class="empty">No games here yet.</p>';
-  fillThumbs(later, gen);
+  $('m-games').innerHTML = shown.map((g, i) => cardHtml(g, i, later)).join('') || '<p class="empty">No games here yet.</p>';
+  fillThumbs(later, () => gen === galleryGen, '#m-games');
+}
+
+// later: games whose board is drawn after the page is up (all but the first few).
+function cardHtml(g, i, later) {
+  const board = i < THUMBS_NOW || thumbs.has(thumbKey(g)) ? thumb(g) : (later.push(g), '<div class="mini mwait"></div>');
+  const pr = progressOf(g);
+  const dots = (g.keys || []).map((k) => `<i class="${foundIn(g.id)[k.at] || ''}"></i>`).join('');
+  return `<article class="mcard">
+    <a href="#masters/${encodeURIComponent(g.id)}" class="mcard-link" aria-label="Play ${esc(g.title)}">
+      <div class="mboard" aria-hidden="true" data-g="${esc(g.id)}">${board}</div>
+      <div class="mcard-body">
+        <h3>${esc(g.title)}</h3>
+        <p class="meta">${esc(g.white)} vs ${esc(g.black)}<br>${esc(placeOf(g))}</p>
+        <p class="mcard-foot"><span class="found" aria-label="${pr.found} of ${pr.total} moves found">${dots}</span>
+          <span class="meta">${pr.total ? (pr.found === pr.total ? 'All found' : `${pr.found} of ${pr.total} found`) : 'No moments'}</span></p>
+      </div>
+    </a>
+    ${(g.stars || []).includes('Added') ? `<button type="button" class="mcard-del" data-del="${esc(g.id)}" aria-label="Remove ${esc(g.title)}">Remove</button>` : ''}
+  </article>`;
 }
 
 const THUMBS_NOW = 4;
 let galleryGen = 0;
-// Two boards per frame; a newer gallery (a filter click) stops an older fill.
-function fillThumbs(games, gen) {
-  if (!games.length || gen !== galleryGen) return;
+// Two boards per frame; a newer gallery (a filter click) stops an older fill: current() turns false.
+function fillThumbs(games, current, sel) {
+  if (!games.length || !current()) return;
   requestAnimationFrame(() => setTimeout(() => {
     // Left the page: stop here; the next visit draws what is still missing.
-    if (gen !== galleryGen || $('m-gallery').hidden || $('view-masters').hidden) return;
+    if (!current() || $('m-gallery').hidden || $('view-masters').hidden) return;
     for (const g of games.splice(0, 2)) {
-      const box = [...document.querySelectorAll('#m-games .mboard[data-g]')].find((b) => b.dataset.g === g.id);
+      const box = [...document.querySelectorAll(`${sel} .mboard[data-g]`)].find((b) => b.dataset.g === g.id);
       if (box) box.innerHTML = thumb(g);
     }
-    fillThumbs(games, gen);
+    fillThumbs(games, current, sel);
   }));
+}
+
+/* ---------- Games from top events (the library, one event at a time) ---------- */
+function wireLibrary() {
+  $('m-events').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ev]');
+    if (b) pickEvent(b.dataset.ev);
+  });
+  $('m-lib-q').addEventListener('input', () => { lib.q = $('m-lib-q').value; lib.shown = PAGE_SIZE; renderLibrary(); });
+  $('m-lib-more').addEventListener('click', () => { lib.shown += PAGE_SIZE; renderLibrary(); });
+  $('m-jump-btn').addEventListener('click', () => $('m-lib').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
+async function loadLibrary() {
+  if (lib.events) return renderLibrary();
+  renderLibrary(true);
+  try {
+    lib.events = await libraryIndex();
+    $('m-jump-n').textContent = lib.events.reduce((n, e) => n + e.count, 0);
+    $('m-jump').hidden = !$('m-study').hidden || !lib.events.length;
+    await pickEvent(lib.events[0]?.id);
+  } catch (err) {
+    lib.error = 'The games from top events could not be loaded. Check your connection and open this page again.';
+    console.warn(err);
+    renderLibrary();
+  }
+}
+
+async function pickEvent(id) {
+  if (!id) return renderLibrary();
+  Object.assign(lib, { event: id, shown: PAGE_SIZE, games: [], error: '' });
+  renderLibrary(true);
+  try {
+    const games = await libraryGames(id);
+    if (lib.event === id) lib.games = games;
+  } catch (err) {
+    lib.error = 'These games could not be loaded. Check your connection and try again.';
+    console.warn(err);
+  }
+  if (lib.event === id) renderLibrary();
+}
+
+function renderLibrary(loading = false) {
+  const gen = ++lib.gen;
+  $('m-events').innerHTML = (lib.events || []).map((e) =>
+    `<button type="button" role="tab" class="tab all${e.id === lib.event ? ' on' : ''}" aria-selected="${e.id === lib.event}" data-ev="${esc(e.id)}">${esc(e.name)} <b>${e.count}</b></button>`).join('');
+  const hits = searchGames(lib.games, lib.q);
+  const shown = hits.slice(0, lib.shown);
+  const later = [];
+  const q = lib.q.trim();
+  $('m-lib-games').innerHTML = lib.error ? `<p class="empty">${esc(lib.error)}</p>`
+    : loading ? '<p class="empty">Loading games…</p>'
+      : shown.map((g, i) => cardHtml(g, i, later)).join('') || `<p class="empty">${q ? `No games with "${esc(q)}" in this event.` : 'No games here yet.'}</p>`;
+  fillThumbs(later, () => gen === lib.gen, '#m-lib-games');
+  const more = hits.length - shown.length;
+  $('m-lib-more').hidden = loading || !!lib.error || more <= 0;
+  $('m-lib-more').textContent = `Show more games (${more} left)`;
 }
 
 /* ---------- Study ---------- */
@@ -155,7 +231,10 @@ function playToEnd() {
   render();
 }
 
-function mover(m) { return lastName(m.color === 'w' ? s.game.white : s.game.black); }
+function mover(m) {
+  const g = s.game;
+  return m.color === 'w' ? g.wShort || lastName(g.white) : g.bShort || lastName(g.black);
+}
 
 function render() {
   const { game, study, k, done, end } = s;
@@ -180,7 +259,7 @@ function render() {
   }
   $('m-panel').innerHTML = `<div class="card mstudy">
       <div class="card-top"><a href="#masters" class="back">All games</a><span class="found" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></div>
-      <div><h2>${esc(game.title)}</h2><p class="meta">${esc(game.white)} vs ${esc(game.black)} · ${esc([game.event, game.year].filter(Boolean).join(', '))}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</p></div>
+      <div><h2>${esc(game.title)}</h2><p class="meta">${esc(game.white)} vs ${esc(game.black)} · ${esc(placeOf(game))}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</p></div>
       ${game.story && !s.done && s.k === 0 && !s.step ? `<p class="story-text">${esc(game.story)}</p>` : ''}
       ${body}
       <details class="mlist"><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>
