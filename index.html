@@ -149,12 +149,17 @@
   </section>
 
   <section id="view-library" class="view" hidden>
-    <header class="head">
-      <div><h1>Your puzzles</h1><p class="lede">Everything you've collected, with when each one comes back for review.</p></div>
-      <div class="filters">
-        <label><span class="sr">Search puzzles</span><input type="search" id="l-q" placeholder="Search opponent or move" autocomplete="off" spellcheck="false"></label>
-        <label class="check"><input type="checkbox" id="l-due"> Due only</label>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow">Your collection</p>
+        <h1>Your puzzles</h1>
+        <p class="lede">Every position you've collected, and when each one comes back for review.</p>
+        <div class="filters">
+          <label><span class="sr">Search puzzles</span><input type="search" id="l-q" placeholder="Search opponent or move" autocomplete="off" spellcheck="false"></label>
+          <label class="check"><input type="checkbox" id="l-due"> Due only</label>
+        </div>
       </div>
+      <div class="stats" id="l-stats" aria-label="Your collection"></div>
     </header>
     <div>
       <div id="lib-summary" class="tabs" role="tablist" aria-label="Puzzle kind"></div>
@@ -212,15 +217,19 @@
     </div>
   </section>
   <section id="view-openings" class="view" hidden>
-    <header class="head">
-      <div><h1>Your openings</h1><p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p></div>
-  <div class="filters op-filters">
-        <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
-        <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
-        <label>Time control <select id="o-tc">
-          <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
-          <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
-        </select></label>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow">Your repertoire</p>
+        <h1>Your openings</h1>
+        <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
+        <div class="filters op-filters">
+          <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
+          <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
+          <label>Time control <select id="o-tc">
+            <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+            <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
+          </select></label>
+        </div>
       </div>
     </header>
     <div>

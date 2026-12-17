@@ -37,3 +37,26 @@ export function kindCounts(list, now = Date.now()) {
   }
   return out;
 }
+
+// Numbers for the stat cards at the top of the Puzzles page.
+// "Learned" means it has reached box 4 or higher (next review 16+ days away).
+export const LEARNED_BOX = 4;
+export function libraryStats(list, now = Date.now()) {
+  const attempts = list.reduce((s, p) => s + (p.attempts || 0), 0);
+  const solved = list.reduce((s, p) => s + (p.solved || 0), 0);
+  return {
+    total: list.length,
+    due: list.filter((p) => p.due <= now).length,
+    learned: list.filter((p) => (p.box || 0) >= LEARNED_BOX).length,
+    solvedPct: attempts ? Math.round((100 * solved) / attempts) : null,
+  };
+}
+
+// When a puzzle comes back: "Due now", "Tomorrow", "In 3 days", "In 2 weeks".
+export function reviewLabel(p, now = Date.now()) {
+  if (p.due <= now) return 'Due now';
+  const days = Math.ceil((p.due - now) / 86400000);
+  if (days <= 1) return 'Tomorrow';
+  if (days < 14) return `In ${days} days`;
+  return `In ${Math.round(days / 7)} weeks`;
+}

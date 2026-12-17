@@ -49,3 +49,15 @@ test('kindCounts: totals and due per kind', () => {
   assert.deepEqual(c.master, { n: 1, due: 1 });
 });
 test('kindCounts: empty list', () => assert.deepEqual(kindCounts([], NOW).all, { n: 0, due: 0 }));
+
+import { libraryStats, reviewLabel, LEARNED_BOX } from '../js/library.js';
+test('library stats: totals, due and learned', () => {
+  const s = libraryStats([{ due: 0, box: LEARNED_BOX }, { due: 0, box: 0 }, { due: NOW + 9e9, box: 5 }], NOW);
+  assert.equal(s.total, 3); assert.equal(s.due, 2); assert.equal(s.learned, 2);
+});
+test('library stats: solved share', () => assert.equal(libraryStats([{ attempts: 4, solved: 1 }], NOW).solvedPct, 25));
+test('library stats: empty list', () => assert.deepEqual(libraryStats([], NOW), { total: 0, due: 0, learned: 0, solvedPct: null }));
+test('review label: due now', () => assert.equal(reviewLabel({ due: NOW }, NOW), 'Due now'));
+test('review label: tomorrow', () => assert.equal(reviewLabel({ due: NOW + 3600000 }, NOW), 'Tomorrow'));
+test('review label: days', () => assert.equal(reviewLabel({ due: NOW + 3 * 86400000 }, NOW), 'In 3 days'));
+test('review label: weeks', () => assert.equal(reviewLabel({ due: NOW + 35 * 86400000 }, NOW), 'In 5 weeks'));
