@@ -139,6 +139,45 @@ test('every way a game can end has a message', () => {
   for (const r of ['checkmate', 'checkmated', 'stalemate', 'insufficient', 'repetition', 'fifty', 'promoted', 'held', 'slow']) assert.ok(E.REASONS[r], r);
 });
 
+/* ---------- Warnings and hints ---------- */
+test('warnText names the move that let a draw slip, and is quiet while it holds', () => {
+  assert.match(E.warnText(eg('philidor'), { cp: 600 }, 'Rh1'), /your last move, Rh1, lets the computer win.*take it back/);
+  assert.equal(E.warnText(eg('philidor'), { cp: 40 }, 'Ra6'), '');
+  assert.match(E.warnText(eg('hold-pawn'), { mate: 7 }, 'Kf8'), /Kf8/);
+});
+test('warnText names the move that let a win slip', () => {
+  assert.match(E.warnText(eg('queen-mate'), { cp: 0 }, 'Qf7'), /no longer sees a win.*Qf7/);
+  assert.equal(E.warnText(eg('queen-mate'), { mate: -5 }, 'Qf3'), '');
+});
+test('hintFor shows the whole move: the piece, from and to', () => {
+  const c = new Chess(eg('philidor').fen);
+  assert.deepEqual(E.hintFor(eg('philidor'), c, { cp: 0, pv: ['a1a6'] }), { msg: 'Hint: Rook from a1 to a6.', from: 'a1', to: 'a6' });
+  const k = new Chess(eg('hold-pawn').fen);
+  assert.equal(E.hintFor(eg('hold-pawn'), k, { cp: 0, pv: ['e6e7'] }).msg, 'Hint: King from e6 to e7.');
+});
+test('hintFor names a promotion', () => {
+  const c = new Chess('8/1P6/8/8/8/8/k7/K7 w - - 0 1');
+  assert.match(E.hintFor(eg('lucena'), c, { mate: 5, pv: ['b7b8q'] }).msg, /Pawn from b7 to b8 and make a queen/);
+});
+test('hintFor says when no move holds, and points to take back', () => {
+  const c = new Chess('4k3/8/3K4/8/4P3/8/8/8 w - - 0 1');
+  c.move('Ke6');
+  const h = E.hintFor(eg('hold-pawn'), c, { cp: -650, pv: ['e8d8'] });
+  assert.match(h.msg, /No move holds the draw.*take it back/);
+  assert.equal(h.from, null);
+  const w = new Chess(eg('queen-mate').fen); w.move('Kd2'); w.move('Kd4');
+  assert.match(E.hintFor(eg('queen-mate'), w, { cp: 0, pv: ['d1d3'] }).msg, /No move wins/);
+});
+test('hintFor still gives a move at the start, whatever the score', () => {
+  const c = new Chess(eg('philidor').fen);
+  assert.equal(E.hintFor(eg('philidor'), c, { cp: -400, pv: ['a1a6'] }).from, 'a1');
+  assert.equal(E.hintFor(eg('philidor'), c, null).from, null);
+});
+test('positions are judged at full strength whatever the computer plays at', () => {
+  assert.deepEqual(E.JUDGE, E.searchFor('strong'));
+  assert.ok(E.JUDGE.depth > E.searchFor('relaxed').depth);
+});
+
 /* ---------- Famous checkmate patterns ---------- */
 const PATTERNS = E.ENDGAMES.filter((e) => e.group === 'patterns');
 test('there are at least eight famous checkmate patterns', () => {
@@ -350,4 +389,37 @@ test('a quiet first move misses the smothered mate', async () => {
   const quiet = async (c) => (c.moves({ verbose: true }).find((m) => m.piece === 'p') || c.moves({ verbose: true })[0]).lan;
   const r = await playOut(eg('smothered'), quiet, 6);
   assert.equal(r.state, 'lost');
+});
+
+// Holding the draw with sound moves never sets off the warning (Ben saw it on every move).
+for (const id of ['hold-pawn', 'philidor', 'wrong-bishop']) {
+  test(`${id}: sound defense against the strong computer never warns, and the draw is held`, async () => {
+    const e = eg(id);
+    const c = new Chess(e.fen);
+    const me = E.sideToPlay(e);
+    let moves = 0;
+    for (let i = 0; i < E.HOLD_MOVES + 2; i++) {
+      const u = (await engine.analyse(c.fen(), { depth: 12 })).lines[0].pv[0];
+      const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+      moves++;
+      let o = E.outcome(e, c, me, moves, null);
+      if (o.state !== 'playing') { assert.equal(o.state, 'won'); return; }
+      const { lines } = await engine.analyse(c.fen(), E.JUDGE);
+      const ev = lines[0].mate != null ? { mate: lines[0].mate } : { cp: lines[0].cp };
+      assert.equal(E.warnText(e, ev, mv.san), '', `warned after ${mv.san}`);
+      const v = lines[0].pv[0];
+      c.move({ from: v.slice(0, 2), to: v.slice(2, 4), promotion: v[4] || 'q' });
+      o = E.outcome(e, c, me, moves, ev);
+      if (o.state !== 'playing') { assert.equal(o.state, 'won', o.reason); return; }
+    }
+    assert.fail('the draw was never held');
+  });
+}
+test('a real blunder in the pawn ending does set off the warning', async () => {
+  const e = eg('hold-pawn');
+  const c = new Chess('4k3/8/3K4/8/4P3/8/8/8 b - - 0 1');
+  c.move('Kf7'); // walks away from the pawn: Ke5 or Kd7 wins for White
+  const { lines } = await engine.analyse(c.fen(), E.JUDGE);
+  const ev = lines[0].mate != null ? { mate: lines[0].mate } : { cp: lines[0].cp };
+  assert.match(E.warnText(e, ev, 'Kf7'), /Kf7, lets the computer win/);
 });
