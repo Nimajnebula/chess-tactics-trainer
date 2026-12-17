@@ -1,34 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  weekStart, weekKey, weekLabel, isSacrifice, interest, hash, best, classicPuzzles, classicOfWeek,
-  yourBest, toShared, fromShared, sharedOfWeek, asTrainPuzzle, toShare, lastWeek, MAX_SOLUTION,
-} from '../js/weekly.js';
-import { sharedConfig, weekUrl, fetchLastWeek, share } from '../js/shared.js';
-import { CLASSICS } from '../js/masters.js';
+  dayStart, dayKey, dayLabel, isSacrifice, interest, hash, best,
+  yourBest, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, recentWindow, MAX_SOLUTION, WINDOW_DAYS,
+} from '../js/daily.js';
+import { sharedConfig, recentUrl, fetchRecent, share } from '../js/shared.js';
 
 const T = Date.UTC(2026, 11, 17, 12); // Thursday 17 Dec 2026
-const MON = Date.UTC(2026, 11, 14);
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const mk = (o = {}) => ({ id: 'g#1', category: 'missed_win', fen: FORK, solution: ['b5c7'], themes: ['check', 'fork'], userColor: 'w', moveNo: 20, bestWin: 90, playedWin: 50, mate: null, ...o });
 
-/* weeks */
-test('week starts on Monday, UTC', () => assert.equal(weekStart(T), MON));
-test('a Monday is the start of its own week', () => assert.equal(weekStart(MON), MON));
-test('a Sunday night belongs to the week before', () => assert.equal(weekStart(Date.UTC(2026, 11, 20, 23, 59)), MON));
-test('weekKey names the ISO week', () => assert.equal(weekKey(T), '2026-W51'));
-test('weekKey: 1 Jan 2026 is in week 1', () => assert.equal(weekKey(Date.UTC(2026, 0, 1)), '2026-W01'));
-test('weekKey: 31 Dec 2024 is in week 1 of 2025', () => assert.equal(weekKey(Date.UTC(2024, 11, 31)), '2025-W01'));
-test('weekKey: 1 Jan 2027 is in week 53 of 2026', () => assert.equal(weekKey(Date.UTC(2027, 0, 1)), '2026-W53'));
-test('weekKey is the same all week', () => assert.equal(weekKey(MON), weekKey(MON + 6.9 * 86400000)));
-test('weekLabel names the Monday', () => assert.equal(weekLabel(T), 'Week of Dec 14'));
-test('lastWeek is the seven days before this Monday', () => {
-  const { from, to } = lastWeek(T);
-  assert.equal(to, MON);
-  assert.equal(to - from, 7 * 86400000);
+/* days */
+const DAY = 86400000;
+const TODAY = Date.UTC(2026, 11, 17);
+test('day starts at midnight UTC', () => assert.equal(dayStart(T), TODAY));
+test('midnight is the start of its own day', () => assert.equal(dayStart(TODAY), TODAY));
+test('a minute to midnight is still the same day', () => assert.equal(dayStart(TODAY + DAY - 60000), TODAY));
+test('dayKey names the date', () => assert.equal(dayKey(T), '2026-12-17'));
+test('dayKey changes at midnight UTC', () => assert.equal(dayKey(TODAY + DAY), '2026-12-18'));
+test('dayKey is the same all day', () => assert.equal(dayKey(TODAY), dayKey(TODAY + DAY - 1)));
+test('dayKey crosses the new year', () => assert.equal(dayKey(Date.UTC(2027, 0, 1, 3)), '2027-01-01'));
+test('dayLabel names the day', () => assert.equal(dayLabel(T), 'Dec 17'));
+test('dayLabel uses UTC, not the local clock', () => assert.equal(dayLabel(TODAY + DAY - 1), 'Dec 17'));
+test('recentWindow is the two weeks before today', () => {
+  const { from, to } = recentWindow(T);
+  assert.equal(to, TODAY);
+  assert.equal(from, TODAY - WINDOW_DAYS * DAY);
+  assert.equal(WINDOW_DAYS, 14);
 });
 
-/* sacrifices */
 test('sacrifice: queen check that a pawn can take', () => assert.ok(isSacrifice('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1', 'd1d8') === false));
 test('sacrifice: bishop takes a defended pawn', () => assert.ok(isSacrifice('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'c4f7')));
 test('sacrifice: a plain capture of a free piece is not one', () => assert.ok(!isSacrifice('4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', 'd1d5')));
@@ -38,8 +38,7 @@ test('sacrifice: checkmate is not called a sacrifice', () => assert.ok(!isSacrif
 test('sacrifice: an illegal move is not one', () => assert.ok(!isSacrifice(FORK, 'a1a8')));
 test('sacrifice: a broken position is not one', () => assert.ok(!isSacrifice('nonsense', 'e2e4')));
 test('sacrifice: the Opera game queen offer', () => {
-  const p = classicPuzzles().find((x) => x.id.startsWith('classic:opera') && x.bestSan === 'Qb8+');
-  assert.ok(isSacrifice(p.fen, p.solution[0]));
+  assert.ok(isSacrifice('4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16', 'b3b8'));
 });
 
 /* interest */
@@ -59,8 +58,8 @@ test('interest: works without themes or solution', () => assert.equal(typeof int
 test('interest: whole numbers', () => assert.ok(Number.isInteger(interest(mk({ playedWin: 47 })).score)));
 
 /* picking */
-test('hash is stable', () => assert.equal(hash('2026-W51'), hash('2026-W51')));
-test('hash differs between weeks', () => assert.notEqual(hash('2026-W51'), hash('2026-W52')));
+test('hash is stable', () => assert.equal(hash('2026-12-17'), hash('2026-12-17')));
+test('hash differs between days', () => assert.notEqual(hash('2026-12-17'), hash('2026-12-18')));
 test('best picks the most interesting', () => {
   const dull = mk({ id: 'a', themes: ['capture'], category: 'blunder', fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5'] });
   const cool = mk({ id: 'b', mate: 4, themes: ['quiet move'] });
@@ -79,24 +78,14 @@ test('yourBest ignores master puzzles', () => {
 });
 test('yourBest with no own puzzles is null', () => assert.equal(yourBest([], T), null));
 
-/* the famous pool */
-const pool = classicPuzzles();
-test('every famous key becomes a puzzle', () => assert.equal(pool.length, CLASSICS.reduce((n, g) => n + g.keys.length, 0)));
-test('famous puzzles use the Masters page ids', () => assert.ok(pool.every((p) => /^classic:[\w-]+#\d+$/.test(p.id))));
-test('famous puzzles: the solution starts with the famous move', () => {
-  const p = pool.find((x) => x.id.startsWith('classic:opera') && x.bestSan === 'Qb8+');
-  assert.deepEqual(p.solution, ['b3b8', 'd7b8', 'd1d8']);
+test('yourBest picks only from imported-game categories', () => {
+  const odd = mk({ id: 'x', category: 'weird', mate: 5 });
+  assert.equal(yourBest([odd, mk({ id: 'o' })], T).id, 'o');
 });
-test('famous puzzles: a mating finish is counted as mate', () => assert.equal(pool.find((x) => x.bestSan === 'Qb8+').mate, 2));
-test('famous puzzles: the side to move matches the FEN', () => assert.ok(pool.every((p) => p.fen.split(' ')[1] === p.userColor)));
-test('famous puzzles: all have a player and a title', () => assert.ok(pool.every((p) => p.player && p.title)));
-test('famous puzzles play like master puzzles', () => assert.ok(pool.every((p) => p.category === 'master' && p.famous)));
-test('classicOfWeek is the same all week', () => assert.equal(classicOfWeek(MON).id, classicOfWeek(MON + 6 * 86400000).id));
-test('classicOfWeek changes over the weeks', () => {
-  const ids = new Set(Array.from({ length: 12 }, (_, i) => classicOfWeek(MON + i * 7 * 86400000).id));
-  assert.ok(ids.size >= 4, `only ${ids.size} different picks in 12 weeks`);
+test('yourBest is the same all day', () => {
+  const list = [mk({ id: 'a' }), mk({ id: 'b', fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', solution: ['a1a8'], themes: [] })];
+  assert.equal(yourBest(list, TODAY).id, yourBest(list, TODAY + DAY - 1).id);
 });
-test('classicOfWeek with no games is null', () => assert.equal(classicOfWeek(T, []), null));
 
 /* what is shared */
 const own = mk({ id: 'g1#40', opponent: 'SecretRival', gameUrl: 'https://lichess.org/abc', site: 'Lichess', date: '2026-12-01', lastMove: 'e7e8', timeClass: 'blitz' });
@@ -135,19 +124,70 @@ test('fromShared counts a mate that ends the line', () => {
   const r = { ...row, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], mate: null, last_move: null };
   assert.equal(fromShared(r).mate, 1);
 });
-test('sharedOfWeek skips bad rows', () => assert.equal(sharedOfWeek([{ ...row, fen: 'x' }, row], T).fen, FORK));
-test('sharedOfWeek of nothing is null', () => assert.equal(sharedOfWeek([], T), null));
-test('sharedOfWeek picks the most interesting', () => {
-  const mate = { ...row, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], category: 'blunder', last_move: null };
-  assert.equal(sharedOfWeek([mate, row], T).fen, FORK);
+test('fromShared rejects master games: only imported games count', () => assert.equal(fromShared({ ...row, category: 'master' }), null));
+test('fromShared keeps when it was shared', () => assert.equal(fromShared(row).sharedAt, '2026-12-10T10:00:00Z'));
+
+/* the daily pick */
+const MATE1 = { ...row, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], category: 'blunder', last_move: null, themes: [] };
+const MATE1B = { ...MATE1, fen: '6k1/5ppp/8/8/8/8/8/R6K w - - 0 1', solution: ['a1a8'] };
+const at = (r, d) => ({ ...r, created_at: new Date(TODAY - d * DAY + 3600000).toISOString() }); // shared d days ago
+test('sharedOfDay skips bad rows', () => assert.equal(sharedOfDay([{ ...row, fen: 'x' }, row], T).fen, FORK));
+test('sharedOfDay of nothing is null', () => assert.equal(sharedOfDay([], T), null));
+test('sharedOfDay picks the most interesting', () => assert.equal(sharedOfDay([MATE1, row], T).fen, FORK));
+test('sharedOfDay never picks a master game', () => {
+  assert.equal(sharedOfDay([{ ...row, category: 'master' }], T), null);
+  assert.equal(sharedOfDay([{ ...row, category: 'master', fen: FORK }, MATE1], T).fen, MATE1.fen);
+});
+test('sharedOfDay waits until a position was shared before today', () => {
+  const today = { ...row, created_at: new Date(TODAY + 3600000).toISOString() };
+  assert.equal(sharedOfDay([today], T), null);
+  assert.equal(sharedOfDay([today], T + DAY).fen, FORK);
+});
+test('sharedOfDay does not depend on row order', () => {
+  const rows = [at(row, 5), at(MATE1, 3), at(MATE1B, 2)];
+  assert.equal(sharedOfDay(rows, T).fen, sharedOfDay([...rows].reverse(), T).fen);
+});
+test('sharedOfDay is the same all day', () => {
+  const rows = [at(row, 5), at(MATE1, 3), at(MATE1B, 2)];
+  assert.equal(sharedOfDay(rows, TODAY).fen, sharedOfDay(rows, TODAY + DAY - 1).fen);
+});
+test('sharedOfDay moves on to a new position the next day', () => {
+  const rows = [at(row, 5), at(MATE1, 5)];
+  const a = sharedOfDay(rows, T).fen;
+  const b = sharedOfDay(rows, T + DAY).fen;
+  assert.notEqual(a, b);
+});
+test('sharedOfDay does not repeat while there is something new', () => {
+  const rows = [at(row, 10), at(MATE1, 4), at(MATE1B, 4)];
+  const picks = [0, 1, 2].map((i) => sharedOfDay(rows, TODAY + i * DAY).fen);
+  assert.equal(new Set(picks).size, 3, picks.join(' | '));
+});
+test('sharedOfDay: a newly shared standout is picked the next day', () => {
+  const rows = [at(MATE1, 6), at(MATE1B, 6), { ...row, created_at: new Date(TODAY + 3600000).toISOString() }];
+  assert.notEqual(sharedOfDay(rows, T).fen, FORK);
+  assert.equal(sharedOfDay(rows, T + DAY).fen, FORK);
+});
+test('sharedOfDay with one position keeps showing it', () => {
+  const rows = [at(row, 10)];
+  assert.equal(sharedOfDay(rows, T).fen, FORK);
+  assert.equal(sharedOfDay(rows, T + DAY).fen, FORK);
+});
+test('sharedOfDay starts a new round once everything has been used', () => {
+  const rows = [at(row, 10), at(MATE1, 10)];
+  const picks = [0, 1, 2, 3].map((i) => sharedOfDay(rows, TODAY + i * DAY).fen);
+  assert.equal(new Set(picks).size, 2);
+  assert.notEqual(picks[0], picks[1]);
+  assert.notEqual(picks[2], picks[3]);
 });
 
-test('asTrainPuzzle has one id per week', () => assert.equal(asTrainPuzzle(fromShared(row), T).id, 'weekly:2026-W51'));
+test('asTrainPuzzle has one id per day', () => assert.equal(asTrainPuzzle(fromShared(row), T).id, 'daily:2026-12-17'));
+test('asTrainPuzzle: a new id the next day', () => assert.equal(asTrainPuzzle(fromShared(row), T + DAY).id, 'daily:2026-12-18'));
 test('asTrainPuzzle plays as a master-style puzzle', () => {
   const p = asTrainPuzzle(fromShared(row), T);
   assert.equal(p.category, 'master');
-  assert.equal(p.weekly, '2026-W51');
+  assert.equal(p.daily, '2026-12-17');
   assert.equal(p.playedSan, 'Nc7+');
+  assert.equal(p.event, 'Move of the day, Dec 17');
 });
 
 test('toShare picks the most interesting first', () => {
@@ -173,29 +213,30 @@ test('the shipped key is a public one, never a secret', () => {
   assert.ok(!/secret|service_role/i.test(key));
 });
 test('config trims the trailing slash', () => assert.equal(cfg.url, 'https://abc.supabase.co'));
-test('weekUrl asks for last week only', () => {
-  const u = weekUrl(cfg, T);
+test('recentUrl asks for the last two weeks, up to today', () => {
+  const u = recentUrl(cfg, T);
   assert.ok(u.startsWith('https://abc.supabase.co/rest/v1/shared_puzzles?'));
-  assert.ok(u.includes('created_at=gte.2026-12-07T00:00:00.000Z'));
-  assert.ok(u.includes('created_at=lt.2026-12-14T00:00:00.000Z'));
+  assert.ok(u.includes('created_at=gte.2026-12-03T00:00:00.000Z'));
+  assert.ok(u.includes('created_at=lt.2026-12-17T00:00:00.000Z'));
 });
-test('fetchLastWeek sends the key and returns rows', async () => {
+test('recentUrl leaves out master games', () => assert.ok(recentUrl(cfg, T).includes('category=neq.master')));
+test('fetchRecent sends the key and returns rows', async () => {
   let seen;
-  const rows = await fetchLastWeek(cfg, T, async (url, opts) => { seen = opts; return { ok: true, json: async () => [row] }; });
+  const rows = await fetchRecent(cfg, T, async (url, opts) => { seen = opts; return { ok: true, json: async () => [row] }; });
   assert.equal(rows.length, 1);
   assert.equal(seen.headers.apikey, 'sb_publishable_x');
   assert.equal(seen.headers.Authorization, undefined);
 });
-test('fetchLastWeek sends a bearer for older anon keys', async () => {
+test('fetchRecent sends a bearer for older anon keys', async () => {
   let seen;
-  await fetchLastWeek(sharedConfig('https://a.co', 'eyJabc'), T, async (u, o) => { seen = o; return { ok: true, json: async () => [] }; });
+  await fetchRecent(sharedConfig('https://a.co', 'eyJabc'), T, async (u, o) => { seen = o; return { ok: true, json: async () => [] }; });
   assert.equal(seen.headers.Authorization, 'Bearer eyJabc');
 });
-test('fetchLastWeek fails on an error', async () => {
-  await assert.rejects(fetchLastWeek(cfg, T, async () => ({ ok: false, status: 500 })), /500/);
+test('fetchRecent fails on an error', async () => {
+  await assert.rejects(fetchRecent(cfg, T, async () => ({ ok: false, status: 500 })), /500/);
 });
-test('fetchLastWeek copes with a non-list answer', async () => {
-  assert.deepEqual(await fetchLastWeek(cfg, T, async () => ({ ok: true, json: async () => ({}) })), []);
+test('fetchRecent copes with a non-list answer', async () => {
+  assert.deepEqual(await fetchRecent(cfg, T, async () => ({ ok: true, json: async () => ({}) })), []);
 });
 test('share posts only the shared fields and skips duplicates', async () => {
   let url, opts;

@@ -1,4 +1,4 @@
--- Puzzle of the week: the shared table. Paste this into the Supabase SQL editor once.
+-- Move of the day: the shared table. Paste this into the Supabase SQL editor once.
 -- Anyone with the site's public key can add a puzzle and read puzzles, nothing else:
 -- no updates, no deletes, and the time a puzzle was shared is set by the database.
 

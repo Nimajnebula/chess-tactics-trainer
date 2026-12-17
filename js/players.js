@@ -19,7 +19,7 @@ export function pgnElos(pgn) {
 // game: the saved game record (for puzzles made before ratings were saved with each puzzle).
 // me: the user's own name, when the puzzle doesn't carry it.
 export function puzzlePlayers(p, { game = null, me = '' } = {}) {
-  if (!p || p.weekly) return []; // shared puzzles leave names out on purpose
+  if (!p || p.daily || p.weekly) return []; // shared puzzles leave names out on purpose
   if (p.category === 'master') {
     return [
       { color: 'w', name: p.white || 'White', elo: num(p.whiteElo), title: cleanTitle(p.whiteTitle), you: false },
