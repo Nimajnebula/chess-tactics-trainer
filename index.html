@@ -14,7 +14,7 @@
 <header class="side">
   <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>Tactics Trainer</span></a>
   <nav aria-label="Main">
-    <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span><span class="badge" id="n-due" hidden></span></a>
+    <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span></a>
     <a href="#library" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
     <a href="#openings" data-view="openings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Openings</span><span class="short" aria-hidden="true">Openings</span></a>
     <a href="#weaknesses" data-view="weaknesses"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="lbl">Strengths &amp; weaknesses</span><span class="short" aria-hidden="true">You</span></a>
@@ -29,19 +29,16 @@
       <div>
         <p class="eyebrow" id="t-eyebrow">Train</p>
         <h1 id="t-title">Train</h1>
-        <p class="lede">Find the move you missed. Solved puzzles come back less often. <a href="#how">How puzzles are chosen</a></p>
+        <p class="lede">Find the move you missed. Play as many as you like, in any order. <a href="#how">How puzzles are chosen</a></p>
         <div class="filters">
           <label><span class="sr">Show</span>
             <select id="f-cat">
               <option value="all">All puzzles</option>
-              <option value="mine">From my games</option>
               <option value="missed_win">Missed wins</option>
               <option value="blunder">Blunders</option>
               <option value="positional">Critical positional moves</option>
-              <option value="master">Master games</option>
             </select>
           </label>
-          <label class="check"><input type="checkbox" id="f-due" checked> Due only</label>
         </div>
       </div>
       <div class="stats" id="t-stats" aria-label="Your progress"></div>
@@ -79,7 +76,7 @@
             <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
           </select></label>
           <label>Analysis <select id="i-depth">
-            <option value="auto" selected>Auto: done in 5 minutes</option><option value="10">Quick</option><option value="14">Standard</option><option value="18">Deep (slow)</option>
+            <option value="quick">Quick: 2 minutes or less</option><option value="auto" selected>Auto: 5 minutes or less</option><option value="standard">Standard: 10 minutes or less</option><option value="deep">Deep: 20 minutes or less</option>
           </select></label>
         </div>
         <label class="check"><input type="checkbox" id="i-skip" checked> Skip games already analyzed</label>
@@ -97,27 +94,30 @@
         <li class="blunder"><b>Blunders</b><span>Moves that threw away a good or equal position.</span></li>
         <li class="positional"><b>Critical positional moves</b><span>Quiet moves that decided whether you won, drew or lost.</span></li>
       </ol>
-      <p>Puzzles you miss come back sooner. Ones you solve cleanly wait longer before your next review.</p>
+      <p>New puzzles and ones you missed turn up first, so there is always something fresh to solve.</p>
     </aside>
     </div>
   </section>
 
   <section id="view-masters" class="view" hidden>
-    <header class="head">
-      <div><h1>Tactics from master games</h1><p class="lede">Stockfish picks out the moments where one move wins and the others don't. Each one becomes a puzzle: find what the master found.</p></div>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow">Masters</p>
+        <h1>Find the masters' moves</h1>
+        <p class="lede" id="m-lede">Play through some of the most famous games ever played. At each turning point the game stops and you find the move the master found. No timers and no schedule: just great chess.</p>
+      </div>
     </header>
-    <div>
-      <form id="m-form" class="form">
-        <fieldset class="sites">
-          <legend>Which games?</legend>
-          <label><input type="radio" name="m-src" value="classic" checked> Famous games</label>
-          <label><input type="radio" name="m-src" value="online"> A top player's online games</label>
-          <label><input type="radio" name="m-src" value="pgn"> Paste PGN</label>
-        </fieldset>
-        <div id="m-classic-box" class="classics">
-          <div id="m-classic"></div>
-          <button type="button" id="m-all">Select all or none</button>
-        </div>
+    <div id="m-gallery">
+      <div id="m-players" class="tabs" role="tablist" aria-label="Player"></div>
+      <div id="m-games" class="mgrid"></div>
+      <details class="export madd" id="m-add">
+        <summary><span>Add more games</span><span class="meta">A top player's online games or any PGN, checked by Stockfish</span></summary>
+        <form id="m-form" class="form">
+          <fieldset class="sites">
+            <legend>Which games?</legend>
+            <label><input type="radio" name="m-src" value="online" checked> A top player's online games</label>
+            <label><input type="radio" name="m-src" value="pgn"> Paste PGN</label>
+          </fieldset>
         <div id="m-online" class="online" hidden>
           <div class="presets" id="m-presets" aria-label="Suggested players"></div>
           <div class="row">
@@ -133,19 +133,23 @@
           </div>
         </div>
         <label id="m-pgn-box" hidden>PGN of one or more games <textarea id="m-pgn" rows="8" spellcheck="false"></textarea></label>
-        <div class="row">
-          <label id="m-side-box">Whose moves <select id="m-side"><option value="winner" selected>The winner's</option><option value="both">Both players'</option></select></label>
-          <label>Analysis <select id="m-depth">
-            <option value="auto" selected>Auto: done in 5 minutes</option><option value="10">Quick</option><option value="14">Standard</option><option value="18">Deep (slow)</option>
-          </select></label>
-        </div>
-        <label class="check"><input type="checkbox" id="m-skip" checked> Skip games already analyzed</label>
-        <div class="row">
-          <button type="submit" id="m-go" class="primary">Find the tactics</button>
-          <button type="button" id="m-cancel" hidden>Stop</button>
-        </div>
-      </form>
-      <div id="m-status" class="status-box" aria-live="polite"></div>
+          <div class="row">
+            <label id="m-side-box">Whose moves <select id="m-side"><option value="winner" selected>The winner's</option><option value="both">Both players'</option></select></label>
+            <label>Analysis <select id="m-depth">
+              <option value="10">Quick</option><option value="14" selected>Standard</option><option value="18">Deep (slow)</option>
+            </select></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="m-go" class="primary">Find the moments</button>
+            <button type="button" id="m-cancel" hidden>Stop</button>
+          </div>
+        </form>
+        <div id="m-status" class="status-box" aria-live="polite"></div>
+      </details>
+    </div>
+    <div id="m-study" class="train" hidden>
+      <div class="board-wrap"><div class="walnut"><div id="m-board" aria-label="Master game board"></div></div></div>
+      <aside class="panel" id="m-panel"></aside>
     </div>
   </section>
 
@@ -154,10 +158,9 @@
       <div>
         <p class="eyebrow">Your collection</p>
         <h1>Your puzzles</h1>
-        <p class="lede">Every position you've collected, and when each one comes back for review.</p>
+        <p class="lede">Every position you've collected. Click a board to play it.</p>
         <div class="filters">
           <label><span class="sr">Search puzzles</span><input type="search" id="l-q" placeholder="Search opponent or move" autocomplete="off" spellcheck="false"></label>
-          <label class="check"><input type="checkbox" id="l-due"> Due only</label>
         </div>
       </div>
       <div class="stats" id="l-stats" aria-label="Your collection"></div>
@@ -180,7 +183,6 @@
               <option value="missed_win">Missed wins</option>
               <option value="blunder">Blunders</option>
               <option value="positional">Critical positional moves</option>
-              <option value="master">Master games</option>
               <option value="all">All puzzles</option>
             </select></label>
             <label id="x-part-box" hidden>Part <select id="x-part"></select></label>

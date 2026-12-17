@@ -45,7 +45,7 @@ try {
 
   await page.goto('http://127.0.0.1:8766/#import');
   await page.fill('#i-user', 'TestUser');
-  await page.selectOption('#i-depth', '10');
+  await page.selectOption('#i-depth', 'quick');
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 120000 });
   await page.click('text=See your openings');

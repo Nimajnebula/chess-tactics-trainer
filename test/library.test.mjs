@@ -16,14 +16,17 @@ const list = [
 test('filter: all returns everything', () => assert.equal(filterPuzzles(list, { now: NOW }).length, 5));
 test('filter: by kind', () => assert.deepEqual(filterPuzzles(list, { cat: 'missed_win', now: NOW }).map((p) => p.id), ['b', 'e']));
 test('filter: master kind', () => assert.deepEqual(filterPuzzles(list, { cat: 'master', now: NOW }).map((p) => p.id), ['d']));
-test('filter: due only', () => assert.deepEqual(filterPuzzles(list, { dueOnly: true, now: NOW }).map((p) => p.id), ['a', 'b', 'd']));
+test('filter: no due-only filter any more, due dates are ignored', () => assert.deepEqual(filterPuzzles(list, { dueOnly: true, now: NOW }).map((p) => p.id), ['a', 'b', 'c', 'd', 'e']));
 test('filter: search by opponent, any case', () => assert.deepEqual(filterPuzzles(list, { q: 'rIVaL', now: NOW }).map((p) => p.id), ['a', 'c']));
 test('filter: search by move', () => assert.deepEqual(filterPuzzles(list, { q: 'nxc7', now: NOW }).map((p) => p.id), ['b']));
 test('filter: search by theme', () => assert.deepEqual(filterPuzzles(list, { q: 'fork', now: NOW }).map((p) => p.id), ['b']));
 test('filter: search a master game by player', () => assert.deepEqual(filterPuzzles(list, { q: 'morphy', now: NOW }).map((p) => p.id), ['d']));
 test('filter: every word must match', () => assert.deepEqual(filterPuzzles(list, { q: 'rival qxb2', now: NOW }).map((p) => p.id), ['a']));
 test('filter: blank search matches all', () => assert.equal(filterPuzzles(list, { q: '   ', now: NOW }).length, 5));
-test('filter: kind, due and search combine', () => assert.deepEqual(filterPuzzles(list, { cat: 'positional', dueOnly: true, q: 'rival', now: NOW }), []));
+test('filter: kind and search combine', () => {
+  assert.deepEqual(filterPuzzles(list, { cat: 'positional', q: 'rival' }).map((p) => p.id), ['c']);
+  assert.deepEqual(filterPuzzles(list, { cat: 'blunder', q: 'rival' }).map((p) => p.id), ['a']);
+});
 test('filter: no match gives an empty list', () => assert.deepEqual(filterPuzzles(list, { q: 'zzz', now: NOW }), []));
 
 test('sort: missed wins first, then blunders, positional, master', () =>
@@ -41,23 +44,23 @@ test('page: empty list has one empty page', () => assert.deepEqual(pageOf([]), {
 test('page: exact multiple has no empty page', () => assert.equal(pageOf(many.slice(0, 40)).pages, 2));
 test('page: custom size', () => assert.equal(pageOf(many, 0, 10).pages, 5));
 
-test('kindCounts: totals and due per kind', () => {
+test('kindCounts: totals per kind, no due counts', () => {
   const c = kindCounts(list, NOW);
-  assert.deepEqual(c.all, { n: 5, due: 3 });
-  assert.deepEqual(c.missed_win, { n: 2, due: 1 });
-  assert.deepEqual(c.positional, { n: 1, due: 0 });
-  assert.deepEqual(c.master, { n: 1, due: 1 });
+  assert.deepEqual(c.all, { n: 5 });
+  assert.deepEqual(c.missed_win, { n: 2 });
+  assert.deepEqual(c.positional, { n: 1 });
+  assert.equal(c.master, undefined, 'master games have their own page, not a puzzle kind');
 });
-test('kindCounts: empty list', () => assert.deepEqual(kindCounts([], NOW).all, { n: 0, due: 0 }));
+test('kindCounts: empty list', () => assert.deepEqual(kindCounts([]).all, { n: 0 }));
 
-import { libraryStats, reviewLabel, LEARNED_BOX } from '../js/library.js';
-test('library stats: totals, due and learned', () => {
-  const s = libraryStats([{ due: 0, box: LEARNED_BOX }, { due: 0, box: 0 }, { due: NOW + 9e9, box: 5 }], NOW);
-  assert.equal(s.total, 3); assert.equal(s.due, 2); assert.equal(s.learned, 2);
+import { libraryStats, playLabel, LEARNED_BOX } from '../js/library.js';
+test('library stats: totals, new and learned', () => {
+  const s = libraryStats([{ attempts: 0, box: LEARNED_BOX }, { attempts: 2, box: 0 }, { box: 5 }]);
+  assert.equal(s.total, 3); assert.equal(s.fresh, 2); assert.equal(s.learned, 2);
+  assert.equal('due' in s, false);
 });
-test('library stats: solved share', () => assert.equal(libraryStats([{ attempts: 4, solved: 1 }], NOW).solvedPct, 25));
-test('library stats: empty list', () => assert.deepEqual(libraryStats([], NOW), { total: 0, due: 0, learned: 0, solvedPct: null }));
-test('review label: due now', () => assert.equal(reviewLabel({ due: NOW }, NOW), 'Due now'));
-test('review label: tomorrow', () => assert.equal(reviewLabel({ due: NOW + 3600000 }, NOW), 'Tomorrow'));
-test('review label: days', () => assert.equal(reviewLabel({ due: NOW + 3 * 86400000 }, NOW), 'In 3 days'));
-test('review label: weeks', () => assert.equal(reviewLabel({ due: NOW + 35 * 86400000 }, NOW), 'In 5 weeks'));
+test('library stats: solved share', () => assert.equal(libraryStats([{ attempts: 4, solved: 1 }]).solvedPct, 25));
+test('library stats: empty list', () => assert.deepEqual(libraryStats([]), { total: 0, fresh: 0, learned: 0, solvedPct: null }));
+test('play label: never tried is New', () => assert.equal(playLabel({ attempts: 0, due: 0 }), 'New'));
+test('play label: shows how often it was solved', () => assert.equal(playLabel({ attempts: 3, solved: 2 }), 'Solved 2 of 3'));
+test('play label: never mentions a date', () => assert.equal(playLabel({ attempts: 1, solved: 0, due: Date.now() + 9e9 }), 'Solved 0 of 1'));

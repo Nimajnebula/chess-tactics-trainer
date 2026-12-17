@@ -32,7 +32,7 @@ try {
 
   await page.goto('http://127.0.0.1:8765/#import');
   await page.fill('#i-user', 'TestUser');
-  await page.selectOption('#i-depth', '10');
+  await page.selectOption('#i-depth', 'quick');
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 60000 });
   check(true, 'import finished: ' + await page.textContent('#st-head'));
@@ -76,7 +76,7 @@ try {
   check(/^tactics-mine-\d{4}-\d\d-\d\d\.pgn$/.test(download.suggestedFilename()), 'PGN download is named ' + download.suggestedFilename());
   const file = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
   check(/\[White "TestUser"\]/.test(file) && /\[SetUp "1"\]/.test(file) && /Bxf7\+/.test(file), 'downloaded PGN has the puzzle, the user name and the solution');
-  await page.selectOption('#x-which', 'master');
+  await page.selectOption('#x-which', 'blunder');
   check(/No puzzles/.test(await page.textContent('#x-msg')) && await page.isDisabled('#x-download'), 'export is off when the selection is empty');
   await page.screenshot({ path: '/tmp/e2e-export.png', fullPage: true });
   await page.selectOption('#x-which', 'mine');
@@ -103,13 +103,13 @@ try {
   // Lounge-style rows: stat cards, a thumbnail per row, review label and learned dots.
   const lstats = await page.$$eval('#l-stats .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   check(lstats.length === 4 && /45/.test(lstats[0]), 'puzzle stat cards: ' + lstats.join(' | '));
-  check(/Due now/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name due, learned and solved');
+  check(/New/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name new, learned and solved');
   check((await page.locator('#lib-list .pcard .mini').count()) === 20, 'every row has a board thumbnail');
   check((await page.locator('#lib-list .pcard:first-child .mini .ms').count()) === 64, 'thumbnail has 64 squares');
   check((await page.locator('#lib-list .pcard .mastery').count()) === 20
     && (await page.locator('#lib-list .pcard:first-child .mastery i').count()) === 5, 'every row has 5 learned dots');
   const whens = await page.$$eval('#lib-list .when', (els) => els.map((e) => e.textContent.trim()));
-  check(whens.length === 20 && whens.every((w) => /^(Due now|Tomorrow|In \d+ (days|weeks))$/.test(w)), 'review labels read plainly: ' + [...new Set(whens)].join(', '));
+  check(whens.length === 20 && whens.every((w) => /^(New|Solved \d+ of \d+)$/.test(w)), 'cards say New or how often solved: ' + [...new Set(whens)].join(', '));
   check((await page.locator('#lib-list .mvline .best').count()) === 20, 'every row shows the best move');
   const cols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   check(cols >= 4, `puzzles sit in a board grid, ${cols} across on desktop`);
@@ -134,10 +134,10 @@ try {
   await page.fill('#l-q', 'nobody-at-all');
   check(/No puzzles match/.test(await page.textContent('#lib-list')), 'empty search says so');
   await page.fill('#l-q', '');
-  await page.check('#l-due');
-  // 22 seeded puzzles are due; the one solved earlier in this run is not.
-  check(/of 22$/.test(await page.textContent('#l-range')), 'Due only keeps the 22 due puzzles: ' + await page.textContent('#l-range'));
-  await page.uncheck('#l-due');
+  // No due dates anywhere: no Due only filter, no due counts, no review dates.
+  check(await page.locator('#l-due').count() === 0, 'Puzzles has no Due only filter');
+  check(!/\bdue\b/i.test(await page.textContent('#view-library')), 'Puzzles page never says due');
+  check(!/Tomorrow|In \d+ (days|weeks)/.test(await page.textContent('#lib-list')), 'cards show no review dates');
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   check(h < 1800, `45 puzzles fit in a short page (${h}px)`);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -155,38 +155,69 @@ try {
   await page.reload();
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
 
-  // Master games: analyze Réti vs Tartakower and solve its famous queen sacrifice.
+  // Masters: its own page with famous games, no schedule, and nothing added to Train.
+  const puzzlesBefore = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   await page.goto('http://127.0.0.1:8765/#masters');
-  check((await page.locator('#m-classic input').count()) >= 10, 'classic games are listed');
-  await page.click('#m-all'); // all are checked at first, so this clears them
-  await page.check('#m-classic input[value="reti"]');
-  await page.selectOption('#m-depth', '10');
-  await page.click('#m-go');
-  await page.waitForFunction(() => /Done\./.test(document.getElementById('m-head')?.textContent || ''), null, { timeout: 60000 });
-  check(true, 'master analysis finished: ' + await page.textContent('#m-head'));
-  await page.click('#m-status a');
-  await page.waitForSelector('.chip.master');
-  check(/famous move/.test(await page.textContent('.prompt')), 'master puzzle prompt: ' + await page.textContent('.prompt'));
-  await page.screenshot({ path: '/tmp/e2e-master.png' });
-  for (const [from, to] of [['d3', 'd8'], ['d2', 'g5'], ['g5', 'd8']]) {
-    await page.waitForTimeout(700);
-    await page.click(`[data-sq="${from}"]`); await page.click(`[data-sq="${to}"]`);
+  await page.waitForSelector('.mcard');
+  check((await page.locator('.mcard').count()) >= 19, 'the Masters page lists the famous games: ' + await page.locator('.mcard').count());
+  for (const name of ['Tal', 'Nezhmetdinov', 'Karpov', 'Kasparov', 'Fischer']) {
+    check((await page.locator(`#m-players [data-p="${name}"]`).count()) === 1, `there is a ${name} filter`);
   }
-  await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''), null, { timeout: 30000 });
-  check(true, 'master puzzle solved: ' + await page.textContent('.status'));
-  check(/Réti played/.test(await page.textContent('.explain')), 'explanation names the master');
+  await page.click('#m-players [data-p="Tal"]');
+  check((await page.locator('.mcard').count()) === 2, 'the Tal filter shows his two games');
+  check(!/\bdue\b|review/i.test(await page.textContent('#view-masters')), 'no due dates or reviews on the Masters page');
+  await page.screenshot({ path: '/tmp/e2e-masters.png', fullPage: true });
+  await page.click('#m-players [data-p="All"]');
+  await page.click('.mcard a[href="#masters/reti"]');
+  await page.waitForSelector('#m-study:not([hidden]) .mstudy');
+  check(/Find the move R\u00e9ti played \(3 moves\)/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
+  check(/sacrifice/.test(await page.textContent('.story-text')), 'the game\'s story is shown');
+  await page.click('#m-board [data-sq="a2"]'); await page.click('#m-board [data-sq="a3"]');
+  await page.waitForFunction(() => /isn't what R\u00e9ti played/.test(document.querySelector('.mstudy .status')?.textContent || ''));
+  check(true, 'a wrong move is rejected');
+  for (const [from, to] of [['d3', 'd8'], ['d2', 'g5'], ['g5', 'd8']]) {
+    await page.waitForTimeout(800);
+    await page.click(`#m-board [data-sq="${from}"]`); await page.click(`#m-board [data-sq="${to}"]`);
+  }
+  await page.waitForFunction(() => /That's it/.test(document.querySelector('.mstudy .status')?.textContent || ''), null, { timeout: 10000 });
+  check(true, 'the queen sacrifice line is found: ' + await page.textContent('.mstudy .status'));
+  check(/double check/.test(await page.textContent('.mstudy .explain')), 'the note explains the moment');
   await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
-  await page.goto('http://127.0.0.1:8765/#library');
-  check((await page.locator('#lib-list .chip.master').count()) >= 1, 'library lists the master puzzle');
+  await page.click('#m-end');
+  check(/R\u00e9ti won\. You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
+  await page.goto('http://127.0.0.1:8765/#masters');
+  await page.waitForSelector('.mcard');
+  check(/All found/.test(await page.textContent('.mcard:has(a[href="#masters/reti"])')), 'the gallery remembers the game is done');
+  const puzzlesAfter = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
+  check(puzzlesAfter === puzzlesBefore, 'studying a master game adds nothing to your puzzles');
+  // Hint and Show me on another game.
+  await page.goto('http://127.0.0.1:8765/#masters/fischer-benko');
+  await page.waitForSelector('.mstudy #m-hint');
+  await page.click('#m-hint');
+  check((await page.locator('#m-board .sq.hint').count()) === 1, 'hint highlights a piece');
+  await page.click('#m-show');
+  await page.waitForSelector('#m-next', { timeout: 10000 });
+  check(/Fischer played 18\. Bxd4/.test(await page.textContent('.mstudy .prompt')), 'show me plays the game move');
+  await page.click('#m-next');
+  check(/Find the move Fischer played/.test(await page.textContent('.mstudy .prompt')), 'next moment: Rf6');
+  await page.click('.mstudy .back');
+  await page.waitForSelector('.mcard');
+  check(/1 of 2 found/.test(await page.textContent('.mcard:has(a[href="#masters/fischer-benko"])')), 'a helped find still counts');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('http://127.0.0.1:8765/#masters/tal-larsen');
+  await page.waitForSelector('.mstudy');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'study page fits a phone');
+  await page.screenshot({ path: '/tmp/e2e-master-phone.png', fullPage: true });
+  await page.setViewportSize({ width: 1200, height: 850 });
 
   // Every square is the same size, even on empty ranks, and the panel fits the window.
   for (const [w, h] of [[1400, 860], [1120, 700], [900, 1000], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('http://127.0.0.1:8765/#train');
-    await page.waitForSelector('.sq');
+    await page.waitForSelector('#board .sq');
     // Windows' chess glyphs are taller and wider than Linux's; inflate them to mimic that.
     await page.addStyleTag({ content: '.pc { line-height: 1.9 !important; padding: 0 .5em; }' });
-    const sizes = await page.$$eval('.sq', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const sizes = await page.$$eval('#board .sq', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     const fits = await page.evaluate(() => document.querySelector('.panel').getBoundingClientRect().right <= innerWidth + 1
       && document.documentElement.scrollWidth <= innerWidth);
     check(Math.max(...sizes) - Math.min(...sizes) <= 1, `${w}x${h}: all 64 squares equal height (${Math.min(...sizes)}-${Math.max(...sizes)}px)`);
@@ -248,7 +279,6 @@ try {
   const stripe = await (async () => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
-    await page.uncheck('#f-due');
     await page.waitForSelector('#puzzle-card .card');
     return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
   })();
@@ -256,15 +286,23 @@ try {
 
   // Members' lounge Train page: greeting, stat cards, what happened, up next.
   await page.setViewportSize({ width: 1400, height: 860 });
+  // Up next needs a second puzzle. Master games used to add one; they now live on their own page.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    const base = Object.values(s.puzzles)[0];
+    s.puzzles['extra#1'] = { ...base, id: 'extra#1', gameId: 'extra', opponent: 'Second' };
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
   await page.goto('http://127.0.0.1:8765/#train');
-  await page.uncheck('#f-due');
-  await page.selectOption('#f-cat', 'all'); // an earlier check picked Master games
+  await page.reload();
+  await page.selectOption('#f-cat', 'all');
   await page.waitForSelector('#puzzle-card .card');
   check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Train greets you: ' + await page.textContent('#t-title'));
   check(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (morning|afternoon|evening)/i.test(await page.textContent('#t-eyebrow')), 'eyebrow names the day');
   check(await page.locator('#t-stats .stat').count() === 4, 'four stat cards');
-  const statDue = await page.textContent('#t-stats .stat.due b');
-  check(statDue === (await page.textContent('#n-due')) || (statDue === '0' && await page.isHidden('#n-due')), `Due card matches the menu badge (${statDue})`);
+  check(await page.locator('#f-due').count() === 0 && await page.locator('#n-due').count() === 0, 'Train has no Due only filter and no due badge');
+  check(/New/.test(await page.textContent('#t-stats .stat.fresh')), 'first stat card counts new puzzles');
+  check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
   const nexts = await page.locator('#up-next .next').count();
   check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);

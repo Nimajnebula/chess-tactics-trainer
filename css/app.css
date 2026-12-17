@@ -59,7 +59,7 @@ nav .short { display: none; }
 .badge { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: var(--soft); color: var(--muted);
   font-size: 11.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; line-height: 18px; }
 nav a.on .badge { background: rgb(255 255 255 / .14); color: #fff; }
-#n-due, nav a.on #n-due { background: var(--gold); color: var(--gold-ink); }
+
 
 main { padding: 32px clamp(16px, 3.4vw, 48px) 48px; max-width: 1440px; margin: 0 auto; width: 100%; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 28px; }
@@ -79,7 +79,7 @@ main { padding: 32px clamp(16px, 3.4vw, 48px) 48px; max-width: 1440px; margin: 0
 .stat svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .stat .sx { display: none; }
 .stat b { font: 700 28px/1.1 var(--head-font); letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
-.stat.due span, .stat.solved span { color: var(--accent); }
+.stat.due span, .stat.fresh span, .stat.solved span { color: var(--accent); }
 .stat.streak span, .stat.streak b { color: light-dark(#c27c00, #e8b84a); }
 .stat.total b { color: var(--ink); }
 
@@ -599,7 +599,7 @@ table.lib tbody tr:hover { background: color-mix(in srgb, var(--soft) 70%, trans
 .swing i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--to); background: var(--blunder); border-radius: 99px; }
 .swing .meta { font-size: 12px; font-variant-numeric: tabular-nums; }
 .when { display: block; font-size: 13.5px; font-weight: 500; }
-.when.due { font-weight: 650; color: light-dark(#a06800, #e8b84a); }
+.when.new { font-weight: 650; color: light-dark(#a06800, #e8b84a); }
 .mastery { display: inline-flex; gap: 4px; margin-top: 5px; }
 .mastery i { width: 14px; height: 5px; border-radius: 99px; background: var(--line); }
 .mastery i.on { background: var(--accent); }
@@ -720,7 +720,7 @@ table.lib .acts button { border-radius: 99px; }
 .pc-top .chip { font-size: 11px; padding: 1px 8px 1px 7px; gap: 5px; }
 .pc-top .chip::before { width: 6px; height: 6px; }
 .pc-top .when { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.pc-top .when.due { color: #9a6a00; font-weight: 600; }
+.pc-top .when.new { color: #9a6a00; font-weight: 600; }
 .pcard .pz-game { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pc-move { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -741,4 +741,35 @@ table.lib .acts button { border-radius: 99px; }
   .pc-move .meta { display: none; }
   .pc-foot .mastery i { width: 6px; }
   .pc-del { top: 5px; right: 5px; width: 22px; height: 22px; line-height: 22px; }
+}
+
+/* ---------- Masters page ---------- */
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.mcard { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--lift); overflow: hidden; display: grid; }
+.mcard-link { display: grid; gap: 12px; padding: 12px; color: inherit; text-decoration: none; }
+.mcard-link:hover h3, .mcard-link:focus-visible h3 { color: var(--accent); }
+.mcard-body { display: grid; gap: 6px; padding: 0 4px 2px; }
+.mcard h3 { margin: 0; font-size: 17px; line-height: 1.25; }
+.mcard .meta { margin: 0; font-size: 13px; }
+.mcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 0; }
+.mcard-del { position: absolute; top: 18px; right: 18px; min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.found { display: inline-flex; gap: 4px; }
+.found i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; }
+.found i.clean { background: var(--good, #2b9a5a); border-color: transparent; }
+.found i.helped { background: var(--win); border-color: transparent; }
+.mstudy h2 { font-size: 22px; }
+.mstudy .back { font-weight: 600; text-decoration: none; }
+.mstudy .back::before { content: "← "; }
+.story-text { margin: 0; color: var(--muted); }
+.mlist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.mlist p { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.madd { margin-top: 28px; }
+.madd .form { padding: 18px 0 0; }
+.mboard .mini { width: 100%; padding: 4px; border-radius: 10px; }
+.mstudy .prompt { margin: 0; font-size: 19px; font-weight: 650; color: var(--ink); line-height: 1.3; }
+@media (max-width: 600px) {
+  .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mcard-link { padding: 8px; gap: 8px; }
+  .mcard h3 { font-size: 15px; }
+  .mcard .meta { font-size: 12px; }
 }

@@ -3,10 +3,10 @@ import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
-import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from './batch.js';
+import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
-import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, reviewLabel } from './library.js';
-import { initMasters } from './masters-view.js';
+import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel } from './library.js';
+import { initMasters, showMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
@@ -31,10 +31,12 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how'];
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
+  const [name, arg] = location.hash.slice(1).split('/');
+  const v = VIEWS.includes(name) ? name : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
+  if (v === 'masters') showMasters(arg);
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiseSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -44,18 +46,17 @@ function route() {
 }
 addEventListener('hashchange', route);
 
-// Menu badges: puzzles due now next to Train, the total next to Puzzles.
+// Menu badge: the number of puzzles next to Puzzles.
 function badges() {
-  const { all, due } = store.counts();
+  const { all } = store.counts();
   const set = (id, n) => { const el = $(id); if (el) { el.textContent = n > 999 ? '999+' : String(n); el.hidden = !n; } };
-  set('n-due', due);
   set('n-all', all);
   hero();
 }
 
 // Train page greeting and stat cards.
 const ICONS = {
-  due: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  fresh: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   streak: '<path d="M12 21c4 0 7-2.7 7-6.6 0-3.6-2.6-5.6-4.2-8.4-.5 2-1.6 3.2-2.8 3.6C12.3 6.8 10.6 4.6 9 3c.2 3.4-4 6.3-4 11.4C5 18.3 8 21 12 21z"/>',
   solved: '<path d="M5 12l5 5 9-10"/>',
   total: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -67,7 +68,7 @@ function hero() {
   $('t-eyebrow').textContent = eyebrow(now);
   $('t-title').textContent = headline(s, me(), now);
   const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
-  $('t-stats').innerHTML = card('due', s.due, 'Due now') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
+  $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
     + card('solved', s.solvedPct == null ? '–' : `${s.solvedPct}%`, 'Solved') + card('total', s.total, 'Puzzles');
 }
 
@@ -183,7 +184,7 @@ let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
 let practising = null; // { title, ids: Set } from the Weaknesses page
 
-// Train on one set of puzzles (a weakness), whether or not they are due.
+// Train on one set of puzzles (a weakness).
 function practiseSet({ title, ids }) {
   practising = { title, ids: new Set(ids) };
   $('f-set-name').textContent = title;
@@ -202,10 +203,8 @@ function queue() {
     return store.all().filter((p) => practising.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
   }
   const cat = $('f-cat').value;
-  const dueOnly = $('f-due').checked;
-  const now = Date.now();
   return store.all()
-    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')) && (!dueOnly || p.due <= now))
+    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')))
     .sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
 }
 
@@ -217,10 +216,10 @@ function nextPuzzle(id) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
     const total = store.all().length;
-    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'All caught up' : 'No puzzles yet'}</h2>
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
       <p class="meta">${total
-        ? 'Nothing in this list is due for review. Clear the checkbox above to practise anything, or import more games.'
-        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or start with tactics from famous master games.'}</p>
+        ? 'No puzzles of this kind yet. Pick another kind above, or import more games.'
+        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
       <a href="#masters"><button type="button">Master games</button></a></div></div>`;
     renderUpNext();
@@ -297,7 +296,7 @@ function renderCard() {
              : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
   </div>`;
 }
 
@@ -372,7 +371,7 @@ function finish(correct, msg, altUci) {
   badges();
   if (cur.p.id === weekly?.puzzle?.id) renderWeekly();
   board.set({ locked: true });
-  setMsg(cur.clean ? msg : `${msg} It counts as a miss, so it comes back soon.`, 'ok');
+  setMsg(cur.clean ? msg : `${msg} You'll see this one again soon.`, 'ok');
 }
 
 function showSolution() {
@@ -383,7 +382,7 @@ function showSolution() {
       cur.done = true;
       store.record(cur.p.id, false);
       badges();
-      return setMsg('Here is the solution. This one comes back soon.', 'no');
+      return setMsg("Here is the solution. You'll see this one again soon.", 'no');
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
@@ -413,7 +412,6 @@ $('up-next').addEventListener('click', (e) => {
   if (b) { nextPuzzle(b.dataset.id); scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
-$('f-due').addEventListener('change', () => { endPractice(); nextPuzzle(); });
 $('f-set-clear').addEventListener('click', () => { endPractice(); nextPuzzle(); });
 
 /* ---------- Import ---------- */
@@ -429,6 +427,7 @@ if (last) {
   $('i-user').value = last.user || '';
   // Older saves may hold a choice that no longer exists ("All my games", 1000): use the most.
   if (last.max) $('i-max').value = Math.min(+last.max || MAX_GAMES, MAX_GAMES);
+  if (MODES[last.mode]) $('i-depth').value = last.mode;
 }
 syncSite();
 
@@ -442,8 +441,9 @@ $('import-form').addEventListener('submit', async (e) => {
   const max = Math.min(+maxVal || MAX_GAMES, MAX_GAMES);
   const timeClass = $('i-tc').value;
   const mode = $('i-depth').value;
+  const limit = modeOf(mode).minutes * 60000;
   const skip = $('i-skip').checked;
-  store.setLastImport({ site: s, user, max: maxVal });
+  store.setLastImport({ site: s, user, max: maxVal, mode });
 
   abort = new AbortController();
   const signal = abort.signal;
@@ -490,7 +490,7 @@ $('import-form').addEventListener('submit', async (e) => {
       ? `Downloading and analyzing… ${analysed} of ${downloaded - skipped}${hint ? ` (about ${Math.max(0, Math.min(max, hint) - skipped)})` : ''} games done`
       : `Analyzing game ${Math.min(analysed + 1, total)} of ${total}…`);
     const eta = analysed >= 3 ? ((Date.now() - analysisStart) / analysed) * left : null;
-    sub(`${clock(Date.now() - started)} so far${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
+    sub(`${clock(Date.now() - started)} so far (limit ${clock(limit)})${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
   };
   const ticker = setInterval(progress, 1000);
 
@@ -521,7 +521,7 @@ $('import-form').addEventListener('submit', async (e) => {
       throw new Error(skipped ? 'NOTHING_NEW' : 'No standard chess games were found for that search.');
     }
     analysisStart = Date.now();
-    if (mode === 'auto') pace = new Pace({ deadlineMs: AUTO_DEADLINE_MS - (Date.now() - started), workers: pool.length });
+    pace = new Pace({ deadlineMs: limit - (Date.now() - started), workers: pool.length, maxLevel: modeOf(mode).maxLevel });
     progress();
 
     await analyzeMany({
@@ -530,7 +530,7 @@ $('import-form').addEventListener('submit', async (e) => {
       pace,
       signal,
       total: totalGuess,
-      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(mode, level), signal }),
+      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(level), signal }),
       onResult: (g, { puzzles, summary }) => {
         analysed++;
         store.addGame(g.id, puzzles, gameRecord(g, summary));
@@ -586,17 +586,17 @@ function renderLibrary() {
   const counts = kindCounts(all, now);
   const ls = libraryStats(all, now);
   const statCard = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
-  $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('due', ls.due, 'Due now')
+  $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('fresh', ls.fresh, 'New')
     + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solvedPct == null ? '–' : `${ls.solvedPct}%`, 'Solved');
   $('lib-summary').innerHTML = ['all', ...KINDS].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
-      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b>${counts[k].due ? `<span class="meta">${counts[k].due} due</span>` : ''}</button>`).join('');
+      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
   if (!all.length) {
-    $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> or <a href="#masters">study master games</a> to make some.</p>';
+    $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>';
     $('lib-pager').hidden = true;
     return;
   }
-  const shown = sortPuzzles(filterPuzzles(all, { cat: lib.cat, q: $('l-q').value, dueOnly: $('l-due').checked, now }));
+  const shown = sortPuzzles(filterPuzzles(all, { cat: lib.cat, q: $('l-q').value, now }));
   const pg = pageOf(shown, lib.page);
   lib.page = pg.page;
   $('lib-pager').hidden = pg.pages < 2;
@@ -609,12 +609,12 @@ function renderLibrary() {
   const move = (p) => (p.category === 'master'
     ? `<span class="mvline">${esc(p.player || '')} <b class="best">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta">${p.famous ? 'the famous move' : 'the only good move'}</span>`
     : `<span class="mvline"><s>${esc(moveLabel(p, p.playedSan))}</s> <span aria-hidden="true">→</span><span class="sr">, better was</span> <b class="best">${esc(p.bestSan)}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
-  // A grid of board cards: the position, what it is, the move, and when it comes back.
+  // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
     pg.items.map((p) => `<li class="pcard k-${p.category}">
       <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practise this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practise</span></button>
         <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
-      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.due <= now ? ' due' : ''}">${reviewLabel(p, now)}</span></div>
+      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
       <b class="pz-game" title="${when(p)}">${who(p)}</b>
       <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
     </li>`).join('')}</ul>`;
@@ -625,7 +625,6 @@ $('lib-summary').addEventListener('click', (e) => {
   lib.cat = t.dataset.cat; lib.page = 0; renderLibrary();
 });
 $('l-q').addEventListener('input', () => { lib.page = 0; renderLibrary(); });
-$('l-due').addEventListener('change', () => { lib.page = 0; renderLibrary(); });
 $('l-prev').addEventListener('click', () => { lib.page--; renderLibrary(); $('view-library').scrollIntoView({ block: 'start' }); });
 $('l-next').addEventListener('click', () => { lib.page++; renderLibrary(); $('view-library').scrollIntoView({ block: 'start' }); });
 
@@ -699,7 +698,7 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
-initMasters({ onAdded: () => { cur = null; } });
+initMasters();
 wireOpenings();
 wireWeaknesses();
 route();

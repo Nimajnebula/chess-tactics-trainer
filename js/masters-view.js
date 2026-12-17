@@ -1,45 +1,231 @@
-// The Master games screen: famous games, a top player's online games, or pasted PGN,
-// turned into "find the master's move" puzzles.
+// The Masters page: play through famous games and find the moves the masters found.
+// It has its own progress (which moments you found) and no review schedule.
+import { Chess } from './vendor/chess.js';
+import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { analyzeMasterGame, MASTER_DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
-import { CLASSICS, classicPgn, TOP_PLAYERS } from './masters.js';
-import * as store from './store.js';
+import { CLASSICS, TOP_PLAYERS } from './masters.js';
+import { miniBoardHtml } from './lounge.js';
+import {
+  buildStudy, positionAt, judge, movesText, resultText, markFound, foundIn, progressOf, resetProgress,
+  addStudyGames, addedGames, removeAdded, studyGameFrom, playerFilters, depthOf,
+} from './study.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const tag = (pgn, k) => (pgn.match(new RegExp(`\\[${k} "([^"]*)"\\]`)) || [])[1] || '';
 const winner = (pgn) => ({ '1-0': 'w', '0-1': 'b' })[tag(pgn, 'Result')] || 'both';
 const yearOf = (pgn) => parseInt(tag(pgn, 'Date'), 10) || null;
+const lastName = (n) => String(n || '').split(/[\s&]+/).filter(Boolean).pop() || n;
+const allGames = () => [...CLASSICS, ...addedGames()];
+const findGame = (id) => allGames().find((g) => g.id === id);
 
-export function initMasters({ onAdded }) {
+let filter = 'All';
+let board = null;
+let s = null; // { game, study, k, step, chess, clean, done, msg, cls, end }
+
+export function initMasters() {
+  board = new Board($('m-board'), { onMove: (uci) => userMove(uci) });
+  $('m-players').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-p]');
+    if (!b) return;
+    filter = b.dataset.p;
+    renderGallery();
+  });
+  $('m-games').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) { removeAdded(del.dataset.del); renderGallery(); return; }
+  });
+  $('m-panel').addEventListener('click', (e) => {
+    const id = e.target.closest('button')?.id;
+    if (!s || !id) return;
+    if (id === 'm-hint') hint();
+    else if (id === 'm-show') showMe();
+    else if (id === 'm-next') goMoment(s.k + 1);
+    else if (id === 'm-end') playToEnd();
+    else if (id === 'm-again') { resetProgress(s.game.id); openGame(s.game.id); }
+    else if (id === 'm-skip') goMoment(s.k + 1);
+  });
+  wireAdd();
+}
+
+// Called by the router with what follows "#masters/".
+export function showMasters(arg) {
+  const game = arg && findGame(decodeURIComponent(arg));
+  $('m-gallery').hidden = !!game;
+  $('m-study').hidden = !game;
+  $('m-lede').hidden = !!game;
+  if (game) { if (s?.game.id !== game.id) openGame(game.id); else render(); }
+  else renderGallery();
+}
+
+/* ---------- Gallery ---------- */
+function renderGallery() {
+  const games = allGames();
+  const players = playerFilters(games);
+  if (filter !== 'All' && !players.some((p) => p.name === filter)) filter = 'All';
+  $('m-players').innerHTML = [{ name: 'All', count: games.length }, ...players].map((p) =>
+    `<button type="button" role="tab" class="tab all${p.name === filter ? ' on' : ''}" aria-selected="${p.name === filter}" data-p="${esc(p.name)}">${esc(p.name)} <b>${p.count}</b></button>`).join('');
+  const shown = games.filter((g) => filter === 'All' || (g.stars || ['Others']).includes(filter));
+  $('m-games').innerHTML = shown.map((g) => {
+    const st = buildStudy(g);
+    const first = st.moments[0];
+    const pos = first ? positionAt(st, first.ply) : positionAt(st, st.moves.length);
+    const pr = progressOf(g);
+    const dots = (g.keys || []).map((k) => `<i class="${foundIn(g.id)[k.at] || ''}"></i>`).join('');
+    return `<article class="mcard">
+      <a href="#masters/${encodeURIComponent(g.id)}" class="mcard-link" aria-label="Play ${esc(g.title)}">
+        <div class="mboard" aria-hidden="true">${miniBoardHtml(pos.fen(), first?.color || 'w', first ? st.moves[first.ply - 1]?.lan : null)}</div>
+        <div class="mcard-body">
+          <h3>${esc(g.title)}</h3>
+          <p class="meta">${esc(g.white)} vs ${esc(g.black)}<br>${esc([g.event, g.year].filter(Boolean).join(', '))}</p>
+          <p class="mcard-foot"><span class="found" aria-label="${pr.found} of ${pr.total} moves found">${dots}</span>
+            <span class="meta">${pr.total ? (pr.found === pr.total ? 'All found' : `${pr.found} of ${pr.total} found`) : 'No moments'}</span></p>
+        </div>
+      </a>
+      ${(g.stars || []).includes('Added') ? `<button type="button" class="mcard-del" data-del="${esc(g.id)}" aria-label="Remove ${esc(g.title)}">Remove</button>` : ''}
+    </article>`;
+  }).join('') || '<p class="empty">No games here yet.</p>';
+}
+
+/* ---------- Study ---------- */
+function openGame(id) {
+  const game = findGame(id);
+  const study = buildStudy(game);
+  s = { game, study, k: 0, step: 0, chess: null, clean: true, done: false, msg: '', cls: '', end: false };
+  const found = foundIn(id);
+  const next = study.moments.findIndex((m) => !found[m.at]);
+  goMoment(next < 0 ? 0 : next);
+}
+
+function goMoment(k) {
+  const m = s.study.moments[k];
+  if (!m) return playToEnd();
+  Object.assign(s, { k, step: 0, clean: true, done: false, end: false, msg: '', cls: '' });
+  s.chess = positionAt(s.study, m.ply);
+  board.set({ chess: s.chess, orientation: m.color, lastMove: s.study.moves[m.ply - 1]?.lan || null, marks: {}, locked: false });
+  render();
+}
+
+function playToEnd() {
+  const st = s.study;
+  s.end = true; s.done = true;
+  s.chess = positionAt(st, st.moves.length);
+  board.set({ chess: s.chess, orientation: st.moments[0]?.color || 'w', lastMove: st.moves.at(-1)?.lan || null, marks: {}, locked: true });
+  render();
+}
+
+function mover(m) { return lastName(m.color === 'w' ? s.game.white : s.game.black); }
+
+function render() {
+  const { game, study, k, done, end } = s;
+  const m = study.moments[k];
+  const pr = progressOf(game);
+  const nMoves = m ? Math.ceil(m.solution.length / 2) : 0;
+  const shownPly = end ? study.moves.length : m ? m.ply + s.step : 0;
+  let body;
+  if (end) {
+    body = `<p class="prompt">Final position</p>
+      <p>${esc(resultText(study.result, game.white, game.black))} You found ${pr.found} of ${pr.total} moments${pr.clean ? `, ${pr.clean} without help` : ''}.</p>
+      <div class="row"><a href="#masters"><button type="button" class="primary">More games</button></a><button type="button" id="m-again">Play it again</button></div>`;
+  } else {
+    const turn = `${m.color === 'w' ? 'White' : 'Black'} to move`;
+    body = `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length} · ${turn} · move ${m.at.match(/^\d+/)[0]}</p>
+      <p class="prompt">${done ? `${esc(mover(m))} played ${esc(m.at.replace(/^(\d+\.+)/, '$1 '))}` : `Find the move ${esc(mover(m))} played${nMoves > 1 ? ` (${nMoves} moves)` : ''}.`}</p>
+      <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
+      ${done && m.note ? `<div class="explain"><p>${esc(m.note)}</p>${m.sans.length > 1 ? `<p class="meta">In the game: ${esc(m.sans.join(' '))}</p>` : ''}</div>` : ''}
+      <div class="row">${done
+        ? (k + 1 < study.moments.length ? '<button type="button" id="m-next" class="primary">Next moment</button>' : '<button type="button" id="m-end" class="primary">See how it ended</button>')
+        : `<button type="button" id="m-hint">Hint</button><button type="button" id="m-show">Show me</button>${k + 1 < study.moments.length ? '<button type="button" id="m-skip">Skip</button>' : ''}`}</div>`;
+  }
+  $('m-panel').innerHTML = `<div class="card mstudy">
+      <div class="card-top"><a href="#masters" class="back">All games</a><span class="found" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></div>
+      <div><h2>${esc(game.title)}</h2><p class="meta">${esc(game.white)} vs ${esc(game.black)} · ${esc([game.event, game.year].filter(Boolean).join(', '))}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</p></div>
+      ${game.story && !s.done && s.k === 0 && !s.step ? `<p class="story-text">${esc(game.story)}</p>` : ''}
+      ${body}
+      <details class="mlist"><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>
+    </div>`;
+}
+
+function setMsg(msg, cls = '') { s.msg = msg; s.cls = cls; render(); }
+
+function play(uci, marks = {}) {
+  const mv = s.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  board.set({ lastMove: mv.lan, marks });
+  return mv;
+}
+
+function userMove(uci) {
+  if (!s || s.done) return;
+  const m = s.study.moments[s.k];
+  const expected = m.solution[s.step];
+  const verdict = judge(s.chess.fen(), uci, expected);
+  if (verdict === 'wrong' || verdict === 'illegal') {
+    s.clean = false;
+    board.set({ marks: { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' } });
+    const san = (() => { try { return new Chess(s.chess.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: 'q' }).san; } catch { return 'That'; } })();
+    return setMsg(`${san} isn't what ${mover(m)} played. Try again.`, 'no');
+  }
+  const mv = play(verdict === 'right' ? expected : uci, { [uci.slice(2, 4)]: 'good' });
+  s.step++;
+  if (verdict === 'mate' || s.step >= m.solution.length) return finish(verdict === 'mate' ? `${mv.san} is checkmate too!` : `${mv.san}! That's it.`);
+  setMsg(`${mv.san}! Keep going.`, 'ok');
+  board.set({ locked: true });
+  setTimeout(() => {
+    if (!s || s.done) return;
+    play(m.solution[s.step]);
+    s.step++;
+    board.set({ locked: false });
+    render();
+  }, 550);
+}
+
+function finish(msg) {
+  const m = s.study.moments[s.k];
+  s.done = true;
+  markFound(s.game.id, m.at, s.clean);
+  board.set({ locked: true });
+  setMsg(s.clean ? msg : `${msg} Found with a little help.`, 'ok');
+}
+
+function hint() {
+  const m = s.study.moments[s.k];
+  s.clean = false;
+  board.set({ marks: { [m.solution[s.step].slice(0, 2)]: 'hint' } });
+  setMsg(`Hint: ${mover(m)} moved the highlighted piece.`);
+}
+
+function showMe() {
+  const m = s.study.moments[s.k];
+  s.clean = false;
+  board.set({ locked: true });
+  const run = () => {
+    if (!s || s.study.moments[s.k] !== m || s.done) return;
+    if (s.step >= m.solution.length) return finish('Here is what happened.');
+    const u = m.solution[s.step++];
+    play(u, { [u.slice(2, 4)]: 'good' });
+    render();
+    setTimeout(run, 700);
+  };
+  run();
+}
+
+/* ---------- Add more games (analysed with Stockfish) ---------- */
+function wireAdd() {
   const src = () => document.querySelector('input[name=m-src]:checked').value;
-
-  $('m-classic').innerHTML = CLASSICS.map((g) => `<label class="check classic">
-      <input type="checkbox" value="${esc(g.id)}" checked>
-      <span><b>${esc(g.title)}</b><br><span class="meta">${esc(g.white)} vs ${esc(g.black)}, ${esc(g.event)} ${g.year}</span></span>
-    </label>`).join('');
-  $('m-presets').innerHTML = TOP_PLAYERS.map((p, i) =>
-    `<button type="button" class="preset" data-i="${i}">${esc(p.name)}</button>`).join('');
+  $('m-presets').innerHTML = TOP_PLAYERS.map((p, i) => `<button type="button" class="preset" data-i="${i}">${esc(p.name)}</button>`).join('');
   $('m-presets').addEventListener('click', (e) => {
     const p = TOP_PLAYERS[e.target.dataset.i];
     if (!p) return;
     $('m-site').value = p.site;
     $('m-user').value = p.user;
   });
-  $('m-all').addEventListener('click', () => {
-    const boxes = [...$('m-classic').querySelectorAll('input')];
-    const on = !boxes.every((b) => b.checked);
-    boxes.forEach((b) => (b.checked = on));
-  });
-
-  function sync() {
-    const s = src();
-    $('m-classic-box').hidden = s !== 'classic';
-    $('m-online').hidden = s !== 'online';
-    $('m-pgn-box').hidden = s !== 'pgn';
-    $('m-side-box').hidden = s === 'online';
-  }
+  const sync = () => {
+    $('m-online').hidden = src() !== 'online';
+    $('m-pgn-box').hidden = src() !== 'pgn';
+    $('m-side-box').hidden = src() === 'online';
+  };
   document.querySelectorAll('input[name=m-src]').forEach((r) => r.addEventListener('change', sync));
   sync();
 
@@ -47,41 +233,28 @@ export function initMasters({ onAdded }) {
   $('m-cancel').addEventListener('click', () => abort?.abort());
   $('m-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const s = src();
-    const depth = +$('m-depth').value;
-    const side = $('m-side').value; // winner | both
+    const depth = depthOf($('m-depth').value);
+    const side = $('m-side').value;
     const st = $('m-status');
     st.innerHTML = '<p id="m-head"></p><div class="bar"><i id="m-bar" style="width:0%"></i></div><div class="log" id="m-log"></div>';
     const head = (t) => ($('m-head').textContent = t);
     const bar = (f) => ($('m-bar').style.width = `${Math.round(f * 100)}%`);
     const log = (t, cls = '') => { const d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; $('m-log').prepend(d); };
-
     abort = new AbortController();
     const signal = abort.signal;
     $('m-go').disabled = true;
     $('m-cancel').hidden = false;
-    let found = 0;
+    let added = 0;
     try {
       let games;
-      if (s === 'classic') {
-        const ids = [...$('m-classic').querySelectorAll('input:checked')].map((b) => b.value);
-        if (!ids.length) throw new Error('Pick at least one game.');
-        games = CLASSICS.filter((g) => ids.includes(g.id)).map((g) => ({
-          id: `classic:${g.id}`, site: 'Classic game', url: null, pgn: classicPgn(g), date: null,
-          white: g.white, black: g.black, event: g.event, year: g.year, keys: g.keys, title: g.title,
-          studyColor: side === 'both' ? 'both' : winner(classicPgn(g)),
-        }));
-      } else if (s === 'online') {
+      if (src() === 'online') {
         const user = $('m-user').value.trim();
         if (!user) { $('m-user').focus(); throw new Error('Enter a player\'s username, or pick one of the suggestions.'); }
         const site = $('m-site').value;
         head(`Downloading ${user}'s games from ${site === 'lichess' ? 'Lichess' : 'Chess.com'}…`);
         const opts = { max: +$('m-max').value, timeClass: $('m-tc').value, signal };
         const raw = site === 'lichess' ? await lichessGames(user, opts) : await chessComGames(user, opts);
-        games = raw.map((g) => ({
-          ...g, id: `master:${g.id}`, white: tag(g.pgn, 'White'), black: tag(g.pgn, 'Black'),
-          event: tag(g.pgn, 'Event'), studyColor: g.userColor,
-        }));
+        games = raw.map((g) => ({ ...g, id: `master:${g.id}`, white: tag(g.pgn, 'White'), black: tag(g.pgn, 'Black'), event: tag(g.pgn, 'Event'), studyColor: g.userColor }));
       } else {
         games = pgnGames($('m-pgn').value, '').map((g) => ({
           ...g, id: `master:${g.id}`, white: tag(g.pgn, 'White'), black: tag(g.pgn, 'Black'),
@@ -89,49 +262,27 @@ export function initMasters({ onAdded }) {
         }));
       }
       if (!games.length) throw new Error('No standard chess games were found.');
-      if ($('m-skip').checked) {
-        const before = games.length;
-        games = games.filter((g) => !store.isAnalysed(g.id));
-        if (before > games.length) log(`Skipped ${before - games.length} game${before - games.length === 1 ? '' : 's'} analyzed before.`);
-      }
-      if (!games.length) { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); return; }
-
       head('Loading Stockfish…');
       const engine = await getEngine();
       for (let i = 0; i < games.length; i++) {
         const g = games[i];
-        const name = g.title || `${g.white || 'White'} vs ${g.black || 'Black'}`;
-        head(`Analyzing game ${i + 1} of ${games.length}: ${name}…`);
+        const name = `${g.white || 'White'} vs ${g.black || 'Black'}`;
+        head(`Looking through game ${i + 1} of ${games.length}: ${name}…`);
         try {
-          const puzzles = await analyzeMasterGame(g, engine, {
-            cfg: { ...MASTER_DEFAULTS, depth },
-            signal,
-            onProgress: (f) => bar((i + f) / games.length),
-          });
-          store.addGame(g.id, puzzles);
-          found += puzzles.length;
-          log(`${name}: ${puzzles.length ? `${puzzles.length} puzzle${puzzles.length === 1 ? '' : 's'}` : 'no clear tactics'}`);
+          const puzzles = await analyzeMasterGame(g, engine, { cfg: { ...MASTER_DEFAULTS, depth }, signal, onProgress: (f) => bar((i + f) / games.length) });
+          if (puzzles.length) { addStudyGames([studyGameFrom(g, puzzles)]); added++; }
+          log(`${name}: ${puzzles.length ? `${puzzles.length} moment${puzzles.length === 1 ? '' : 's'} to find` : 'no clear tactics, not added'}`);
         } catch (err) {
           if (err.name === 'AbortError') throw err;
           log(`Couldn't read ${name}: ${err.message}`, 'err');
         }
       }
       bar(1);
-      head(`Done. ${found} new puzzle${found === 1 ? '' : 's'} from ${games.length} game${games.length === 1 ? '' : 's'}.`);
-      if (found) {
-        const b = document.createElement('a');
-        b.href = '#train';
-        b.innerHTML = '<button type="button" class="primary">Train on master games</button>';
-        b.addEventListener('click', () => { $('f-cat').value = 'master'; });
-        st.append(b);
-        onAdded();
-      }
+      head(`Done. ${added} game${added === 1 ? '' : 's'} added under "Added".`);
+      if (added) { filter = 'Added'; renderGallery(); }
     } catch (err) {
-      if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept.`);
-      else {
-        head('');
-        log(err instanceof TypeError && /fetch/i.test(err.message) ? 'Could not reach the site. Check your connection.' : err.message, 'err');
-      }
+      if (err.name === 'AbortError') { head(`Stopped. ${added} game${added === 1 ? '' : 's'} added.`); if (added) renderGallery(); }
+      else { head(''); log(err instanceof TypeError && /fetch/i.test(err.message) ? 'Could not reach the site. Check your connection.' : err.message, 'err'); }
     } finally {
       $('m-go').disabled = false;
       $('m-cancel').hidden = true;

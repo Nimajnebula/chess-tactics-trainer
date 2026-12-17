@@ -70,7 +70,7 @@ export function renderWeaknesses(onPractise) {
   const tile = (cls, label, short, value) => `<div class="stat ${cls}"><span><em class="sx">${short}</em><em class="lx">${label}</em></span><b>${value}</b></div>`;
   $('w-stats').innerHTML = tile('total', 'Games analyzed', 'Games', r.n)
     + tile('solved', 'Chances taken', 'Chances', st.chances ? `${Math.round((100 * st.found) / st.chances)}%` : '–')
-    + tile('due', 'Mistakes a game', 'Mistakes', (r.mistakes / r.n).toFixed(1))
+    + tile('fresh', 'Mistakes a game', 'Mistakes', (r.mistakes / r.n).toFixed(1))
     + tile('streak', 'Core strengths', 'Strengths', st.core.length);
   const col = (good, title, sub, core, more, moreTitle, emptyText) => `<section class="sw-col ${good ? 'good' : 'bad'}">
       <header class="sw-head"><span class="sw-icon" aria-hidden="true">${good ? '✓' : '!'}</span><div><h2>${title}</h2><p class="meta">${sub}</p></div></header>
