@@ -56,6 +56,7 @@ try {
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify([shared, { ...shared, fen: 'broken' }]) });
   });
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
+  await page.goto(URL0 + '#home');
   await page.reload();
   await page.waitForFunction(() => /players shared last week/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
@@ -72,6 +73,8 @@ try {
     await page.waitForTimeout(700);
   }
   check(/Solved/.test(await page.textContent('#puzzle-card')), 'solving it works: ' + (await page.textContent('#puzzle-card .status')));
+  await page.goto(URL0 + '#home');
+  await page.waitForSelector('#potw .potw-card');
   check(/Solved/.test(await page.textContent('#potw')), 'the home card says solved');
 
   // 3. Opting in shares the best puzzle, with no names or links.

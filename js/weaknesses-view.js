@@ -5,6 +5,7 @@ import { coreWeaknesses, PATTERNS, RULES, savedMotifs, seedMotifCache } from './
 import { coreStrengths } from './strengths.js';
 import { AT_MOVE } from './openings.js';
 import { statBadge, phaseTip } from './lounge.js';
+import { scorecard, rateText } from './scorecard.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,17 +18,17 @@ const MOTIF_KEY = 'tactics-trainer.motifs';
 let seeded = false;
 // What to tell the player on each puzzle of a tactic set: which tactic it is about.
 const PAT = new Map(PATTERNS.map((p) => [p.key, p]));
-function focusFor(side, key) {
+export function focusFor(side, key) {
   const pat = PAT.get(key);
   if (!pat || !['missed', 'allowed'].includes(side)) return null;
   return { side, key, text: side === 'allowed' ? `It let your opponent ${pat.lets}.` : `There is ${pat.has} here.` };
 }
-function loadMotifs() {
+export function loadMotifs() {
   if (seeded) return;
   seeded = true;
   try { seedMotifCache(JSON.parse(localStorage.getItem(MOTIF_KEY) || '{}')); } catch {}
 }
-function saveMotifs(puzzles) {
+export function saveMotifs(puzzles) {
   const out = savedMotifs(new Set(puzzles.map((p) => p.id)));
   if (!out) return;
   try { localStorage.setItem(MOTIF_KEY, JSON.stringify(out)); } catch {} // full storage: it is only a cache
@@ -79,19 +80,7 @@ export function renderWeaknesses(onPractice) {
   const peak = Math.max(ph.opening, ph.middlegame, ph.endgame, 1);
   const PH = [['opening', 'Opening', `moves 1 to ${AT_MOVE}`], ['middlegame', 'Middlegame', `after move ${AT_MOVE}`], ['endgame', 'Endgame', 'few pieces left']];
   const tipPh = phaseTip(ph);
-  const foundBy = new Map(st.tactics.map((t) => [t.key, t.found]));
-  const pill = (cls, n, side, p, ids) => {
-    if (!n) return `<span class="pill ${cls} zero">0</span>`;
-    if (!ids) return `<span class="pill ${cls}">${n}</span>`;
-    sets.set(`${side}:${p.key}:all`, { title: `${p.name} (${side})`, ids, focus: focusFor(side, p.key) });
-    return `<button type="button" class="pill ${cls}" data-set="${side}:${p.key}:all" aria-label="Practice ${n} ${side}">${n}</button>`;
-  };
-  const patRows = r.patterns.filter((p) => p.missed || p.allowed || foundBy.get(p.key)).map((p) => {
-    const f = foundBy.get(p.key) || 0;
-    return `<tr><td data-l="Pattern">${esc(p.name)}</td>
-      <td data-l="You found it">${pill('found', f)}</td><td data-l="You missed it">${pill('missed', p.missed, 'missed', p, p.missedIds)}</td><td data-l="You allowed it">${pill('allowed', p.allowed, 'allowed', p, p.allowedIds)}</td></tr>`;
-  }).join('');
-
+  const sc = scorecard(r.patterns, st.tactics);
   const tile = (cls, label, short, value) => `<div class="stat ${cls}"><span><em class="sx">${short}</em><em class="lx">${label}</em></span><b>${value}</b></div>`;
   $('w-stats').innerHTML = tile('total', 'Games analyzed', 'Games', r.n)
     + tile('solved', 'Chances taken', 'Chances', st.chances ? `${Math.round((100 * st.found) / st.chances)}%` : '–')
@@ -120,14 +109,15 @@ export function renderWeaknesses(onPractice) {
           <p class="tip">${esc(tipPh.text)}</p>`
           : '<p class="meta">No big mistakes in these games.</p>'}
       </section>
-      <section class="wpanel tactics">
-        ${patRows ? `<table class="stack score"><thead><tr><th><h2>Tactics scorecard</h2></th><th>You found it</th><th>You missed it</th><th>You allowed it</th></tr></thead><tbody>${patRows}</tbody></table>
-          <p class="meta">Click a missed or allowed number to practice those puzzles.</p>`
-          : '<h2>Tactics scorecard</h2><p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
+      <section class="wpanel tactics-link">
+        <h2>Tactics scorecard</h2>
+        ${sc.rows.length ? `<p class="sc-mini"><b>${rateText(sc.totals)}</b><span>of the tactics you had, you found (${sc.totals.found} of ${sc.totals.found + sc.totals.missed})</span></p>
+          ${sc.focus[0] ? `<p class="tip">Most costly: <b>${esc(sc.focus[0].name)}</b>, ${[sc.focus[0].missed ? `missed ${sc.focus[0].missed}` : '', sc.focus[0].allowed ? `allowed ${sc.focus[0].allowed}` : ''].filter(Boolean).join(' and ')}.</p>` : ''}`
+          : '<p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
+        <a class="btn" href="#scorecard">Open the full scorecard</a>
       </section>
     </div>
     <details class="how-calc"><summary>How this is worked out</summary>
-      <p class="meta">"Found" counts the times your opponent's mistake gave you this tactic and you played it. "Missed" and "allowed" count games: "missed" means the best line had this tactic and you played something else; "allowed" means your move let the opponent use it.</p>
       <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. A pattern counts as a weakness when it shows up in at least ${RULES.minCount} games and ${Math.round(RULES.minRate * 100)}% of them, and as a strength when you found it at least 3 times, and at least 3 times in 4. Big mistakes are split by phase: the opening is moves 1 to ${AT_MOVE}. See <a href="#how">how puzzles are chosen</a>.</p>
     </details>`;
 }

@@ -57,3 +57,31 @@ test('American spelling in the page text', () => {
   const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
   assert.doesNotMatch(text, /\b(colour|practise|analyse[sd]?|favourite|centre)\b/i);
 });
+
+test('Home is the first page and the default route', () => {
+  assert.ok(html.indexOf('id="view-home"') < html.indexOf('id="view-train"'));
+  assert.match(app, /const v = VIEWS\.includes\(name\) \? name : 'home';/);
+  assert.match(html, /<a href="#home" data-view="home">/);
+  assert.match(html, /<a class="brand" href="#home">/);
+});
+
+test('Train, Collection and Tactics scorecard share one Puzzles section', () => {
+  assert.match(html, /<a href="#train" data-view="puzzles">/);
+  assert.doesNotMatch(html, /data-view="train"|data-view="library"/);
+  const subs = [...html.matchAll(/<div class="subnav"[^>]*>(.*?)<\/div>/g)];
+  assert.equal(subs.length, 3);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['train', 'library', 'scorecard']);
+  assert.match(app, /const PUZZLE_VIEWS = \['train', 'library', 'scorecard'\];/);
+});
+
+test('the puzzle of the week lives on Home, not beside the board', () => {
+  const home = html.slice(html.indexOf('id="view-home"'), html.indexOf('id="view-train"'));
+  assert.match(home, /id="potw"/);
+  assert.equal(html.match(/id="potw"/g).length, 1);
+});
+
+test('Strengths & weaknesses links to the scorecard instead of holding it', () => {
+  const js = readFileSync(new URL('../js/weaknesses-view.js', import.meta.url), 'utf8');
+  assert.match(js, /href="#scorecard"/);
+  assert.doesNotMatch(js, /<table class="stack score">/);
+});
