@@ -5,11 +5,36 @@ export const KINDS = ['missed_win', 'blunder', 'positional'];
 const text = (p) => [p.opponent, p.white, p.black, p.player, p.event, p.site, p.playedSan, p.bestSan, ...(p.themes || [])]
   .filter(Boolean).join(' ').toLowerCase();
 
-// cat: 'all' or a puzzle kind; q: words to look for.
+// A puzzle you have solved at least once. It moves to the Solved tab and leaves Train.
+export const isSolved = (p) => (p.solved || 0) > 0;
+
+// cat: 'all' (still to solve), a puzzle kind (still to solve) or 'solved'; q: words to look for.
 export function filterPuzzles(list, { cat = 'all', q = '' } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return list.filter((p) => (cat === 'all' || p.category === cat)
+  return list.filter((p) => (cat === 'solved' ? isSolved(p) : !isSolved(p) && (cat === 'all' || p.category === cat))
     && (!words.length || words.every((w) => text(p).includes(w))));
+}
+
+// A shuffle that stays put for one visit: the same seed gives the same order, so the
+// puzzle after this one doesn't jump around each time the list is drawn.
+function rank(id, seed) {
+  let h = 0x811c9dc5 ^ seed;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
+  return h >>> 0;
+}
+export function shuffled(list, seed) {
+  return list.map((p) => [rank(String(p.id), seed), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+}
+
+// The Train queue in random order. Solved puzzles are left out. A practice set (ids) keeps
+// its solved puzzles at the end, so a set you have finished can still be played again.
+export function trainQueue(list, { cat = 'all', ids = null, seed = 0 } = {}) {
+  if (ids) {
+    const set = list.filter((p) => ids.has(p.id));
+    return [...shuffled(set.filter((p) => !isSolved(p)), seed), ...shuffled(set.filter(isSolved), seed)];
+  }
+  return shuffled(list.filter((p) => !isSolved(p) && (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master'))), seed);
 }
 
 // Puzzles to look at first: the kinds Ben cares most about, then the newest games.
@@ -25,11 +50,15 @@ export function pageOf(list, page = 0, size = PAGE_SIZE) {
   return { items: list.slice(p * size, p * size + size), page: p, pages, from: list.length ? p * size + 1 : 0, to: Math.min(list.length, p * size + size), total: list.length };
 }
 
-// Counts for the kind tabs: every kind, and the total.
+// Counts for the tabs: puzzles still to solve (all and by kind), and solved ones.
 export function kindCounts(list) {
-  const out = { all: { n: list.length } };
+  const out = { all: { n: 0 }, solved: { n: 0 } };
   for (const k of KINDS) out[k] = { n: 0 };
-  for (const p of list) if (out[p.category]) out[p.category].n++;
+  for (const p of list) {
+    if (isSolved(p)) { out.solved.n++; continue; }
+    out.all.n++;
+    if (out[p.category]) out[p.category].n++;
+  }
   return out;
 }
 

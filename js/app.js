@@ -5,7 +5,7 @@ import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
-import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel } from './library.js';
+import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
@@ -201,14 +201,10 @@ function endPractice() {
   $('f-set').hidden = true;
 }
 
+// Train plays puzzles in a random order, new for each visit, and skips ones you've solved.
+const SHUFFLE_SEED = (Math.random() * 2 ** 31) | 0;
 function queue() {
-  if (practicing) {
-    return store.all().filter((p) => practicing.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
-  }
-  const cat = $('f-cat').value;
-  return store.all()
-    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')))
-    .sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
+  return trainQueue(store.all(), { cat: $('f-cat').value, ids: practicing?.ids || null, seed: SHUFFLE_SEED });
 }
 
 function nextPuzzle(id) {
@@ -218,10 +214,14 @@ function nextPuzzle(id) {
   if (!p) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
-    const total = store.all().length;
-    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
-      <p class="meta">${total
-        ? 'No puzzles of this kind yet. Pick another kind above, or import more games.'
+    const all = store.all();
+    const total = all.length;
+    const allSolved = total > 0 && all.every(isSolved);
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${allSolved ? 'All solved' : total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
+      <p class="meta">${allSolved
+        ? `You've solved all ${total} of your puzzles. They are under Solved on the <a href="#library">Puzzles page</a> if you want to play one again, or import more games for new ones.`
+        : total
+        ? 'No puzzles of this kind left to solve. Pick another kind above, see the solved ones on the <a href="#library">Puzzles page</a>, or import more games.'
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a class="btn primary" href="#import">Import games</a>
       <a class="btn" href="#masters">Master games</a></div></div>`;
@@ -289,7 +289,7 @@ function renderCard() {
       <p class="good"><b>${focus?.side === 'missed' ? esc(focus.text) : 'The better move is still on the board'}</b><span>${focus?.side === 'allowed'
         ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
     </div>` : '';
-  $('puzzle-card').innerHTML = `<div class="card cat-${p.category}">
+  $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
     <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `${versus(p, esc)} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
@@ -598,8 +598,8 @@ function renderLibrary() {
   const statCard = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
   $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('fresh', ls.fresh, 'New')
     + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solved, 'Solved');
-  $('lib-summary').innerHTML = ['all', ...KINDS].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
-      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
+  $('lib-summary').innerHTML = ['all', ...KINDS, 'solved'].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
+      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'To solve' : k === 'solved' ? 'Solved' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
   if (!all.length) {
     $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>';
@@ -613,7 +613,12 @@ function renderLibrary() {
   $('l-range').textContent = `${pg.from}–${pg.to} of ${pg.total}`;
   $('l-prev').disabled = pg.page === 0;
   $('l-next').disabled = pg.page >= pg.pages - 1;
-  if (!shown.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles match. Try another tab or clear the search.</p>'; return; }
+  if (!shown.length) {
+    $('lib-list').innerHTML = `<p class="empty">${$('l-q').value.trim() ? 'No puzzles match. Try another tab or clear the search.'
+      : lib.cat === 'solved' ? 'Puzzles you solve move here, so Train only gives you ones you haven\'t solved yet.'
+      : 'Nothing left to solve here. Your solved puzzles are on the Solved tab.'}</p>`;
+    return;
+  }
   const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : versus(p, esc));
   const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : `${fmtDate(p.date)} · ${esc(p.site || '')}`);
   // Never the answer: what you played and what it cost, or whose move to find.
