@@ -50,7 +50,7 @@ There are 19 famous games with 44 moments, in `js/masters.js`.
 
 ### Games from top events
 
-Below the famous games is a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time with a player search.
+Next to the famous games, each top event has its own tab at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
 
 To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS` in `tools/build-master-library.mjs` and run `node tools/build-master-library.mjs [event ids]` (a few seconds a game). It keeps decisive classical games of 30 plies or more, leaves out rapid, blitz, armageddon and playoff games, and keeps up to four moments a game.
 

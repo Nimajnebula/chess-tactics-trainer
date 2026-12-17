@@ -30,7 +30,7 @@ let filter = 'All';
 let board = null;
 let explorer = null; // the analysis board shown once a moment is over
 let s = null; // { game, study, k, step, chess, clean, done, msg, cls, end }
-const lib = { events: null, event: null, games: [], q: '', shown: PAGE_SIZE, error: '', gen: 0 };
+const lib = { events: null, event: null, games: [], all: null, q: '', shown: PAGE_SIZE, error: '', gen: 0 };
 
 export function initMasters() {
   board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
@@ -74,7 +74,6 @@ export async function showMasters(arg) {
   $('m-gallery').hidden = !!game;
   $('m-study').hidden = !game;
   $('m-lede').hidden = !!game;
-  $('m-jump').hidden = !!game || !lib.events?.length;
   if (game) { if (s?.game.id !== game.id) openGame(game.id); else render(); }
   else { renderGallery(); loadLibrary(); }
 }
@@ -108,6 +107,7 @@ function renderGallery() {
   const later = [];
   $('m-games').innerHTML = shown.map((g, i) => cardHtml(g, i, later)).join('') || '<p class="empty">No games here yet.</p>';
   fillThumbs(later, () => gen === galleryGen, '#m-games');
+  if (lib.event) renderShelves(); // the famous games count includes added ones
 }
 
 // later: games whose board is drawn after the page is up (all but the first few).
@@ -145,60 +145,98 @@ function fillThumbs(games, current, sel) {
   }));
 }
 
-/* ---------- Games from top events (the library, one event at a time) ---------- */
+/* ---------- Collections: the famous games, or one top event at a time ---------- */
 function wireLibrary() {
-  $('m-events').addEventListener('click', (e) => {
+  $('m-shelves').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ev]');
-    if (b) pickEvent(b.dataset.ev);
+    if (!b) return;
+    if (lib.q.trim()) { lib.q = ''; $('m-lib-q').value = ''; }
+    pickShelf(b.dataset.ev);
   });
-  $('m-lib-q').addEventListener('input', () => { lib.q = $('m-lib-q').value; lib.shown = PAGE_SIZE; renderLibrary(); });
+  $('m-lib-q').addEventListener('input', () => { lib.q = $('m-lib-q').value; lib.shown = PAGE_SIZE; search(); });
   $('m-lib-more').addEventListener('click', () => { lib.shown += PAGE_SIZE; renderLibrary(); });
-  $('m-jump-btn').addEventListener('click', () => $('m-lib').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
 
+const FAMOUS = 'famous';
 async function loadLibrary() {
-  if (lib.events) return renderLibrary();
-  renderLibrary(true);
-  try {
-    lib.events = await libraryIndex();
-    $('m-jump-n').textContent = lib.events.reduce((n, e) => n + e.count, 0);
-    $('m-jump').hidden = !$('m-study').hidden || !lib.events.length;
-    await pickEvent(lib.events[0]?.id);
-  } catch (err) {
-    lib.error = 'The games from top events could not be loaded. Check your connection and open this page again.';
-    console.warn(err);
-    renderLibrary();
+  if (!lib.events) {
+    lib.event ??= FAMOUS;
+    renderShelves();
+    try {
+      lib.events = await libraryIndex();
+      lib.error = '';
+    } catch (err) {
+      lib.error = 'The games from top events could not be loaded. Check your connection and open this page again.';
+      console.warn(err);
+    }
   }
+  renderShelves();
+  if (!lib.events) return;
+  if (lib.q.trim()) search();
+  else if (lib.event !== FAMOUS) pickShelf(lib.event);
 }
 
-async function pickEvent(id) {
-  if (!id) return renderLibrary();
+// id: FAMOUS or an event id.
+async function pickShelf(id) {
   Object.assign(lib, { event: id, shown: PAGE_SIZE, games: [], error: '' });
+  renderShelves();
+  if (id === FAMOUS) return;
   renderLibrary(true);
   try {
     const games = await libraryGames(id);
     if (lib.event === id) lib.games = games;
+    lib.error = '';
   } catch (err) {
     lib.error = 'These games could not be loaded. Check your connection and try again.';
     console.warn(err);
   }
-  if (lib.event === id) renderLibrary();
+  if (lib.event === id && !lib.q.trim()) renderLibrary();
+}
+
+// A search looks through every game: the famous ones and every event (downloaded once).
+async function search() {
+  const q = lib.q.trim();
+  renderShelves();
+  if (!q) return lib.event === FAMOUS ? undefined : pickShelf(lib.event);
+  if (!lib.all) {
+    renderLibrary(true);
+    try {
+      lib.all = (await Promise.all((lib.events || []).map((e) => libraryGames(e.id)))).flat();
+    } catch (err) { console.warn(err); }
+  }
+  if (lib.q.trim() === q) renderLibrary();
+}
+
+const searching = () => !!lib.q.trim();
+function renderShelves() {
+  const events = lib.events || [];
+  const on = (id) => !searching() && lib.event === id;
+  const famousCount = allGames().length;
+  $('m-shelves').innerHTML = [{ id: FAMOUS, name: 'Famous games', count: famousCount }, ...events].map((e) =>
+    `<button type="button" role="tab" class="tab all${on(e.id) ? ' on' : ''}" aria-selected="${on(e.id)}" data-ev="${esc(e.id)}">${esc(e.name)} <b>${e.count}</b></button>`).join('');
+  const total = events.reduce((n, e) => n + e.count, 0);
+  const ev = events.find((e) => e.id === lib.event);
+  $('m-shelf-sub').textContent = !lib.events && lib.error ? lib.error
+    : searching() ? `Searching all ${famousCount + total} games.`
+    : ev ? `${ev.name}: decisive classical games. Stockfish has already found the moments, so they open right away.`
+      : total ? `Classics from Morphy to Kasparov. Pick an event above for ${total} games from today's top tournaments.` : 'Classics from Morphy to Kasparov.';
+  const famous = lib.event === FAMOUS && !searching();
+  $('m-famous').hidden = !famous;
+  $('m-lib').hidden = famous;
 }
 
 function renderLibrary(loading = false) {
   const gen = ++lib.gen;
-  $('m-events').innerHTML = (lib.events || []).map((e) =>
-    `<button type="button" role="tab" class="tab all${e.id === lib.event ? ' on' : ''}" aria-selected="${e.id === lib.event}" data-ev="${esc(e.id)}">${esc(e.name)} <b>${e.count}</b></button>`).join('');
-  const hits = searchGames(lib.games, lib.q);
-  const shown = hits.slice(0, lib.shown);
-  const later = [];
   const q = lib.q.trim();
-  $('m-lib-games').innerHTML = lib.error ? `<p class="empty">${esc(lib.error)}</p>`
+  const pool = q ? [...searchGames(allGames(), q), ...searchGames(lib.all || [], q)] : lib.games;
+  const shown = pool.slice(0, lib.shown);
+  const later = [];
+  $('m-lib-games').innerHTML = lib.error && !q ? `<p class="empty">${esc(lib.error)}</p>`
     : loading ? '<p class="empty">Loading games…</p>'
-      : shown.map((g, i) => cardHtml(g, i, later)).join('') || `<p class="empty">${q ? `No games with "${esc(q)}" in this event.` : 'No games here yet.'}</p>`;
+      : shown.map((g, i) => cardHtml(g, i, later)).join('') || `<p class="empty">${q ? `No games with "${esc(q)}".` : 'No games here yet.'}</p>`;
   fillThumbs(later, () => gen === lib.gen, '#m-lib-games');
-  const more = hits.length - shown.length;
-  $('m-lib-more').hidden = loading || !!lib.error || more <= 0;
+  const more = pool.length - shown.length;
+  $('m-lib-more').hidden = loading || more <= 0;
   $('m-lib-more').textContent = `Show more games (${more} left)`;
 }
 
@@ -400,7 +438,7 @@ function wireAdd() {
       }
       bar(1);
       head(`Done. ${added} game${added === 1 ? '' : 's'} added under "Added".`);
-      if (added) { filter = 'Added'; renderGallery(); }
+      if (added) { filter = 'Added'; lib.event = FAMOUS; renderGallery(); }
     } catch (err) {
       if (err.name === 'AbortError') { head(`Stopped. ${added} game${added === 1 ? '' : 's'} added.`); if (added) renderGallery(); }
       else { head(''); log(err instanceof TypeError && /fetch/i.test(err.message) ? 'Could not reach the site. Check your connection.' : err.message, 'err'); }
