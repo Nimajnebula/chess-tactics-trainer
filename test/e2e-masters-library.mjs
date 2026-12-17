@@ -135,6 +135,19 @@ try {
   await page2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#m-shelf-sub')?.textContent || ''));
   check(true, 'a failed download says so');
   check(await page2.locator('#m-games .mcard').count() >= 19, 'and the famous games still show');
+  // 7. Typing a search on a slow connection downloads each event once, not once per key press.
+  const page3 = await browser.newPage();
+  await page3.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  const slow = [];
+  await page3.route('**/data/masters/*.json', async (r) => {
+    if (!r.request().url().endsWith('index.json')) { slow.push(r.request().url()); await new Promise((res) => setTimeout(res, 600)); }
+    r.continue();
+  });
+  await page3.goto(`${URL0}#masters`);
+  await page3.waitForSelector('#m-shelves .tab[data-ev]:nth-child(2)');
+  await page3.locator('#m-lib-q').pressSequentially('gukesh', { delay: 40 });
+  await page3.waitForFunction(() => document.querySelectorAll('#m-lib-games .mcard').length > 0, null, { timeout: 15000 });
+  check(slow.length === index.length && new Set(slow).size === index.length, `slow connection: a typed search downloads each of the ${index.length} events once (${slow.length} downloads)`);
 } finally {
   await browser.close();
   server.kill();

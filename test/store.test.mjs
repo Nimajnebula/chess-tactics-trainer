@@ -151,3 +151,24 @@ test('updateGame adds details to a saved game only', () => {
   assert.equal(store.updateGame('g1', { myRating: undefined }), false);
   assert.equal(store.updateGame('nope', { myRating: 1 }), false);
 });
+
+/* ---------- Damaged saved data ---------- */
+test('one damaged puzzle is dropped without losing the rest of the collection', () => {
+  const s = store.cleanState({ puzzles: { a: P('a'), bad: null, num: 5, arr: [1], m: P('m', { category: 'master' }) }, analysed: { g1: 1 }, games: { g1: { id: 'g1' }, g2: null }, lastImport: 7 });
+  assert.deepEqual(Object.keys(s.puzzles), ['a']);
+  assert.deepEqual(Object.keys(s.games), ['g1']);
+  assert.deepEqual(s.analysed, { g1: 1 });
+  assert.equal(s.lastImport, 7, 'other saved fields are kept');
+});
+test('damaged sections of a saved state become empty ones', () => {
+  const s = store.cleanState({ puzzles: { a: P('a') }, analysed: null, games: 'x' });
+  assert.deepEqual([Object.keys(s.puzzles), s.analysed, s.games], [['a'], {}, {}]);
+});
+test('a backup with a damaged puzzle restores the good ones', () => {
+  store.importJson(JSON.stringify({ puzzles: { a: P('a'), bad: null }, analysed: null, games: null }));
+  assert.deepEqual(store.all().map((p) => p.id), ['a']);
+  assert.deepEqual(store.games(), []);
+});
+test('a backup whose puzzles are not a list of puzzles is refused clearly', () => {
+  for (const text of ['{"puzzles":null}', '{"puzzles":[1,2]}', 'null', '[]', '"text"']) assert.throws(() => store.importJson(text), /not a puzzle backup/, text);
+});

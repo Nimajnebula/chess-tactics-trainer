@@ -108,26 +108,37 @@ export function libraryGameFrom(pgn, puzzles, collection) {
 }
 
 /* ---------- In the browser ---------- */
-let index = null;
+let index = null; // the index, or the download of it under way
 const loaded = new Map(); // collection id -> games
+const loading = new Map(); // collection id -> download under way
 
-// The list of events: [{ id, name, year, count }]. Cached after the first call.
-export async function libraryIndex(fetchFn = fetch) {
-  if (index) return index;
-  const r = await fetchFn(`${LIBRARY_DIR}/index.json`);
-  if (!r.ok) throw new Error(`Could not load the master library (${r.status}).`);
-  index = (await r.json()).collections;
+// The list of events: [{ id, name, year, count }]. Cached after the first call; calls made while
+// it downloads share that download, and a failed download is tried again on the next call.
+export function libraryIndex(fetchFn = fetch) {
+  index ??= (async () => {
+    const r = await fetchFn(`${LIBRARY_DIR}/index.json`);
+    if (!r.ok) throw new Error(`Could not load the master library (${r.status}).`);
+    return (await r.json()).collections;
+  })().catch((err) => { index = null; throw err; });
   return index;
 }
 
-// The games of one event, downloaded the first time it is opened.
+// The games of one event, downloaded the first time it is opened. A search asks for every
+// event on each key press, so calls made while an event downloads share that one download.
 export async function libraryGames(id, fetchFn = fetch) {
   if (loaded.has(id)) return loaded.get(id);
-  const r = await fetchFn(`${LIBRARY_DIR}/${encodeURIComponent(id)}.json`);
-  if (!r.ok) throw new Error(`Could not load these games (${r.status}).`);
-  const games = (await r.json()).games;
-  loaded.set(id, games);
-  return games;
+  if (!loading.has(id)) {
+    loading.set(id, (async () => {
+      try {
+        const r = await fetchFn(`${LIBRARY_DIR}/${encodeURIComponent(id)}.json`);
+        if (!r.ok) throw new Error(`Could not load these games (${r.status}).`);
+        const games = (await r.json()).games;
+        loaded.set(id, games);
+        return games;
+      } finally { loading.delete(id); }
+    })());
+  }
+  return loading.get(id);
 }
 
 // A game already downloaded, by id (for links straight to a game).
@@ -149,4 +160,4 @@ export function searchGames(games, q) {
   return games.filter((g) => `${g.white} ${g.black} ${g.event} ${g.round ? `round ${g.round}` : ''}`.toLowerCase().includes(t));
 }
 
-export function _resetCache() { index = null; loaded.clear(); } // tests
+export function _resetCache() { index = null; loaded.clear(); loading.clear(); } // tests
