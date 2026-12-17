@@ -364,6 +364,66 @@ try {
     'phone: four stat cards in one row');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: up-next strip scrolls inside itself, not the page');
 
+  // Solved puzzles leave Train for the Solved tab; Train comes in a random order.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const stash = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
+  const solvedIds = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    const base = Object.values(s.puzzles).find((p) => p.category !== 'master');
+    const kinds = ['missed_win', 'blunder', 'positional'];
+    s.puzzles = {};
+    for (let i = 0; i < 30; i++) {
+      const id = `mix#${i}`;
+      s.puzzles[id] = { ...base, id, gameId: `mix${i}`, category: kinds[i % 3], opponent: `Mix${i}`, date: i, attempts: 0, solved: 0, box: 0 };
+    }
+    const ids = ['mix#0', 'mix#1', 'mix#2'];
+    for (const id of ids) Object.assign(s.puzzles[id], { attempts: 1, solved: 1 });
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+    return ids;
+  });
+  const totalP = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
+  await page.goto('http://127.0.0.1:8765/#library');
+  await page.reload();
+  await page.waitForSelector('[data-cat="solved"]');
+  const solvedSoFar = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).filter((p) => p.solved > 0).length);
+  check(+(await page.textContent('[data-cat="solved"] b')) === solvedSoFar && +(await page.textContent('[data-cat="all"] b')) === totalP - solvedSoFar,
+    `tabs: ${totalP - solvedSoFar} to solve, ${solvedSoFar} solved`);
+  const toSolveIds = await page.$$eval('#lib-list [data-go]', (els) => els.map((e) => e.dataset.go));
+  check(!toSolveIds.some((id) => solvedIds.includes(id)), 'solved puzzles leave the To solve tab');
+  await page.click('[data-cat="solved"]');
+  const solvedTabIds = await page.$$eval('#lib-list [data-go]', (els) => els.map((e) => e.dataset.go));
+  check(solvedIds.every((id) => solvedTabIds.includes(id)) && solvedTabIds.length === solvedSoFar, 'and show on the Solved tab');
+  await page.click(`#lib-list [data-go="${solvedIds[0]}"]`);
+  await page.waitForFunction(() => location.hash === '#train');
+  check(await page.getAttribute('#puzzle-card .card', 'data-id') === solvedIds[0], 'a solved puzzle can still be played from the Solved tab');
+  const firsts = new Set();
+  let sawSolved = false;
+  for (let i = 0; i < 6; i++) {
+    await page.goto('http://127.0.0.1:8765/#train');
+    await page.reload();
+    await page.waitForSelector('#puzzle-card .card[data-id]');
+    firsts.add(await page.getAttribute('#puzzle-card .card', 'data-id'));
+    const shown = [await page.getAttribute('#puzzle-card .card', 'data-id'), ...await page.$$eval('#up-next .next', (els) => els.map((e) => e.dataset.id))];
+    if (shown.some((id) => solvedIds.includes(id))) sawSolved = true;
+  }
+  check(firsts.size >= 2, `Train starts on a random puzzle (${firsts.size} different first puzzles in 6 visits)`);
+  check(!sawSolved, 'Train never offers a solved puzzle');
+  for (let i = 0; i < 8; i++) {
+    const id = await page.getAttribute('#puzzle-card .card', 'data-id');
+    check(!solvedIds.includes(id), `Skip ${i + 1}: still an unsolved puzzle`);
+    await page.click('#p-skip');
+    await page.waitForFunction((old) => document.querySelector('#puzzle-card .card')?.dataset.id !== old, id);
+  }
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    for (const p of Object.values(s.puzzles)) Object.assign(p, { attempts: 1, solved: 1 });
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForSelector('#puzzle-card h2');
+  check(/All solved/.test(await page.textContent('#puzzle-card h2')) && /under Solved/.test(await page.textContent('#puzzle-card')), 'when everything is solved, Train says so and points to the Solved tab');
+  await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), stash);
+
   // No button or link inside another one (Chrome: "interactive element with disallowed descendants").
   const nestedIn = () => page.evaluate(() => {
     const I = 'a[href],button,summary,input,select,textarea,[tabindex]:not([tabindex="-1"])';
