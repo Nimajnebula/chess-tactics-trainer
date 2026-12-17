@@ -10,6 +10,7 @@ import { initMasters, showMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
+import { initReview, showReview } from './review-view.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
@@ -30,7 +31,7 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how'];
+const VIEWS = ['train', 'import', 'analysis', 'masters', 'library', 'openings', 'weaknesses', 'how'];
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'train';
@@ -38,6 +39,7 @@ function route() {
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
+  if (v === 'analysis') showReview();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -708,6 +710,8 @@ $('b-clear').addEventListener('click', () => {
 });
 
 initMasters();
+// Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
+initReview({ onChange: () => { badges(); if (cur && store.get(cur.p.id)?.solved) cur = null; } });
 wireOpenings();
 wireWeaknesses();
 route();

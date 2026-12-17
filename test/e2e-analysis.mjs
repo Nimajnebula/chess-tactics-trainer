@@ -1,0 +1,120 @@
+// Browser test for the Analysis page: list recent games (faked Chess.com API), analyze one,
+// step through graded moves with the evaluation bar and arrows, then solve the puzzle it found
+// and check that it counts as solved (so it leaves the Train queue).
+// Run: node test/e2e-analysis.mjs   (needs playwright and Chrome; serves the app on :8768)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8768', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+
+// Legal's trap: White (TestUser) misses 7. Bxf7+ and the mate that follows.
+const pgn = '[Event "Live Chess"]\n[Site "Chess.com"]\n[White "TestUser"]\n[Black "Rival"]\n[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 4. Nc3 Bg4 5. h3 Bh5 6. Nxe5 Bxd1 7. a3 Nxe5 0-1';
+const archive = 'https://api.chess.com/pub/player/testuser/games/2026/12';
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    const body = url.endsWith('/archives') ? { archives: [archive] }
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
+          white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
+    route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+
+  await page.goto('http://127.0.0.1:8768/#analysis');
+  check(await page.isVisible('nav a[data-view="analysis"].on'), 'the menu has an Analysis page and it is highlighted');
+  check(await page.isVisible('#rv-pick') && await page.isHidden('#rv-main'), 'the page starts with the game picker');
+  await page.fill('#rv-user', 'TestUser');
+  await page.selectOption('#rv-depth', 'quick');
+  await page.click('#rv-load');
+  await page.waitForSelector('[data-recent="0"]');
+  check(/vs Rival/.test(await page.textContent('[data-recent="0"]')), 'recent games are listed: ' + (await page.textContent('[data-recent="0"]')).replace(/\s+/g, ' ').trim());
+  check(/Lost/.test(await page.textContent('[data-recent="0"]')), 'the row shows the result');
+  await page.click('[data-recent="0"]');
+  await page.waitForSelector('#rv-main:not([hidden])');
+  check(await page.locator('#rv-board .sq').count() === 64, 'the analysis board is drawn');
+  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
+  check(true, 'analysis finished');
+  check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
+  const accs = await page.locator('.rv-acc b').allTextContents();
+  check(accs.length === 2 && accs.every((a) => /^\d+(\.\d)?$/.test(a)), 'both players get an accuracy: ' + accs.join(', '));
+  check(await page.locator('.rv-graph path.rv-g-area').count() === 1, 'the evaluation graph is drawn');
+  check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
+
+  // Step to Black's 6...Bxd1 (ply 12): a blunder, and the arrow shows White's best reply.
+  await page.click('.rv-mv[data-ply="12"]');
+  check(/Blunder/.test(await page.textContent('.rv-move')), '6...Bxd1 is graded a blunder: ' + (await page.textContent('.rv-grade')).trim());
+  check(/Bxf7\+/.test(await page.textContent('.rv-move')), 'the engine line from here starts with Bxf7+');
+  check(await page.getAttribute('#rv-arrows line.best', 'data-uci') === 'c4f7', 'the best-move arrow points from c4 to f7');
+  const fill = await page.evaluate(() => parseFloat(document.getElementById('rv-bar-fill').style.height));
+  check(fill > 80, `the evaluation bar favors White (${fill}%)`);
+  check(/^(\+|M)/.test(await page.textContent('#rv-bar-score')), 'the bar shows a plus score for White: ' + await page.textContent('#rv-bar-score'));
+
+  // Keyboard: the right arrow goes to 7. a3, the missed win.
+  await page.keyboard.press('ArrowRight');
+  check(/Missed win/.test(await page.textContent('.rv-grade')), '7. a3 is graded a missed win');
+  await page.screenshot({ path: '/tmp/e2e-analysis.png' });
+
+  // Try your own move: the board leaves the game and Stockfish evaluates the new line.
+  await page.keyboard.press('ArrowLeft');
+  await page.click('[data-sq="h3"]'); await page.click('[data-sq="h4"]');
+  await page.waitForFunction(() => /Evaluation/.test(document.querySelector('.rv-move')?.textContent || ''), null, { timeout: 30000 });
+  check(/Your line:.*h4/.test(await page.textContent('.rv-move')), 'a move of your own starts a side line with an evaluation');
+  await page.click('[data-act="back"]');
+
+  // The puzzle: solve it on the board.
+  check(await page.locator('.rv-puzzles [data-solve]').count() >= 1, 'the missed win became a puzzle');
+  const id = await page.getAttribute('.rv-puzzles [data-solve]', 'data-solve');
+  check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);
+  await page.click('.rv-puzzles [data-solve]');
+  check(/White to play/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
+  await page.click('[data-sq="c4"]'); await page.click('[data-sq="f7"]');
+  await page.waitForTimeout(900);
+  await page.click('[data-sq="c3"]'); await page.click('[data-sq="d5"]');
+  await page.waitForFunction(() => /Solved/.test(document.querySelector('.rv-solve .status')?.textContent || ''));
+  check(/solved puzzles/.test(await page.textContent('.rv-solve .status')), 'solving it says it moves to the solved puzzles');
+  const stored = await page.evaluate((pid) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[pid], id);
+  check(stored?.solved === 1, 'the puzzle is saved as solved');
+  await page.click('[data-act="unsolve"]');
+  check(/Solved/.test(await page.textContent('.rv-puzzles')), 'the list marks it solved');
+
+  // Reopening the game is instant: the review was kept.
+  await page.click('[data-act="pick"]');
+  await page.waitForSelector('[data-saved]');
+  await page.click('[data-saved]');
+  check(await page.locator('.rv-progress').count() === 0 && await page.locator('.rv-mv').count() === 14, 'a game analyzed before opens without waiting');
+
+  // Paste a PGN with Black as the user.
+  await page.click('[data-act="pick"]');
+  await page.check('input[name=rv-src][value=pgn]');
+  await page.fill('#rv-pgn', '[White "Someone"]\n[Black "Me"]\n[Result "*"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 *');
+  await page.fill('#rv-me', 'Me');
+  await page.click('#rv-load');
+  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 60000 });
+  check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
+  check(/Blunder|Missed win/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
+
+  // Phone size: the page still fits.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(overflow <= 0, 'no sideways scrolling on a phone');
+  await page.screenshot({ path: '/tmp/e2e-analysis-phone.png', fullPage: true });
+
+  check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(ok ? 'E2E ANALYSIS PASS' : 'E2E ANALYSIS FAIL');
+process.exit(ok ? 0 : 1);

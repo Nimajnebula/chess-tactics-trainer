@@ -8,6 +8,7 @@
   node test/e2e-weaknesses.mjs  # Weaknesses and How it works pages
   node test/e2e-weekly.mjs      # Puzzle of the week, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
+  node test/e2e-analysis.mjs    # Analysis page: grade a game, solve its puzzle
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.

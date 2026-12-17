@@ -232,48 +232,8 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     if (best.pv[0] === played) continue;
 
     const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
-    const playedWin = 100 - after.win;
-    const bestWin = best.win;
-    const second = before.lines[1];
-    // If the move played was the engine's second choice and nearly as good, nothing to learn.
-    if (second && second.pv[0] === played && bestWin - second.win < 8) continue;
-
-    const bestMove = new Chess(m.before).move(uciToMove(best.pv[0]));
-    const bestIsQuiet = !isForcing(bestMove);
-    const swing = materialSwing(m.before, best.pv, m.color);
-    const category = classify({ bestWin, secondWin: second?.win, playedWin, bestIsQuiet, materialSwing: swing }, cfg);
-    if (!category) continue;
-
-    const prev = moves[i - 1];
-    const refutation = after.lines[0]?.pv[0];
-    let refutationSan = null;
-    if (refutation) {
-      try { refutationSan = new Chess(m.after).move(uciToMove(refutation)).san; } catch {}
-    }
-    puzzles.push({
-      id: `${game.id}#${i}`,
-      gameId: game.id,
-      site: game.site,
-      gameUrl: game.url,
-      date: game.date,
-      opponent: game.opponent,
-      ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
-      timeClass: game.timeClass,
-      userColor: game.userColor,
-      ply: i,
-      moveNo,
-      fen: m.before,
-      lastMove: prev ? prev.lan : null,
-      category,
-      themes: themesFor(m.before, best),
-      solution: buildSolution(m.before, best, category),
-      bestSan: bestMove.san,
-      playedSan: m.san,
-      refutationSan,
-      bestWin: Math.round(bestWin),
-      playedWin: Math.round(playedWin),
-      mate: best.mate ?? null,
-    });
+    const puzzle = puzzleFor(game, moves, i, before, after, cfg);
+    if (puzzle) puzzles.push(puzzle);
   }
   // Winning chances once both sides have played `atMove` moves (white to move).
   let at15 = null;
@@ -285,6 +245,57 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   onProgress?.(1);
   const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles) };
   return { puzzles, summary };
+}
+
+// The puzzle (if any) for the user's move at ply i, given the evaluations before it (two lines)
+// and after it, as { win, lines } for the side to move. Shared by the import and the analysis board.
+export function puzzleFor(game, moves, i, before, after, cfg = DEFAULTS) {
+  const m = moves[i];
+  const best = before.lines[0];
+  if (!best || best.pv[0] === m.lan) return null;
+  const moveNo = +m.before.split(' ')[5];
+  const playedWin = 100 - after.win;
+  const bestWin = best.win;
+  const second = before.lines[1];
+  // If the move played was the engine's second choice and nearly as good, nothing to learn.
+  if (second && second.pv[0] === m.lan && bestWin - second.win < 8) return null;
+
+  const bestMove = new Chess(m.before).move(uciToMove(best.pv[0]));
+  const bestIsQuiet = !isForcing(bestMove);
+  const swing = materialSwing(m.before, best.pv, m.color);
+  const category = classify({ bestWin, secondWin: second?.win, playedWin, bestIsQuiet, materialSwing: swing }, cfg);
+  if (!category) return null;
+
+  const prev = moves[i - 1];
+  const refutation = after.lines[0]?.pv[0];
+  let refutationSan = null;
+  if (refutation) {
+    try { refutationSan = new Chess(m.after).move(uciToMove(refutation)).san; } catch {}
+  }
+  return {
+    id: `${game.id}#${i}`,
+    gameId: game.id,
+    site: game.site,
+    gameUrl: game.url,
+    date: game.date,
+    opponent: game.opponent,
+    ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
+    timeClass: game.timeClass,
+    userColor: game.userColor,
+    ply: i,
+    moveNo,
+    fen: m.before,
+    lastMove: prev ? prev.lan : null,
+    category,
+    themes: themesFor(m.before, best),
+    solution: buildSolution(m.before, best, category),
+    bestSan: bestMove.san,
+    playedSan: m.san,
+    refutationSan,
+    bestWin: Math.round(bestWin),
+    playedWin: Math.round(playedWin),
+    mate: best.mate ?? null,
+  };
 }
 
 // The move number where the game reached an endgame (few pieces left), or null if it never did.
