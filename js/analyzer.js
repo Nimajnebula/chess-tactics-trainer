@@ -284,6 +284,7 @@ export function puzzleFor(game, moves, i, before, after, cfg = DEFAULTS) {
     ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
     ...ratingsOf(game),
     timeClass: game.timeClass,
+    ...(game.timeControl ? { timeControl: game.timeControl } : {}),
     userColor: game.userColor,
     ply: i,
     moveNo,
@@ -321,6 +322,12 @@ export function ratingsOf(game) {
   if (my) out.myRating = my;
   if (opp) out.oppRating = opp;
   return out;
+}
+
+// A master game's time control, from the game or its PGN's TimeControl tag, when it is a simple one.
+function timeControlOf(game) {
+  const tc = game?.timeControl || (String(game?.pgn || '').match(/\[TimeControl "([^"]*)"\]/) || [])[1] || '';
+  return /^\d+(\+\d+)?$/.test(tc) ? { timeControl: tc } : {};
 }
 
 // Titles from a master game's WhiteTitle and BlackTitle tags.
@@ -452,6 +459,7 @@ export async function analyzeMasterGame(game, engine, { cfg = MASTER_DEFAULTS, o
       player,
       opponent: m.color === 'w' ? game.black : game.white,
       timeClass: game.timeClass,
+      ...timeControlOf(game),
       userColor: m.color,
       ply: i,
       moveNo,
