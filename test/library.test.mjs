@@ -60,8 +60,12 @@ test('library stats: totals, new and learned', () => {
   assert.equal(s.total, 3); assert.equal(s.fresh, 2); assert.equal(s.learned, 2);
   assert.equal('due' in s, false);
 });
-test('library stats: solved share', () => assert.equal(libraryStats([{ attempts: 4, solved: 1 }]).solvedPct, 25));
-test('library stats: empty list', () => assert.deepEqual(libraryStats([]), { total: 0, fresh: 0, learned: 0, solvedPct: null }));
+test('library stats: solved counts puzzles solved at least once, not a share of attempts', () => {
+  const s = libraryStats([{ attempts: 4, solved: 1 }, { attempts: 3, solved: 0 }, { attempts: 0 }, { attempts: 1, solved: 1 }]);
+  assert.equal(s.solved, 2);
+  assert.equal('solvedPct' in s, false);
+});
+test('library stats: empty list', () => assert.deepEqual(libraryStats([]), { total: 0, fresh: 0, learned: 0, solved: 0 }));
 test('play label: never tried is New', () => assert.equal(playLabel({ attempts: 0, due: 0 }), 'New'));
 test('play label: shows how often it was solved', () => assert.equal(playLabel({ attempts: 3, solved: 2 }), 'Solved 2 of 3'));
 test('play label: never mentions a date', () => assert.equal(playLabel({ attempts: 1, solved: 0, due: Date.now() + 9e9 }), 'Solved 0 of 1'));

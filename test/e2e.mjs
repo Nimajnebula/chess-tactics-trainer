@@ -110,6 +110,9 @@ try {
   const lstats = await page.$$eval('#l-stats .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   check(lstats.length === 4 && /45/.test(lstats[0]), 'puzzle stat cards: ' + lstats.join(' | '));
   check(/New/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name new, learned and solved');
+  const solvedOnce = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).filter((p) => p.solved > 0).length);
+  check(lstats[3].replace(/\D/g, '') === String(solvedOnce) && !/%/.test(lstats[3]), `Solved counts puzzles solved at least once (${lstats[3]}, expected ${solvedOnce})`);
+  check((await page.locator('#lib-list s').count()) === 0, 'no strike-through on the move you played');
   check((await page.locator('#lib-list .pcard .mini').count()) === 15, 'every row has a board thumbnail');
   check((await page.locator('#lib-list .pcard:first-child .mini .ms').count()) === 64, 'thumbnail has 64 squares');
   check((await page.locator('#lib-list .pcard .mastery').count()) === 15

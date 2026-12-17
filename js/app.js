@@ -70,7 +70,7 @@ function hero() {
   $('t-title').textContent = headline(s, me(), now);
   const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
   $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
-    + card('solved', s.solvedPct == null ? '–' : `${s.solvedPct}%`, 'Solved') + card('total', s.total, 'Puzzles');
+    + card('solved', s.solved, 'Solved') + card('total', s.total, 'Puzzles');
 }
 
 // The next few puzzles, as small boards you can jump to.
@@ -590,7 +590,7 @@ function renderLibrary() {
   const ls = libraryStats(all, now);
   const statCard = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
   $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('fresh', ls.fresh, 'New')
-    + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solvedPct == null ? '–' : `${ls.solvedPct}%`, 'Solved');
+    + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solved, 'Solved');
   $('lib-summary').innerHTML = ['all', ...KINDS].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
       aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
@@ -612,7 +612,7 @@ function renderLibrary() {
   // Never the answer: what you played and what it cost, or whose move to find.
   const move = (p) => (p.category === 'master'
     ? `<span class="mvline">Find ${esc(p.player || 'the')}'s move</span> <span class="meta">${p.famous ? 'a famous one' : 'the only good one'}</span>`
-    : `<span class="mvline">You played <s>${esc(moveLabel(p, p.playedSan))}</s></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
+    : `<span class="mvline">You played <b class="played">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
   // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
     pg.items.map((p) => `<li class="pcard k-${p.category}">
