@@ -250,7 +250,7 @@ try {
   // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['train', 'library', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
+    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
       // On phones the How and Endgames pages leave the bottom bar.
@@ -259,13 +259,28 @@ try {
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
       if (w > 860) check(nav.length === 10 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
         `${w}px ${v}: top menu lists all 10 pages in one row`);
-      else check(nav.length === 8 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
-        `${w}px ${v}: bottom bar holds the 8 main pages`);
-      check(nav.filter((n) => n.on).length === (w <= 860 && (v === 'how' || v === 'endgames') ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
+        `${w}px ${v}: bottom bar holds the 4 main pages and More`);
+      const extra = ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v);
+      check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
+  // On a phone, More opens a sheet with the other pages, and choosing one goes there and closes it.
+  await page.goto('http://127.0.0.1:8765/#train');
+  check(await page.isHidden('#more-sheet'), 'phone: the More sheet starts closed');
+  await page.click('#nav-more');
+  const sheet = await page.$$eval('#more-sheet a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { v: a.dataset.view, ok: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 40 }; }));
+  check(sheet.map((x) => x.v).join() === 'openings,masters,endgames,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Openings, Masters, Endgames, Import, Account and How it works, all on screen');
+  check(await page.getAttribute('#nav-more', 'aria-expanded') === 'true', 'phone: More says it is open');
+  await page.click('#more-sheet a[data-view="masters"]');
+  await page.waitForSelector('.mcard');
+  check(await page.isHidden('#more-sheet') && (await page.evaluate(() => location.hash)) === '#masters', 'phone: choosing a page in More goes there and closes the sheet');
+  await page.click('#nav-more');
+  await page.keyboard.press('Escape');
+  check(await page.isHidden('#more-sheet'), 'phone: Escape closes the More sheet');
   // The bottom bar must not cover the end of the page on a phone.
   await page.goto('http://127.0.0.1:8765/#import');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
@@ -308,20 +323,31 @@ try {
     s.puzzles['extra#1'] = { ...base, id: 'extra#1', gameId: 'extra', opponent: 'Second' };
     localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
   });
-  await page.goto('http://127.0.0.1:8765/#train');
+  await page.goto('http://127.0.0.1:8765/');
   await page.reload();
-  await page.selectOption('#f-cat', 'all');
-  await page.waitForSelector('#puzzle-card .card');
-  check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Train greets you: ' + await page.textContent('#t-title'));
+  await page.waitForSelector('#home-train .ht-body');
+  check(await page.isVisible('#view-home') && await page.$eval('nav a.on', (a) => a.dataset.view) === 'home', 'the site opens on Home');
+  check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Home greets you: ' + await page.textContent('#t-title'));
   check(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (morning|afternoon|evening)/i.test(await page.textContent('#t-eyebrow')), 'eyebrow names the day');
   check(await page.locator('#t-stats .stat').count() === 4, 'four stat cards');
   check(await page.locator('#f-due').count() === 0 && await page.locator('#n-due').count() === 0, 'Train has no Due only filter and no due badge');
   check(/New/.test(await page.textContent('#t-stats .stat.fresh')), 'first stat card counts new puzzles');
-  check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
+  check(/to play/.test(await page.textContent('#home-train h2')) && /puzzles? to solve/.test(await page.textContent('#home-train')), 'Home shows the next puzzle and how many are left');
+  check(!(await page.textContent('#home-train')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan + ' '), 'the Home card does not give away an answer');
+  check(await page.$eval('#potw', (e) => !!e.closest('#view-home')), 'puzzle of the week sits on Home');
+  const tiles = await page.$$eval('#home-links a', (as) => as.map((a) => a.getAttribute('href')));
+  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => tiles.includes(h)), 'Home links to every report: ' + tiles.join(' '));
   await page.setViewportSize({ width: 1440, height: 900 });
+  const homeH = await page.evaluate(() => document.documentElement.scrollHeight);
+  check(homeH <= 1000, `Home fits about one screen at 1440x900 (${homeH}px)`);
+  await page.click('#home-train a.btn.primary');
+  await page.waitForSelector('#puzzle-card .card');
+  check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles', 'Start training opens Train, under Puzzles');
+  const subs = await page.$$eval('#view-train .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
+  check(subs.join() === 'Train*,Collection,Tactics scorecard', 'Puzzles has Train, Collection and Tactics scorecard tabs: ' + subs.join());
+  check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   const boardBottom = await page.$eval('#board', (b) => b.getBoundingClientRect().bottom + scrollY);
   check(boardBottom <= 900, `the whole board is above the fold at 1440x900 (${Math.round(boardBottom)}px)`);
-  check(await page.$eval('#potw', (e) => !!e.closest('.panel')), 'puzzle of the week sits beside the board, not above it');
   await page.goto('http://127.0.0.1:8765/#how');
   await page.waitForSelector('#how-body h2');
   const howH = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -357,11 +383,20 @@ try {
     check(fit, `${w}px: all menu items fit in the top bar`);
   }
   await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('http://127.0.0.1:8765/#home');
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Home has no sideways scroll');
+  const htBtns = await page.$$eval('#home-train .row .btn', (as) => as.map((a) => a.getBoundingClientRect()));
+  check(htBtns.length === 2 && htBtns.every((r) => r.right <= 390 && r.height >= 40), 'phone: Home training buttons fit side by side');
   await page.goto('http://127.0.0.1:8765/#train');
+  await page.waitForTimeout(150);
+  await page.goto('http://127.0.0.1:8765/#home');
   await page.waitForTimeout(150);
   const phoneStats = await page.$$eval('#t-stats .stat', (els) => els.map((e) => e.getBoundingClientRect()));
   check(phoneStats.length === 4 && new Set(phoneStats.map((r) => Math.round(r.top))).size === 1 && phoneStats.every((r) => r.right <= 390),
     'phone: four stat cards in one row');
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.waitForTimeout(150);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: up-next strip scrolls inside itself, not the page');
 
   // Solved puzzles leave Train for the Solved tab; Train comes in a random order.
@@ -422,6 +457,9 @@ try {
   await page.reload();
   await page.waitForSelector('#puzzle-card h2');
   check(/All solved/.test(await page.textContent('#puzzle-card h2')) && /under Solved/.test(await page.textContent('#puzzle-card')), 'when everything is solved, Train says so and points to the Solved tab');
+  await page.goto('http://127.0.0.1:8765/#home');
+  await page.waitForSelector('#home-train .ht-empty');
+  check(/You've solved all/.test(await page.textContent('#home-train')), 'Home says everything is solved too');
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), stash);
 
   // No button or link inside another one (Chrome: "interactive element with disallowed descendants").
@@ -430,7 +468,7 @@ try {
     return [...document.querySelectorAll(I)].filter((e) => e.querySelector(I)).map((e) => `${e.tagName}.${e.className}`);
   });
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const v of ['train', 'library', 'openings', 'weaknesses', 'masters', 'how', 'import', 'export']) {
+  for (const v of ['home', 'train', 'library', 'scorecard', 'openings', 'weaknesses', 'masters', 'how', 'import', 'export']) {
     await page.goto(`http://127.0.0.1:8765/#${v}`);
     await page.waitForTimeout(250);
     const bad = await nestedIn();

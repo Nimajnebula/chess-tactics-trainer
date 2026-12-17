@@ -55,10 +55,10 @@ try {
   check(allGood.some((t) => /No early blunders/.test(t)) && allGood.some((t) => /Hard to trick/.test(t)), 'newer strengths listed');
   check(await page.locator('.wk-tiles .stat').count() === 4, 'stat cards on top');
   check(/100%/.test(await page.textContent('.wk-tiles')), 'chances taken shown');
-  check(/You found it/.test(await page.textContent('#wk-body table')), 'pattern table has a found column');
   check(!/analyzed before strengths were tracked/.test(body), 'no re-import note when data is there');
   check(await page.locator('.phase i.middlegame').count() === 1, 'phase bar drawn');
-  check(/Knight forks/.test(await page.textContent('#wk-body table')), 'pattern table lists knight forks');
+  check(await page.locator('#wk-body table.score').count() === 0 && await page.isVisible('#wk-body .tactics-link a[href="#scorecard"]'), 'the scorecard has its own page, linked from here');
+  check(/Most costly/.test(await page.textContent('#wk-body .tactics-link')), 'the link card names the most costly tactic: ' + (await page.textContent('#wk-body .tactics-link')).replace(/\s+/g, ' '));
   // Lounge layout: hero with stats, two columns, badge cards with tips, phase bars, scorecard.
   check(/Strengths & weaknesses/.test(await page.textContent('#view-weaknesses h1')) && /Your game/i.test(await page.textContent('#view-weaknesses .eyebrow')), 'hero title and eyebrow');
   check(await page.locator('#view-weaknesses header #w-stats .stat').count() === 4, 'stat cards sit in the hero');
@@ -82,9 +82,6 @@ try {
   check(align.length > 0 && align.every(Boolean), 'each Practice button sits at the right of its row: ' + align.join(','));
   check(await page.locator('.phase .ph').count() === 3 && await page.locator('.phase .ph.top').count() === 1, 'three phase bars, the biggest marked');
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
-  const rows = await page.locator('table.score tbody tr').count();
-  check(rows >= 1 && await page.locator('table.score .pill').count() === rows * 3, 'each scorecard row has found, missed and allowed pills');
-  check(await page.locator('table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practice buttons');
   // Compact: one report card, slim rows, tips folded until you open a row.
   const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
   check(wkH < 1150, `the page is short (${wkH}px at 1200x900)`);
@@ -100,7 +97,7 @@ try {
   await page.screenshot({ path: '/tmp/weaknesses.png', fullPage: true });
 
   await page.selectOption('#w-color', 'b');
-  check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'colour filter');
+  check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'color filter');
   await page.selectOption('#w-color', 'all');
 
   // Practice a weakness: its puzzles open in Train as a set.
@@ -115,6 +112,28 @@ try {
   check(await page.isHidden('#f-set'), 'leaving the set');
   check(await page.locator('#puzzle-card .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
+  // The Tactics scorecard page, under Puzzles.
+  await page.click('#view-train .subnav a[data-sub="scorecard"]');
+  await page.waitForSelector('#sc-body table.score');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'scorecard sits in the Puzzles section');
+  check(/Knight forks/.test(await page.textContent('#sc-body table')), 'pattern table lists knight forks');
+  check(/You found it/.test(await page.textContent('#sc-body table')), 'pattern table has a found column');
+  const rows = await page.locator('#sc-body table.score tbody tr').count();
+  check(rows >= 1 && await page.locator('#sc-body table.score .pill').count() === rows * 3, 'each scorecard row has found, missed and allowed pills');
+  check(await page.locator('#sc-body table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practice buttons');
+  check(await page.locator('#sc-body td.sc-rate').count() === rows, 'each row shows a spot rate');
+  check(await page.locator('#sc-stats .stat').count() === 4 && /Spot rate/.test(await page.textContent('#sc-stats')), 'four stats with the spot rate');
+  check(await page.locator('.sc-focus').count() >= 1 && /Knight forks/.test(await page.textContent('.sc-focus >> nth=0')), 'work on these first leads with knight forks');
+  await page.selectOption('#sc-color', 'b');
+  check(/Tactics found|No games match|named tactics/.test(await page.textContent('#view-scorecard')), 'scorecard color filter redraws');
+  await page.selectOption('#sc-color', 'all');
+  await page.waitForSelector('.sc-focus [data-set]');
+  await page.click('.sc-focus [data-set] >> nth=0');
+  await page.waitForFunction(() => location.hash === '#train');
+  await page.waitForSelector('#puzzle-card .story');
+  check(!(await page.isHidden('#f-set')) && /Knight forks/.test(await page.textContent('#f-set')), 'Practice on a focus card opens those puzzles in Train');
+  await page.click('#f-set-clear');
+
   // "Allowed" free pieces: the set opens the moves that left a piece for the taking.
   const LOOSE = '3rk3/8/8/8/8/4N3/8/4K3 w - - 0 20';
   const loose = JSON.parse(saved);
@@ -122,7 +141,7 @@ try {
     loose.puzzles[`${g}#30`] = { id: `${g}#30`, gameId: g, category: 'blunder', moveNo: 30, ply: 58, fen: LOOSE, lastMove: null, solution: ['e3c4'], bestSan: 'Nc4', playedSan: 'Nd5', refutationSan: 'Rxd5', bestWin: 50, playedWin: 10, userColor: 'w', opponent: 'Rival', box: 0, due: now, attempts: 0, solved: 0 };
   }
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify(loose));
-  await page.goto('http://127.0.0.1:8767/#weaknesses');
+  await page.goto('http://127.0.0.1:8767/#scorecard');
   await page.reload();
   await page.waitForSelector('table.score');
   const row = page.locator('table.score tr', { hasText: 'Free (hanging) pieces' });
