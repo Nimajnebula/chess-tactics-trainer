@@ -7,6 +7,7 @@ import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
+import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
@@ -34,7 +35,7 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 const PUZZLE_VIEWS = ['train', 'library', 'scorecard'];
-const VIEWS = ['home', 'train', 'scorecard', 'import', 'analysis', 'masters', 'library', 'openings', 'weaknesses', 'how', 'account'];
+const VIEWS = ['home', 'train', 'scorecard', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'home';
@@ -43,10 +44,11 @@ function route() {
   const section = PUZZLE_VIEWS.includes(v) ? 'puzzles' : v;
   document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === section));
   // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
-  $('nav-more')?.classList.toggle('on', ['openings', 'masters', 'import', 'account', 'how'].includes(v));
+  $('nav-more')?.classList.toggle('on', ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v));
   moreMenu(false);
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
+  if (v === 'endgames') showEndgames(arg);
   if (v === 'analysis') showReview();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
@@ -147,6 +149,7 @@ const HOME_ICONS = {
   openings: '<path d="M6 20h12M8 20l1-6h6l1 6M9 14c-1-2-2-3.5-2-5.5a5 5 0 0 1 10 0c0 2-1 3.5-2 5.5"/>',
   analysis: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/>',
   masters: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+  endgames: '<path d="M8 21h8M9 17h6l1 4H8zM10 17l-1-7h6l-1 7M12 4v4M10 6h4"/>',
 };
 function renderHomeLinks() {
   const games = store.games().length;
@@ -156,6 +159,7 @@ function renderHomeLinks() {
     ['openings', '#openings', 'Openings', 'Your results and winning chances in each opening you play.'],
     ['analysis', '#analysis', 'Analyze a game', 'Free Stockfish review of any game, move by move.'],
     ['masters', '#masters', 'Masters', 'Find the winning moves in famous games.'],
+    ['endgames', '#endgames', 'Endgames', 'Play out endgames against the computer.'],
   ];
   $('home-links').innerHTML = tiles.map(([key, href, title, text]) => `<a class="home-link ${key}" href="${href}">
     <span class="hl-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${HOME_ICONS[key]}</svg></span>
@@ -802,6 +806,7 @@ initAccount({
   },
 });
 initMasters();
+initEndgames();
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } });
 wireOpenings();

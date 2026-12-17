@@ -942,8 +942,7 @@ abbr.ttl-lm { background: #5a6b2f; }
   nav .short { display: inline; }
 }
 
-/* =====================================================================
-   Final polish: a deep green felt header with brass accents, one stat strip
+/* ==============================================================   Final polish: a deep green felt header with brass accents, one stat strip
    instead of four boxes, the board in a walnut frame with no extra card,
    calmer shadows, and a five-tab bar with a More sheet on phones.
    ===================================================================== */
@@ -1243,3 +1242,33 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
   .ht-body h2 { font-size: 17px; }
   .home .potw-card { align-items: start; }
 }
+=======
+/* ---------- Endgames page ---------- */
+#view-endgames .head + div { max-width: 1080px; }
+.eg-stats { grid-template-columns: repeat(2, minmax(120px, 158px)); }
+.eg-stats .stat b small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+.eg-next { margin: 0 0 20px; font-weight: 600; }
+.eg-group { margin-bottom: 30px; }
+.eg-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 12px; }
+.eg-group-head h2 { margin: 0; }
+.eg-group-head .meta { margin: 0; font-size: 14px; }
+.eg-stars { display: inline-flex; gap: 3px; vertical-align: -2px; }
+.eg-stars i { width: 15px; height: 15px; background: var(--line); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.eg-stars i.on { background: var(--win); }
+.chip.lvl { font-size: 11.5px; padding: 3px 9px 3px 8px; }
+.chip.lvl1::before { background: var(--good); }
+.chip.lvl2::before { background: var(--pos); }
+.chip.lvl3::before { background: var(--win); }
+.chip.lvl4::before { background: var(--blunder); }
+.eg-card.done { border-color: color-mix(in srgb, var(--win) 45%, var(--line)); }
+.eg-goal { margin: 0; font-size: 15px; }
+.eg-turn { margin: 0; font-weight: 600; color: var(--muted); font-size: 14px; }
+.eg-win { color: var(--good) !important; }
+.eg-earned { margin: 0; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.eg-earned .eg-stars i { width: 22px; height: 22px; }
+.eg-strength { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.home-links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.home-link.endgames .hl-icon { background: light-dark(#e3efe9, #14352a); color: var(--pos); }
+@media (max-width: 1400px) { .home-links { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .home-links { grid-template-columns: minmax(0, 1fr); } }
+#view-endgames .head + div { max-width: none; }

@@ -250,18 +250,18 @@ try {
   // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'account']) {
+    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      // On phones the How page leaves the bottom bar (it is linked from Train and Weaknesses).
+      // On phones the How and Endgames pages leave the bottom bar.
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      if (w > 860) check(nav.length === 9 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
-        `${w}px ${v}: top menu lists all 9 pages in one row`);
+      if (w > 860) check(nav.length === 10 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
+        `${w}px ${v}: top menu lists all 10 pages in one row`);
       else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
         `${w}px ${v}: bottom bar holds the 4 main pages and More`);
-      const extra = ['openings', 'masters', 'import', 'account', 'how'].includes(v);
+      const extra = ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v);
       check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
@@ -273,7 +273,7 @@ try {
   check(await page.isHidden('#more-sheet'), 'phone: the More sheet starts closed');
   await page.click('#nav-more');
   const sheet = await page.$$eval('#more-sheet a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { v: a.dataset.view, ok: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 40 }; }));
-  check(sheet.map((x) => x.v).join() === 'openings,masters,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Openings, Masters, Import, Account and How it works, all on screen');
+  check(sheet.map((x) => x.v).join() === 'openings,masters,endgames,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Openings, Masters, Endgames, Import, Account and How it works, all on screen');
   check(await page.getAttribute('#nav-more', 'aria-expanded') === 'true', 'phone: More says it is open');
   await page.click('#more-sheet a[data-view="masters"]');
   await page.waitForSelector('.mcard');
@@ -336,7 +336,7 @@ try {
   check(!(await page.textContent('#home-train')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan + ' '), 'the Home card does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-home')), 'puzzle of the week sits on Home');
   const tiles = await page.$$eval('#home-links a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters'].every((h) => tiles.includes(h)), 'Home links to every report: ' + tiles.join(' '));
+  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => tiles.includes(h)), 'Home links to every report: ' + tiles.join(' '));
   await page.setViewportSize({ width: 1440, height: 900 });
   const homeH = await page.evaluate(() => document.documentElement.scrollHeight);
   check(homeH <= 1000, `Home fits about one screen at 1440x900 (${homeH}px)`);

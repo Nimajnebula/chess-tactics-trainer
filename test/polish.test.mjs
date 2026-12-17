@@ -32,11 +32,11 @@ test('the board sits in the walnut frame with no extra card around it', () => {
   assert.match(css, /\.board-wrap \{ padding: 0; background: none; border: 0;/);
 });
 
-test('phones get a More button and a sheet with the five other pages', () => {
+test('phones get a More button and a sheet with the six other pages', () => {
   assert.match(html, /<button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet">/);
   const sheet = html.slice(html.indexOf('id="more-sheet"'), html.indexOf('</div>', html.indexOf('id="more-sheet"')));
-  assert.deepEqual([...sheet.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]), ['openings', 'masters', 'import', 'account', 'how']);
-  for (const v of ['openings', 'masters', 'import', 'account', 'how']) assert.match(html, new RegExp(`href="#${v}" data-view="${v}" class="nav-extra"`));
+  assert.deepEqual([...sheet.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]), ['openings', 'masters', 'endgames', 'import', 'account', 'how']);
+  for (const v of ['openings', 'masters', 'endgames', 'import', 'account', 'how']) assert.match(html, new RegExp(`href="#${v}" data-view="${v}" class="nav-extra"`));
   for (const v of ['train', 'library', 'analysis', 'weaknesses']) assert.doesNotMatch(html, new RegExp(`data-view="${v}" class="nav-extra"`));
 });
 
