@@ -125,6 +125,8 @@ export const STRENGTHS = {
   strong: { label: 'Strong', search: { depth: 14 } },
   relaxed: { label: 'Relaxed', search: { depth: 2 } },
 };
+// The search used to judge a position (warnings, a held draw), whatever the computer's strength.
+export const JUDGE = STRENGTHS.strong.search;
 export const searchFor = (strength) => (STRENGTHS[strength] || STRENGTHS.strong).search;
 
 export const endgameById = (id) => ENDGAMES.find((e) => e.id === id) || null;
@@ -160,6 +162,37 @@ export function outcome(eg, chess, me, myMoves = 0, ev = null) {
 export const lostEval = (ev) => !!ev && (ev.mate != null ? ev.mate > 0 : ev.cp >= 300);
 // The computer's score says the player's win has gone.
 export const winGone = (ev) => !!ev && (ev.mate != null ? ev.mate > 0 : ev.cp > -150);
+
+const PIECE_NAMES = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
+
+// The warning after the computer replies, naming your move that let the result slip, or ''.
+// `ev` is the computer's score from its own side; `lastSan` your last move.
+export function warnText(eg, ev, lastSan) {
+  const yours = lastSan ? `your last move, ${lastSan},` : 'your last move';
+  if (eg.goal === 'draw') return lostEval(ev) ? `Careful: ${yours} lets the computer win. No move holds from here, so take it back and try another.` : '';
+  return winGone(ev) ? `Stockfish no longer sees a win for you: ${yours} let it slip. Take it back and try another, or play on.` : '';
+}
+
+// A hint from Stockfish's best line for the player (`line` scored from the player's side, as the
+// engine gives it with the player to move). Shows the whole move: the piece and where it goes.
+// When no move keeps the goal, says so instead and points to Take back.
+// Returns { msg, from, to } (from/to null when there is no move worth showing).
+export function hintFor(eg, chess, line) {
+  const u = line?.pv?.[0];
+  if (!u) return { msg: 'No hint right now.', from: null, to: null };
+  const lost = eg.goal === 'draw'
+    ? (line.mate != null ? line.mate < 0 : line.cp <= -300)
+    : (line.mate != null ? line.mate < 0 : line.cp < 150);
+  if (lost && chess.history().length) {
+    return { msg: eg.goal === 'draw'
+      ? 'No move holds the draw from here. One of your earlier moves let it slip: take it back and try another.'
+      : 'No move wins from here any more. Take back your last move and try another.', from: null, to: null };
+  }
+  const piece = chess.get(u.slice(0, 2));
+  const name = PIECE_NAMES[piece?.type] || 'Piece';
+  const promo = u[4] ? ` and make a ${PIECE_NAMES[u[4]].toLowerCase()}` : '';
+  return { msg: `Hint: ${name} from ${u.slice(0, 2)} to ${u.slice(2, 4)}${promo}.`, from: u.slice(0, 2), to: u.slice(2, 4) };
+}
 
 export const REASONS = {
   checkmate: 'Checkmate!',

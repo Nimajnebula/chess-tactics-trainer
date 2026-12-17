@@ -4,8 +4,8 @@ import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { miniBoardHtml } from './lounge.js';
 import {
-  ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, sideToPlay, outcome, lostEval, winGone,
-  recordWin, resultOf, totals, strength, setStrength, searchFor, nextUp, movesText, goalText,
+  ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, sideToPlay, outcome,
+  recordWin, resultOf, totals, strength, setStrength, searchFor, JUDGE, nextUp, movesText, goalText, warnText, hintFor,
 } from './endgames.js';
 
 const $ = (id) => document.getElementById(id);
@@ -161,10 +161,13 @@ async function reply() {
     const engine = await getEngine();
     const fen = s.chess.fen();
     const res = await engine.analyse(fen, searchFor(strength()));
+    // A relaxed computer searches too little to judge the position: judge it at full strength.
+    const judge = strength() === 'strong' ? res : await engine.analyse(fen, JUDGE);
     if (!s || s.token !== token) return;
     const top = res.lines[0];
     if (!top?.pv[0]) throw new Error('no move');
-    s.ev = top.mate != null ? { mate: top.mate } : { cp: top.cp };
+    const j = judge.lines[0] || top;
+    s.ev = j.mate != null ? { mate: j.mate } : { cp: j.cp };
     play(top.pv[0]);
   } catch (e) {
     if (!s || s.token !== token) return;
@@ -176,9 +179,7 @@ async function reply() {
   }
   s.thinking = false;
   board.set({ locked: false });
-  s.warn = s.eg.goal === 'draw'
-    ? (lostEval(s.ev) ? 'Careful: the computer thinks it is winning now. A take back might help.' : '')
-    : (winGone(s.ev) ? 'Stockfish no longer sees a win for you. Take back a move, or play on.' : '');
+  s.warn = warnText(s.eg, s.ev, s.sans.at(-2));
   if (check()) return;
   render();
 }
@@ -207,10 +208,9 @@ async function hint() {
     const engine = await getEngine();
     const res = await engine.analyse(s.chess.fen(), { depth: 16 });
     if (!s || s.token !== token || s.thinking) return;
-    const u = res.lines[0]?.pv[0];
-    if (!u) return;
-    board.set({ marks: { [u.slice(0, 2)]: 'hint' } });
-    s.msg = 'Hint: move the highlighted piece.';
+    const h = hintFor(s.eg, s.chess, res.lines[0]);
+    board.set({ marks: h.from ? { [h.from]: 'hint', [h.to]: 'hint' } : {} });
+    s.msg = h.msg;
   } catch {
     s.msg = 'No hint right now.';
   }

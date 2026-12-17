@@ -61,7 +61,8 @@ try {
   // Hint
   await page.click('#eg-hint');
   await page.waitForSelector('#eg-board .hint', { timeout: 30000 });
-  check(/highlighted piece/.test(await page.textContent('#eg-panel')), 'hint explained');
+  check(/Hint: King from [a-h][1-8] to [a-h][1-8]\./.test(await page.textContent('#eg-panel')), 'hint names the piece and where it goes: ' + await page.textContent('#eg-panel .status'));
+  check(await page.locator('#eg-board .hint').count() === 2, 'hint marks the from and to squares');
   // Take back returns to the start
   await page.click('#eg-undo');
   const afterUndo = await page.textContent('#eg-panel details:last-of-type p');
