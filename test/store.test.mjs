@@ -83,12 +83,16 @@ test('everything is written to localStorage', () => {
   assert.ok(JSON.parse(mem.get('tactics-trainer.v1')).puzzles.a);
 });
 test('a backup restores the same puzzles', () => {
-  store.addGame('g1', [P('a'), P('m', { category: 'master' })]);
+  store.addGame('g1', [P('a'), P('b')]);
   const backup = store.exportJson();
   store.clearAll();
   store.importJson(backup);
-  assert.deepEqual(store.all().map((p) => p.id).sort(), ['a', 'm']);
+  assert.deepEqual(store.all().map((p) => p.id).sort(), ['a', 'b']);
   assert.ok(store.isAnalysed('g1'));
+});
+test('an old backup drops master-game puzzles, which now live on the Masters page', () => {
+  store.importJson(JSON.stringify({ puzzles: { a: P('a'), m: P('m', { category: 'master' }) }, analysed: {} }));
+  assert.deepEqual(store.all().map((p) => p.id), ['a']);
 });
 test('a bad backup is refused', () => assert.throws(() => store.importJson('{"x":1}'), /not a puzzle backup/));
 test('broken JSON is refused', () => assert.throws(() => store.importJson('{oops')));

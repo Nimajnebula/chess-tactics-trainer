@@ -10,7 +10,11 @@ let state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.puzzles) return { analysed: {}, games: {}, ...s };
+    if (s && s.puzzles) {
+      // Master games moved to their own page (js/study.js), so their old puzzles leave the collection.
+      for (const [id, p] of Object.entries(s.puzzles)) if (p.category === 'master') delete s.puzzles[id];
+      return { analysed: {}, games: {}, ...s };
+    }
   } catch {}
   return { puzzles: {}, analysed: {}, games: {}, lastImport: null };
 }
@@ -96,6 +100,7 @@ export function exportJson() { return JSON.stringify(state); }
 export function importJson(text) {
   const s = JSON.parse(text);
   if (!s || typeof s.puzzles !== 'object') throw new Error('That is not a puzzle backup.');
+  for (const [id, p] of Object.entries(s.puzzles)) if (p?.category === 'master') delete s.puzzles[id];
   state = { analysed: {}, games: {}, ...s };
   save();
 }

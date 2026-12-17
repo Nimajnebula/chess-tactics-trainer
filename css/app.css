@@ -663,3 +663,26 @@ table.lib .acts button { border-radius: 99px; }
   .pc-foot .mastery i { width: 6px; }
   .pc-del { top: 5px; right: 5px; width: 22px; height: 22px; line-height: 22px; }
 }
+
+/* ---------- Masters page ---------- */
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.mcard { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--lift); overflow: hidden; display: grid; }
+.mcard-link { display: grid; gap: 12px; padding: 12px; color: inherit; text-decoration: none; }
+.mcard-link:hover h3, .mcard-link:focus-visible h3 { color: var(--accent); }
+.mcard-body { display: grid; gap: 6px; padding: 0 4px 2px; }
+.mcard h3 { margin: 0; font-size: 17px; line-height: 1.25; }
+.mcard .meta { margin: 0; font-size: 13px; }
+.mcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 0; }
+.mcard-del { position: absolute; top: 18px; right: 18px; min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.found { display: inline-flex; gap: 4px; }
+.found i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; }
+.found i.clean { background: var(--good, #2b9a5a); border-color: transparent; }
+.found i.helped { background: var(--win); border-color: transparent; }
+.mstudy h2 { font-size: 22px; }
+.mstudy .back { font-weight: 600; text-decoration: none; }
+.mstudy .back::before { content: "← "; }
+.story-text { margin: 0; color: var(--muted); }
+.mlist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.mlist p { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.madd { margin-top: 28px; }
+.madd .form { padding: 18px 0 0; }
