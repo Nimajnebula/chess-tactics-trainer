@@ -95,7 +95,10 @@ function hero() {
   const now = Date.now();
   const s = stats(store.all(), store.reviewDays(), now);
   $('t-eyebrow').textContent = eyebrow(now);
-  $('t-title').textContent = headline(s, me(), now);
+  // The greeting is the heading; what is waiting goes on the line under it.
+  const [hi, ...rest] = headline(s, me(), now).split(/(?<=\.) /);
+  $('t-title').textContent = hi;
+  $('t-sub').textContent = rest.join(' ') || 'Puzzles from your own games, a report on your play, and famous games to learn from.';
   const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
   $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
     + card('solved', s.solved, 'Solved') + card('total', s.total, 'Puzzles');
@@ -822,6 +825,8 @@ wireOpenings();
 wireWeaknesses();
 wireScorecard();
 route();
+// Home is drawn by script: show it once it is filled in, so nothing jumps on a slow phone.
+document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles.
 startAccount();

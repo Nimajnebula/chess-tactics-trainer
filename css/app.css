@@ -1293,3 +1293,121 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
   .ex-wrap.exploring { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 }
+
+/* ==============================================================
+   Cleaner pass (v3, from the Figma mockup): a slimmer header with an
+   underline for the page you are on and the utility links (Import, How it
+   works, Account) grouped on the right; underline tabs for the Puzzles
+   section; one card style (16px corners, hairline border, soft shadow);
+   Up next sits under the puzzle card so Train fits on one screen.
+   ===================================================================== */
+:root {
+  --r: 16px;
+  --shadow: 0 1px 2px rgb(48 36 14 / .05);
+  --lift: 0 1px 2px rgb(48 36 14 / .05), 0 8px 24px -16px rgb(48 36 14 / .22);
+}
+h1 { font-size: 30px; line-height: 1.2; }
+main { padding-top: 30px; }
+.head { margin-bottom: 22px; }
+.lede { font-size: 15px; }
+
+/* ---------- Header ---------- */
+@media (min-width: 861px) {
+  .side { padding-block: 0; min-height: 60px; gap: 20px; }
+  nav { flex: 1; align-self: stretch; align-items: center; margin-left: 8px; gap: 0; overflow: visible; }
+  nav a { min-height: 34px; padding: 0 12px; border-radius: 0; }
+  /* The underline sits on the bottom edge of the 60px bar, under a 34px link. */
+  nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -13px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; transition: background .15s; }
+  nav a:hover { background: none; color: #fff; }
+  nav a:hover::after { background: rgb(217 164 65 / .35); }
+  nav a.on { background: none; color: #fff; box-shadow: none; }
+  nav a.on::after { background: var(--brass); }
+  nav a[data-view=import]::after, nav a[data-view=how]::after, nav a[data-view=account]::after { display: none; }
+  nav a.on .lbl, nav a.on .short { color: var(--brass-hi); }
+  .badge { background: rgb(217 164 65 / .2); color: var(--brass-hi); }
+  /* Utility links: a brass outline button and two round icons, pushed to the right. */
+  nav a[data-view=import] { margin-left: auto; margin-right: 10px; padding: 0 13px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    color: var(--brass-hi); box-shadow: inset 0 0 0 1px rgb(217 164 65 / .6); }
+  nav a[data-view=import]:hover { background: rgb(217 164 65 / .12); box-shadow: inset 0 0 0 1px var(--brass); }
+  nav a[data-view=import].on { background: rgb(217 164 65 / .18); box-shadow: inset 0 0 0 1px var(--brass-hi); }
+  nav a[data-view=how], nav a[data-view=account] { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
+  nav a[data-view=how] { margin-right: 8px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); }
+  nav a[data-view=how]:hover, nav a[data-view=how].on { box-shadow: inset 0 0 0 1.5px var(--brass-hi); color: var(--brass-hi); }
+  nav a[data-view=account] { background: linear-gradient(150deg, var(--brass-hi), var(--brass)); color: var(--felt); box-shadow: inset 0 1px 0 rgb(255 255 255 / .4); }
+  nav a[data-view=account]:hover, nav a[data-view=account].on { color: var(--felt); box-shadow: 0 0 0 2px var(--felt), 0 0 0 3.5px var(--brass-hi); }
+  nav a[data-view=how] svg, nav a[data-view=account] svg { display: block; width: 19px; height: 19px; }
+  nav a[data-view=how] .lbl, nav a[data-view=how] .short, nav a[data-view=account] .lbl, nav a[data-view=account] .short {
+    display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  nav a { padding: 0 9px; }
+  nav a::after { left: 9px; right: 9px; }
+  nav a[data-view=import] { padding: 0 11px; }
+}
+@media (min-width: 861px) and (max-width: 1060px) { .brand span { display: none; } }
+
+/* ---------- Puzzles section tabs: an underline, not a pill ---------- */
+.subnav { gap: 22px; padding: 0; margin: 0 0 10px; border-radius: 0; background: none; }
+.subnav a { padding: 2px 0 6px; border-radius: 0; font-size: 13.5px; }
+.subnav a.on { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold); }
+
+/* ---------- One card style ---------- */
+.card { border-radius: 18px; padding: 24px 26px; box-shadow: var(--lift); }
+.home-train, .home .potw-card, .potw-card, .sc-focus, .how, .form { border-radius: var(--r); }
+.home-train { padding: 22px; box-shadow: var(--lift); }
+.potw-card, .home .potw-card { background: var(--card); border-color: var(--line); box-shadow: var(--lift); }
+.home-link { border-radius: 14px; }
+.stats { border-radius: 14px; }
+.stat b { font-size: 24px; }
+
+/* ---------- Home ---------- */
+#view-home .head h1 { margin-bottom: 4px; }
+#t-sub { font-size: 16px; }
+.home { gap: 22px; }
+.home-links { gap: 16px; margin-top: 22px; }
+@media (min-width: 1400px) {
+  .home-links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .home-link { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px; }
+  .hl-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .hl-icon svg { width: 18px; height: 18px; }
+  .home-link b { font-size: 14.5px; }
+}
+
+/* ---------- Train: Up next under the puzzle card ---------- */
+.panel .upnext { margin-top: 8px; }
+.panel .upnext-head { margin-bottom: 10px; }
+.panel .upnext-head h2 { font: 700 11.5px/1.2 Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: light-dark(#a0700f, #e2b458); }
+.panel .upnext-head a { font-size: 13px; }
+.panel .upnext-list { gap: 10px; }
+.panel .next { gap: 6px; padding: 6px; border-radius: 12px; }
+.panel .next-meta { padding: 0 2px 1px; }
+.panel .next-meta small, .panel .next-meta .chip { display: none; }
+.panel .next-meta b { font-size: 12px; }
+@media (min-width: 1081px) and (max-width: 1320px) { .panel .upnext-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } .panel .upnext-list .next:nth-child(5) { display: none; } }
+@media (max-width: 1080px) { .panel .upnext { margin-top: 12px; } }
+.home-link { align-content: start; }
+@media (min-width: 861px) { .card .title { font-size: 25px; } }
+#view-train .head .lede { max-width: 72ch; }
+
+/* Home renders from script: hold the space for the stat strip and the training card,
+   so nothing jumps when they fill in. */
+#t-stats:empty { min-height: 77px; min-width: min(560px, 100%); }
+#home-train:empty { min-height: 231px; }
+#home-links:empty { min-height: 159px; }
+@media (max-width: 860px) { #t-stats:empty { min-height: 70px; } #home-train:empty { min-height: 227px; } }
+/* Phones: the shortcuts as a two-column grid of names, so Home stays short. */
+@media (max-width: 640px) {
+  .home-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .home-link { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; padding: 11px 12px; border-radius: 12px; }
+  .home-link small { display: none; }
+  .home-link b { font-size: 13.5px; }
+  .hl-icon { width: 30px; height: 30px; border-radius: 9px; }
+  .hl-icon svg { width: 17px; height: 17px; }
+  #home-links:empty { min-height: 190px; }
+}
+/* Until the script has drawn Home, keep everything under the greeting invisible (it still holds
+   its space). A late reveal makes sure it shows even if the script never runs. */
+:root:not(.ready) #view-home > :not(.head), :root:not(.ready) #t-stats, :root:not(.ready) #view-home:not([hidden]) ~ .foot { visibility: hidden; animation: tt-reveal 0s 3s forwards; }
+@keyframes tt-reveal { to { visibility: visible; } }
+/* Masters: an empty board holds each card's place until its position is drawn. */
+.mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }

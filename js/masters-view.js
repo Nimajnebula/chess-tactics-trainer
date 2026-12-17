@@ -64,6 +64,22 @@ export function showMasters(arg) {
 }
 
 /* ---------- Gallery ---------- */
+// Each game's first turning point as a small board. Reading the game takes a while on a phone,
+// so each board is drawn once and kept for the next visit.
+const thumbs = new Map();
+const thumbKey = (g) => `${g.id}|${(g.pgn || '').length}|${(g.keys || []).map((k) => k.at).join()}`;
+export function thumb(g) {
+  const key = thumbKey(g);
+  let html = thumbs.get(key);
+  if (!html) {
+    const st = buildStudy(g);
+    const first = st.moments[0];
+    const pos = first ? positionAt(st, first.ply) : positionAt(st, st.moves.length);
+    html = miniBoardHtml(pos.fen(), first?.color || 'w', first ? st.moves[first.ply - 1]?.lan : null);
+    thumbs.set(key, html);
+  }
+  return html;
+}
 function renderGallery() {
   const games = allGames();
   const players = playerFilters(games);
@@ -71,15 +87,16 @@ function renderGallery() {
   $('m-players').innerHTML = [{ name: 'All', count: games.length }, ...players].map((p) =>
     `<button type="button" role="tab" class="tab all${p.name === filter ? ' on' : ''}" aria-selected="${p.name === filter}" data-p="${esc(p.name)}">${esc(p.name)} <b>${p.count}</b></button>`).join('');
   const shown = games.filter((g) => filter === 'All' || (g.stars || ['Others']).includes(filter));
-  $('m-games').innerHTML = shown.map((g) => {
-    const st = buildStudy(g);
-    const first = st.moments[0];
-    const pos = first ? positionAt(st, first.ply) : positionAt(st, st.moves.length);
+  // The first few boards are drawn now; the rest fill in over the next frames, so the page opens at once.
+  const gen = ++galleryGen;
+  const later = [];
+  $('m-games').innerHTML = shown.map((g, i) => {
+    const board = i < THUMBS_NOW || thumbs.has(thumbKey(g)) ? thumb(g) : (later.push(g), '<div class="mini mwait"></div>');
     const pr = progressOf(g);
     const dots = (g.keys || []).map((k) => `<i class="${foundIn(g.id)[k.at] || ''}"></i>`).join('');
     return `<article class="mcard">
       <a href="#masters/${encodeURIComponent(g.id)}" class="mcard-link" aria-label="Play ${esc(g.title)}">
-        <div class="mboard" aria-hidden="true">${miniBoardHtml(pos.fen(), first?.color || 'w', first ? st.moves[first.ply - 1]?.lan : null)}</div>
+        <div class="mboard" aria-hidden="true" data-g="${esc(g.id)}">${board}</div>
         <div class="mcard-body">
           <h3>${esc(g.title)}</h3>
           <p class="meta">${esc(g.white)} vs ${esc(g.black)}<br>${esc([g.event, g.year].filter(Boolean).join(', '))}</p>
@@ -90,6 +107,23 @@ function renderGallery() {
       ${(g.stars || []).includes('Added') ? `<button type="button" class="mcard-del" data-del="${esc(g.id)}" aria-label="Remove ${esc(g.title)}">Remove</button>` : ''}
     </article>`;
   }).join('') || '<p class="empty">No games here yet.</p>';
+  fillThumbs(later, gen);
+}
+
+const THUMBS_NOW = 4;
+let galleryGen = 0;
+// Two boards per frame; a newer gallery (a filter click) stops an older fill.
+function fillThumbs(games, gen) {
+  if (!games.length || gen !== galleryGen) return;
+  requestAnimationFrame(() => setTimeout(() => {
+    // Left the page: stop here; the next visit draws what is still missing.
+    if (gen !== galleryGen || $('m-gallery').hidden || $('view-masters').hidden) return;
+    for (const g of games.splice(0, 2)) {
+      const box = [...document.querySelectorAll('#m-games .mboard[data-g]')].find((b) => b.dataset.g === g.id);
+      if (box) box.innerHTML = thumb(g);
+    }
+    fillThumbs(games, gen);
+  }));
 }
 
 /* ---------- Study ---------- */

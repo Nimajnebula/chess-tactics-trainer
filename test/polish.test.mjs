@@ -85,3 +85,67 @@ test('Strengths & weaknesses links to the scorecard instead of holding it', () =
   assert.match(js, /href="#scorecard"/);
   assert.doesNotMatch(js, /<table class="stack score">/);
 });
+
+// Cleaner pass (v3), from the Figma mockup.
+test('the top bar groups Import, How it works and Account on the right, after the main pages', () => {
+  const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
+  assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]),
+    ['home', 'puzzles', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'how', 'account']);
+  assert.match(css, /nav a\[data-view=import\] \{ margin-left: auto;/);
+  assert.match(css, /nav a\[data-view=how\], nav a\[data-view=account\] \{ width: 34px; height: 34px;/);
+});
+
+test('the page you are on is underlined in brass, and the Puzzles tabs are underlined too', () => {
+  assert.match(css, /nav a\.on::after \{ background: var\(--brass\); \}/);
+  assert.match(css, /\.subnav a\.on \{ background: none; color: var\(--ink\); box-shadow: inset 0 -2px 0 var\(--gold\); \}/);
+});
+
+test('Up next sits under the puzzle card, inside the Train panel', () => {
+  const panel = html.slice(html.indexOf('<aside class="panel">'), html.indexOf('</aside>'));
+  assert.match(panel, /id="up-next"/);
+  assert.equal(html.match(/id="up-next"/g).length, 1);
+});
+
+test('every page header has an eyebrow or the Puzzles tabs above its title', () => {
+  for (const v of ['home', 'import', 'account', 'masters', 'endgames', 'analysis', 'openings', 'weaknesses', 'how']) {
+    const start = html.indexOf(`id="view-${v}"`);
+    const head = html.slice(start, html.indexOf('<h1', start));
+    assert.match(head, /class="eyebrow"/, v);
+  }
+  for (const v of ['train', 'library', 'scorecard']) {
+    const start = html.indexOf(`id="view-${v}"`);
+    assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
+  }
+});
+
+test('Home greets you in the heading and says what is waiting underneath', () => {
+  assert.match(html, /<p class="lede" id="t-sub">/);
+  assert.match(app, /\$\('t-title'\)\.textContent = hi;/);
+  assert.match(app, /\$\('t-sub'\)\.textContent = /);
+});
+
+test('Home stays hidden until the script fills it in, so nothing jumps, with a fallback reveal', () => {
+  assert.match(app, /document\.documentElement\.classList\.add\('ready'\);/);
+  assert.match(css, /:root:not\(\.ready\) #view-home > :not\(\.head\), :root:not\(\.ready\) #t-stats, :root:not\(\.ready\) #view-home:not\(\[hidden\]\) ~ \.foot \{ visibility: hidden; animation: tt-reveal 0s 3s forwards; \}/);
+  assert.match(css, /@keyframes tt-reveal \{ to \{ visibility: visible; \} \}/);
+});
+
+test('one card style: 16px corners and the softer shadow', () => {
+  const last = css.slice(css.lastIndexOf('Cleaner pass (v3'));
+  assert.match(last, /--r: 16px;/);
+  assert.match(last, /\.home-train, \.home \.potw-card, \.potw-card, \.sc-focus, \.how, \.form \{ border-radius: var\(--r\); \}/);
+});
+
+test('phones show the Home shortcuts as a two-column grid of names', () => {
+  assert.match(css, /\.home-links \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 10px; \}/);
+  assert.match(css, /\.home-link small \{ display: none; \}/);
+});
+
+
+test('the Masters gallery draws its first boards at once and the rest over the next frames', () => {
+  const js = readFileSync(new URL('../js/masters-view.js', import.meta.url), 'utf8');
+  assert.match(js, /const THUMBS_NOW = 4;/);
+  assert.match(js, /'<div class="mini mwait"><\/div>'/);
+  assert.match(js, /function fillThumbs\(games, gen\)/);
+  assert.match(css, /\.mini\.mwait \{ background: repeating-conic-gradient/);
+});
