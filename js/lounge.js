@@ -40,7 +40,7 @@ export function stats(puzzles, days = [], now = Date.now()) {
   const reviewDays = new Set(days);
   for (const p of puzzles) if (p.last) reviewDays.add(dayKey(p.last));
   return {
-    due: puzzles.filter((p) => p.due <= now).length,
+    fresh: puzzles.filter((p) => !p.attempts).length,
     total: puzzles.length,
     streak: streak(reviewDays, now),
     solvedPct: attempts ? Math.round((100 * solved) / attempts) : null,
@@ -48,11 +48,11 @@ export function stats(puzzles, days = [], now = Date.now()) {
 }
 
 // The big greeting line on the Train page.
-export function headline({ due, total }, name = '', now = Date.now()) {
+export function headline({ fresh, total }, name = '', now = Date.now()) {
   const hi = `Good ${partOfDay(now)}${name ? `, ${name}` : ''}.`;
   if (!total) return `${hi} Let's find the tactics in your games.`;
-  if (!due) return `${hi} You're all caught up.`;
-  return `${hi} ${due} puzzle${due === 1 ? ' is' : 's are'} waiting.`;
+  if (!fresh) return `${hi} Ready for a puzzle?`;
+  return `${hi} ${fresh} new puzzle${fresh === 1 ? '' : 's'} to try.`;
 }
 
 const SIDE = { w: 'White', b: 'Black' };

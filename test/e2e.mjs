@@ -101,13 +101,13 @@ try {
   // Lounge-style rows: stat cards, a thumbnail per row, review label and learned dots.
   const lstats = await page.$$eval('#l-stats .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   check(lstats.length === 4 && /45/.test(lstats[0]), 'puzzle stat cards: ' + lstats.join(' | '));
-  check(/Due now/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name due, learned and solved');
+  check(/New/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name new, learned and solved');
   check((await page.locator('#lib-list .pcard .mini').count()) === 20, 'every row has a board thumbnail');
   check((await page.locator('#lib-list .pcard:first-child .mini .ms').count()) === 64, 'thumbnail has 64 squares');
   check((await page.locator('#lib-list .pcard .mastery').count()) === 20
     && (await page.locator('#lib-list .pcard:first-child .mastery i').count()) === 5, 'every row has 5 learned dots');
   const whens = await page.$$eval('#lib-list .when', (els) => els.map((e) => e.textContent.trim()));
-  check(whens.length === 20 && whens.every((w) => /^(Due now|Tomorrow|In \d+ (days|weeks))$/.test(w)), 'review labels read plainly: ' + [...new Set(whens)].join(', '));
+  check(whens.length === 20 && whens.every((w) => /^(New|Solved \d+ of \d+)$/.test(w)), 'cards say New or how often solved: ' + [...new Set(whens)].join(', '));
   check((await page.locator('#lib-list .mvline .best').count()) === 20, 'every row shows the best move');
   const cols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   check(cols >= 4, `puzzles sit in a board grid, ${cols} across on desktop`);
@@ -132,10 +132,10 @@ try {
   await page.fill('#l-q', 'nobody-at-all');
   check(/No puzzles match/.test(await page.textContent('#lib-list')), 'empty search says so');
   await page.fill('#l-q', '');
-  await page.check('#l-due');
-  // 22 seeded puzzles are due; the one solved earlier in this run is not.
-  check(/of 22$/.test(await page.textContent('#l-range')), 'Due only keeps the 22 due puzzles: ' + await page.textContent('#l-range'));
-  await page.uncheck('#l-due');
+  // No due dates anywhere: no Due only filter, no due counts, no review dates.
+  check(await page.locator('#l-due').count() === 0, 'Puzzles has no Due only filter');
+  check(!/\bdue\b/i.test(await page.textContent('#view-library')), 'Puzzles page never says due');
+  check(!/Tomorrow|In \d+ (days|weeks)/.test(await page.textContent('#lib-list')), 'cards show no review dates');
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   check(h < 1800, `45 puzzles fit in a short page (${h}px)`);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -244,7 +244,6 @@ try {
   const stripe = await (async () => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
-    await page.uncheck('#f-due');
     await page.waitForSelector('#puzzle-card .card');
     return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
   })();
@@ -253,14 +252,14 @@ try {
   // Members' lounge Train page: greeting, stat cards, what happened, up next.
   await page.setViewportSize({ width: 1400, height: 860 });
   await page.goto('http://127.0.0.1:8765/#train');
-  await page.uncheck('#f-due');
   await page.selectOption('#f-cat', 'all'); // an earlier check picked Master games
   await page.waitForSelector('#puzzle-card .card');
   check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Train greets you: ' + await page.textContent('#t-title'));
   check(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (morning|afternoon|evening)/i.test(await page.textContent('#t-eyebrow')), 'eyebrow names the day');
   check(await page.locator('#t-stats .stat').count() === 4, 'four stat cards');
-  const statDue = await page.textContent('#t-stats .stat.due b');
-  check(statDue === (await page.textContent('#n-due')) || (statDue === '0' && await page.isHidden('#n-due')), `Due card matches the menu badge (${statDue})`);
+  check(await page.locator('#f-due').count() === 0 && await page.locator('#n-due').count() === 0, 'Train has no Due only filter and no due badge');
+  check(/New/.test(await page.textContent('#t-stats .stat.fresh')), 'first stat card counts new puzzles');
+  check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
   const nexts = await page.locator('#up-next .next').count();
   check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);

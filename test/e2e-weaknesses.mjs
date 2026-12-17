@@ -60,15 +60,15 @@ try {
   check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'colour filter');
   await page.selectOption('#w-color', 'all');
 
-  // Practise a weakness: the not-yet-due puzzles open in Train as a set.
+  // Practise a weakness: its puzzles open in Train as a set.
   await page.locator('.wk', { hasText: 'Missing knight forks' }).locator('[data-set]').click();
   await page.waitForFunction(() => location.hash === '#train');
   await page.waitForSelector('#puzzle-card .prompt');
   check(!(await page.isHidden('#f-set')) && /Missing knight forks/.test(await page.textContent('#f-set')), 'train shows the practice set');
-  check(/4 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'set holds the four puzzles even though none is due');
+  check(/4 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'set holds the four puzzles');
   await page.click('#f-set-clear');
   check(await page.isHidden('#f-set'), 'leaving the set');
-  check(/All caught up/.test(await page.textContent('#puzzle-card')), 'back to the due list');
+  check(await page.locator('#puzzle-card .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
   await page.click('nav a[data-view="how"]');
   await page.waitForSelector('#how-body h2');
