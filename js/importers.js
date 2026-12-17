@@ -201,7 +201,9 @@ export async function lichessGames(username, { max = 10, timeClass = 'all', sign
 export function pgnGames(text, username) {
   // (the caller keeps at most MAX_GAMES of these)
   const user = lower(username);
-  const chunks = text.replace(/\r/g, '').split(/\n\s*\n(?=\[Event )/).map((s) => s.trim()).filter(Boolean);
+  // Lichess broadcasts write comments back to back ("{ [%eval 0.3] } { Inaccuracy. }"), which the
+  // PGN reader rejects, so each run of comments is merged into one.
+  const chunks = text.replace(/\r/g, '').split(/\n\s*\n(?=\[Event )/).map((s) => s.trim().replace(/\}\s*\{/g, ' ')).filter(Boolean);
   return chunks.map((pgn, i) => {
     const tag = (k) => (pgn.match(new RegExp(`\\[${k} "([^"]*)"\\]`)) || [])[1] || '';
     const isWhite = !user || lower(tag('White')) === user;

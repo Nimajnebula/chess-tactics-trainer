@@ -11,6 +11,7 @@
   node test/e2e-analysis.mjs    # Analysis page: grade a game, solve its puzzle
   node test/e2e-account.mjs     # Account page: linked accounts, sign-in and sync (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
+  node test/e2e-masters-library.mjs  # Masters page: games from top events
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.

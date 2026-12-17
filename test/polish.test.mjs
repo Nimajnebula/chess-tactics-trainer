@@ -146,6 +146,9 @@ test('the Masters gallery draws its first boards at once and the rest over the n
   const js = readFileSync(new URL('../js/masters-view.js', import.meta.url), 'utf8');
   assert.match(js, /const THUMBS_NOW = 4;/);
   assert.match(js, /'<div class="mini mwait"><\/div>'/);
-  assert.match(js, /function fillThumbs\(games, gen\)/);
+  assert.match(js, /function fillThumbs\(games, current, sel\)/);
+  // Both the famous games and the games from top events draw their boards this way.
+  assert.match(js, /fillThumbs\(later, \(\) => gen === galleryGen, '#m-games'\)/);
+  assert.match(js, /fillThumbs\(later, \(\) => gen === lib\.gen, '#m-lib-games'\)/);
   assert.match(css, /\.mini\.mwait \{ background: repeating-conic-gradient/);
 });
