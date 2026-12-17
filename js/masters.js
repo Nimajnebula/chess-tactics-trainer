@@ -309,7 +309,7 @@ export const CLASSICS = [
       {
         "at": "20.g5",
         "moves": 1,
-        "note": "Karpov gives a pawn to drive the knight away from the defence."
+        "note": "Karpov gives a pawn to drive the knight away from the defense."
       },
       {
         "at": "21.Rd5",

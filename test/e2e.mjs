@@ -285,7 +285,7 @@ try {
     const before = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
     await page.hover('#lib-list .pcard:first-child');
     await page.waitForTimeout(300);
-    check(await page.$eval('#lib-list .pcard:first-child .pc-play', (e) => getComputedStyle(e).opacity) > 0.5, 'hovering a card shows Practise');
+    check(await page.$eval('#lib-list .pcard:first-child .pc-play', (e) => getComputedStyle(e).opacity) > 0.5, 'hovering a card shows Practice');
     await page.click('#lib-list .pcard:first-child .pc-del');
     check((await page.locator('#lib-list .pcard').count()) === total - 1 && (await page.textContent('#n-all')) === String(total - 1), 'the corner ✕ deletes a puzzle and the badge follows');
     await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), before);
@@ -364,6 +364,26 @@ try {
     'phone: four stat cards in one row');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: up-next strip scrolls inside itself, not the page');
 
+  // No button or link inside another one (Chrome: "interactive element with disallowed descendants").
+  const nestedIn = () => page.evaluate(() => {
+    const I = 'a[href],button,summary,input,select,textarea,[tabindex]:not([tabindex="-1"])';
+    return [...document.querySelectorAll(I)].filter((e) => e.querySelector(I)).map((e) => `${e.tagName}.${e.className}`);
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const v of ['train', 'library', 'openings', 'weaknesses', 'masters', 'how', 'import', 'export']) {
+    await page.goto(`http://127.0.0.1:8765/#${v}`);
+    await page.waitForTimeout(250);
+    const bad = await nestedIn();
+    check(bad.length === 0, `${v}: no button or link nested in another (${bad.join(', ') || 'none'})`);
+  }
+  const keep = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
+  await page.evaluate(() => localStorage.removeItem('tactics-trainer.v1'));
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.reload();
+  await page.waitForTimeout(300);
+  const emptyBad = await nestedIn();
+  check(emptyBad.length === 0 && await page.locator('#puzzle-card a.btn[href="#import"]').count() === 1, `empty Train: link buttons are plain links (${emptyBad.join(', ') || 'none'})`);
+  await page.evaluate((v) => v && localStorage.setItem('tactics-trainer.v1', v), keep);
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {
   await browser.close();

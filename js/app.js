@@ -39,7 +39,7 @@ function route() {
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
-  if (v === 'weaknesses') renderWeaknesses(practiseSet);
+  if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
   if (v === 'train') { renderWeekly(); shareBest(); }
@@ -152,7 +152,7 @@ function renderWeekly() {
 $('potw')?.addEventListener('click', (e) => {
   if (!e.target.closest('[data-solve]') || !weekly?.puzzle) return;
   const p = store.addPuzzle(weekly.puzzle);
-  if (practising) endPractice();
+  if (practicing) endPractice();
   location.hash = '#train';
   nextPuzzle(p.id);
   $('board').scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -183,11 +183,11 @@ async function shareBest() {
 const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
-let practising = null; // { title, ids: Set } from the Weaknesses page
+let practicing = null; // { title, ids: Set } from the Weaknesses page
 
 // Train on one set of puzzles (a weakness).
-function practiseSet({ title, ids }) {
-  practising = { title, ids: new Set(ids) };
+function practiceSet({ title, ids, focus = null }) {
+  practicing = { title, ids: new Set(ids), focus };
   $('f-set-name').textContent = title;
   $('f-set').hidden = false;
   cur = null;
@@ -195,13 +195,13 @@ function practiseSet({ title, ids }) {
   if (!$('view-train').hidden) nextPuzzle();
 }
 function endPractice() {
-  practising = null;
+  practicing = null;
   $('f-set').hidden = true;
 }
 
 function queue() {
-  if (practising) {
-    return store.all().filter((p) => practising.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
+  if (practicing) {
+    return store.all().filter((p) => practicing.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
   }
   const cat = $('f-cat').value;
   return store.all()
@@ -221,8 +221,8 @@ function nextPuzzle(id) {
       <p class="meta">${total
         ? 'No puzzles of this kind yet. Pick another kind above, or import more games.'
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
-      <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
-      <a href="#masters"><button type="button">Master games</button></a></div></div>`;
+      <div class="row"><a class="btn primary" href="#import">Import games</a>
+      <a class="btn" href="#masters">Master games</a></div></div>`;
     renderUpNext();
     return;
   }
@@ -256,6 +256,8 @@ function masterText(p) {
 
 function renderCard() {
   const { p, done, msg, cls } = cur;
+  // Practicing one tactic from Strengths & weaknesses: say which tactic this puzzle is about.
+  const focus = practicing?.ids.has(p.id) ? practicing.focus : null;
   const master = p.category === 'master' ? masterText(p) : null;
   const remaining = queue().length;
   const userMoves = Math.ceil(p.solution.length / 2);
@@ -271,7 +273,7 @@ function renderCard() {
     explain = `<div class="explain"><p>${lines.join(' ')}</p>${bars}</div>`;
   } else if (done) {
     const lines = [`In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
-    if (p.category === 'blunder' && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
+    if ((p.category === 'blunder' || focus?.side === 'allowed') && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
     if (p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
     const bar = (label, v, cls) => `<div class="wc ${cls}"><span>${label}</span><div><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
     explain = `<div class="explain"><p>${lines.join(' ')}</p>
@@ -280,9 +282,10 @@ function renderCard() {
   }
   // Before it is solved: what happened in the game, without giving the answer away.
   const story = !done && !master && p.playedSan ? `<div class="story">
-      <p class="bad"><b>In the game you played ${esc(moveLabel(p, p.playedSan))}</b><span>${p.bestWin != null && p.playedWin != null
-        ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
-      <p class="good"><b>The better move is still on the board</b><span>Hidden until you find it or ask for the solution.</span></p>
+      <p class="bad"><b>In the game you played ${esc(moveLabel(p, p.playedSan))}</b><span>${focus?.side === 'allowed' ? esc(focus.text) + ' '
+        : ''}${p.bestWin != null && p.playedWin != null ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
+      <p class="good"><b>${focus?.side === 'missed' ? esc(focus.text) : 'The better move is still on the board'}</b><span>${focus?.side === 'allowed'
+        ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}">
     <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `${versus(p, esc)} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
@@ -303,7 +306,7 @@ function renderCard() {
 
 const me = () => store.lastImport()?.user || '';
 function siteLinks(p) {
-  return `<p class="analyse">Analyse this position on
+  return `<p class="analyse">Analyze this position on
     <a href="${esc(lichessAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Lichess</a> ·
     <a href="${esc(chessComAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Chess.com</a> ·
     <button type="button" class="link" id="p-pgn">Copy PGN</button></p>`;
@@ -553,8 +556,8 @@ $('import-form').addEventListener('submit', async (e) => {
     sub(skipped ? `Skipped ${skipped} game${skipped === 1 ? '' : 's'} analyzed before.` : '');
     const next = document.createElement('div');
     next.className = 'row';
-    next.innerHTML = `${found ? '<a href="#train"><button type="button" class="primary">Start training</button></a>' : ''}
-      <a href="#openings"><button type="button"${found ? '' : ' class="primary"'}>See your openings</button></a>`;
+    next.innerHTML = `${found ? '<a class="btn primary" href="#train">Start training</a>' : ''}
+      <a class="btn${found ? '' : ' primary'}" href="#openings">See your openings</a>`;
     st.append(next);
     if (found) cur = null;
   } catch (err) {
@@ -616,7 +619,7 @@ function renderLibrary() {
   // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
     pg.items.map((p) => `<li class="pcard k-${p.category}">
-      <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practise this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practise</span></button>
+      <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practice this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practice</span></button>
         <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
       <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
       <b class="pz-game" title="${when(p)}">${who(p)}</b>

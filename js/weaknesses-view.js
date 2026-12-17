@@ -1,7 +1,7 @@
 // The Strengths and weaknesses screen: core strengths, core weaknesses, where mistakes happen,
 // and tactic patterns found, missed and allowed.
 import * as store from './store.js';
-import { coreWeaknesses, RULES } from './weaknesses.js';
+import { coreWeaknesses, PATTERNS, RULES, savedMotifs, seedMotifCache } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { AT_MOVE } from './openings.js';
 import { statBadge, phaseTip } from './lounge.js';
@@ -9,15 +9,39 @@ import { statBadge, phaseTip } from './lounge.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-let practise = () => {};
-let sets = new Map(); // button key -> { title, ids }
+let practice = () => {};
+let sets = new Map(); // button key -> { title, ids, focus }
 
-export function renderWeaknesses(onPractise) {
-  if (onPractise) practise = onPractise;
+// The tactics in each puzzle are slow to work out, so they are kept between visits.
+const MOTIF_KEY = 'tactics-trainer.motifs';
+let seeded = false;
+// What to tell the player on each puzzle of a tactic set: which tactic it is about.
+const PAT = new Map(PATTERNS.map((p) => [p.key, p]));
+function focusFor(side, key) {
+  const pat = PAT.get(key);
+  if (!pat || !['missed', 'allowed'].includes(side)) return null;
+  return { side, key, text: side === 'allowed' ? `It let your opponent ${pat.lets}.` : `There is ${pat.has} here.` };
+}
+function loadMotifs() {
+  if (seeded) return;
+  seeded = true;
+  try { seedMotifCache(JSON.parse(localStorage.getItem(MOTIF_KEY) || '{}')); } catch {}
+}
+function saveMotifs(puzzles) {
+  const out = savedMotifs(new Set(puzzles.map((p) => p.id)));
+  if (!out) return;
+  try { localStorage.setItem(MOTIF_KEY, JSON.stringify(out)); } catch {} // full storage: it is only a cache
+}
+
+export function renderWeaknesses(onPractice) {
+  if (onPractice) practice = onPractice;
   const games = store.games();
   const filters = { color: $('w-color').value, timeClass: $('w-tc').value };
-  const r = coreWeaknesses(games, store.all(), filters);
-  const st = coreStrengths(games, store.all(), filters);
+  const all = store.all();
+  loadMotifs();
+  const r = coreWeaknesses(games, all, filters);
+  const st = coreStrengths(games, all, filters, undefined, r);
+  saveMotifs(all);
   sets = new Map();
   const box = $('wk-body');
   if (!r.n) {
@@ -33,13 +57,14 @@ export function renderWeaknesses(onPractise) {
   // One finding as a slim row: number, title, one line of detail; the tip folds out on click.
   const card = (f, i, good = false) => {
     const ids = f.puzzles || [];
-    if (ids.length) sets.set(f.key, { title: f.title, ids });
+    if (ids.length) sets.set(f.key, { title: f.title, ids, focus: focusFor(...f.key.split(':')) });
     const b = statBadge(f.stat);
-    return `<details class="wk${good ? ' good' : ''}${i != null ? ' core' : ''}">
+    // The Practice button sits beside the row, not inside its <summary>: a button inside a
+    // summary is invalid HTML (Chrome reports "interactive element with disallowed descendants").
+    return `<div class="wk-item${ids.length ? ' has-go' : ''}"><details class="wk${good ? ' good' : ''}${i != null ? ' core' : ''}">
       <summary>
         <span class="wk-badge" title="${esc(f.stat)}"><b>${esc(b.big)}</b><span>${esc(b.small)}</span></span>
         <span class="wk-main"><h3>${esc(f.title)}</h3><span class="wk-detail">${esc(f.detail)}</span></span>
-        ${ids.length ? `<button type="button" class="primary" data-set="${esc(f.key)}">Practise ${ids.length}</button>` : ''}
         <span class="wk-chev" aria-hidden="true"></span>
       </summary>
       <div class="wk-more">
@@ -47,7 +72,7 @@ export function renderWeaknesses(onPractise) {
         ${f.examples?.length ? `<p class="meta">For example: ${f.examples.map(esc).join(', ')}</p>` : ''}
         <p class="tip">${esc(f.advice)}</p>
       </div>
-    </details>`;
+    </details>${ids.length ? `<button type="button" class="primary wk-go" data-set="${esc(f.key)}">Practice ${ids.length}</button>` : ''}</div>`;
   };
   const ph = r.phases;
   const total = ph.opening + ph.middlegame + ph.endgame;
@@ -58,8 +83,8 @@ export function renderWeaknesses(onPractise) {
   const pill = (cls, n, side, p, ids) => {
     if (!n) return `<span class="pill ${cls} zero">0</span>`;
     if (!ids) return `<span class="pill ${cls}">${n}</span>`;
-    sets.set(`${side}:${p.key}:all`, { title: `${p.name} (${side})`, ids });
-    return `<button type="button" class="pill ${cls}" data-set="${side}:${p.key}:all" aria-label="Practise ${n} ${side}">${n}</button>`;
+    sets.set(`${side}:${p.key}:all`, { title: `${p.name} (${side})`, ids, focus: focusFor(side, p.key) });
+    return `<button type="button" class="pill ${cls}" data-set="${side}:${p.key}:all" aria-label="Practice ${n} ${side}">${n}</button>`;
   };
   const patRows = r.patterns.filter((p) => p.missed || p.allowed || foundBy.get(p.key)).map((p) => {
     const f = foundBy.get(p.key) || 0;
@@ -97,7 +122,7 @@ export function renderWeaknesses(onPractise) {
       </section>
       <section class="wpanel tactics">
         ${patRows ? `<table class="stack score"><thead><tr><th><h2>Tactics scorecard</h2></th><th>You found it</th><th>You missed it</th><th>You allowed it</th></tr></thead><tbody>${patRows}</tbody></table>
-          <p class="meta">Click a missed or allowed number to practise those puzzles.</p>`
+          <p class="meta">Click a missed or allowed number to practice those puzzles.</p>`
           : '<h2>Tactics scorecard</h2><p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
       </section>
     </div>
@@ -111,7 +136,6 @@ export function wireWeaknesses() {
   for (const id of ['w-color', 'w-tc']) $(id).addEventListener('change', () => renderWeaknesses());
   $('wk-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;
-    if (k) e.preventDefault(); // a Practise button inside a row's summary should not fold the row
-    if (k && sets.has(k)) practise(sets.get(k));
+    if (k && sets.has(k)) practice(sets.get(k));
   });
 }

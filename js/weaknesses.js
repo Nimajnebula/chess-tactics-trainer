@@ -33,7 +33,44 @@ export function phaseOf(p, rules = RULES) {
 }
 
 // The tactics in a puzzle: { missed: what the best line had, allowed: what your move let the opponent do }.
+// Cached by puzzle: working the motifs out takes chess.js a few hundred moves per puzzle, so
+// the page saves them (savedMotifs / seedMotifCache) and only works out puzzles it hasn't seen.
+const MOTIF_VERSION = 2; // bump when the motif rules change, so saved answers are worked out again
+const motifCache = new Map(); // puzzle id -> [content key, missed, allowed]
+let motifDirty = false;
+// A short fingerprint of everything the motifs depend on (FNV-1a), so a changed puzzle is redone.
+const contentKey = (p) => {
+  const s = [MOTIF_VERSION, p.category, p.fen, (p.solution || []).join(' '), p.playedSan, p.refutationSan, p.playedWin, p.mate].join('|');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+};
 export function puzzleMotifs(p) {
+  const key = contentKey(p);
+  let hit = motifCache.get(p.id);
+  if (!hit || hit[0] !== key) {
+    const m = computeMotifs(p);
+    hit = [key, m.missed, m.allowed];
+    motifCache.set(p.id, hit);
+    motifDirty = true;
+  }
+  return { missed: [...hit[1]], allowed: [...hit[2]] };
+}
+// Saved motifs to hand back to seedMotifCache later, or null when nothing changed since the last call.
+export function savedMotifs(keepIds) {
+  if (!motifDirty) return null;
+  motifDirty = false;
+  const out = {};
+  for (const [id, v] of motifCache) if (!keepIds || keepIds.has(id)) out[id] = v;
+  return out;
+}
+export function seedMotifCache(saved) {
+  for (const [id, v] of Object.entries(saved || {})) {
+    if (Array.isArray(v) && v.length === 3 && !motifCache.has(id)) motifCache.set(id, v);
+  }
+}
+
+function computeMotifs(p) {
   const missed = new Set();
   const allowed = new Set();
   if (MISTAKES.has(p.category)) {
@@ -45,8 +82,12 @@ export function puzzleMotifs(p) {
   if (gaveAway && p.refutationSan && p.playedSan) {
     try {
       const c = new Chess(p.fen);
-      c.move(p.playedSan);
-      for (const m of moveMotifs(c.fen(), p.refutationSan)) allowed.add(m);
+      const mine = c.move(p.playedSan);
+      const fen = c.fen();
+      const reply = c.move(p.refutationSan);
+      for (const m of moveMotifs(fen, p.refutationSan)) allowed.add(m);
+      // Taking back on the square you just captured on is a trade, not a free piece.
+      if (mine.captured && reply.to === mine.to) allowed.delete('hanging piece');
     } catch {}
   }
   return { missed: [...missed], allowed: [...allowed] };
@@ -54,15 +95,15 @@ export function puzzleMotifs(p) {
 
 // The tactic families shown on the page, each built from one or more motif names.
 export const PATTERNS = [
-  { key: 'knight-fork', motifs: ['knight fork'], missed: 'Missing knight forks', allowed: 'Walking into knight forks', name: 'Knight forks' },
-  { key: 'fork', motifs: ['fork'], missed: 'Missing forks', allowed: 'Walking into forks', name: 'Other forks (queen, bishop, rook, pawn)' },
-  { key: 'pin', motifs: ['pin'], missed: 'Missing pins', allowed: 'Getting pinned', name: 'Pins' },
-  { key: 'skewer', motifs: ['skewer'], missed: 'Missing skewers', allowed: 'Getting skewered', name: 'Skewers' },
-  { key: 'discovered', motifs: ['discovered attack', 'discovered check', 'double check'], missed: 'Missing discovered attacks', allowed: 'Walking into discovered attacks', name: 'Discovered attacks and checks' },
-  { key: 'mate', motifs: ['mate'], missed: 'Missing checkmates', allowed: 'Allowing checkmate', name: 'Checkmates' },
-  { key: 'back-rank', motifs: ['back-rank mate'], missed: 'Missing back-rank mates', allowed: 'A weak back rank', name: 'Back-rank mates' },
-  { key: 'hanging', motifs: ['hanging piece'], missed: 'Not taking free pieces', allowed: 'Leaving pieces hanging', name: 'Free (hanging) pieces' },
-  { key: 'promotion', motifs: ['promotion'], missed: 'Missing promotions', allowed: 'Letting pawns promote', name: 'Promotions' },
+  { key: 'knight-fork', motifs: ['knight fork'], missed: 'Missing knight forks', allowed: 'Walking into knight forks', name: 'Knight forks', lets: 'fork two of your pieces with a knight', has: 'a knight fork' },
+  { key: 'fork', motifs: ['fork'], missed: 'Missing forks', allowed: 'Walking into forks', name: 'Other forks (queen, bishop, rook, pawn)', lets: 'fork two of your pieces', has: 'a fork' },
+  { key: 'pin', motifs: ['pin'], missed: 'Missing pins', allowed: 'Getting pinned', name: 'Pins', lets: 'pin one of your pieces', has: 'a pin' },
+  { key: 'skewer', motifs: ['skewer'], missed: 'Missing skewers', allowed: 'Getting skewered', name: 'Skewers', lets: 'skewer your pieces', has: 'a skewer' },
+  { key: 'discovered', motifs: ['discovered attack', 'discovered check', 'double check'], missed: 'Missing discovered attacks', allowed: 'Walking into discovered attacks', name: 'Discovered attacks and checks', lets: 'make a discovered attack', has: 'a discovered attack' },
+  { key: 'mate', motifs: ['mate'], missed: 'Missing checkmates', allowed: 'Allowing checkmate', name: 'Checkmates', lets: 'force checkmate', has: 'a forced mate' },
+  { key: 'back-rank', motifs: ['back-rank mate'], missed: 'Missing back-rank mates', allowed: 'A weak back rank', name: 'Back-rank mates', lets: 'mate you on the back rank', has: 'a back-rank mate' },
+  { key: 'hanging', motifs: ['hanging piece'], missed: 'Not taking free pieces', allowed: 'Leaving pieces hanging', name: 'Free (hanging) pieces', lets: 'take one of your pieces for free', has: 'a free piece to take' },
+  { key: 'promotion', motifs: ['promotion'], missed: 'Missing promotions', allowed: 'Letting pawns promote', name: 'Promotions', lets: 'promote a pawn', has: 'a pawn promotion' },
 ];
 
 const ADVICE = {
@@ -77,9 +118,9 @@ const ADVICE = {
   promotion: 'Count pawn races and watch passed pawns: one push can decide the game.',
   opening: 'Learn the first ten moves and the main ideas of the openings you play most (the Openings page shows which).',
   convert: 'When you are winning, slow down: trade pieces, remove the opponent\'s counterplay, and check their checks and captures.',
-  endgame: 'Practise basic endgames (king activity, passed pawns, rook endings) and take extra care once the queens come off.',
+  endgame: 'Practice basic endgames (king activity, passed pawns, rook endings) and take extra care once the queens come off.',
   clock: 'Spend less time early on and keep a reserve for the end; a slower time control may help.',
-  color: 'Look at the Openings page for the colour where you score less, to see which openings drag it down.',
+  color: 'Look at the Openings page for the color where you score less, to see which openings drag it down.',
   timeClass: 'Your accuracy drops with less time; play more of the slower games or pre-plan simple moves.',
   positional: 'In quiet positions, compare a few candidate moves and ask what each one does for your worst piece.',
 };
@@ -207,7 +248,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
     });
   }
 
-  // Colour: only when both colours are in view.
+  // Color: only when both colors are in view.
   const colorScore = {};
   for (const c of ['w', 'b']) {
     const cg = gs.filter((g) => g.userColor === c);

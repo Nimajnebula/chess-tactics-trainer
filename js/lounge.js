@@ -107,7 +107,7 @@ export function positionAfter(sans = []) {
   return { fen: c.fen(), lastMove: last };
 }
 
-// Colour for a percentage where 50 is level: good, even or bad.
+// Color for a percentage where 50 is level: good, even or bad.
 export const tone = (pct) => (pct == null ? 'none' : pct >= 55 ? 'good' : pct < 45 ? 'bad' : 'even');
 
 // Splits a finding's stat line into a big number and a small label for its badge:

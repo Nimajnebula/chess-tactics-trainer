@@ -1,5 +1,5 @@
 // Browser test for the Weaknesses and How-it-works pages: seeds saved games and puzzles,
-// checks the report, practises a weakness, and opens the explainer.
+// checks the report, practices a weakness, and opens the explainer.
 // Run: node test/e2e-weaknesses.mjs   (needs playwright and Chrome; starts python's http.server on :8767)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -66,12 +66,22 @@ try {
   check(badges.length === nwk && badges.every((b) => b && b !== '–'), 'every card leads with a big number: ' + badges.join(' '));
   check(badges.some((b) => /^\d+\/\d+$/.test(b)), 'counts read as X/Y');
   check(await page.locator('.wk .tip').count() === nwk, 'every card ends with a tip');
-  check(await page.locator('.sw-col.bad .wk.core button.primary[data-set]').count() >= 1, 'weakness cards get a gold Practise button');
+  check(await page.locator('.sw-col.bad .wk-item:has(.wk.core) button.primary[data-set]').count() >= 1, 'weakness cards get a gold Practice button');
+  const nested = await page.evaluate(() => {
+    const I = 'a[href],button,summary,input,select,textarea,[tabindex]:not([tabindex="-1"])';
+    return [...document.querySelectorAll(I)].filter((e) => e.querySelector(I)).map((e) => e.tagName + ' ' + e.className);
+  });
+  check(nested.length === 0, `no button or link inside another (${nested.join(', ') || 'none'})`);
+  const align = await page.$$eval('.wk-item.has-go', (items) => items.map((it) => {
+    const s = it.querySelector('summary').getBoundingClientRect(); const b = it.querySelector('.wk-go').getBoundingClientRect();
+    return b.top >= s.top && b.bottom <= s.bottom && b.left >= s.right - 4;
+  }));
+  check(align.length > 0 && align.every(Boolean), 'each Practice button sits at the right of its row: ' + align.join(','));
   check(await page.locator('.phase .ph').count() === 3 && await page.locator('.phase .ph.top').count() === 1, 'three phase bars, the biggest marked');
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
   const rows = await page.locator('table.score tbody tr').count();
   check(rows >= 1 && await page.locator('table.score .pill').count() === rows * 3, 'each scorecard row has found, missed and allowed pills');
-  check(await page.locator('table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practise buttons');
+  check(await page.locator('table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practice buttons');
   // Compact: one report card, slim rows, tips folded until you open a row.
   const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
   check(wkH < 1150, `the page is short (${wkH}px at 1200x900)`);
@@ -90,15 +100,40 @@ try {
   check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'colour filter');
   await page.selectOption('#w-color', 'all');
 
-  // Practise a weakness: its puzzles open in Train as a set.
-  await page.locator('.wk', { hasText: 'Missing knight forks' }).locator('[data-set]').click();
+  // Practice a weakness: its puzzles open in Train as a set.
+  await page.locator('.wk-item', { hasText: 'Missing knight forks' }).locator('[data-set]').click();
   await page.waitForFunction(() => location.hash === '#train');
   await page.waitForSelector('#puzzle-card .prompt');
   check(!(await page.isHidden('#f-set')) && /Missing knight forks/.test(await page.textContent('#f-set')), 'train shows the practice set');
   check(/4 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'set holds the four puzzles');
+  check(/There is a knight fork here\./.test(await page.textContent('#puzzle-card .story')), 'the card says which tactic to look for');
+  check(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.motifs') || '{}')).length) === 4, 'tactics found in each puzzle are saved for next time');
   await page.click('#f-set-clear');
   check(await page.isHidden('#f-set'), 'leaving the set');
   check(await page.locator('#puzzle-card .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
+
+  // "Allowed" free pieces: the set opens the moves that left a piece for the taking.
+  const LOOSE = '3rk3/8/8/8/8/4N3/8/4K3 w - - 0 20';
+  const loose = JSON.parse(saved);
+  for (const g of ['g4', 'g5', 'g6']) {
+    loose.puzzles[`${g}#30`] = { id: `${g}#30`, gameId: g, category: 'blunder', moveNo: 30, ply: 58, fen: LOOSE, lastMove: null, solution: ['e3c4'], bestSan: 'Nc4', playedSan: 'Nd5', refutationSan: 'Rxd5', bestWin: 50, playedWin: 10, userColor: 'w', opponent: 'Rival', box: 0, due: now, attempts: 0, solved: 0 };
+  }
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify(loose));
+  await page.goto('http://127.0.0.1:8767/#weaknesses');
+  await page.reload();
+  await page.waitForSelector('table.score');
+  const row = page.locator('table.score tr', { hasText: 'Free (hanging) pieces' });
+  check(/^3$/.test((await row.locator('.pill.allowed').textContent()).trim()), 'free pieces: allowed in 3 games');
+  await row.locator('button.pill.allowed').click();
+  await page.waitForFunction(() => location.hash === '#train');
+  await page.waitForSelector('#puzzle-card .story');
+  const story = await page.textContent('#puzzle-card .story');
+  check(/In the game you played 30\. Nd5/.test(story) && /It let your opponent take one of your pieces for free\./.test(story), 'allowed free piece: the card says what the move gave away');
+  check(/3 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'and holds only those 3 puzzles');
+  await page.click('#p-show');
+  await page.waitForSelector('#puzzle-card .explain');
+  check(/It let your opponent play Rxd5/.test(await page.textContent('#puzzle-card .explain')), 'the answer shows the capture it allowed');
+  await page.click('#f-set-clear');
 
   await page.click('nav a[data-view="how"]');
   await page.waitForSelector('#how-body h2');
