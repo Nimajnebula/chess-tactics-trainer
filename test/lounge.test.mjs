@@ -71,3 +71,13 @@ test('mini board marks the last move', () => {
   assert.equal(c.filter((x) => x.cls.includes('last')).length, 2);
   assert.ok(c[52].cls.includes('last')); // e2
 });
+
+import { positionAfter, tone } from '../js/lounge.js';
+test('position after 1. e4 e5', () => {
+  const r = positionAfter(['e4', 'e5']);
+  assert.match(r.fen, /^rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w/);
+  assert.equal(r.lastMove, 'e7e5');
+});
+test('position after no moves is the start', () => assert.equal(positionAfter([]).lastMove, null));
+test('position stops at a bad move', () => assert.equal(positionAfter(['e4', 'Ke5', 'e5']).lastMove, 'e2e4'));
+test('tone: good, even, bad, none', () => assert.deepEqual([60, 50, 40, null].map(tone), ['good', 'even', 'bad', 'none']));

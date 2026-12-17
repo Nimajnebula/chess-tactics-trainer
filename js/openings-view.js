@@ -1,5 +1,6 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
+import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,22 +53,27 @@ function wdl(s) {
     <span class="wdl-n">${s.wins}W ${s.draws}D ${s.losses}L</span>`;
 }
 
+const thumb = (s) => { const { fen, lastMove } = positionAfter(s.line); return miniBoardHtml(fen, s.color, lastMove); };
+const meter = (pct, lbl) => `<span class="meter ${tone(pct)}" title="${lbl}"><i style="width:${pct ?? 0}%"></i></span>`;
+
 function renderHighlights(stats) {
   const h = highlights(stats);
-  const tile = (title, s, note) => (s ? `<div class="hl">
-      <span class="meta">${title}</span>
-      <b>${label(s)}</b>
-      <span class="big">${s.score}%</span><span class="meta">score over ${s.n} game${s.n === 1 ? '' : 's'} · ${s.wins}W ${s.draws}D ${s.losses}L</span>
-      <span>${s.at15 == null ? `No game reached move ${AT_MOVE} yet` : `Winning chances after move ${AT_MOVE}: <b>${s.at15}%</b>`}</span>
+  const tile = (kind, title, s, note, sub = '') => (s ? `<div class="hl ${kind}">
+      <div class="hl-top">${thumb(s)}<div class="hl-name"><span class="hl-kind">${title}</span><b>${esc(s.name)}</b><span class="meta">as ${sideName(s.color)} · ${s.n} game${s.n === 1 ? '' : 's'}${sub ? ` · ${sub}` : ''}</span></div></div>
+      <div class="hl-nums">
+        <div><span class="big">${s.score}%</span><span class="meta">score</span></div>
+        <div><span class="big ${tone(s.at15)}">${s.at15 == null ? '–' : `${s.at15}%`}</span><span class="meta">${s.at15 == null ? `no game reached move ${AT_MOVE}` : `winning chances after move ${AT_MOVE}`}</span></div>
+      </div>
+      ${wdl(s)}
       ${note ? `<span class="meta">${note}</span>` : ''}
     </div>` : '');
   const limit = `Among openings with ${h.minGames}+ games`;
   const same = (x) => x && x === h.favorite;
   const favNote = same(h.best) ? 'Also your best results' : same(h.worst) ? 'Also your worst results' : '';
   $('op-high').innerHTML = `<div class="hls">
-    ${tile('Your favorite (most played)', h.favorite, favNote)}
-    ${same(h.best) ? '' : tile('You do best with', h.best, limit)}
-    ${same(h.worst) ? '' : tile('You do worst with', h.worst, limit)}
+    ${tile('fav', 'Your favorite', h.favorite, favNote, 'most played')}
+    ${same(h.best) ? '' : tile('best', 'You do best with', h.best, limit)}
+    ${same(h.worst) ? '' : tile('worst', 'You do worst with', h.worst, limit)}
   </div>
   <p class="meta">Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
 }
@@ -81,16 +87,16 @@ function renderOpening(s) {
   const startPly = 0;
   return `<details class="op" data-key="${esc(s.key)}">
     <summary>
-      <span class="op-name">${label(s)}</span>
+      <span class="op-name">${thumb(s)}<span><b>${esc(s.name)}</b> <span class="as">as ${sideName(s.color)}</span><span class="op-line meta">${s.line.length >= 2 ? esc(movesText(s.line.slice(0, 6), 0)) : ''}</span></span></span>
       <span class="op-n"><b>${s.n}</b> game${s.n === 1 ? '' : 's'}</span>
       <span class="op-wdl">${wdl(s)}</span>
       <span class="op-score"><span class="meta">Score</span> <b>${s.score}%</b></span>
-      <span class="op-15"><span class="meta">After move ${AT_MOVE}</span> <b>${at15Text(s)}</b></span>
+      <span class="op-15"><span class="meta">After move ${AT_MOVE}</span> <b class="${tone(s.at15)}">${at15Text(s)}</b>${s.at15 == null ? '' : meter(s.at15, `Winning chances after move ${AT_MOVE}`)}</span>
     </summary>
     <div class="op-body">
       <div>
-        <h3>Why</h3>
-        <ul class="why">${why}</ul>
+        <div class="op-why"><h3>Why</h3>
+        <ul class="why">${why}</ul></div>
         ${s.line.length >= 2 ? `<p class="meta">Your usual line: <span class="line">${esc(movesText(s.line, startPly))}</span></p>` : ''}
         ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Better was <b>${esc(ps[0].bestSan)}</b>.`).join(' ')}</p>` : ''}
         ${mistakes.length ? `<h3>Mistakes to practise</h3><ul class="mist">${mistakes.map((p) => `<li>
@@ -155,6 +161,7 @@ function chart(s) {
       ${ticks.map((t) => `<line class="grid${t === 50 ? ' mid' : ''}" x1="${PAD.l}" x2="${W - PAD.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${PAD.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t}%</text>`).join('')}
       ${xt.map((m) => `<text class="ax" x="${X(m)}" y="${H - 8}" text-anchor="middle">${m}</text>`).join('')}
       ${mark ? `<line class="at" x1="${X(AT_MOVE)}" x2="${X(AT_MOVE)}" y1="${PAD.t}" y2="${H - PAD.b}"/><text class="ax" x="${X(AT_MOVE) + 4}" y="${PAD.t + 10}">move ${AT_MOVE}</text>` : ''}
+      <path class="area" d="${path}L${X(pts.at(-1).move).toFixed(1)},${Y(0)}L${X(pts[0].move).toFixed(1)},${Y(0)}Z"/>
       <path class="ln" d="${path}"/>
       <line class="cross" y1="${PAD.t}" y2="${H - PAD.b}" hidden/>
       <circle class="dot" r="5" hidden/>

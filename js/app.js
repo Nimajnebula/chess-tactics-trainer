@@ -5,7 +5,7 @@ import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
-import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS } from './library.js';
+import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, reviewLabel } from './library.js';
 import { initMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
@@ -482,6 +482,10 @@ function renderLibrary() {
   const all = store.all();
   const now = Date.now();
   const counts = kindCounts(all, now);
+  const ls = libraryStats(all, now);
+  const statCard = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
+  $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('due', ls.due, 'Due now')
+    + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solvedPct == null ? '–' : `${ls.solvedPct}%`, 'Solved');
   $('lib-summary').innerHTML = ['all', ...KINDS].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
       aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b>${counts[k].due ? `<span class="meta">${counts[k].due} due</span>` : ''}</button>`).join('');
   renderExport();
@@ -498,18 +502,20 @@ function renderLibrary() {
   $('l-prev').disabled = pg.page === 0;
   $('l-next').disabled = pg.page >= pg.pages - 1;
   if (!shown.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles match. Try another tab or clear the search.</p>'; return; }
-  const review = (p) => `${p.due <= now ? '<b class="due">Due now</b>' : `In ${Math.ceil((p.due - now) / 86400000)} d`} <span class="meta">· ${p.solved}/${p.attempts}</span>`;
-  $('lib-list').innerHTML = `<table class="stack lib"><thead><tr><th>Kind</th><th>Game</th><th>Move</th><th>Review</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${
-    pg.items.map((p) => `<tr>
-      <td data-l="Kind"><span class="chip ${p.category}">${CAT[p.category]}</span></td>
-      ${p.category === 'master'
-        ? `<td data-l="Game">${esc(p.white)} vs ${esc(p.black)} <span class="meta">${esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' '))}</span></td>
-      <td data-l="Move">${esc(p.player || '')} ${esc(moveLabel(p, p.playedSan))} <span class="meta">${p.famous ? 'the famous move' : 'the only good move'}</span></td>`
-        : `<td data-l="Game">vs ${esc(p.opponent || 'opponent')} <span class="meta">${fmtDate(p.date)} · ${esc(p.site || '')}</span></td>
-      <td data-l="Move">${esc(moveLabel(p, p.playedSan))} → <b>${esc(p.bestSan)}</b> <span class="meta">${p.bestWin}% → ${p.playedWin}%</span></td>`}
-      <td data-l="Review">${review(p)}</td>
-      <td class="acts"><button type="button" data-go="${esc(p.id)}">Practise</button><button type="button" class="danger" data-del="${esc(p.id)}" aria-label="Delete puzzle">Delete</button></td>
-    </tr>`).join('')}</tbody></table>`;
+  const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : `vs ${esc(p.opponent || 'opponent')}`);
+  const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : `${fmtDate(p.date)} · ${esc(p.site || '')}`);
+  const move = (p) => (p.category === 'master'
+    ? `<span class="mvline">${esc(p.player || '')} <b class="best">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta">${p.famous ? 'the famous move' : 'the only good move'}</span>`
+    : `<span class="mvline"><s>${esc(moveLabel(p, p.playedSan))}</s> <span aria-hidden="true">→</span><span class="sr">, better was</span> <b class="best">${esc(p.bestSan)}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
+  // A grid of board cards: the position, what it is, the move, and when it comes back.
+  $('lib-list').innerHTML = `<ul class="pgrid">${
+    pg.items.map((p) => `<li class="pcard k-${p.category}">
+      <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practise this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practise</span></button>
+        <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
+      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.due <= now ? ' due' : ''}">${reviewLabel(p, now)}</span></div>
+      <b class="pz-game" title="${when(p)}">${who(p)}</b>
+      <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
+    </li>`).join('')}</ul>`;
 }
 $('lib-summary').addEventListener('click', (e) => {
   const t = e.target.closest('[data-cat]');
@@ -569,8 +575,8 @@ $('x-copy').addEventListener('click', async () => {
 });
 
 $('lib-list').addEventListener('click', (e) => {
-  const go = e.target.dataset.go;
-  const del = e.target.dataset.del;
+  const go = e.target.closest('[data-go]')?.dataset.go;
+  const del = e.target.closest('[data-del]')?.dataset.del;
   if (go) { location.hash = '#train'; nextPuzzle(go); }
   if (del) { store.remove(del); renderLibrary(); }
 });
