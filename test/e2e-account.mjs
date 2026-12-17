@@ -28,7 +28,7 @@ async function newDevice(browser) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript',
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = 'https://demo.supabase.co'; export const SUPABASE_KEY = 'sb_publishable_test';" }));
   await page.route('https://demo.supabase.co/**', (r) => sb.route(r));
   await page.route('https://api.chess.com/**', (route) => {

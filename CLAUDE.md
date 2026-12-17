@@ -13,6 +13,8 @@
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
+  node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.
+- After changing anything in `js/` or `css/app.css`, run `node tools/versions.mjs`. It stamps each file's version into `index.html` (an import map), so browsers never mix a cached old file with a new page. `test/versions.test.mjs` fails until you do. On a merge conflict in the import map, take either side and run it again.

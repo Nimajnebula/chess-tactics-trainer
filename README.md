@@ -135,6 +135,10 @@ python3 -m http.server 8000
 
 Opening `index.html` straight from disk will not work, because browsers block modules and workers on `file://` pages.
 
+### Fresh files after an update
+
+GitHub Pages lets browsers keep a file for 10 minutes. Right after an update, a browser could run the new page with an old cached script, and one such mix once crashed the whole site. So `index.html` asks for every script and the style sheet by a version made from the file's contents (`js/app.js?v=1a2b3c4d`), through an import map for the modules: a changed file gets an address no cache holds. After changing anything in `js/` or `css/app.css`, run `node tools/versions.mjs`; `test/versions.test.mjs` fails until you do. On top of that, `js/app.js` starts each page on its own, so if one fails to start the others still work.
+
 ## 500 games in five minutes
 
 An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: 5 minutes or less**. Three things make that possible:
