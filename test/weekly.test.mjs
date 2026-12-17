@@ -166,7 +166,12 @@ test('toShare sends at most n', () => {
 /* the shared database */
 const cfg = sharedConfig('https://abc.supabase.co/', 'sb_publishable_x');
 test('no config, no database', () => assert.equal(sharedConfig('', ''), null));
-test('the shipped config is empty until set up', () => assert.equal(sharedConfig(), null));
+test('the shipped config points at the Supabase project', () => assert.match(sharedConfig().url, /^https:\/\/[a-z0-9]+\.supabase\.co$/));
+test('the shipped key is a public one, never a secret', () => {
+  const { key } = sharedConfig();
+  assert.ok(key.startsWith('sb_publishable_'), 'use the publishable key');
+  assert.ok(!/secret|service_role/i.test(key));
+});
 test('config trims the trailing slash', () => assert.equal(cfg.url, 'https://abc.supabase.co'));
 test('weekUrl asks for last week only', () => {
   const u = weekUrl(cfg, T);

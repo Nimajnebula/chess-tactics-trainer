@@ -32,6 +32,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8767/#weaknesses');
   check(/Import your games/.test(await page.textContent('#wk-body')), 'empty state points to import');
