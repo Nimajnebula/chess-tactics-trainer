@@ -6,7 +6,7 @@ import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } fr
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel } from './library.js';
-import { initMasters } from './masters-view.js';
+import { initMasters, showMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
@@ -31,10 +31,12 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how'];
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train';
+  const [name, arg] = location.hash.slice(1).split('/');
+  const v = VIEWS.includes(name) ? name : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
+  if (v === 'masters') showMasters(arg);
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiseSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -217,7 +219,7 @@ function nextPuzzle(id) {
     $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
       <p class="meta">${total
         ? 'No puzzles of this kind yet. Pick another kind above, or import more games.'
-        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or start with tactics from famous master games.'}</p>
+        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
       <a href="#masters"><button type="button">Master games</button></a></div></div>`;
     renderUpNext();
@@ -590,7 +592,7 @@ function renderLibrary() {
       aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
   if (!all.length) {
-    $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> or <a href="#masters">study master games</a> to make some.</p>';
+    $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>';
     $('lib-pager').hidden = true;
     return;
   }
@@ -696,7 +698,7 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
-initMasters({ onAdded: () => { cur = null; } });
+initMasters();
 wireOpenings();
 wireWeaknesses();
 route();
