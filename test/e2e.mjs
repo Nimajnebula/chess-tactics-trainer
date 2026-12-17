@@ -27,6 +27,8 @@ try {
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8765/#import');
   await page.fill('#i-user', 'TestUser');
@@ -193,6 +195,8 @@ try {
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
   await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
+  await mobile.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await mobile.goto('http://127.0.0.1:8765/#import');
   await mobile.screenshot({ path: '/tmp/e2e-mobile.png', fullPage: true });
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
