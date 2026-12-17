@@ -16,7 +16,9 @@ import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { dayKey, dayLabel, interest, yourBest, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchRecent, share } from './shared.js';
+import { sharedConfig, fetchRecent, share, fetchAllShared } from './shared.js';
+import { communityPuzzles, recordCommunity } from './survival.js';
+import { initSurvival, showSurvival } from './survival-view.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
@@ -38,8 +40,8 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const PUZZLE_VIEWS = ['train', 'library', 'scorecard'];
-const VIEWS = ['home', 'train', 'scorecard', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
+const PUZZLE_VIEWS = ['train', 'library', 'scorecard', 'survival'];
+const VIEWS = ['home', 'train', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -62,6 +64,7 @@ function route() {
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'scorecard') renderScorecard(practiceSet);
+  if (v === 'survival') showSurvival();
   if (v === 'home') { renderHome(); renderDaily(); shareBest(); }
   if (v === 'account') renderAccount();
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -253,6 +256,7 @@ $('potw')?.addEventListener('click', (e) => {
   if (!e.target.closest('[data-solve]') || !shown) return;
   const p = store.get(shown.id) || store.addPuzzle(shown);
   if (practicing) endPractice();
+  setSource('mine', { go: false });
   location.hash = '#train';
   nextPuzzle(p.id);
   $('board').scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -262,6 +266,61 @@ $('potw')?.addEventListener('change', (e) => {
   localStorage.setItem(SHARE_KEY, e.target.checked ? '1' : '0');
   if (e.target.checked) shareBest();
 });
+
+/* ---------- Other players' puzzles ---------- */
+// Everything players have shared (the same table as the puzzle of the week), downloaded once
+// per visit when the Other players switch or Survival needs it. Progress on them is kept in
+// this browser only: they are not added to your collection.
+const SOURCE_KEY = 'tactics-trainer.train-source';
+const COMMUNITY_KEY = 'tactics-trainer.community';
+let source = localStorage.getItem(SOURCE_KEY) === 'community' ? 'community' : 'mine';
+let community = { rows: null, loading: null, error: null };
+
+function communityProgress() {
+  try { return JSON.parse(localStorage.getItem(COMMUNITY_KEY)) || {}; } catch { return {}; }
+}
+function loadCommunity() {
+  if (community.rows) return Promise.resolve(communityList());
+  if (!shareCfg) { community.rows = []; return Promise.resolve([]); }
+  if (!community.loading) {
+    community.loading = fetchAllShared(shareCfg).then((rows) => { community.rows = rows; community.error = null; })
+      .catch((e) => { console.warn(e); community.error = e; })
+      .finally(() => { community.loading = null; });
+  }
+  return community.loading.then(() => communityList());
+}
+let communityCache = null;
+function communityList() {
+  if (!community.rows) return [];
+  const key = `${community.rows.length}|${store.all().length}|${localStorage.getItem(COMMUNITY_KEY) || ''}`;
+  if (communityCache?.key !== key) {
+    const own = new Set(store.all().map((p) => p.fen));
+    communityCache = { key, list: communityPuzzles(community.rows, own, communityProgress()) };
+  }
+  return communityCache.list;
+}
+const isCommunity = () => source === 'community' && !practicing;
+// A puzzle by id, from your collection or from other players'.
+const getPuzzle = (id) => store.get(id) || communityList().find((p) => p.id === id);
+
+function setSource(v, { go = true } = {}) {
+  source = v === 'community' ? 'community' : 'mine';
+  try { localStorage.setItem(SOURCE_KEY, source); } catch {}
+  document.querySelectorAll('#f-src [data-src]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === source)));
+  if (!go) return;
+  cur = null;
+  if (source === 'community' && !community.rows) {
+    showCommunityLoading();
+    loadCommunity().then(() => { if (source === 'community' && !$('view-train').hidden && !cur) nextPuzzle(); });
+    return;
+  }
+  nextPuzzle();
+}
+function showCommunityLoading() {
+  board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+  $('puzzle-card').innerHTML = '<div class="card"><h2>Loading puzzles from other players…</h2><p class="meta">Puzzles other players have shared from their games.</p></div>';
+  $('up-next').hidden = true;
+}
 
 // With sharing on, send the most interesting puzzles not sent yet (a few at a time).
 let sharing = false;
@@ -290,6 +349,7 @@ let practicing = null; // { title, ids: Set } from the Weaknesses page
 
 // Train on one set of puzzles (a weakness).
 function practiceSet({ title, ids, focus = null }) {
+  setSource('mine', { go: false });
   practicing = { title, ids: new Set(ids), focus };
   $('f-set-name').textContent = title;
   $('f-set').hidden = false;
@@ -305,6 +365,7 @@ function endPractice() {
 // Train plays puzzles in a random order, new for each visit, and skips ones you've solved.
 const SHUFFLE_SEED = (Math.random() * 2 ** 31) | 0;
 function queue() {
+  if (isCommunity()) return trainQueue(communityList(), { cat: $('f-cat').value, seed: SHUFFLE_SEED });
   return trainQueue(store.all(), { cat: $('f-cat').value, ids: practicing?.ids || null, seed: SHUFFLE_SEED });
 }
 
@@ -312,7 +373,20 @@ function nextPuzzle(id) {
   explorer.close();
   badges();
   const list = queue();
-  let p = id ? store.get(id) : list.find((x) => x.id !== cur?.p.id) || list[0];
+  let p = id ? getPuzzle(id) : list.find((x) => x.id !== cur?.p.id) || list[0];
+  if (!p && isCommunity()) {
+    if (!community.rows) return setSource('community');
+    cur = null;
+    board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+    const n = communityList().length;
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${community.error ? 'Could not load other players\' puzzles' : n ? 'All solved' : 'No puzzles from other players yet'}</h2>
+      <p class="meta">${community.error ? 'Check your connection and try again in a moment.'
+        : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind above, or try Survival.`
+        : 'Puzzles appear here once players share them: tick "Share my best puzzles" on the Home page to add yours.'}</p>
+      <div class="row"><button type="button" class="btn primary" data-src-switch="mine">Back to your puzzles</button><a class="btn" href="#survival">Puzzle survival</a></div></div>`;
+    renderUpNext();
+    return;
+  }
   if (!p) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
@@ -360,11 +434,28 @@ function masterText(p) {
   return { prompt, meta, lines };
 }
 
+// Text for another player's puzzle: [prompt, meta line, explanation]. Shared puzzles carry
+// no names, so it speaks of "a player"; the move they played isn't shared either.
+const COMMUNITY_PROMPT = {
+  missed_win: 'A player had a winning move here and missed it. Find it.',
+  blunder: 'A player went wrong here. Find the better move.',
+  positional: 'A quiet move decided this game. Find it.',
+};
+function communityText(p) {
+  const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`];
+  if (p.bestWin != null && p.playedWin != null) lines.push(`The player's move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
+  return {
+    prompt: COMMUNITY_PROMPT[p.category] || 'Find the strongest move.',
+    meta: `Shared by a player${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''} · rating ${p.rating}`,
+    lines,
+  };
+}
+
 function renderCard() {
   const { p, done, msg, cls } = cur;
   // Practicing one tactic from Strengths & weaknesses: say which tactic this puzzle is about.
   const focus = practicing?.ids.has(p.id) ? practicing.focus : null;
-  const master = p.category === 'master' ? masterText(p) : null;
+  const master = p.community ? communityText(p) : p.category === 'master' ? masterText(p) : null;
   const remaining = queue().length;
   const userMoves = Math.ceil(p.solution.length / 2);
   const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
@@ -444,6 +535,14 @@ function lineSan(p) {
   return p.solution.map((u) => { try { return c.move(uciToMove(u)).san; } catch { return u; } }).join(' ');
 }
 
+// Your own puzzles go into the review schedule; other players' are only marked solved here.
+function recordPuzzle(p, correct) {
+  if (!p.community) return store.record(p.id, correct);
+  try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
+  const fresh = communityList().find((x) => x.id === p.id);
+  if (fresh) Object.assign(p, { attempts: fresh.attempts, solved: fresh.solved });
+}
+
 function setMsg(msg, cls = '') { cur.msg = msg; cur.cls = cls; renderCard(); }
 
 function play(uci, marks = {}) {
@@ -494,7 +593,7 @@ function advance(uci) {
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
-  store.record(cur.p.id, correct && cur.clean);
+  recordPuzzle(cur.p, correct && cur.clean);
   badges();
   if (cur.p.id === shown?.id) renderDaily();
   board.set({ locked: true });
@@ -509,7 +608,7 @@ function showSolution() {
   const run = () => {
     if (cur.step >= cur.p.solution.length) {
       cur.done = true;
-      store.record(cur.p.id, false);
+      recordPuzzle(cur.p, false);
       badges();
       setMsg("Here is the solution. You'll see this one again soon.", 'no');
       fillDetails(cur.p);
@@ -524,6 +623,8 @@ function showSolution() {
 
 $('puzzle-card').addEventListener('click', (e) => {
   const id = e.target.id;
+  const sw = e.target.closest('[data-src-switch]');
+  if (sw) return setSource(sw.dataset.srcSwitch);
   if (!cur) return;
   if (id === 'p-hint') {
     cur.clean = false;
@@ -543,6 +644,13 @@ $('up-next').addEventListener('click', (e) => {
   if (b) { nextPuzzle(b.dataset.id); scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
+$('f-src').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-src]');
+  if (!b || b.dataset.src === source && !practicing) return;
+  endPractice();
+  setSource(b.dataset.src);
+});
+setSource(source, { go: false });
 $('f-set-clear').addEventListener('click', () => { endPractice(); nextPuzzle(); });
 
 /* ---------- Import ---------- */
@@ -848,7 +956,7 @@ safely('Account', () => initAccount({
   // New puzzles from a background check: update the counts, and fill an empty Train page.
   // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
   onPuzzles: ({ reset = false, synced = false } = {}) => {
-    if (reset || (cur && !store.get(cur.p.id))) cur = null;
+    if (reset || (cur && !getPuzzle(cur.p.id))) cur = null;
     if (!$('view-library').hidden && (reset || synced)) renderLibrary();
     badges();
     if (!cur && !$('view-train').hidden) nextPuzzle();
@@ -856,6 +964,7 @@ safely('Account', () => initAccount({
 }));
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
+safely('Survival', () => initSurvival({ ownPuzzles: () => store.all(), loadCommunity }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
 safely('Openings', wireOpenings);

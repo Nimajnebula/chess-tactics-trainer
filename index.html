@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=fd12e612">
+<link rel="stylesheet" href="css/app.css?v=38123b5e">
 </head>
 <body>
 <div class="app">
@@ -55,11 +55,15 @@
   <section id="view-train" class="view" hidden>
     <header class="head">
       <div>
-        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train" class="on" aria-current="page">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train" class="on" aria-current="page">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a><a href="#survival" data-sub="survival">Survival</a></div>
         <h1>Train</h1>
         <p class="lede">Find the move you missed. Play as many as you like, in any order. <a href="#how">How puzzles are chosen</a></p>
       </div>
       <div class="filters">
+        <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
+          <button type="button" data-src="mine" aria-pressed="true">Your games</button>
+          <button type="button" data-src="community" aria-pressed="false">Other players</button>
+        </div>
         <label><span class="sr">Show</span>
           <select id="f-cat">
             <option value="all">All puzzles</option>
@@ -266,7 +270,7 @@
   <section id="view-library" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train">Train</a><a href="#library" data-sub="library" class="on" aria-current="page">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train">Train</a><a href="#library" data-sub="library" class="on" aria-current="page">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a><a href="#survival" data-sub="survival">Survival</a></div>
         <h1>Your puzzles</h1>
         <p class="lede">Every position you've collected. Click a board to play it.</p>
         <div class="filters">
@@ -332,7 +336,7 @@
   <section id="view-scorecard" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard" class="on" aria-current="page">Tactics scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard" class="on" aria-current="page">Tactics scorecard</a><a href="#survival" data-sub="survival">Survival</a></div>
         <h1>Tactics scorecard</h1>
         <p class="lede">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Click a number to practice those puzzles.</p>
         <div class="filters">
@@ -346,6 +350,20 @@
       <div class="stats" id="sc-stats" aria-label="Your tactics at a glance"></div>
     </header>
     <div id="sc-body"></div>
+  </section>
+  <section id="view-survival" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a><a href="#survival" data-sub="survival" class="on" aria-current="page">Survival</a></div>
+        <h1>Puzzle survival</h1>
+        <p class="lede">Every puzzle on the site, from every player. Each one you solve brings a harder one, and three mistakes end the run.</p>
+      </div>
+      <div class="stats" id="sv-stats" aria-label="This run"></div>
+    </header>
+    <div class="train">
+      <div class="board-wrap"><div class="walnut"><div id="sv-board" aria-label="Survival board"></div></div></div>
+      <aside class="panel" id="sv-panel"></aside>
+    </div>
   </section>
   <section id="view-openings" class="view" hidden>
     <header class="head hero">
@@ -402,7 +420,7 @@
   "./js/account-view.js": "./js/account-view.js?v=96c4b5ca",
   "./js/accounts.js": "./js/accounts.js?v=5e7c42a7",
   "./js/analyzer.js": "./js/analyzer.js?v=5a03f2ec",
-  "./js/app.js": "./js/app.js?v=eb77ab1b",
+  "./js/app.js": "./js/app.js?v=f548eef0",
   "./js/batch.js": "./js/batch.js?v=1db2c714",
   "./js/board.js": "./js/board.js?v=cd20241a",
   "./js/cloud.js": "./js/cloud.js?v=c988653d",
@@ -423,15 +441,17 @@
   "./js/motifs.js": "./js/motifs.js?v=d9f7f600",
   "./js/openings-view.js": "./js/openings-view.js?v=027fa8e0",
   "./js/openings.js": "./js/openings.js?v=8fe1ecab",
-  "./js/players.js": "./js/players.js?v=827cc436",
+  "./js/players.js": "./js/players.js?v=f31426cc",
   "./js/review-view.js": "./js/review-view.js?v=3f674a8d",
   "./js/review.js": "./js/review.js?v=7799b136",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=3259f0ec",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
-  "./js/shared.js": "./js/shared.js?v=70404686",
+  "./js/shared.js": "./js/shared.js?v=e18c9eb6",
   "./js/store.js": "./js/store.js?v=a7f1aa70",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=07e6054d",
+  "./js/survival-view.js": "./js/survival-view.js?v=ceccf7a5",
+  "./js/survival.js": "./js/survival.js?v=9d213fa1",
   "./js/titles.js": "./js/titles.js?v=3ec2f2c2",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
@@ -440,6 +460,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=eb77ab1b"></script>
+<script type="module" src="js/app.js?v=f548eef0"></script>
 </body>
 </html>
