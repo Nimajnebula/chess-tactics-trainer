@@ -821,6 +821,17 @@ table.lib .acts button { border-radius: 99px; }
 .story-text { margin: 0; color: var(--muted); }
 .mlist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .mlist p { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.mlib { margin-top: 36px; display: grid; gap: 4px; }
+.mlib-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 10px; }
+.mlib-head h2 { margin: 0 0 4px; font-size: 22px; }
+.mlib-head .meta { margin: 0; max-width: 60ch; }
+.mlib-search { display: grid; gap: 4px; font-size: 13px; font-weight: 600; width: min(280px, 100%); }
+#m-lib-q { font: inherit; font-size: 14px; font-weight: 400; min-height: 38px; padding: 6px 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.mlib .tabs { flex-wrap: wrap; overflow: visible; }
+.m-jump { margin: 10px 0 0; font-size: 14px; }
+@media (max-width: 600px) { .mlib .tabs { flex-wrap: nowrap; overflow-x: auto; } .mlib-search { width: 100%; } }
+.mlib-more { justify-content: center; margin-top: 14px; }
+.mlib-credit { margin: 10px 0 0; font-size: 12.5px; }
 .madd { margin-top: 28px; }
 .madd .form { padding: 18px 0 0; }
 .mboard .mini { width: 100%; padding: 4px; border-radius: 10px; }

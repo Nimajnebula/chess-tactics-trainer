@@ -1,0 +1,71 @@
+{
+ "source": "Lichess broadcasts, released under CC0",
+ "collections": [
+  {
+   "id": "candidates-2026",
+   "name": "Candidates 2026",
+   "year": 2026,
+   "count": 11
+  },
+  {
+   "id": "candidates-2026-women",
+   "name": "Women's Candidates 2026",
+   "year": 2026,
+   "count": 16
+  },
+  {
+   "id": "norway-2026",
+   "name": "Norway Chess 2026",
+   "year": 2026,
+   "count": 18
+  },
+  {
+   "id": "sinquefield-2026",
+   "name": "Sinquefield Cup 2026",
+   "year": 2026,
+   "count": 9
+  },
+  {
+   "id": "tata-2026",
+   "name": "Tata Steel Masters 2026",
+   "year": 2026,
+   "count": 27
+  },
+  {
+   "id": "world-cup-2025",
+   "name": "World Cup 2025",
+   "year": 2025,
+   "count": 61
+  },
+  {
+   "id": "tata-2025",
+   "name": "Tata Steel Masters 2025",
+   "year": 2025,
+   "count": 24
+  },
+  {
+   "id": "sinquefield-2025",
+   "name": "Sinquefield Cup 2025",
+   "year": 2025,
+   "count": 7
+  },
+  {
+   "id": "wch-2024",
+   "name": "World Championship 2024",
+   "year": 2024,
+   "count": 4
+  },
+  {
+   "id": "candidates-2024",
+   "name": "Candidates 2024",
+   "year": 2024,
+   "count": 11
+  },
+  {
+   "id": "candidates-2024-women",
+   "name": "Women's Candidates 2024",
+   "year": 2024,
+   "count": 15
+  }
+ ]
+}

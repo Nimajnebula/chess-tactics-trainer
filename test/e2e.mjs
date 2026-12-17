@@ -201,14 +201,14 @@ try {
   const puzzlesBefore = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   await page.goto('http://127.0.0.1:8765/#masters');
   await page.waitForSelector('.mcard');
-  check((await page.locator('.mcard').count()) >= 19, 'the Masters page lists the famous games: ' + await page.locator('.mcard').count());
+  check((await page.locator('#m-games .mcard').count()) >= 19, 'the Masters page lists the famous games: ' + await page.locator('#m-games .mcard').count());
   await page.waitForFunction(() => !document.querySelector('#m-games .mwait'), null, { timeout: 5000 });
   check(await page.$$eval('#m-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every Masters card gets its board (drawn a few at a time)');
   for (const name of ['Tal', 'Nezhmetdinov', 'Karpov', 'Kasparov', 'Fischer']) {
     check((await page.locator(`#m-players [data-p="${name}"]`).count()) === 1, `there is a ${name} filter`);
   }
   await page.click('#m-players [data-p="Tal"]');
-  check((await page.locator('.mcard').count()) === 2, 'the Tal filter shows his two games');
+  check((await page.locator('#m-games .mcard').count()) === 2, 'the Tal filter shows his two games');
   check(!/\bdue\b|review/i.test(await page.textContent('#view-masters')), 'no due dates or reviews on the Masters page');
   await page.screenshot({ path: '/tmp/e2e-masters.png', fullPage: true });
   await page.click('#m-players [data-p="All"]');
