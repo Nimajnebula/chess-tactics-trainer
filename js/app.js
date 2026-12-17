@@ -7,6 +7,7 @@ import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
+import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
@@ -32,7 +33,7 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'analysis', 'masters', 'library', 'openings', 'weaknesses', 'how', 'account'];
+const VIEWS = ['train', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'train';
@@ -40,6 +41,7 @@ function route() {
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
+  if (v === 'endgames') showEndgames(arg);
   if (v === 'analysis') showReview();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
@@ -730,6 +732,7 @@ initAccount({
   },
 });
 initMasters();
+initEndgames();
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } });
 wireOpenings();

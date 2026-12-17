@@ -250,18 +250,18 @@ try {
   // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['train', 'library', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'account']) {
+    for (const v of ['train', 'library', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      // On phones the How page leaves the bottom bar (it is linked from Train and Weaknesses).
+      // On phones the How and Endgames pages leave the bottom bar.
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      if (w > 860) check(nav.length === 9 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
-        `${w}px ${v}: top menu lists all 9 pages in one row`);
+      if (w > 860) check(nav.length === 10 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
+        `${w}px ${v}: top menu lists all 10 pages in one row`);
       else check(nav.length === 8 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
         `${w}px ${v}: bottom bar holds the 8 main pages`);
-      check(nav.filter((n) => n.on).length === (w <= 860 && v === 'how' ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      check(nav.filter((n) => n.on).length === (w <= 860 && (v === 'how' || v === 'endgames') ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }

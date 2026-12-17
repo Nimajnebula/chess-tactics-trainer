@@ -22,6 +22,7 @@
     <a href="#how" data-view="how" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg><span class="lbl">How it works</span><span class="short" aria-hidden="true">How</span></a>
     <a href="#import" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import games</span><span class="short" aria-hidden="true">Import</span></a>
     <a href="#masters" data-view="masters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Masters</span><span class="short" aria-hidden="true">Masters</span></a>
+    <a href="#endgames" data-view="endgames" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M9 17h6l1 4H8zM10 17l-1-7h6l-1 7M12 4v4M10 6h4"/></svg><span class="lbl">Endgames</span><span class="short" aria-hidden="true">Endgames</span></a>
     <a href="#account" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl">Account</span><span class="short" aria-hidden="true">Account</span></a>
   </nav>
 </header>
@@ -181,6 +182,22 @@
     <div id="m-study" class="train" hidden>
       <div class="board-wrap"><div class="walnut"><div id="m-board" aria-label="Master game board"></div></div></div>
       <aside class="panel" id="m-panel"></aside>
+    </div>
+  </section>
+
+  <section id="view-endgames" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow">Endgames</p>
+        <h1>Play out the endgame</h1>
+        <p class="lede" id="eg-lede">Classic endgame positions to play against Stockfish: the basic mates, king and pawn endings, the rook endings every player meets, and a few tricks. Win the position (or hold the draw) to earn up to three stars. Play them in any order, as often as you like.</p>
+      </div>
+      <div class="stats eg-stats" id="eg-stats" aria-label="Your endgames"></div>
+    </header>
+    <div id="eg-gallery"><div id="eg-groups"></div></div>
+    <div id="eg-play" class="train" hidden>
+      <div class="board-wrap"><div class="walnut"><div id="eg-board" aria-label="Endgame board"></div></div></div>
+      <aside class="panel" id="eg-panel"></aside>
     </div>
   </section>
 

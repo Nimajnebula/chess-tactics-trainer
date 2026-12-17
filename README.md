@@ -39,6 +39,14 @@ The **Masters** page is its own place to learn from famous games, apart from you
 
 There are 19 games with 44 moments, in `js/masters.js`. Under "Add more games" you can also add a top player's online games or any PGN: Stockfish picks the moments where one move keeps a clear advantage (at least 65% winning chances) and the next-best move is at least 20 points worse, or where the move starts a mate in five or fewer (`MASTER_DEFAULTS` in `js/analyzer.js`).
 
+## Endgames
+
+The **Endgames** page has 13 classic endgame positions to play out against Stockfish, in four groups: the basic checkmates (queen, two rooks, rook, two bishops, bishop and knight), pawn endings (king in front, the opposition, stopping the pawn, the breakthrough), rook endings (Lucena and Philidor) and tricks (the wrong bishop, queen against a pawn on the seventh).
+
+Each position has a goal: **checkmate the computer**, **make a queen and keep it** (you queen, and the computer can't win it back on its reply), or **hold the draw** (reach a drawn result, or last 15 moves without Stockfish thinking it is winning). Hints and take backs are always there; finishing without them earns three stars, with one or two of them two stars, and with more one star. The page keeps your best stars and fewest moves, in its own localStorage key, and nothing else: no schedule and no due dates. The computer plays at full strength by default, or "Relaxed" for an easier opponent.
+
+Positions, goals and scoring are in `js/endgames.js`; the page is `js/endgames-view.js`. The tests check every position with Stockfish and play several of them out move by move.
+
 ## Openings report
 
 The **Openings** page groups every imported game by opening (or by variation) and color, and shows:
@@ -51,11 +59,11 @@ Opening names come from Chess.com's and Lichess's own opening data. Games analyz
 
 ## Core strengths and weaknesses
 
-The **Strengths & weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practise exactly those puzzles. It looks for:
+The **Strengths & weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practice exactly those puzzles. It looks for:
 
 - **tactics you missed or walked into**: knight forks, other forks, pins, skewers, discovered attacks and checks, checkmates, back-rank mates, free (hanging) pieces and promotions. Each puzzle's best line is checked for the tactic you missed, and the opponent's best reply for the one your move allowed (`js/motifs.js`);
 - **trouble out of the opening**: a blunder by move 15, or already worse at move 15;
-- **letting winning positions slip**, **endgame mistakes**, **losing on time**, **missing the key quiet move**, a **weaker colour**, and **more mistakes in one time control**.
+- **letting winning positions slip**, **endgame mistakes**, **losing on time**, **missing the key quiet move**, a **weaker color**, and **more mistakes in one time control**.
 
 **Core strengths** sit beside them, ranked the same way (`js/strengths.js`, thresholds in `STRENGTH_RULES`):
 
