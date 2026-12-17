@@ -109,17 +109,29 @@ test('puzzle moves are checked in order', () => {
 /* ---------- Saved reviews ---------- */
 test('reviews are kept newest first, one per game', () => {
   const s = mem();
-  saveReview({ id: 'a', depth: 12, evals: [] }, s);
-  saveReview({ id: 'b', depth: 12, evals: [] }, s);
-  saveReview({ id: 'a', depth: 16, evals: [] }, s);
+  saveReview({ id: 'a', game: {}, depth: 12, evals: [] }, s);
+  saveReview({ id: 'b', game: {}, depth: 12, evals: [] }, s);
+  saveReview({ id: 'a', game: {}, depth: 16, evals: [] }, s);
   assert.deepEqual(loadReviews(s).map((r) => r.id), ['a', 'b']);
   assert.equal(findReview('a', 12, s).depth, 16);
   assert.equal(findReview('b', 16, s), null, 'a shallower review does not stand in for a deeper one');
   assert.equal(findReview('zz', 10, s), null);
 });
+test('a damaged saved list of reviews is read safely', () => {
+  for (const raw of ['not json', '"text"', '123', '{}', 'null']) {
+    const s = mem();
+    s.setItem('tactics-trainer.reviews', raw);
+    assert.deepEqual(loadReviews(s), [], raw);
+  }
+  const s = mem();
+  s.setItem('tactics-trainer.reviews', JSON.stringify([null, 1, 'x', {}, { id: 'no-game' }, { id: 'ok', game: { white: 'A' }, depth: 12 }]));
+  assert.deepEqual(loadReviews(s).map((r) => r.id), ['ok'], 'only whole reviews are kept');
+  saveReview({ id: 'new', game: {}, depth: 10, evals: [] }, s);
+  assert.deepEqual(loadReviews(s).map((r) => r.id), ['new', 'ok'], 'and saving still works');
+});
 test('only the last few reviews are kept', () => {
   const s = mem();
-  for (let i = 0; i < KEEP_REVIEWS + 5; i++) saveReview({ id: `g${i}`, depth: 10, evals: [] }, s);
+  for (let i = 0; i < KEEP_REVIEWS + 5; i++) saveReview({ id: `g${i}`, game: {}, depth: 10, evals: [] }, s);
   const list = loadReviews(s);
   assert.equal(list.length, KEEP_REVIEWS);
   assert.equal(list[0].id, `g${KEEP_REVIEWS + 4}`);

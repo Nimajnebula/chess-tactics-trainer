@@ -10,13 +10,23 @@ let state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.puzzles) {
-      // Master games moved to their own page (js/study.js), so their old puzzles leave the collection.
-      for (const [id, p] of Object.entries(s.puzzles)) if (p.category === 'master') delete s.puzzles[id];
-      return { analysed: {}, games: {}, ...s };
-    }
+    if (isObj(s) && isObj(s.puzzles)) return cleanState(s);
   } catch {}
   return { puzzles: {}, analysed: {}, games: {}, lastImport: null };
+}
+
+// Function declarations: load() runs when this module starts, before any const below exists.
+function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+// A saved state made safe to use: a damaged puzzle or game is dropped on its own, so one bad
+// entry can't wipe the rest of the collection (the next save would write the empty one back).
+export function cleanState(s) {
+  const out = { ...s, analysed: isObj(s.analysed) ? s.analysed : {}, puzzles: {}, games: {} };
+  for (const [id, p] of Object.entries(isObj(s.puzzles) ? s.puzzles : {})) {
+    // Master games moved to their own page (js/study.js), so their old puzzles leave the collection.
+    if (isObj(p) && p.category !== 'master') out.puzzles[id] = p;
+  }
+  for (const [id, g] of Object.entries(isObj(s.games) ? s.games : {})) if (isObj(g)) out.games[id] = g;
+  return out;
 }
 
 // While a big import runs, saves are held and written every few seconds instead of after
@@ -256,12 +266,13 @@ export function applyProfile(data) {
 
 export function exportJson() { return JSON.stringify(state); }
 export function importJson(text) {
-  const s = JSON.parse(text);
-  if (!s || typeof s.puzzles !== 'object') throw new Error('That is not a puzzle backup.');
-  for (const [id, p] of Object.entries(s.puzzles)) if (p?.category === 'master') delete s.puzzles[id];
+  let s;
+  try { s = JSON.parse(text); } catch { s = null; }
+  if (!isObj(s) || !isObj(s.puzzles)) throw new Error('That is not a puzzle backup.');
+  s = cleanState(s);
   const signedIn = state.cloud;
   delete s.dirty; delete s.cloud;
-  state = { analysed: {}, games: {}, ...s, ...(signedIn ? { cloud: signedIn } : {}) };
+  state = { ...s, ...(signedIn ? { cloud: signedIn } : {}) };
   if (signedIn) markAllDirty();
   save();
 }

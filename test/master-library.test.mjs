@@ -146,6 +146,29 @@ test('libraryGames reports a failed download', async () => {
   await assert.rejects(L.libraryGames('nope', fakeFetch({})), /Could not load/);
   await assert.rejects(L.libraryIndex(fakeFetch({})), /Could not load the master library/);
 });
+test('calls made while an event downloads share one download (search types fast)', async () => {
+  L._resetCache();
+  const calls = [];
+  const f = fakeFetch({ 'index.json': { collections: [] }, 'a.json': { games: [{ id: 'a-1' }] } }, calls);
+  const lists = await Promise.all([1, 2, 3, 4, 5, 6].map(() => L.libraryGames('a', f)));
+  assert.ok(lists.every((g) => g[0].id === 'a-1'));
+  await Promise.all([L.libraryIndex(f), L.libraryIndex(f), L.libraryIndex(f)]);
+  assert.deepEqual(calls, ['data/masters/a.json', 'data/masters/index.json']);
+  L._resetCache();
+});
+test('a failed download is tried again on the next call', async () => {
+  L._resetCache();
+  let up = false;
+  const calls = [];
+  const f = async (url) => { calls.push(url); return up ? { ok: true, status: 200, json: async () => (url.endsWith('index.json') ? { collections: [{ id: 'b' }] } : { games: [{ id: 'b-1' }] }) } : { ok: false, status: 503 }; };
+  await assert.rejects(L.libraryGames('b', f), /503/);
+  await assert.rejects(L.libraryIndex(f), /503/);
+  up = true;
+  assert.equal((await L.libraryGames('b', f))[0].id, 'b-1');
+  assert.equal((await L.libraryIndex(f))[0].id, 'b');
+  assert.equal(calls.length, 4);
+  L._resetCache();
+});
 test('searchGames matches players, case ignored, and rounds', () => {
   const games = [{ white: 'Magnus Carlsen', black: 'Gukesh D', event: 'X', round: '4' }, { white: 'Hikaru Nakamura', black: 'Wei Yi', event: 'X', round: '5' }];
   assert.equal(L.searchGames(games, 'carlsen').length, 1);

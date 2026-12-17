@@ -405,7 +405,10 @@ const KEY = 'tactics-trainer.reviews';
 export const KEEP_REVIEWS = 12;
 
 export function loadReviews(storage = globalThis.localStorage) {
-  try { return JSON.parse(storage.getItem(KEY)) || []; } catch { return []; }
+  let list;
+  try { list = JSON.parse(storage.getItem(KEY)); } catch { return []; }
+  // A damaged saved list must not break the Analysis page: keep only entries that look like reviews.
+  return Array.isArray(list) ? list.filter((r) => r && typeof r === 'object' && r.id && r.game && typeof r.game === 'object') : [];
 }
 
 // entry: { id, game, depth, evals, at }. Newest first, at most KEEP_REVIEWS.
