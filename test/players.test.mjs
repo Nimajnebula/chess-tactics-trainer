@@ -1,0 +1,101 @@
+// Player names and ratings on puzzles: names always, ratings only once the puzzle is over.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pgnElos, puzzlePlayers, playersHtml } from '../js/players.js';
+import { ratingsOf } from '../js/analyzer.js';
+import { chessComGames, lichessGames, pgnGames } from '../js/importers.js';
+import { gameRecord } from '../js/openings-view.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const realFetch = globalThis.fetch;
+test.afterEach(() => { globalThis.fetch = realFetch; });
+const json = (body) => new Response(JSON.stringify(body));
+const mine = { category: 'missed_win', userColor: 'w', user: 'Ben', opponent: 'Rival', myRating: 1500, oppRating: 1620, site: 'Lichess' };
+const master = { category: 'master', userColor: 'b', white: 'Carlsen, Magnus', black: 'Nakamura, Hikaru', whiteElo: 2830, blackElo: 2790, whiteTitle: 'GM', blackTitle: 'GM' };
+
+test('pgnElos: reads WhiteElo and BlackElo', () => {
+  assert.deepEqual(pgnElos('[White "a"]\n[WhiteElo "2750"]\n[BlackElo "2701"]\n\n1. e4 *'), { whiteElo: 2750, blackElo: 2701 });
+});
+test('pgnElos: missing, "?" and zero ratings are left out', () => {
+  assert.deepEqual(pgnElos('[WhiteElo "?"]\n[BlackElo "0"]\n\n1. e4 *'), {});
+  assert.deepEqual(pgnElos(''), {});
+  assert.deepEqual(pgnElos(undefined), {});
+});
+test('puzzlePlayers: your own game, White first', () => {
+  const [w, b] = puzzlePlayers(mine);
+  assert.deepEqual([w.name, w.elo, w.you, w.color], ['Ben', 1500, true, 'w']);
+  assert.deepEqual([b.name, b.elo, b.you, b.color], ['Rival', 1620, false, 'b']);
+});
+test('puzzlePlayers: playing Black puts the opponent first', () => {
+  const [w, b] = puzzlePlayers({ ...mine, userColor: 'b' });
+  assert.equal(w.name, 'Rival');
+  assert.equal(b.name, 'Ben');
+  assert.equal(b.elo, 1500);
+});
+test('puzzlePlayers: older puzzles take name and ratings from the saved game, else the import name', () => {
+  const old = { category: 'blunder', userColor: 'w', opponent: 'Rival', gameId: 'g1' };
+  const [w, b] = puzzlePlayers(old, { game: { user: 'BenOnLichess', myRating: 1400, oppRating: 1450 }, me: 'typed' });
+  assert.deepEqual([w.name, w.elo, b.elo], ['BenOnLichess', 1400, 1450]);
+  assert.equal(puzzlePlayers(old, { me: 'typed' })[0].name, 'typed');
+  assert.equal(puzzlePlayers(old)[0].name, 'You');
+  assert.equal(puzzlePlayers(old)[0].elo, null);
+});
+test('puzzlePlayers: master games show both masters with their titles', () => {
+  const [w, b] = puzzlePlayers(master);
+  assert.deepEqual([w.name, w.elo, w.title], ['Carlsen, Magnus', 2830, 'GM']);
+  assert.deepEqual([b.name, b.elo], ['Nakamura, Hikaru', 2790]);
+});
+test('puzzlePlayers: the opponent title from the game is kept', () => {
+  assert.equal(puzzlePlayers({ ...mine, opponentTitle: 'im' })[1].title, 'IM');
+});
+test('puzzlePlayers: puzzle of the week shows no names', () => {
+  assert.deepEqual(puzzlePlayers({ ...master, weekly: true }), []);
+  assert.equal(playersHtml({ ...master, weekly: true }, { esc, done: true }), '');
+});
+test('playersHtml: names before the puzzle is over, no ratings', () => {
+  const html = playersHtml(mine, { esc, done: false });
+  assert.match(html, /Ben/);
+  assert.match(html, /Rival/);
+  assert.doesNotMatch(html, /1500|1620/);
+  assert.doesNotMatch(html, /class="elo"/);
+});
+test('playersHtml: ratings once solved or shown', () => {
+  const html = playersHtml(mine, { esc, done: true });
+  assert.match(html, /Ben<\/span> <b class="elo"[^>]*>1500<\/b>/);
+  assert.match(html, /Rival<\/span> <b class="elo"[^>]*>1620<\/b>/);
+  assert.ok(html.indexOf('Ben') < html.indexOf('Rival'), 'White is first');
+});
+test('playersHtml: an unknown rating is just left out', () => {
+  const html = playersHtml({ ...mine, oppRating: undefined }, { esc, done: true });
+  assert.equal((html.match(/class="elo"/g) || []).length, 1);
+});
+test('playersHtml: names are escaped and titles get a badge', () => {
+  const html = playersHtml({ ...mine, opponent: '<x>', opponentTitle: 'FM' }, { esc, done: true });
+  assert.doesNotMatch(html, /<x>/);
+  assert.match(html, /abbr class="ttl ttl-fm"/);
+});
+test('ratingsOf: the site ratings win, the PGN tags fill in', () => {
+  const pgn = '[WhiteElo "2000"]\n[BlackElo "2100"]\n\n1. e4 *';
+  assert.deepEqual(ratingsOf({ userColor: 'w', myRating: 1500, oppRating: 1600, pgn }), { myRating: 1500, oppRating: 1600 });
+  assert.deepEqual(ratingsOf({ userColor: 'b', pgn }), { myRating: 2100, oppRating: 2000 });
+  assert.deepEqual(ratingsOf({ userColor: 'w', pgn: '1. e4 *' }), {});
+});
+test('pgnGames: your name and both ratings from the tags', () => {
+  const [g] = pgnGames('[Event "x"]\n[White "Rival"]\n[Black "Ben"]\n[WhiteElo "1810"]\n[BlackElo "1790"]\n\n1. e4 e5 *', 'ben');
+  assert.deepEqual([g.user, g.userColor, g.myRating, g.oppRating], ['Ben', 'b', 1790, 1810]);
+});
+test('chess.com games carry your username as the site spells it', async () => {
+  globalThis.fetch = async (url) => (String(url).endsWith('/archives')
+    ? json({ archives: ['https://api.chess.com/pub/player/me/games/2026/12'] })
+    : json({ games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', rules: 'chess', time_class: 'blitz', end_time: 1765900000, pgn: '[White "MeMe"]\n\n1. e4 *',
+      white: { username: 'MeMe', result: 'win', rating: 1234 }, black: { username: 'Rival', result: 'resigned', rating: 1300 } }] }));
+  const [g] = await chessComGames('meme');
+  assert.deepEqual([g.user, g.myRating, g.oppRating], ['MeMe', 1234, 1300]);
+  assert.equal(gameRecord(g, {}).user, 'MeMe');
+});
+test('lichess games carry your username as the site spells it', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: 'a', variant: 'standard', speed: 'blitz', createdAt: 1, status: 'resign', winner: 'white', pgn: '1. e4 *',
+    players: { white: { user: { name: 'Rival' }, rating: 2001 }, black: { user: { name: 'BeN' }, rating: 1999 } } }) + '\n');
+  const [g] = await lichessGames('ben');
+  assert.deepEqual([g.user, g.userColor, g.myRating, g.oppRating], ['BeN', 'b', 1999, 2001]);
+});
