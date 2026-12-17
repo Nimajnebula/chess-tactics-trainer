@@ -21,6 +21,18 @@ The **Puzzles** page can save your puzzles as a PGN file (or copy it), for your 
 
 Once you have solved a puzzle, its card also links straight to that position on the Lichess and Chess.com analysis boards, and can copy that one puzzle's PGN. The code is in `js/export.js`.
 
+## Analysis board
+
+The **Analysis** page gives any one game a free, full Stockfish analysis. List your recent Chess.com or Lichess games (or paste a PGN), pick one, and step through it:
+
+- an **evaluation bar** beside the board and a **graph** of White's winning chances through the game (click it to jump);
+- every move **graded**: only good move, best, excellent, good, inaccuracy, mistake, missed win or blunder, by how many points of winning chances it lost (`gradeMove` in `js/review.js`);
+- an **accuracy** score for each player (the Lichess per-move formula, averaged);
+- the **best move as an arrow**, the best line, and for a mistake the move played next to the better one;
+- **your own lines**: move a piece and Stockfish evaluates the new position.
+
+Your missed wins and blunders in that game become puzzles, with the same ids and rules as the import, and you can solve them right on the board. Solve one cleanly and it counts as solved, so it leaves the Train queue and shows under Solved on the Puzzles page. The last 12 analyzed games are kept, so reopening one is instant. The code is in `js/review.js` (grading, pure) and `js/review-view.js` (the page).
+
 ## Masters
 
 The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (filter by Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
@@ -29,11 +41,11 @@ There are 19 games with 44 moments, in `js/masters.js`. Under "Add more games" y
 
 ## Openings report
 
-The **Openings** page groups every imported game by opening (or by variation) and colour, and shows:
+The **Openings** page groups every imported game by opening (or by variation) and color, and shows:
 
 - your score with each opening, and which ones you do best and worst with;
 - your **winning chances after move 15** (Stockfish's evaluation once both sides have played 15 moves, on the Lichess win-chance scale, where 50% is level), plus a move-by-move chart of your average winning chances;
-- **why**: how often you came out of the opening better or worse, how often you converted a good position, and what decided each loss (worse out of the opening, an early mistake, a mistake after move 15, the clock, or a slow slide). Mistakes you repeated in the same position are called out, with buttons to practise them.
+- **why**: how often you came out of the opening better or worse, how often you converted a good position, and what decided each loss (worse out of the opening, an early mistake, a mistake after move 15, the clock, or a slow slide). Mistakes you repeated in the same position are called out, with buttons to practice them.
 
 Opening names come from Chess.com's and Lichess's own opening data. Games analyzed before this page existed are checked once more on the next import, to fill it in.
 
@@ -134,6 +146,7 @@ node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 node test/e2e-weekly.mjs             # Puzzle of the week, with a mocked shared database
+node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the puzzle it finds
 ```
 
 ## Code

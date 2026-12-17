@@ -1,0 +1,524 @@
+// The Analysis page: pick one of your games (or paste a PGN), Stockfish checks every move,
+// and you step through it with an evaluation bar, graded moves, best-move arrows and a graph.
+// The missed wins and blunders it finds become puzzles you can solve right on the board;
+// a puzzle solved here counts as solved everywhere (it leaves the Train queue).
+import { Chess } from './vendor/chess.js';
+import { Board } from './board.js';
+import { getEngine } from './engine.js';
+import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
+import { chessComGames, lichessGames, pgnGames } from './importers.js';
+import * as store from './store.js';
+import { isSolved } from './library.js';
+import {
+  GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, sideSummary, explain, reviewPuzzles,
+  userColorOf, arrowCoords, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
+} from './review.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move' };
+const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
+
+let board = null;
+let onPuzzles = () => {};
+let rv = null; // the open review
+let picking = true;
+let recent = []; // games listed in the picker
+let abort = null;
+
+const names = () => [store.lastImport()?.user, ...Object.values(store.accounts()).map((a) => a?.user)].filter(Boolean);
+
+export function initReview({ onChange } = {}) {
+  if (onChange) onPuzzles = onChange;
+  board = new Board($('rv-board'), { onMove: (uci) => boardMove(uci) });
+  $('rv-pick').addEventListener('click', pickClick);
+  $('rv-pick').addEventListener('submit', pickSubmit);
+  $('rv-pick').addEventListener('change', (e) => { if (e.target.name === 'rv-src') renderPick(); });
+  $('rv-panel').addEventListener('click', panelClick);
+  $('rv-nav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nav]');
+    if (b) nav(b.dataset.nav);
+  });
+  addEventListener('keydown', (e) => {
+    if ($('view-analysis').hidden || !rv || picking || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];
+    if (k) { e.preventDefault(); nav(k); }
+  });
+}
+
+// Called by the router whenever the Analysis page opens.
+export function showReview() {
+  $('rv-pick').hidden = !picking;
+  $('rv-main').hidden = picking;
+  if (picking) renderPick();
+  else render();
+}
+
+/* ---------- Picking a game ---------- */
+let src = null;
+function renderPick() {
+  const last = store.lastImport();
+  const linked = store.accounts();
+  const firstLinked = linked.chesscom?.user ? 'chesscom' : linked.lichess?.user ? 'lichess' : null;
+  const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || firstLinked || (last?.site === 'lichess' ? 'lichess' : last?.site === 'pgn' ? 'pgn' : 'chesscom');
+  const saved = loadReviews();
+  // Your linked account on that site first, then the name you last imported with.
+  const typed = chosen === src && $('rv-user') ? $('rv-user').value : null;
+  const user = typed ?? (linked[chosen]?.user || (last?.site === chosen ? last.user : '') || '');
+  src = chosen;
+  $('rv-pick').innerHTML = `<div class="rv-pick">
+    <form class="form" id="rv-form">
+      <fieldset class="sites">
+        <legend>Which game?</legend>
+        <label><input type="radio" name="rv-src" value="chesscom" ${chosen === 'chesscom' ? 'checked' : ''}> Chess.com</label>
+        <label><input type="radio" name="rv-src" value="lichess" ${chosen === 'lichess' ? 'checked' : ''}> Lichess</label>
+        <label><input type="radio" name="rv-src" value="pgn" ${chosen === 'pgn' ? 'checked' : ''}> Paste PGN</label>
+      </fieldset>
+      ${chosen === 'pgn'
+        ? `<label>PGN of one game <textarea id="rv-pgn" rows="8" spellcheck="false"></textarea></label>
+           <label>Your name in the PGN (optional) <input id="rv-me" autocomplete="off" spellcheck="false" value="${esc(last?.user || '')}"></label>`
+        : `<label>Username <input id="rv-user" autocomplete="off" spellcheck="false" placeholder="Your username" value="${esc(user)}"></label>`}
+      <div class="row">
+        <label>Analysis <select id="rv-depth">
+          <option value="quick">Quick</option><option value="standard" selected>Standard</option><option value="deep">Deep (slower)</option>
+        </select></label>
+        <button type="submit" class="primary" id="rv-load">${chosen === 'pgn' ? 'Analyze this game' : 'Show my recent games'}</button>
+      </div>
+      <p class="meta" id="rv-msg" aria-live="polite"></p>
+    </form>
+    <div class="rv-lists">
+      <div id="rv-recent">${recentHtml()}</div>
+      ${saved.length ? `<div class="rv-saved"><h2>Analyzed before</h2><ul class="rv-games">${saved.map((r) => gameRow(r.game, `data-saved="${esc(r.id)}"`, 'Open')).join('')}</ul></div>` : ''}
+    </div>
+  </div>`;
+}
+
+function gameRow(g, attr, action = 'Analyze') {
+  const res = RESULT[g.result] || RESULT[resultOf(g)] || '';
+  return `<li><button type="button" class="rv-game" ${attr}>
+    <span class="turn ${g.userColor}"></span>
+    <span class="rv-g-main"><b>vs ${esc(g.opponent || 'opponent')}</b><small>${[res, g.timeClass, g.site, fmtDate(g.date)].filter(Boolean).map(esc).join(' · ')}</small></span>
+    <span class="rv-g-go">${action}</span>
+  </button></li>`;
+}
+
+function resultOf(g) {
+  if (g.result === 'win' || g.result === 'loss' || g.result === 'draw') return g.result;
+  const tag = (g.pgn?.match(/\[Result "([^"]*)"\]/) || [])[1];
+  if (tag === '1/2-1/2') return 'draw';
+  if (tag === '1-0') return g.userColor === 'w' ? 'win' : 'loss';
+  if (tag === '0-1') return g.userColor === 'b' ? 'win' : 'loss';
+  return g.result ? 'loss' : null;
+}
+
+function recentHtml() {
+  if (!recent.length) return '';
+  return `<h2>Your recent games</h2><ul class="rv-games">${recent.map((g, i) => gameRow(g, `data-recent="${i}"`)).join('')}</ul>`;
+}
+
+async function pickSubmit(e) {
+  e.preventDefault();
+  const msg = $('rv-msg');
+  if (src === 'pgn') {
+    const text = $('rv-pgn').value.trim();
+    if (!text) { $('rv-pgn').focus(); return; }
+    const g = pgnGames(text, $('rv-me').value.trim())[0];
+    try { gameMoves(g.pgn); } catch { msg.textContent = 'That PGN could not be read. Check that it is one complete game.'; return; }
+    if (!$('rv-me').value.trim()) g.userColor = userColorOf(gameMoves(g.pgn).headers, names());
+    openGame(g);
+    return;
+  }
+  const user = $('rv-user').value.trim();
+  if (!user) { $('rv-user').focus(); return; }
+  msg.textContent = 'Downloading your recent games…';
+  $('rv-load').disabled = true;
+  try {
+    const fetchGames = src === 'lichess' ? lichessGames : chessComGames;
+    recent = await fetchGames(user, { max: 12 });
+    msg.textContent = recent.length ? 'Pick a game to analyze.' : 'No standard chess games were found for that username.';
+    $('rv-recent').innerHTML = recentHtml();
+  } catch (err) {
+    msg.textContent = err instanceof TypeError ? 'Could not reach the site. Check your connection.' : err.message;
+  } finally {
+    $('rv-load').disabled = false;
+  }
+}
+
+function pickClick(e) {
+  const r = e.target.closest('[data-recent]');
+  const s = e.target.closest('[data-saved]');
+  if (r) openGame(recent[+r.dataset.recent]);
+  if (s) {
+    const saved = loadReviews().find((x) => x.id === s.dataset.saved);
+    if (saved) openGame(saved.game, saved);
+  }
+}
+
+/* ---------- One game ---------- */
+function depthChoice() { return DEPTHS[$('rv-depth')?.value] || DEPTHS.standard; }
+
+export async function openGame(game, saved = null) {
+  abort?.abort();
+  const depth = saved?.depth || depthChoice();
+  const { moves, fens, headers } = gameMoves(game.pgn);
+  const cached = saved || findReview(game.id, depth);
+  rv = {
+    game, moves, fens, headers, depth,
+    evals: cached ? cached.evals : [],
+    graded: [], puzzles: [], ply: 0, orient: game.userColor, showBest: true,
+    explore: null, solving: null, running: !cached,
+  };
+  picking = false;
+  regrade();
+  showReview();
+  if (cached) { finishReview(); return; }
+  abort = new AbortController();
+  const mine = rv;
+  try {
+    const engine = await getEngine();
+    await reviewGame(fens, engine, {
+      depth, signal: abort.signal,
+      onEval: (k, ev) => {
+        if (rv !== mine) return;
+        rv.evals[k] = ev;
+        regrade();
+        if (k === rv.ply || k === rv.ply + 1 || k % 4 === 0) render();
+      },
+    });
+    if (rv !== mine) return;
+    rv.running = false;
+    saveReview({ id: game.id, game, depth, evals: rv.evals, at: Date.now() });
+    finishReview();
+  } catch (err) {
+    if (rv !== mine) return;
+    rv.running = false;
+    rv.error = err.name === 'AbortError' ? null : err.message || 'The engine stopped.';
+    render();
+  }
+}
+
+function regrade() {
+  rv.graded = gradeMoves(rv.moves, rv.evals);
+}
+
+// Analysis done: turn the user's mistakes into puzzles (kept with the rest of the collection).
+function finishReview() {
+  regrade();
+  rv.puzzles = reviewPuzzles(rv.game, rv.moves, rv.evals, DEFAULTS).map((p) => store.addPuzzle(p));
+  if (rv.puzzles.length) onPuzzles();
+  render();
+}
+
+function nav(where) {
+  if (!rv) return;
+  if (rv.solving) stopSolving();
+  rv.explore = null;
+  const n = rv.moves.length;
+  rv.ply = where === 'first' ? 0 : where === 'last' ? n : where === 'prev' ? Math.max(0, rv.ply - 1) : where === 'next' ? Math.min(n, rv.ply + 1) : rv.ply;
+  if (where === 'flip') rv.orient = rv.orient === 'w' ? 'b' : 'w';
+  render();
+}
+
+function goPly(k) {
+  if (rv.solving) stopSolving();
+  rv.explore = null;
+  rv.ply = Math.max(0, Math.min(rv.moves.length, k));
+  render();
+}
+
+/* ---------- Trying your own moves (exploring) ---------- */
+async function boardMove(uci) {
+  if (!rv) return;
+  if (rv.solving) return solveMove(uci);
+  // Playing the game's own next move just steps forward.
+  if (!rv.explore && rv.moves[rv.ply]?.lan === uci) return nav('next');
+  const fen = rv.explore ? rv.explore.chess.fen() : rv.fens[rv.ply];
+  const chess = rv.explore ? rv.explore.chess : new Chess(fen);
+  if (!rv.explore) rv.explore = { chess, from: rv.ply, sans: [], ev: null, last: null };
+  const mv = chess.move(uciToMove(uci));
+  rv.explore.sans.push(mv.san);
+  rv.explore.last = mv.lan;
+  rv.explore.ev = null;
+  render();
+  const ex = rv.explore;
+  const here = chess.fen();
+  try {
+    const engine = await getEngine();
+    const c = new Chess(here);
+    let ev;
+    if (c.isCheckmate()) ev = { win: 0, lines: [], over: 'mate' };
+    else if (c.isDraw()) ev = { win: 50, lines: [], over: 'draw' };
+    else {
+      const { lines } = await engine.analyse(here, { depth: Math.max(rv.depth, 14), multipv: 1 });
+      ev = { win: lines[0] ? winPct(lines[0]) : 50, lines };
+    }
+    if (rv?.explore === ex && ex.chess.fen() === here) { ex.ev = ev; render(); }
+  } catch (e) { console.warn(e); }
+}
+
+/* ---------- Solving a puzzle found in this game ---------- */
+function startSolving(id) {
+  const p = store.get(id);
+  if (!p) return;
+  rv.explore = null;
+  rv.ply = p.ply;
+  rv.solving = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: 'Find the better move.', cls: '', last: p.lastMove, marks: {} };
+  render();
+}
+function stopSolving() { rv.solving = null; }
+
+function solveMove(uci) {
+  const s = rv.solving;
+  if (s.done) return;
+  const r = puzzleStep(s.p.solution, s.step, uci);
+  if (r === 'wrong') {
+    const probe = new Chess(s.chess.fen());
+    const mv = probe.move(uciToMove(uci));
+    if (probe.isCheckmate()) return solved(uci, `${mv.san} is checkmate. Solved!`);
+    s.clean = false;
+    s.marks = { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' };
+    s.msg = `${mv.san} isn't it. Try again.`;
+    s.cls = 'no';
+    return render();
+  }
+  const expected = s.p.solution[s.step];
+  const mv = s.chess.move(uciToMove(expected));
+  s.last = mv.lan;
+  s.marks = { [mv.to]: 'good' };
+  s.step++;
+  if (r === 'done') return solved(null, `${mv.san} is right. Solved!`);
+  s.msg = `${mv.san} is right. Keep going.`;
+  s.cls = 'ok';
+  render();
+  setTimeout(() => {
+    if (rv?.solving !== s) return;
+    const reply = s.chess.move(uciToMove(s.p.solution[s.step++]));
+    s.last = reply.lan;
+    s.marks = {};
+    render();
+  }, 500);
+}
+
+function solved(uci, msg) {
+  const s = rv.solving;
+  if (uci) { const mv = s.chess.move(uciToMove(uci)); s.last = mv.lan; s.marks = { [mv.to]: 'good' }; }
+  s.done = true;
+  store.record(s.p.id, s.clean);
+  s.msg = s.clean ? `${msg} It moves to your solved puzzles, so you won't see it in Train again.` : `${msg} You used a hint or a wrong try, so it stays in Train for now.`;
+  s.cls = 'ok';
+  onPuzzles();
+  render();
+}
+
+function showAnswer() {
+  const s = rv.solving;
+  s.clean = false;
+  s.done = true;
+  s.chess = new Chess(s.p.fen);
+  for (const u of s.p.solution) { const mv = s.chess.move(uciToMove(u)); s.last = mv.lan; }
+  s.marks = {};
+  store.record(s.p.id, false);
+  s.msg = `The answer: ${lineSan(s.p.fen, s.p.solution, 10).join(' ')}. It stays in Train so you can try it again.`;
+  s.cls = 'no';
+  onPuzzles();
+  render();
+}
+
+/* ---------- Drawing ---------- */
+function current() {
+  if (rv.solving) {
+    const s = rv.solving;
+    return { chess: s.chess, last: s.last, marks: s.marks, ev: null, locked: s.done };
+  }
+  if (rv.explore) {
+    const ex = rv.explore;
+    return { chess: ex.chess, last: ex.last, marks: {}, ev: ex.ev, locked: false };
+  }
+  const chess = new Chess(rv.fens[rv.ply]);
+  return { chess, last: rv.ply ? rv.moves[rv.ply - 1].lan : null, marks: {}, ev: rv.evals[rv.ply], locked: false };
+}
+
+function render() {
+  if (!rv || picking) return;
+  const cur = current();
+  board.set({ chess: cur.chess, orientation: rv.orient, lastMove: cur.last, marks: cur.marks, locked: cur.locked });
+  const turn = cur.chess.turn();
+  // Evaluation bar: White's share of the winning chances.
+  const bar = $('rv-bar');
+  bar.classList.toggle('flip', rv.orient === 'b');
+  bar.classList.toggle('wait', !cur.ev);
+  const w = cur.ev ? whiteWin(cur.ev, turn) : 50;
+  $('rv-bar-fill').style.height = `${w}%`;
+  $('rv-bar-score').textContent = cur.ev ? scoreText(cur.ev, turn) : '…';
+  bar.setAttribute('aria-label', cur.ev ? `Evaluation ${scoreText(cur.ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
+  bar.classList.toggle('bdown', w < 50);
+  // Arrows: the best move here (green) and, on a graded game move, the move played (red).
+  let arrows = '';
+  if (!rv.solving && rv.showBest && cur.ev?.lines?.[0]) arrows += arrowSvg(cur.ev.lines[0].pv[0], 'best');
+  $('rv-arrows').innerHTML = `<defs>${['best', 'played'].map((k) => `<marker id="rv-head-${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="rv-head ${k}"/></marker>`).join('')}</defs>${arrows}`;
+  $('rv-nav').querySelectorAll('[data-nav]').forEach((b) => {
+    const k = b.dataset.nav;
+    if (k === 'first' || k === 'prev') b.disabled = rv.ply === 0 && !rv.explore && !rv.solving;
+    if (k === 'next' || k === 'last') b.disabled = rv.ply >= rv.moves.length && !rv.explore && !rv.solving;
+  });
+  renderPanel(cur);
+}
+
+function arrowSvg(uci, kind) {
+  if (!uci) return '';
+  const { x1, y1, x2, y2 } = arrowCoords(uci, rv.orient);
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const cut = 0.32 / len; // stop short so the head sits on the square
+  return `<line class="rv-arrow ${kind}" x1="${x1}" y1="${y1}" x2="${x2 - (x2 - x1) * cut}" y2="${y2 - (y2 - y1) * cut}" marker-end="url(#rv-head-${kind})" data-uci="${uci}"/>`;
+}
+
+function who(color) {
+  if (color === rv.game.userColor) return 'You';
+  return rv.game.opponent || (color === 'w' ? rv.headers.White : rv.headers.Black) || (color === 'w' ? 'White' : 'Black');
+}
+
+function renderPanel(cur) {
+  const { game, graded, moves } = rv;
+  const done = rv.evals.filter(Boolean).length;
+  const total = rv.fens.length;
+  const white = { name: rv.headers.White || 'White', s: sideSummary(graded, 'w') };
+  const black = { name: rv.headers.Black || 'Black', s: sideSummary(graded, 'b') };
+  const acc = (p, c) => `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${p.s.accuracy == null ? '–' : p.s.accuracy.toFixed(1)}</b><small>accuracy</small></div>`;
+  const status = rv.running
+    ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
+    : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
+
+  // The move being looked at.
+  const g = rv.ply ? graded[rv.ply - 1] : null;
+  let focus;
+  if (rv.solving) {
+    const s = rv.solving;
+    focus = `<div class="rv-solve cat-${s.p.category}"><div class="card-top"><span class="chip ${s.p.category}">${CAT[s.p.category]}</span><span class="meta">Move ${s.p.moveNo}</span></div>
+      <h2><span class="turn ${s.p.userColor}"></span>${s.p.userColor === 'w' ? 'White' : 'Black'} to play</h2>
+      <p class="meta">In the game you played ${esc(s.p.playedSan)}. ${s.p.solution.length > 1 ? `Find the line (${Math.ceil(s.p.solution.length / 2)} moves).` : 'Find a better move.'}</p>
+      <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
+      <div class="row">${s.done ? '<button type="button" data-act="unsolve" class="primary">Back to the game</button>'
+        : '<button type="button" data-act="hint">Hint</button><button type="button" data-act="answer">Show answer</button><button type="button" data-act="unsolve" class="ghost">Back to the game</button>'}</div></div>`;
+  } else if (rv.explore) {
+    const ex = rv.explore;
+    const ev = ex.ev;
+    const best = ev?.lines?.[0] ? lineSan(ex.chess.fen(), ev.lines[0].pv, 6).join(' ') : '';
+    focus = `<div class="rv-move"><p><b>Your line:</b> ${esc(ex.sans.join(' '))}</p>
+      <p class="meta">${ev ? `Evaluation ${esc(scoreText(ev, ex.chess.turn()))}${best ? ` · best line ${esc(best)}` : ''}` : 'Stockfish is thinking…'}</p>
+      <div class="row"><button type="button" data-act="back">Back to the game</button></div></div>`;
+  } else if (g?.grade) {
+    const ev = rv.evals[rv.ply];
+    const nextBest = ev?.lines?.[0] ? lineSan(rv.fens[rv.ply], ev.lines[0].pv, 6).join(' ') : '';
+    const bad = ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(g.grade);
+    const pz = rv.puzzles.find((p) => p.ply === g.i);
+    focus = `<div class="rv-move g-${g.grade}"><p class="rv-grade"><span class="rv-mark g-${g.grade}">${GRADES[g.grade].mark}</span><b>${GRADES[g.grade].label}</b></p>
+      <p>${esc(explain(g, who(g.color)))}</p>
+      ${bad && g.bestUci ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
+      ${nextBest ? `<p class="meta">Engine line from here: ${esc(nextBest)}</p>` : ''}
+      ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Solve this as a puzzle'}</button></div>` : ''}
+      ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide' : 'Show'} the move played vs the best move</button></p>` : ''}</div>`;
+  } else if (rv.ply === 0) {
+    focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through the game with the arrows below the board, the arrow keys, or by clicking a move or the graph. Move a piece yourself to try another line.'}</p></div>`;
+  } else {
+    focus = `<div class="rv-move"><p class="meta">Checking this move…</p></div>`;
+  }
+
+  // Move list, two moves to a row.
+  let list = '';
+  for (let i = 0; i < moves.length; i += 2) {
+    const cell = (j) => {
+      const m = graded[j];
+      if (!m) return '<span></span>';
+      const mark = m.grade && !['best', 'excellent', 'good'].includes(m.grade) ? `<i class="rv-mark g-${m.grade}" title="${GRADES[m.grade].label}">${GRADES[m.grade].mark}</i>` : '';
+      return `<button type="button" class="rv-mv${rv.ply === j + 1 && !rv.explore ? ' on' : ''}${m.grade ? ` g-${m.grade}` : ''}" data-ply="${j + 1}">${esc(m.san)}${mark}</button>`;
+    };
+    const no = graded[i]?.moveNo ?? '';
+    list += `<span class="rv-no">${no}${graded[i]?.color === 'b' ? '...' : '.'}</span>${graded[i]?.color === 'b' ? `${cell(i)}<span></span>` : `${cell(i)}${cell(i + 1)}`}`;
+    if (graded[i]?.color === 'b') i--; // a game starting with Black to move
+  }
+
+  // Grade counts for both sides.
+  const shown = GRADE_ORDER.filter((k) => k !== 'forced' && (white.s.counts[k] || black.s.counts[k]));
+  const table = shown.length ? `<table class="rv-counts"><thead><tr><th></th><th>${esc(white.name)}</th><th>${esc(black.name)}</th></tr></thead><tbody>${
+    shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}</tbody></table>` : '';
+
+  const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h3>Puzzles from this game</h3><ul>${rv.puzzles.map((p) => {
+    const st = store.get(p.id);
+    return `<li><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span>Move ${p.moveNo}: you played ${esc(p.playedSan)}</span>
+      ${st && isSolved(st) ? '<span class="rv-done">Solved</span>' : `<button type="button" class="primary" data-solve="${esc(p.id)}">Solve</button>`}</li>`;
+  }).join('')}</ul><p class="meta">Solved puzzles leave the Train queue. You can still find them on the Puzzles page.</p></div>`
+    : !rv.running && !rv.error ? `<p class="meta rv-none">No puzzles from your moves in this game. (Moves before move ${DEFAULTS.skipMoves} count as the opening and don't become puzzles.)</p>` : '';
+
+  const res = rv.headers.Result && rv.headers.Result !== '*' ? rv.headers.Result.replace('1/2-1/2', '½-½') : '';
+  $('rv-panel').innerHTML = `<div class="card rv-card">
+      <div class="card-top"><span class="meta">${[game.site, game.timeClass, fmtDate(game.date)].filter(Boolean).map(esc).join(' · ')}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</span>
+        <button type="button" class="link" data-act="pick">Analyze another game</button></div>
+      <h2 class="rv-title">${esc(white.name)} vs ${esc(black.name)}${res ? ` <span class="meta">${esc(res)}</span>` : ''}</h2>
+      ${status}
+      <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
+      ${graphSvg()}
+      ${focus}
+      <div class="rv-list" role="list" aria-label="Moves">${list}</div>
+      <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
+      ${table}
+      ${puzzles}
+    </div>`;
+  // Played-vs-best arrows for a graded mistake, when asked.
+  if (rv.showPlayed && g?.bestUci && !rv.explore && !rv.solving) {
+    const svg = $('rv-arrows');
+    svg.innerHTML += arrowSvg(g.lan, 'played') + arrowSvg(g.bestUci, 'best prev');
+  }
+  $('rv-panel').querySelector('.rv-mv.on')?.scrollIntoView({ block: 'nearest' });
+}
+
+function graphSvg() {
+  const W = 300, H = 70;
+  const pts = graphPoints(rv.evals, rv.fens, W, H);
+  const known = pts.map((p, k) => (p ? [k, p] : null)).filter(Boolean);
+  if (!known.length) return '';
+  const path = known.map(([, [x, y]], j) => `${j ? 'L' : 'M'}${x} ${y}`).join(' ');
+  const lastX = known[known.length - 1][1][0];
+  const area = `${path} L${lastX} ${H} L0 ${H} Z`;
+  const n = Math.max(rv.fens.length - 1, 1);
+  const x = (k) => Math.round((k / n) * W * 100) / 100;
+  const dots = rv.graded.filter((g) => ['mistake', 'blunder', 'miss'].includes(g.grade) && pts[g.i + 1])
+    .map((g) => `<circle class="rv-dot g-${g.grade}" cx="${pts[g.i + 1][0]}" cy="${pts[g.i + 1][1]}" r="3"/>`).join('');
+  return `<svg class="rv-graph" id="rv-graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="White's winning chances through the game. Click to jump to a move.">
+    <rect class="rv-g-bg" x="0" y="0" width="${W}" height="${H}"/>
+    <path class="rv-g-area" d="${area}"/>
+    <line class="rv-g-mid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/>
+    <line class="rv-g-now" x1="${x(rv.ply)}" y1="0" x2="${x(rv.ply)}" y2="${H}"/>
+    ${dots}
+  </svg>`;
+}
+
+function panelClick(e) {
+  const t = e.target;
+  const ply = t.closest('[data-ply]');
+  if (ply) return goPly(+ply.dataset.ply);
+  const sv = t.closest('[data-solve]');
+  if (sv) return startSolving(sv.dataset.solve);
+  if (t.id === 'rv-best') { rv.showBest = t.checked; return render(); }
+  const graph = t.closest('#rv-graph');
+  if (graph) {
+    const r = graph.getBoundingClientRect();
+    return goPly(Math.round(((e.clientX - r.left) / r.width) * (rv.fens.length - 1)));
+  }
+  const act = t.closest('[data-act]')?.dataset.act;
+  if (act === 'pick') { abort?.abort(); picking = true; showReview(); }
+  else if (act === 'back') { rv.explore = null; render(); }
+  else if (act === 'unsolve') { stopSolving(); render(); }
+  else if (act === 'answer') showAnswer();
+  else if (act === 'show-played') { rv.showPlayed = !rv.showPlayed; render(); }
+  else if (act === 'hint') {
+    const s = rv.solving;
+    s.clean = false;
+    s.marks = { [s.p.solution[s.step].slice(0, 2)]: 'hint' };
+    s.msg = 'Hint: move the highlighted piece.';
+    render();
+  }
+}
+
+// For tests and the console.
+export const _state = () => rv;
