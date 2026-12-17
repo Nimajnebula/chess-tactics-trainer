@@ -74,13 +74,24 @@ Opening `index.html` straight from disk will not work, because browsers block mo
 
 ## 500 games in five minutes
 
-An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: done in 5 minutes**. Three things make that possible:
+An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: 5 minutes or less**. Three things make that possible:
 
 - **A quick screen first.** Stockfish takes one small look at every position of the game. Only your moves where that look shows a drop in winning chances, or where it preferred a check, capture or promotion, get the full two-line check. Most moves need nothing more, so a game takes a fraction of the time.
 - **Several engines at once.** One Stockfish per processor core (leaving one free, up to eight; fewer on low-memory phones) analyzes games side by side.
-- **Pacing.** Auto measures how fast your computer is going and picks the depth so the whole batch finishes within five minutes: a handful of games get the deepest check, thousands get a lighter one. Newest games go first.
+- **Pacing.** The import measures how fast your computer is going and picks the depth so the whole batch finishes within the setting's time limit: a handful of games get that setting's deepest check, hundreds get a lighter one. Newest games go first.
 
-Downloads stream in while analysis runs (for imports over 100 games, Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half. The Quick, Standard and Deep settings still work as before: Deep checks every move fully.
+Downloads stream in while analysis runs (for imports over 100 games, Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half.
+
+Each Analysis setting has a time limit, and a longer one buys a deeper look (`MODES` in `js/batch.js`):
+
+| Setting | Time limit | Deepest check it uses |
+| --- | --- | --- |
+| Quick | 2 minutes or less | quick screen, depth 10 on flagged moves |
+| Auto (default) | 5 minutes or less | screen, depth 14 on flagged moves |
+| Standard | 10 minutes or less | bigger screen, depth 16 on flagged moves |
+| Deep | 20 minutes or less | every move checked fully at depth 16 |
+
+With many games, every setting steps down to lighter checks to stay inside its limit.
 
 ## How the analysis works
 

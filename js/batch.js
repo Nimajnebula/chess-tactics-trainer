@@ -1,20 +1,25 @@
 // Analyzes many games at once: several Stockfish engines work side by side, games are taken
-// from a queue that can keep filling while downloads continue, and (in "auto" mode) the depth
-// of the analysis is paced so the whole batch finishes before a deadline.
+// from a queue that can keep filling while downloads continue, and the depth of the analysis
+// is paced so the whole batch finishes within the chosen setting's time limit.
 
 import { DEFAULTS } from './analyzer.js';
 
-export const AUTO_DEADLINE_MS = 5 * 60000;
+// The choices on the Import page: how long a batch may take, and the most thorough level it
+// may use. Every choice is paced: few games get the top level, many get lighter ones.
+export const MODES = {
+  quick: { label: 'Quick', minutes: 2, maxLevel: 4 },
+  auto: { label: 'Auto', minutes: 5, maxLevel: 2 },
+  standard: { label: 'Standard', minutes: 10, maxLevel: 1 },
+  deep: { label: 'Deep', minutes: 20, maxLevel: 0 },
+};
+export const DEFAULT_MODE = 'auto';
+export const modeOf = (name) => MODES[name] || MODES[DEFAULT_MODE];
+export const AUTO_DEADLINE_MS = MODES.auto.minutes * 60000;
 
-// Analysis settings for a choice on the Import page: 'auto' (paced, uses `level`) or a depth.
-// Deep (18) checks every move fully; the others screen first.
-export function cfgFor(mode, level = 1) {
-  if (mode === 'auto') {
-    const L = LEVELS[level];
-    return { ...DEFAULTS, screen: true, screenNodes: L.screenNodes, depth: L.depth };
-  }
-  const depth = +mode || DEFAULTS.depth;
-  return { ...DEFAULTS, depth, screen: depth < 18, screenNodes: depth <= 10 ? 6000 : 20000 };
+// Analysis settings for one level.
+export function cfgFor(level = 2) {
+  const L = LEVELS[Math.max(0, Math.min(level, LEVELS.length - 1))];
+  return { ...DEFAULTS, screen: L.screen !== false, screenNodes: L.screenNodes, depth: L.depth };
 }
 
 // "1:05" style clock text.
@@ -23,16 +28,19 @@ export const clock = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-// From most to least thorough. `cost` is the relative time per game, measured on test games
-// (level 0 took about 5.7 s a game on one engine, level 4 about 0.35 s).
+// From most to least thorough. `cost` is the relative time per game on one engine, measured on
+// test games (cost 1 took about 5.7 s a game). Level 0 checks every move fully; the others
+// screen first and fully check only the moves that need it.
 export const LEVELS = [
+  { screen: false, screenNodes: 0, depth: 16, cost: 6 },
+  { screenNodes: 30000, depth: 16, cost: 2.4 },
   { screenNodes: 20000, depth: 14, cost: 1 },
   { screenNodes: 12000, depth: 12, cost: 0.39 },
   { screenNodes: 6000, depth: 10, cost: 0.18 },
   { screenNodes: 4000, depth: 9, cost: 0.11 },
   { screenNodes: 2500, depth: 8, cost: 0.07 },
 ];
-export const NOMINAL_MS = 5700; // level 0, one engine, one game
+export const NOMINAL_MS = 5700; // a cost-1 game on one engine
 
 // How many engines to run: leave one core for the page, and stay small on low-memory devices.
 export function engineCount(cores = 2, memoryGb) {

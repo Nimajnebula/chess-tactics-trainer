@@ -3,7 +3,7 @@ import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
-import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from './batch.js';
+import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS } from './library.js';
 import { initMasters } from './masters-view.js';
@@ -325,6 +325,7 @@ if (last) {
   $('i-user').value = last.user || '';
   // Older saves may hold a choice that no longer exists ("All my games", 1000): use the most.
   if (last.max) $('i-max').value = Math.min(+last.max || MAX_GAMES, MAX_GAMES);
+  if (MODES[last.mode]) $('i-depth').value = last.mode;
 }
 syncSite();
 
@@ -338,8 +339,9 @@ $('import-form').addEventListener('submit', async (e) => {
   const max = Math.min(+maxVal || MAX_GAMES, MAX_GAMES);
   const timeClass = $('i-tc').value;
   const mode = $('i-depth').value;
+  const limit = modeOf(mode).minutes * 60000;
   const skip = $('i-skip').checked;
-  store.setLastImport({ site: s, user, max: maxVal });
+  store.setLastImport({ site: s, user, max: maxVal, mode });
 
   abort = new AbortController();
   const signal = abort.signal;
@@ -386,7 +388,7 @@ $('import-form').addEventListener('submit', async (e) => {
       ? `Downloading and analyzing… ${analysed} of ${downloaded - skipped}${hint ? ` (about ${Math.max(0, Math.min(max, hint) - skipped)})` : ''} games done`
       : `Analyzing game ${Math.min(analysed + 1, total)} of ${total}…`);
     const eta = analysed >= 3 ? ((Date.now() - analysisStart) / analysed) * left : null;
-    sub(`${clock(Date.now() - started)} so far${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
+    sub(`${clock(Date.now() - started)} so far (limit ${clock(limit)})${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
   };
   const ticker = setInterval(progress, 1000);
 
@@ -417,7 +419,7 @@ $('import-form').addEventListener('submit', async (e) => {
       throw new Error(skipped ? 'NOTHING_NEW' : 'No standard chess games were found for that search.');
     }
     analysisStart = Date.now();
-    if (mode === 'auto') pace = new Pace({ deadlineMs: AUTO_DEADLINE_MS - (Date.now() - started), workers: pool.length });
+    pace = new Pace({ deadlineMs: limit - (Date.now() - started), workers: pool.length, maxLevel: modeOf(mode).maxLevel });
     progress();
 
     await analyzeMany({
@@ -426,7 +428,7 @@ $('import-form').addEventListener('submit', async (e) => {
       pace,
       signal,
       total: totalGuess,
-      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(mode, level), signal }),
+      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(level), signal }),
       onResult: (g, { puzzles, summary }) => {
         analysed++;
         store.addGame(g.id, puzzles, gameRecord(g, summary));
