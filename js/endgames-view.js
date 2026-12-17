@@ -5,7 +5,7 @@ import { getEngine } from './engine.js';
 import { miniBoardHtml } from './lounge.js';
 import {
   ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, sideToPlay, outcome, lostEval, winGone,
-  recordWin, resultOf, totals, strength, setStrength, searchFor, nextUp, movesText,
+  recordWin, resultOf, totals, strength, setStrength, searchFor, nextUp, movesText, goalText,
 } from './endgames.js';
 
 const $ = (id) => document.getElementById(id);
@@ -68,7 +68,7 @@ function cardHtml(e) {
       <div class="mboard" aria-hidden="true">${miniBoardHtml(e.fen, me)}</div>
       <div class="mcard-body">
         <h3>${esc(e.title)}</h3>
-        <p class="meta">${esc(GOALS[e.goal])} · You play ${sideName(me)}</p>
+        <p class="meta">${esc(goalText(e))} · You play ${sideName(me)}</p>
         <p class="mcard-foot">${starRow(r?.stars || 0)}<span class="chip lvl lvl${e.level}">${LEVELS[e.level]}</span></p>
       </div>
     </a>
@@ -90,7 +90,8 @@ function render() {
   const { eg, over, win } = s;
   const r = resultOf(eg.id);
   const turn = s.thinking ? 'The computer is thinking…' : over ? '' : `${sideName(s.me)} to move`;
-  const goalLine = eg.goal === 'draw' && !over ? `${GOALS.draw} (${Math.min(s.myMoves, HOLD_MOVES)} of ${HOLD_MOVES} so far)` : GOALS[eg.goal];
+  const goalLine = eg.goal === 'draw' && !over ? `${GOALS.draw} (${Math.min(s.myMoves, HOLD_MOVES)} of ${HOLD_MOVES} so far)`
+    : eg.mateIn > 1 && !over ? `${goalText(eg)} (${s.myMoves} of ${eg.mateIn} played)` : goalText(eg);
   let body;
   if (over?.state === 'won') {
     body = `<p class="prompt eg-win">${esc(REASONS[over.reason] || 'Done!')}</p>
@@ -99,7 +100,7 @@ function render() {
       <div class="row"><button type="button" id="eg-again">Play it again</button>${next() ? `<a class="btn primary" href="#endgames/${next().id}">Next: ${esc(next().title)}</a>` : '<a class="btn primary" href="#endgames">All endgames</a>'}</div>`;
   } else if (over) {
     body = `<p class="prompt">${esc(REASONS[over.reason] || 'Game over.')}</p>
-      <p class="status no">${eg.goal === 'draw' ? 'The draw got away this time.' : 'The win got away this time.'} Take back a move or start over.</p>
+      <p class="status no">${eg.goal === 'draw' ? 'The draw got away this time.' : eg.mateIn ? 'The mate got away this time.' : 'The win got away this time.'} Take back a move or start over.</p>
       <div class="row"><button type="button" id="eg-undo" class="primary">Take back</button><button type="button" id="eg-again">Start over</button></div>`;
   } else {
     body = `<p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>

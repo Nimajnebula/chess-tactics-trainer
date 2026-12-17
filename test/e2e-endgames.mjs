@@ -33,10 +33,10 @@ try {
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
   const cards = await page.locator('.eg-card').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);
-  check(await page.locator('.eg-group').count() === 4, 'four groups');
-  check(/Checkmates/.test(await page.textContent('#eg-groups')) && /Rook endings/.test(await page.textContent('#eg-groups')), 'group names');
+  check(await page.locator('.eg-group').count() === 5, 'five groups');
+  check(/Checkmates/.test(await page.textContent('#eg-groups')) && /Famous checkmate patterns/.test(await page.textContent('#eg-groups')) && /Rook endings/.test(await page.textContent('#eg-groups')), 'group names');
   check(await page.locator('.eg-card .mini').count() === cards, 'every card shows the position');
-  check(/0\s*\/\s*13/.test(await page.textContent('#eg-stats')), 'stats start at zero: ' + (await page.textContent('#eg-stats')).replace(/\s+/g, ' '));
+  check(/0\s*\/\s*22/.test(await page.textContent('#eg-stats')), 'stats start at zero: ' + (await page.textContent('#eg-stats')).replace(/\s+/g, ' '));
   check(/Up next/.test(await page.textContent('.eg-next')), 'suggests where to start');
   const body = await page.textContent('#view-endgames');
   check(!/\bdue\b|review in|schedule/i.test(body), 'no due dates or schedule');
@@ -86,8 +86,8 @@ try {
   await page.click('a[href="#endgames"].back');
   await page.waitForSelector('.eg-card');
   check(await page.locator('.eg-card.done').count() === 1, 'the card shows it is done');
-  check(/1\s*\/\s*13/.test(await page.textContent('#eg-stats')), 'stats count it');
-  check(/2\s*\/\s*39/.test(await page.textContent('#eg-stats')), 'stars counted');
+  check(/1\s*\/\s*22/.test(await page.textContent('#eg-stats')), 'stats count it');
+  check(/2\s*\/\s*66/.test(await page.textContent('#eg-stats')), 'stars counted');
 
   // Strength setting is remembered.
   await page.goto(URL_ + '#endgames/queen-mate');
@@ -102,6 +102,35 @@ try {
   // A losing try: walk into a stalemate is not possible here, but a quick result screen with "Start over" works.
   await page.click('#eg-again');
   check(/None yet/.test(await page.textContent('#eg-panel details:last-of-type p')), 'start over resets');
+
+  // Famous checkmate patterns: a move limit, a miss, a take back, then the mate.
+  await page.goto(URL_ + '#endgames');
+  await page.waitForSelector('.eg-card');
+  check(await page.locator('.eg-group[aria-label="Famous checkmate patterns"] .eg-card').count() >= 8, 'patterns group has its cards');
+  check(/Checkmate in 2 moves/.test(await page.textContent('.eg-card:has(a[href="#endgames/anastasia"])')), 'card shows the move limit');
+  await page.goto(URL_ + '#endgames/back-rank');
+  await page.waitForSelector('#eg-board [data-sq]');
+  check(/Checkmate in one move/.test(await page.textContent('#eg-panel')), 'pattern goal says one move');
+  check(/Famous checkmate patterns/.test(await page.textContent('#eg-panel .eyebrow')), 'eyebrow names the group');
+  await move('g8', 'f8');
+  await page.waitForFunction(() => /got away/.test(document.querySelector('#eg-panel').textContent));
+  check(/No mate in time/.test(await page.textContent('#eg-panel')), 'missing the mate ends it: ' + (await page.textContent('#eg-panel .prompt')));
+  await page.click('#eg-undo');
+  await move('d8', 'd1');
+  await page.waitForSelector('#eg-panel .eg-win');
+  check(/Checkmate!/.test(await page.textContent('#eg-panel .eg-win')), 'back-rank mate delivered');
+  check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 2, 'two stars after a take back');
+  await page.goto(URL_ + '#endgames/anastasia');
+  await page.waitForSelector('#eg-board [data-sq]');
+  check(/0 of 2 played/.test(await page.textContent('#eg-panel .eg-goal')), 'counts moves toward the limit');
+  await move('h5', 'h7');
+  await waitTurn();
+  await page.waitForFunction(() => document.querySelector('#eg-board [data-sq="h7"]').innerHTML.includes('bK'));
+  check(/1 of 2 played/.test(await page.textContent('#eg-panel .eg-goal')), 'one of two played');
+  await move('e3', 'h3');
+  await page.waitForSelector('#eg-panel .eg-win');
+  check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 3, "three stars for Anastasia's mate with no help");
+  check(/Done in 2 moves/.test(await page.textContent('#eg-panel')), 'done in two moves');
 
   // Phone
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

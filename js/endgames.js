@@ -7,6 +7,7 @@ import { Chess } from './vendor/chess.js';
 // the position turning lost).
 export const GROUPS = [
   { id: 'mates', name: 'Checkmates', blurb: 'The basic mates every player needs. Drive the king to the edge, then finish it.' },
+  { id: 'patterns', name: 'Famous checkmate patterns', blurb: 'The mates with names. Learn the picture once and you will spot it in your own games. Each one has a move limit.' },
   { id: 'pawns', name: 'Pawn endings', blurb: 'Kings and pawns: the opposition, key squares and the breakthrough.' },
   { id: 'rooks', name: 'Rook endings', blurb: 'The two rook endings every club player meets: build a bridge, or hold the line.' },
   { id: 'tricks', name: 'Tricks and traps', blurb: 'Positions where knowing one idea turns the result around.' },
@@ -33,6 +34,45 @@ export const ENDGAMES = [
     fen: '8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1',
     intro: 'The hardest basic mate. You can only mate in a corner your bishop can reach, and you have 50 moves to do it.',
     hint: 'Drive the king to the edge first, then herd it along the edge (the "W" maneuver with the knight) toward a corner of your bishop\'s color.' },
+
+  // Famous patterns: short forced mates. mateIn is the most moves you get, the shortest
+  // mate Stockfish finds (checked in the tests).
+  { id: 'back-rank', group: 'patterns', level: 1, goal: 'mate', mateIn: 1, title: 'Back-rank mate',
+    fen: '3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1',
+    intro: 'The white king is hemmed in by its own pawns. A rook or queen on the back rank is all it takes.',
+    hint: 'Your rook can reach the first rank, and the pawns on f2, g2 and h2 leave the king no way out.' },
+  { id: 'arabian', group: 'patterns', level: 1, goal: 'mate', mateIn: 1, title: 'Arabian mate',
+    fen: '7k/R7/5N2/8/8/8/8/6K1 w - - 0 1',
+    intro: 'One of the oldest mates on record: a rook and a knight trap the king in the corner.',
+    hint: 'The knight on f6 guards h7 and g8. Put the rook next to the king, where the knight protects it.' },
+  { id: 'epaulette', group: 'patterns', level: 1, goal: 'mate', mateIn: 1, title: 'Epaulette mate',
+    fen: '3rkr2/ppp3pp/8/8/8/7Q/PPP2PPP/6K1 w - - 0 1',
+    intro: 'The black king sits between its own rooks, like the shoulder pieces on a uniform. They block its only ways out.',
+    hint: 'A check from straight in front of the king covers both squares beside it. The queen can get there in one move.' },
+  { id: 'anastasia', group: 'patterns', level: 2, goal: 'mate', mateIn: 2, title: 'Anastasia\'s mate',
+    fen: '5r1k/4Nppp/8/7Q/8/4R3/6PP/6K1 w - - 0 1',
+    intro: 'A knight on e7 and a rook on the h-file trap the king against the edge. Open the h-file first.',
+    hint: 'Give up the queen on h7 to pull the king out. Then the rook checks on the h-file and the knight covers g6 and g8.' },
+  { id: 'boden', group: 'patterns', level: 2, goal: 'mate', mateIn: 2, title: 'Boden\'s mate',
+    fen: '2kr1b1r/pp1n1ppp/2p5/8/5B2/3B1Q2/PPP2PPP/R5K1 w - - 0 1',
+    intro: 'Two bishops on crossing diagonals mate a king that has castled queenside. First break open its shelter.',
+    hint: 'Sacrifice the queen on c6. After b7 takes, the light-squared bishop checks from a6 and the other bishop covers b8 and c7.' },
+  { id: 'damiano', group: 'patterns', level: 2, goal: 'mate', mateIn: 2, title: 'Damiano\'s mate',
+    fen: 'r4rk1/ppp3p1/4p1P1/8/7R/8/PPP2PP1/3QK3 w - - 0 1',
+    intro: 'A pawn on g6 guards h7, so a queen that lands there cannot be taken. Named for a 1512 chess book.',
+    hint: 'Bring the queen to the h-file. Black has no way to stop it reaching h7.' },
+  { id: 'legal', group: 'patterns', level: 2, goal: 'mate', mateIn: 2, title: 'L\u00e9gal\'s mate',
+    fen: 'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6',
+    intro: 'The opening trap: you let Black take your queen, and now the minor pieces mate the king in the middle of the board.',
+    hint: 'Check on f7 with the bishop. When the king steps to e7, a knight jumps to d5.' },
+  { id: 'opera', group: 'patterns', level: 2, goal: 'mate', mateIn: 2, title: 'The Opera mate',
+    fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16',
+    intro: 'The finish of Morphy\'s famous game at the Paris Opera in 1858. A rook on the back rank, guarded by a bishop.',
+    hint: 'Offer the queen on b8 to pull the knight on d7 away from d8. Then the rook mates, covered by the bishop on g5.' },
+  { id: 'smothered', group: 'patterns', level: 3, goal: 'mate', mateIn: 4, title: 'Smothered mate',
+    fen: 'r6k/4n1pp/8/6N1/2Q5/8/5PPP/6K1 w - - 0 1',
+    intro: 'Philidor\'s legacy: the king is surrounded by its own pieces, and a lone knight mates it. Every move is a check.',
+    hint: 'Knight check on f7, then a double check from h6. When the king goes back to h8, offer the queen on g8 so it is boxed in, and the knight returns to f7.' },
 
   { id: 'king-in-front', group: 'pawns', level: 1, goal: 'promote', title: 'King in front of the pawn',
     fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
@@ -76,6 +116,8 @@ export const GOALS = {
   promote: 'Make a queen and keep it',
   draw: `Hold the draw for ${HOLD_MOVES} moves`,
 };
+// The goal in words for one position, with the move limit for the famous patterns.
+export const goalText = (eg) => (eg.mateIn ? `Checkmate in ${eg.mateIn === 1 ? 'one move' : `${eg.mateIn} moves`}` : GOALS[eg.goal]);
 export const LEVELS = ['', 'Starter', 'Club', 'Tricky', 'Expert'];
 
 // How strongly the computer plays: full strength defends perfectly; relaxed makes mistakes.
@@ -104,6 +146,7 @@ export function outcome(eg, chess, me, myMoves = 0, ev = null) {
     : chess.isThreefoldRepetition() ? 'repetition'
     : chess.isDraw() ? 'fifty' : null;
   if (drawn) return eg.goal === 'draw' ? { state: 'won', reason: drawn } : { state: 'lost', reason: drawn };
+  if (eg.mateIn && myMoves >= eg.mateIn) return { state: 'lost', reason: 'slow' };
   if (eg.goal === 'promote' && chess.turn() === me && pieces(chess, me, 'q') > pieces(chess, them, 'q') && pieces(chess, them, 'q') === 0) {
     return { state: 'won', reason: 'promoted' };
   }
@@ -126,6 +169,7 @@ export const REASONS = {
   repetition: 'The same position three times: a draw.',
   fifty: 'Fifty moves without a capture or pawn move: a draw.',
   promoted: 'A new queen, and it\'s safe!',
+  slow: 'No mate in time: the pattern has a faster way.',
   held: 'Held! The computer can\'t make progress.',
 };
 
@@ -191,5 +235,5 @@ export function movesText(fen, sans) {
 // Check that every position is legal and the player is to move with a sensible goal (tests).
 export function validate(eg) {
   const c = new Chess(eg.fen);
-  return !c.isGameOver() && GOALS[eg.goal] && GROUPS.some((g) => g.id === eg.group) && LEVELS[eg.level];
+  return !c.isGameOver() && GOALS[eg.goal] && (eg.mateIn == null || (eg.goal === 'mate' && eg.mateIn >= 1)) && GROUPS.some((g) => g.id === eg.group) && LEVELS[eg.level];
 }
