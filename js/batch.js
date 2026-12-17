@@ -103,6 +103,17 @@ export class GameQueue {
     for (const w of this.waiting.splice(0)) w(null);
   }
   get size() { return this.items.length; }
+  // Resolves true once a game is waiting (without taking it), or false if the queue closes empty.
+  // Lets a caller hold off starting engines until there is something to analyze.
+  ready() {
+    if (this.items.length) return Promise.resolve(true);
+    if (this.closed) return Promise.resolve(false);
+    return new Promise((r) => this.waiting.push((g) => {
+      if (g == null) return r(false);
+      this.items.unshift(g);
+      r(true);
+    }));
+  }
   take() {
     if (this.items.length) return Promise.resolve(this.items.shift());
     if (this.closed) return Promise.resolve(null);
