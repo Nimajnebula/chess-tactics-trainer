@@ -128,7 +128,7 @@ function render() {
   if (end) {
     body = `<p class="prompt">Final position</p>
       <p>${esc(resultText(study.result, game.white, game.black))} You found ${pr.found} of ${pr.total} moments${pr.clean ? `, ${pr.clean} without help` : ''}.</p>
-      <div class="row"><a href="#masters"><button type="button" class="primary">More games</button></a><button type="button" id="m-again">Play it again</button></div>`;
+      <div class="row"><a class="btn primary" href="#masters">More games</a><button type="button" id="m-again">Play it again</button></div>`;
   } else {
     const turn = `${m.color === 'w' ? 'White' : 'Black'} to move`;
     body = `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length} · ${turn} · move ${m.at.match(/^\d+/)[0]}</p>

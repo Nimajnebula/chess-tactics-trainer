@@ -66,10 +66,12 @@ export function moveMotifs(fen, move) {
   if (checkers.length >= 2) out.add('double check');
   if (mv.promotion) out.add('promotion');
 
-  // Capturing a piece that nobody was guarding, or one worth more than the capturer.
+  // Capturing a piece that nobody was guarding is a free piece. Taking a guarded piece worth
+  // more than the capturer wins material too, but the piece was not left hanging.
   if (mv.captured && mv.captured !== 'p') {
     const guarded = c.attackers(mv.to, them).length > 0;
-    if (!guarded || VAL[mv.captured] > VAL[mv.piece]) out.add('hanging piece');
+    if (!guarded) out.add('hanging piece');
+    else if (VAL[mv.captured] > VAL[mv.piece]) out.add('winning capture');
   }
 
   // Fork: the moved piece attacks two or more real targets.

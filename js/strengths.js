@@ -45,7 +45,7 @@ const KEEP = {
 };
 
 // games: per-game records (store.games()). puzzles: all saved puzzles. Returns the report.
-export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RULES) {
+export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RULES, weakReport = null) {
   const { color = 'all', timeClass = 'all' } = filters;
   const tcMatch = (g) => timeClass === 'all' || g.timeClass === timeClass || (timeClass === 'daily' && g.timeClass === 'correspondence');
   const gs = games.filter((g) => g.result && (color === 'all' || g.userColor === color) && tcMatch(g));
@@ -54,7 +54,7 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
   const ps = puzzles.filter((p) => p.category !== 'master' && ids.has(p.gameId));
   const byGame = new Map(gs.map((g) => [g.id, []]));
   for (const p of ps) byGame.get(p.gameId).push(p);
-  const weak = coreWeaknesses(games, puzzles, filters);
+  const weak = weakReport || coreWeaknesses(games, puzzles, filters);
   const found = []; // [{ ...moment, gameId }]
   const withData = gs.filter((g) => Array.isArray(g.found));
   for (const g of withData) for (const f of g.found) found.push({ ...f, gameId: g.id });
@@ -64,10 +64,11 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
   const add = (s) => list.push({ stat: `${s.count} of ${n} games`, ...s });
 
   // Tactics you find: found moments with the pattern vs puzzles where you missed it.
+  const missedBy = ps.filter((p) => dataIds.has(p.gameId) && MISTAKES.has(p.category)).map((p) => puzzleMotifs(p).missed);
   const tactics = PATTERNS.map((pat) => {
     const has = (ms) => ms.some((m) => pat.motifs.includes(m));
     const hits = found.filter((f) => has(f.motifs));
-    const misses = ps.filter((p) => dataIds.has(p.gameId) && MISTAKES.has(p.category) && has(puzzleMotifs(p).missed));
+    const misses = missedBy.filter(has);
     return { key: pat.key, name: pat.name, found: hits.length, missed: misses.length, examples: hits };
   });
   for (const t of tactics) {
@@ -169,7 +170,7 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
     });
   }
 
-  // Colour: a strong score with one colour.
+  // Color: a strong score with one color.
   if (color === 'all') {
     for (const c of ['w', 'b']) {
       const cg = gs.filter((g) => g.userColor === c);

@@ -18,12 +18,12 @@ export function gameRecord(g, summary) {
   };
 }
 
-let practise = () => {};
+let practice = () => {};
 let open = new Set();
 let showAll = false; // the full list stays folded until asked for
 
-export function renderOpenings(onPractise) {
-  if (onPractise) practise = onPractise;
+export function renderOpenings(onPractice) {
+  if (onPractice) practice = onPractice;
   const games = store.games();
   const opts = { color: $('o-color').value, level: $('o-level').value, timeClass: $('o-tc').value };
   const stats = openingStats(games, store.all(), opts);
@@ -105,10 +105,10 @@ function renderOpening(s) {
         <div class="op-why"><h3>Why</h3>
         <ul class="why">${why}</ul></div>
         ${s.line.length >= 2 ? `<p class="meta">Your usual line: <span class="line">${esc(movesText(s.line, startPly))}</span></p>` : ''}
-        ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Practise it below to find the better move.`).join(' ')}</p>` : ''}
-        ${mistakes.length ? `<h3>Mistakes to practise</h3><ul class="mist">${mistakes.map((p) => `<li>
+        ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Practice it below to find the better move.`).join(' ')}</p>` : ''}
+        ${mistakes.length ? `<h3>Mistakes to practice</h3><ul class="mist">${mistakes.map((p) => `<li>
           <span><b>${esc(moveLabel(p, p.playedSan))}</b> ${versus(p, esc)} <span class="meta">${p.bestWin}% → ${p.playedWin}%</span></span>
-          <button type="button" data-go="${esc(p.id)}">Practise</button></li>`).join('')}</ul>` : ''}
+          <button type="button" data-go="${esc(p.id)}">Practice</button></li>`).join('')}</ul>` : ''}
       </div>
       <div>
         <h3>Your winning chances, move by move</h3>
@@ -206,7 +206,7 @@ export function wireOpenings() {
   for (const id of ['o-color', 'o-level', 'o-tc']) $(id).addEventListener('change', () => renderOpenings());
   $('op-list').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]')?.dataset.go;
-    if (go) practise(go);
+    if (go) practice(go);
     if (e.target.closest('#op-all')) { showAll = true; renderOpenings(); }
     if (e.target.closest('#op-fewer')) { showAll = false; renderOpenings(); $('view-openings').scrollIntoView({ block: 'start' }); }
   });

@@ -34,16 +34,15 @@ export function kindCounts(list) {
 }
 
 // Numbers for the stat cards at the top of the Puzzles page.
-// "New" means never tried. "Learned" means solved cleanly enough times to reach box 4.
+// "New" means never tried. "Solved" counts puzzles solved at least once.
+// "Learned" means solved cleanly enough times to reach box 4.
 export const LEARNED_BOX = 4;
 export function libraryStats(list) {
-  const attempts = list.reduce((s, p) => s + (p.attempts || 0), 0);
-  const solved = list.reduce((s, p) => s + (p.solved || 0), 0);
   return {
     total: list.length,
     fresh: list.filter((p) => !p.attempts).length,
     learned: list.filter((p) => (p.box || 0) >= LEARNED_BOX).length,
-    solvedPct: attempts ? Math.round((100 * solved) / attempts) : null,
+    solved: list.filter((p) => (p.solved || 0) > 0).length, // puzzles solved at least once
   };
 }
 

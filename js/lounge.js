@@ -35,15 +35,14 @@ export function streak(days, now = Date.now()) {
 
 // Numbers for the stat cards.
 export function stats(puzzles, days = [], now = Date.now()) {
-  const attempts = puzzles.reduce((s, p) => s + (p.attempts || 0), 0);
-  const solved = puzzles.reduce((s, p) => s + (p.solved || 0), 0);
   const reviewDays = new Set(days);
   for (const p of puzzles) if (p.last) reviewDays.add(dayKey(p.last));
   return {
     fresh: puzzles.filter((p) => !p.attempts).length,
     total: puzzles.length,
     streak: streak(reviewDays, now),
-    solvedPct: attempts ? Math.round((100 * solved) / attempts) : null,
+    // Puzzles you have solved at least once (not a share of attempts, which read as "53% solved").
+    solved: puzzles.filter((p) => (p.solved || 0) > 0).length,
   };
 }
 
@@ -108,7 +107,7 @@ export function positionAfter(sans = []) {
   return { fen: c.fen(), lastMove: last };
 }
 
-// Colour for a percentage where 50 is level: good, even or bad.
+// Color for a percentage where 50 is level: good, even or bad.
 export const tone = (pct) => (pct == null ? 'none' : pct >= 55 ? 'good' : pct < 45 ? 'bad' : 'even');
 
 // Splits a finding's stat line into a big number and a small label for its badge:

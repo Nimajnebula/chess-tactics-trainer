@@ -25,10 +25,10 @@ test('stats: counts new puzzles and total, not due ones', () => {
   const s = stats([P({ due: NOW - 1 }), P({ due: NOW + 1, attempts: 2 }), P({ due: NOW })], [], NOW);
   assert.equal(s.fresh, 2); assert.equal(s.total, 3); assert.equal('due' in s, false);
 });
-test('stats: solved share over all attempts', () => {
-  assert.equal(stats([P({ attempts: 3, solved: 2 }), P({ attempts: 1, solved: 1 })], [], NOW).solvedPct, 75);
+test('stats: solved counts puzzles solved at least once', () => {
+  assert.equal(stats([P({ attempts: 3, solved: 2 }), P({ attempts: 1, solved: 1 }), P({ attempts: 5, solved: 0 }), P({})], [], NOW).solved, 2);
 });
-test('stats: no attempts gives no solved share', () => assert.equal(stats([P({})], [], NOW).solvedPct, null));
+test('stats: nothing tried means 0 solved', () => assert.equal(stats([P({})], [], NOW).solved, 0));
 test('stats: streak uses the review log', () => assert.equal(stats([], ['2026-12-14', '2026-12-15'], NOW).streak, 2));
 test('stats: streak also uses each puzzle\'s last review', () => {
   assert.equal(stats([P({ last: at(2026, 12, 15, 9) }), P({ last: at(2026, 12, 14, 9) })], [], NOW).streak, 2);
