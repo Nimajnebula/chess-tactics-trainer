@@ -38,6 +38,7 @@ try {
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 60000 });
   check(true, 'import finished: ' + await page.textContent('#st-head'));
+  check(/vs GM Rival/.test(await page.textContent('#st-log')), 'the import log names the opponent with the title: ' + (await page.textContent('#st-log')).trim());
 
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForSelector('.chip');

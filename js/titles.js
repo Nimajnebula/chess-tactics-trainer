@@ -78,3 +78,18 @@ export function opponentTitle(p, titled = known) {
   if (p?.site === 'Chess.com' && p.opponent) return cleanTitle(titled.get(lower(p.opponent)));
   return '';
 }
+
+// The title of either player of a game: the PGN's WhiteTitle/BlackTitle tag (Lichess and most
+// PGNs), the opponent's title saved with the game, else Chess.com's lists for a Chess.com game.
+// game: { site, url, userColor, opponentTitle }, headers: the PGN tags, color: 'w' | 'b'.
+export function playerTitle(game, headers = {}, color, titled = known) {
+  const tag = cleanTitle(color === 'w' ? headers.WhiteTitle : headers.BlackTitle);
+  if (tag) return tag;
+  if (game?.userColor && color !== game.userColor) {
+    const own = cleanTitle(game.opponentTitle);
+    if (own) return own;
+  }
+  const name = color === 'w' ? headers.White : headers.Black;
+  const chessCom = game?.site === 'Chess.com' || /chess\.com\//.test(game?.url || '') || /chess\.com/i.test(headers.Site || '');
+  return chessCom && name ? cleanTitle(titled.get(lower(name))) : '';
+}
