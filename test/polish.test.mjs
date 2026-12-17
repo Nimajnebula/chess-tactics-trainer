@@ -65,13 +65,13 @@ test('Home is the first page and the default route', () => {
   assert.match(html, /<a class="brand" href="#home">/);
 });
 
-test('Train, Collection and Tactics scorecard share one Puzzles section', () => {
+test('Train, Collection, Tactics scorecard and Survival share one Puzzles section', () => {
   assert.match(html, /<a href="#train" data-view="puzzles">/);
   assert.doesNotMatch(html, /data-view="train"|data-view="library"/);
   const subs = [...html.matchAll(/<div class="subnav"[^>]*>(.*?)<\/div>/g)];
-  assert.equal(subs.length, 3);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['train', 'library', 'scorecard']);
-  assert.match(app, /const PUZZLE_VIEWS = \['train', 'library', 'scorecard'\];/);
+  assert.equal(subs.length, 4);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['train', 'library', 'scorecard', 'survival']);
+  assert.match(app, /const PUZZLE_VIEWS = \['train', 'library', 'scorecard', 'survival'\];/);
 });
 
 test('the puzzle of the week lives on Home, not beside the board', () => {
@@ -112,7 +112,7 @@ test('every page header has an eyebrow or the Puzzles tabs above its title', () 
     const head = html.slice(start, html.indexOf('<h1', start));
     assert.match(head, /class="eyebrow"/, v);
   }
-  for (const v of ['train', 'library', 'scorecard']) {
+  for (const v of ['train', 'library', 'scorecard', 'survival']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }

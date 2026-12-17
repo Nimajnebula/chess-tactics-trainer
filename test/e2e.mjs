@@ -401,7 +401,7 @@ try {
   await page.waitForSelector('#puzzle-card .card');
   check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles', 'Start training opens Train, under Puzzles');
   const subs = await page.$$eval('#view-train .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(subs.join() === 'Train*,Collection,Tactics scorecard', 'Puzzles has Train, Collection and Tactics scorecard tabs: ' + subs.join());
+  check(subs.join() === 'Train*,Collection,Tactics scorecard,Survival', 'Puzzles has Train, Collection, Tactics scorecard and Survival tabs: ' + subs.join());
   check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   const boardBottom = await page.$eval('#board', (b) => b.getBoundingClientRect().bottom + scrollY);
   check(boardBottom <= 900, `the whole board is above the fold at 1440x900 (${Math.round(boardBottom)}px)`);

@@ -1528,3 +1528,25 @@ input[type=search]:focus { border-color: var(--accent); }
   .form .row label:has(#i-depth) { flex-basis: 100%; }
   .form button[type=submit], .form .row > button.primary { width: 100%; }
 }
+
+/* ---------- Your games / Other players switch on Train ---------- */
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; }
+.seg button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 600; box-shadow: none; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+@media (max-width: 720px) {
+  #view-train .head .filters { flex-wrap: nowrap; gap: 8px; }
+  #view-train .head .filters .seg { flex: 1 1 54%; min-width: 0; }
+  #view-train .head .filters label:not(.check) { flex: 1 1 46%; min-width: 0; }
+  #view-train .head .filters select { min-width: 0; }
+  .seg button { flex: 1; padding: 4px 6px; font-size: 12.5px; white-space: nowrap; }
+}
+
+/* ---------- Puzzle survival ---------- */
+.sv-card h2 { margin: 6px 0; }
+.sv-rating::before { background: var(--gold, #c9a227); }
+.sv-lives { display: inline-flex; gap: 4px; vertical-align: -1px; }
+.sv-lives i { width: 18px; height: 16px; background: var(--line); clip-path: path("M9 16 L1.6 8.6 A4.2 4.2 0 0 1 9 2.6 A4.2 4.2 0 0 1 16.4 8.6 Z"); }
+.sv-lives i.on { background: light-dark(#c0392b, #ef7a6d); }
+.sv-runlog { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 14px; }
+.sv-runlog i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
+.sv-runlog i.no { background: light-dark(#c0392b, #ef7a6d); }

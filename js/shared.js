@@ -41,3 +41,17 @@ export async function share(cfg, puzzles, fetchFn = fetch) {
   if (!res.ok) throw new Error(`Sharing: HTTP ${res.status}`);
   return puzzles.length;
 }
+
+// The REST address for every shared puzzle, newest first (the Other players switch on Train
+// and Puzzle survival).
+export function allUrl(cfg, limit = 2000) {
+  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
+  return `${cfg.url}/rest/v1/${TABLE}?${q}`;
+}
+
+export async function fetchAllShared(cfg, fetchFn = fetch) {
+  const res = await fetchFn(allUrl(cfg), { headers: headers(cfg) });
+  if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}

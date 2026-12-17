@@ -14,6 +14,7 @@
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
+  node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.
