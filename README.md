@@ -14,7 +14,7 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 ## Pages
 
-- **Home**: a greeting, your stats, the next puzzle to play, the puzzle of the week, and a way into every report.
+- **Home**: a greeting, your stats, the next puzzle to play, the move of the day, and a way into every report.
 - **Puzzles**: one section with three tabs. **Train** plays your puzzles one at a time, **Collection** shows them all as boards, and the **Tactics scorecard** counts every fork, pin, skewer and mate you found, missed or allowed, with practice buttons for each.
 - **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More. On a phone, the pages with a board (Train, a game under review, an endgame, a master game) put the board at the top with the next step right under it, and every page opens scrolled to its top.
 
@@ -102,7 +102,7 @@ The **Account** page lets a player link their Chess.com and Lichess usernames (o
 
 Players can also **sign in** with an email and a password. Signed in, their puzzles, progress, games, linked accounts and review days are saved to their account in the site's Supabase project and follow them to any device; each row can only be read or changed by its owner. Changes go up a few seconds after they happen; on another device the newer copy of each puzzle wins. Signing out saves the last changes and empties that browser. Signed out, everything works in the browser as before. The code is `js/cloud.js` (Supabase's Auth and REST APIs, no library).
 
-To turn on sign-in (same Supabase project as the puzzle of the week, about five minutes):
+To turn on sign-in (same Supabase project as the move of the day, about five minutes):
 
 1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change.
 2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. (To keep email confirmation, set up your own email service under **Authentication → Emails → SMTP Settings** first.)
@@ -110,11 +110,11 @@ To turn on sign-in (same Supabase project as the puzzle of the week, about five 
 
 Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
 
-## Puzzle of the week
+## Move of the day
 
-The Home page shows a puzzle of the week that every player sees. Players can tick "Share my best puzzles for future weeks"; each week the site picks the most interesting puzzle shared the week before (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` in `js/weekly.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+The Home page shows a move of the day that every player sees, taken only from games players have imported (never the built-in master games). Players can tick "Put my best moves in the running for Move of the day". Each day (midnight UTC) the site picks the most interesting position shared in the last two weeks that no earlier day has used (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` and `sharedOfDay()` in `js/daily.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
 
-Until a shared database is set up, or in a week when nobody shared anything, the pick rotates through the famous combinations on the Masters page.
+Until a shared database is set up, or when nobody has shared anything in the last two weeks, each player sees the best position from their own games. A player with no games of their own sees no card.
 
 To turn on sharing (free Supabase project, about five minutes):
 
@@ -122,7 +122,7 @@ To turn on sharing (free Supabase project, about five minutes):
 2. Open **SQL Editor**, paste `supabase/setup.sql` and run it. It makes one table that anyone can add to and read, but not change or delete.
 3. In **Project Settings → API keys**, copy the project URL and the **publishable** key (or the legacy `anon` key) into `js/config.js`. Both are meant to be public; never paste the secret or `service_role` key.
 
-Note: Supabase pauses free projects after a week with no traffic; the site then falls back to the famous games until it is woken up in the dashboard.
+Note: Supabase pauses free projects after a week with no traffic; the site then falls back to each player's own games until it is woken up in the dashboard.
 
 ## Run it
 
@@ -174,7 +174,7 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
-node test/e2e-weekly.mjs             # Puzzle of the week, with a mocked shared database
+node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
 node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the puzzle it finds
 ```
 
@@ -193,7 +193,7 @@ node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the pu
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
 | `js/how.js` | The How it works page, built from the analyzer's settings |
-| `js/weekly.js` | Puzzle of the week: interest score, weekly pick, what is shared and the checks on shared rows |
+| `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Home, Train, Import and Puzzles screens |

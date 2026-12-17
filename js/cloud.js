@@ -1,5 +1,5 @@
-// Sign-in and cloud sync through the site's Supabase project (the same one as the puzzle of
-// the week): email and password accounts (Supabase Auth), and three tables that hold each
+// Sign-in and cloud sync through the site's Supabase project (the same one as the move of
+// the day): email and password accounts (Supabase Auth), and three tables that hold each
 // player's puzzles, games and profile, readable and writable only by that player
 // (supabase/accounts.sql). It talks to Supabase's REST API directly: no library to load.
 //

@@ -48,9 +48,12 @@ test('puzzlePlayers: master games show both masters with their titles', () => {
 test('puzzlePlayers: the opponent title from the game is kept', () => {
   assert.equal(puzzlePlayers({ ...mine, opponentTitle: 'im' })[1].title, 'IM');
 });
-test('puzzlePlayers: puzzle of the week shows no names', () => {
-  assert.deepEqual(puzzlePlayers({ ...master, weekly: true }), []);
-  assert.equal(playersHtml({ ...master, weekly: true }, { esc, done: true }), '');
+test('puzzlePlayers: an old puzzle of the week still shows no names', () => {
+  assert.deepEqual(puzzlePlayers({ ...master, weekly: '2026-W50' }), []);
+});
+test('puzzlePlayers: move of the day shows no names', () => {
+  assert.deepEqual(puzzlePlayers({ ...master, daily: true }), []);
+  assert.equal(playersHtml({ ...master, daily: true }, { esc, done: true }), '');
 });
 test('playersHtml: names before the puzzle is over, no ratings', () => {
   const html = playersHtml(mine, { esc, done: false });

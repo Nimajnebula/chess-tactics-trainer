@@ -612,7 +612,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
   nav .nav-extra { display: none; }
 }
 
-/* Puzzle of the week, on the Train page */
+/* Move of the day card */
 .potw { margin: -8px 0 28px; }
 .potw-card { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; align-items: center; padding: 18px; border-radius: var(--r); background: var(--card); border: 1px solid color-mix(in srgb, var(--win) 45%, var(--line)); box-shadow: var(--shadow); }
 .potw-board { display: block; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; border-radius: 10px; }
@@ -804,7 +804,7 @@ table.lib .acts button { border-radius: 99px; }
 .hl[data-open]:hover { transform: translateY(-2px); box-shadow: var(--lift); }
 .hl[data-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-/* Puzzle of the week sits under the puzzle card, as a slim card, so the board stays above the fold */
+/* Move of the day sits under the puzzle card, as a slim card, so the board stays above the fold */
 .panel .potw { margin: 0; }
 .panel .potw-card { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 14px; }
 .panel .potw-body { gap: 4px; }
@@ -1045,7 +1045,7 @@ input::placeholder, textarea::placeholder { color: light-dark(#a19c8e, #6f8379);
 .train { gap: 32px; }
 .panel { top: 96px; }
 
-/* ---------- Train: puzzle of the week ---------- */
+/* ---------- Move of the day ---------- */
 .potw-card { border-color: color-mix(in srgb, var(--brass) 45%, var(--line));
   background: linear-gradient(160deg, light-dark(#fffaf0, #1a2e22), var(--card) 60%); box-shadow: var(--shadow); }
 .panel .potw-card { grid-template-columns: 104px minmax(0, 1fr); align-items: start; padding: 16px; gap: 18px; border-radius: 20px; }

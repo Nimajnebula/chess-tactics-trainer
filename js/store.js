@@ -133,7 +133,7 @@ export function addGame(gameId, puzzles, summary) {
   save();
 }
 
-// One puzzle on its own (the puzzle of the week), without marking its game as analyzed.
+// One puzzle on its own (the move of the day), without marking its game as analyzed.
 export function addPuzzle(p) {
   if (!state.puzzles[p.id]) { state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() }; touch('p', p.id); }
   save();
