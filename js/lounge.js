@@ -110,3 +110,32 @@ export function positionAfter(sans = []) {
 
 // Colour for a percentage where 50 is level: good, even or bad.
 export const tone = (pct) => (pct == null ? 'none' : pct >= 55 ? 'good' : pct < 45 ? 'bad' : 'even');
+
+// Splits a finding's stat line into a big number and a small label for its badge:
+// "12 of 13 games" -> 12/13 + games, "64% score" -> 64% + score, "None hanging in 9 games" -> 0 + hanging in 9 games.
+export function statBadge(stat) {
+  const s = String(stat ?? '').trim();
+  let m = s.match(/^(\d+) of (\d+)\s*(.*)$/);
+  if (m) return { big: `${m[1]}/${m[2]}`, small: m[3] };
+  m = s.match(/^None\s+(.*)$/i);
+  if (m) return { big: '0', small: m[1] };
+  m = s.match(/^(\S+)\s*(.*)$/);
+  return m ? { big: m[1], small: m[2] } : { big: '–', small: '' };
+}
+
+// Which phase holds most of the big mistakes, as a short tip; null when there are none.
+export function phaseTip(ph) {
+  const total = (ph?.opening || 0) + (ph?.middlegame || 0) + (ph?.endgame || 0);
+  if (!total) return null;
+  const top = ['opening', 'middlegame', 'endgame'].reduce((a, b) => (ph[b] > ph[a] ? b : a));
+  const share = Math.round((100 * ph[top]) / total);
+  return {
+    phase: top,
+    share,
+    text: {
+      opening: `${share}% of your big mistakes come in the opening. Learn the first moves and ideas of the openings you play most.`,
+      middlegame: `${share}% of your big mistakes come in the middlegame. Slow down once the pieces are out and check every capture and check.`,
+      endgame: `${share}% of your big mistakes come in the endgame. A little endgame study goes a long way.`,
+    }[top],
+  };
+}

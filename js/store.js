@@ -72,6 +72,13 @@ export function addGame(gameId, puzzles, summary) {
   save();
 }
 
+// One puzzle on its own (the puzzle of the week), without marking its game as analyzed.
+export function addPuzzle(p) {
+  if (!state.puzzles[p.id]) state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() };
+  save();
+  return state.puzzles[p.id];
+}
+
 export function record(id, correct) {
   const p = state.puzzles[id];
   if (!p) return;

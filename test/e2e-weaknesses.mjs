@@ -54,6 +54,25 @@ try {
   check(!/analyzed before strengths were tracked/.test(body), 'no re-import note when data is there');
   check(await page.locator('.phase i.middlegame').count() === 1, 'phase bar drawn');
   check(/Knight forks/.test(await page.textContent('#wk-body table')), 'pattern table lists knight forks');
+  // Lounge layout: hero with stats, two columns, badge cards with tips, phase bars, scorecard.
+  check(/Strengths & weaknesses/.test(await page.textContent('#view-weaknesses h1')) && /Your game/i.test(await page.textContent('#view-weaknesses .eyebrow')), 'hero title and eyebrow');
+  check(await page.locator('#view-weaknesses header #w-stats .stat').count() === 4, 'stat cards sit in the hero');
+  check(/What's working/.test(await page.textContent('.sw-col.good h2')) && /What to fix/.test(await page.textContent('.sw-col.bad h2')), 'two columns: working and to fix');
+  check(await page.locator('.sw-col.good .wk.core').count() >= 1 && await page.locator('.sw-col.bad .wk.core').count() >= 1, 'core cards in each column');
+  const nwk = await page.locator('.wk').count();
+  const badges = await page.$$eval('.wk-badge b', (els) => els.map((e) => e.textContent.trim()));
+  check(badges.length === nwk && badges.every((b) => b && b !== '–'), 'every card leads with a big number: ' + badges.join(' '));
+  check(badges.some((b) => /^\d+\/\d+$/.test(b)), 'counts read as X/Y');
+  check(await page.locator('.wk .tip').count() === nwk, 'every card ends with a tip');
+  check(await page.locator('.sw-col.bad .wk.core button.primary[data-set]').count() >= 1, 'weakness cards get a gold Practise button');
+  check(await page.locator('.phase .ph').count() === 3 && await page.locator('.phase .ph.top').count() === 1, 'three phase bars, the biggest marked');
+  check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
+  const rows = await page.locator('table.score tbody tr').count();
+  check(rows >= 1 && await page.locator('table.score .split').count() === rows, 'each scorecard row has a share bar');
+  check(await page.locator('table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practise buttons');
+  check(!(await page.getAttribute('.how-calc', 'open')), 'how it is worked out starts folded');
+  await page.click('.how-calc summary');
+  check(await page.isVisible('.how-calc p'), 'and opens on click');
   await page.screenshot({ path: '/tmp/weaknesses.png', fullPage: true });
 
   await page.selectOption('#w-color', 'b');
@@ -85,6 +104,10 @@ try {
   }
   await page.goto('http://127.0.0.1:8767/#weaknesses');
   await page.screenshot({ path: '/tmp/weaknesses-phone.png', fullPage: true });
+  const clipped = await page.$$eval('#w-stats .stat span', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  check(clipped === 0, `phone stat labels fit (${clipped} clipped)`);
+  const cols = await page.$eval('.sw', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  check(cols === 1, 'phone stacks the two columns');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {
