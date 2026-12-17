@@ -1,28 +1,70 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dayStart, dayKey, dayLabel, isSacrifice, interest, hash, best,
+  dayStart, nextDayStart, ZONE, START_HOUR, dayKey, dayLabel, isSacrifice, interest, hash, best,
   standout, STANDOUT, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, poolEnd, MAX_SOLUTION,
 } from '../js/daily.js';
 import { sharedConfig, dailyUrl, fetchDailyPool, share } from '../js/shared.js';
 
-const T = Date.UTC(2026, 11, 17, 12); // Thursday 17 Dec 2026
+const T = Date.UTC(2026, 11, 17, 15); // Thursday 17 Dec 2026, 10:00 AM in New York
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const mk = (o = {}) => ({ id: 'g#1', category: 'missed_win', fen: FORK, solution: ['b5c7'], themes: ['check', 'fork'], userColor: 'w', moveNo: 20, bestWin: 90, playedWin: 50, mate: null, ...o });
 
-/* days */
+/* days: a new move of the day at 7:00 AM Eastern */
 const DAY = 86400000;
-const TODAY = Date.UTC(2026, 11, 17);
-test('day starts at midnight UTC', () => assert.equal(dayStart(T), TODAY));
-test('midnight is the start of its own day', () => assert.equal(dayStart(TODAY), TODAY));
-test('a minute to midnight is still the same day', () => assert.equal(dayStart(TODAY + DAY - 60000), TODAY));
-test('dayKey names the date', () => assert.equal(dayKey(T), '2026-12-17'));
-test('dayKey changes at midnight UTC', () => assert.equal(dayKey(TODAY + DAY), '2026-12-18'));
+const HOUR = 3600000;
+const TODAY = Date.UTC(2026, 11, 17, 12); // 7:00 AM EST (UTC-5) on Dec 17
+test('a new day starts at 7:00 AM in New York', () => {
+  assert.equal(ZONE, 'America/New_York');
+  assert.equal(START_HOUR, 7);
+});
+test('the day started at 7:00 AM Eastern this morning', () => assert.equal(dayStart(T), TODAY));
+test('7:00 AM sharp is the start of its own day', () => assert.equal(dayStart(TODAY), TODAY));
+test('6:59 AM Eastern still belongs to the day before', () => assert.equal(dayStart(TODAY - 60000), TODAY - DAY));
+test('midnight UTC is not a boundary', () => assert.equal(dayKey(Date.UTC(2026, 11, 18, 0, 30)), '2026-12-17'));
+test('midnight in New York is not a boundary', () => assert.equal(dayKey(Date.UTC(2026, 11, 18, 5, 30)), '2026-12-17'));
+test('a minute before the next 7:00 AM is still the same day', () => assert.equal(dayStart(TODAY + DAY - 60000), TODAY));
+test('dayKey names the date in New York', () => assert.equal(dayKey(T), '2026-12-17'));
+test('dayKey changes at 7:00 AM Eastern', () => {
+  assert.equal(dayKey(TODAY + DAY - 1), '2026-12-17');
+  assert.equal(dayKey(TODAY + DAY), '2026-12-18');
+});
 test('dayKey is the same all day', () => assert.equal(dayKey(TODAY), dayKey(TODAY + DAY - 1)));
-test('dayKey crosses the new year', () => assert.equal(dayKey(Date.UTC(2027, 0, 1, 3)), '2027-01-01'));
+test('dayKey crosses the new year at 7:00 AM on Jan 1', () => {
+  assert.equal(dayKey(Date.UTC(2027, 0, 1, 11, 59)), '2026-12-31');
+  assert.equal(dayKey(Date.UTC(2027, 0, 1, 12)), '2027-01-01');
+});
+test('summer time: the day starts at 11:00 UTC (7:00 AM EDT)', () => {
+  assert.equal(dayStart(Date.UTC(2027, 6, 4, 15)), Date.UTC(2027, 6, 4, 11));
+  assert.equal(dayKey(Date.UTC(2027, 6, 4, 10, 59)), '2027-07-03');
+});
+test('spring forward: 7:00 AM on Mar 14, 2027 is 11:00 UTC', () => {
+  assert.equal(dayStart(Date.UTC(2027, 2, 14, 11)), Date.UTC(2027, 2, 14, 11));
+  assert.equal(dayKey(Date.UTC(2027, 2, 14, 10, 59)), '2027-03-13');
+  assert.equal(nextDayStart(Date.UTC(2027, 2, 13, 15)) - dayStart(Date.UTC(2027, 2, 13, 15)), 23 * HOUR);
+});
+test('fall back: 7:00 AM on Nov 7, 2027 is 12:00 UTC', () => {
+  assert.equal(dayStart(Date.UTC(2027, 10, 7, 12)), Date.UTC(2027, 10, 7, 12));
+  assert.equal(dayKey(Date.UTC(2027, 10, 7, 11, 30)), '2027-11-06');
+  assert.equal(nextDayStart(Date.UTC(2027, 10, 6, 15)) - dayStart(Date.UTC(2027, 10, 6, 15)), 25 * HOUR);
+});
+test('nextDayStart is tomorrow at 7:00 AM Eastern', () => assert.equal(nextDayStart(T), TODAY + DAY));
+test('every day of a year starts at 7:00 AM in New York', () => {
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  const keys = new Set();
+  for (let d = dayStart(Date.UTC(2027, 0, 1, 15)), i = 0; i < 366; i++, d = nextDayStart(d)) {
+    assert.equal(fmt.format(new Date(d)), '07:00');
+    keys.add(dayKey(d));
+  }
+  assert.equal(keys.size, 366);
+});
+test('the same day everywhere: the result does not depend on the computer\'s time zone', () => {
+  assert.equal(dayKey(T), '2026-12-17'); // Node runs these in whatever zone the machine has
+  assert.equal(dayLabel(T), 'Dec 17');
+});
 test('dayLabel names the day', () => assert.equal(dayLabel(T), 'Dec 17'));
-test('dayLabel uses UTC, not the local clock', () => assert.equal(dayLabel(TODAY + DAY - 1), 'Dec 17'));
-test('the pool ends at the start of today', () => assert.equal(poolEnd(T), TODAY));
+test('dayLabel stays on the day until the next 7:00 AM', () => assert.equal(dayLabel(TODAY + DAY - 1), 'Dec 17'));
+test('the pool ends when today\'s move started', () => assert.equal(poolEnd(T), TODAY));
 
 test('sacrifice: queen check that a pawn can take', () => assert.ok(isSacrifice('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1', 'd1d8') === false));
 test('sacrifice: bishop takes a defended pawn', () => assert.ok(isSacrifice('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'c4f7')));
@@ -149,7 +191,7 @@ test('sharedOfDay only features standout moves', () => {
   assert.equal(sharedOfDay([row, MATE1], T), null);
   assert.equal(sharedOfDay([row, MATE1, QROW], T).fen, QUIET);
 });
-test('sharedOfDay picks the most interesting standout', () => assert.equal(sharedOfDay([QROW, SAC], T).fen, OPERA));
+test('sharedOfDay picks the most interesting standout first', () => assert.equal(sharedOfDay([at(QROW, 1), at(SAC, 1)], T).fen, OPERA));
 test('sharedOfDay never picks a master game', () => {
   assert.equal(sharedOfDay([{ ...SAC, category: 'master' }], T), null);
   assert.equal(sharedOfDay([{ ...SAC, category: 'master' }, QROW], T).fen, QUIET);
@@ -257,7 +299,7 @@ test('dailyUrl asks for everything shared before today', () => {
   const u = dailyUrl(cfg, T);
   assert.ok(u.startsWith('https://abc.supabase.co/rest/v1/shared_puzzles?'));
   assert.ok(!u.includes('created_at=gte'));
-  assert.ok(u.includes('created_at=lt.2026-12-17T00:00:00.000Z'));
+  assert.ok(u.includes('created_at=lt.2026-12-17T12:00:00.000Z'));
 });
 test('dailyUrl leaves out master games', () => assert.ok(dailyUrl(cfg, T).includes('category=neq.master')));
 test('fetchDailyPool sends the key and returns rows', async () => {

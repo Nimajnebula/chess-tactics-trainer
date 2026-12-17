@@ -1,6 +1,7 @@
 // Move of the day: which positions are interesting, which day it is, and which position
 // everyone sees today. Only positions from players' own imported games are used (never the
-// built-in master games), and only flashy or hard-to-spot ones. Pure functions, so they can be tested in Node without a browser.
+// built-in master games), and only flashy or hard-to-spot ones. Pure functions, so they can
+// be tested in Node without a browser.
 import { Chess } from './vendor/chess.js';
 import { VALUES, uciToMove, themesFor } from './analyzer.js';
 
@@ -8,20 +9,54 @@ const DAY = 86400000;
 const CATEGORIES = ['missed_win', 'blunder', 'positional'];
 export const MAX_SOLUTION = 15;
 
-// Days run midnight to midnight in UTC, so every player sees the same pick at the same time.
-export function dayStart(t = Date.now()) {
-  const d = new Date(t);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+// A new move of the day starts at 7:00 AM Eastern Time (New York), daylight saving time
+// included, so every player sees the same pick at the same moment wherever they are.
+export const ZONE = 'America/New_York';
+export const START_HOUR = 7;
+const zoneParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+});
+// The wall clock in New York at time t: { y, m, d, h, min, s }.
+function nyClock(t) {
+  const o = {};
+  for (const { type, value } of zoneParts.formatToParts(new Date(t))) o[type] = +value;
+  return { y: o.year, m: o.month, d: o.day, h: o.hour % 24, min: o.minute, s: o.second };
+}
+// How far New York's clock is ahead of UTC at time t, in ms (negative: -5 or -4 hours).
+function nyOffset(t) {
+  const c = nyClock(t);
+  return Date.UTC(c.y, c.m - 1, c.d, c.h, c.min, c.s) - Math.floor(t / 1000) * 1000;
+}
+// The moment New York's clock reads y-m-d at the given hour.
+function nyTime(y, m, d, hour) {
+  const guess = Date.UTC(y, m - 1, d, hour);
+  const t = guess - nyOffset(guess);
+  return guess - nyOffset(t);
 }
 
-// The day's name, such as "2026-12-17".
+// When the move of the day that is showing at time t started (the last 7:00 AM Eastern).
+export function dayStart(t = Date.now()) {
+  const c = nyClock(t);
+  let { y, m, d } = c;
+  if (c.h < START_HOUR) {
+    const prev = new Date(Date.UTC(y, m - 1, d - 1));
+    y = prev.getUTCFullYear(); m = prev.getUTCMonth() + 1; d = prev.getUTCDate();
+  }
+  return nyTime(y, m, d, START_HOUR);
+}
+
+// When the next one starts. Days are 23 or 25 hours long when the clocks change.
+export const nextDayStart = (t = Date.now()) => dayStart(dayStart(t) + DAY + 3 * 3600000);
+
+// The day's name: the date in New York when it started, such as "2026-12-17".
 export function dayKey(t = Date.now()) {
-  return new Date(dayStart(t)).toISOString().slice(0, 10);
+  const c = nyClock(dayStart(t));
+  return `${c.y}-${String(c.m).padStart(2, '0')}-${String(c.d).padStart(2, '0')}`;
 }
 
 // "Dec 17"
 export function dayLabel(t = Date.now()) {
-  return new Date(dayStart(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return new Date(dayStart(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: ZONE });
 }
 
 // Does the first move give up material? The piece lands where it can be taken and is worth
@@ -188,7 +223,7 @@ export function sharedOfDay(rows, t = Date.now()) {
   const ready = [];
   let next = 0;
   let pick = null;
-  for (let d = dayStart(puzzles[0].at) + DAY; d <= today; d += DAY) {
+  for (let d = nextDayStart(puzzles[0].at); d <= today; d = nextDayStart(d)) {
     while (next < puzzles.length && puzzles[next].at < d) ready.push(puzzles[next++].p);
     if (ready.every((p) => used.has(p.fen))) used.clear(); // all shown: start a new round
     pick = best(ready.filter((p) => !used.has(p.fen)), dayKey(d), score);
@@ -219,5 +254,6 @@ export function toShare(puzzles, sharedIds, n = 5, minScore = 40) {
     .map((x) => x.p);
 }
 
-// Every position shared before today is in the running (today's shares wait for tomorrow).
+// Every position shared before today's move started is in the running (later shares wait
+// for the next day).
 export const poolEnd = (t = Date.now()) => dayStart(t);
