@@ -13,6 +13,7 @@ const URL0 = 'http://127.0.0.1:8770/';
 const index = JSON.parse(fs.readFileSync(new URL('../data/masters/index.json', import.meta.url), 'utf8')).collections;
 const first = JSON.parse(fs.readFileSync(new URL(`../data/masters/${index[0].id}.json`, import.meta.url), 'utf8')).games;
 const big = index.find((c) => c.count > 24);
+const allLib = index.flatMap((c) => JSON.parse(fs.readFileSync(new URL(`../data/masters/${c.id}.json`, import.meta.url), 'utf8')).games);
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
@@ -28,29 +29,35 @@ try {
   page.on('request', (r) => r.url().includes('/data/masters/') && asked.push(r.url().split('/').pop()));
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
 
-  // 1. The library opens on the first event, and only that event is downloaded.
+  // 1. Every event is a tab at the top of the page, next to the famous games; nothing big is downloaded yet.
   await page.goto(`${URL0}#masters`);
-  await page.waitForSelector('#m-lib-games .mcard');
-  check(await page.locator('#m-games .mcard').count() >= 19, 'the famous games are still there');
-  check(await page.locator('#m-events [data-ev]').count() === index.length, `one tab per event (${index.length})`);
-  check(await page.getAttribute('#m-events .tab.on', 'data-ev') === index[0].id, `it opens on ${index[0].name}`);
-  check(await libCards(page).count() === Math.min(24, first.length), 'the first event\'s games are shown');
-  check(asked.join() === `index.json,${index[0].id}.json`, 'only the index and one event were downloaded: ' + asked.join());
-  check(/CC0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
+  await page.waitForSelector('#m-games .mcard');
+  await page.waitForFunction((n) => document.querySelectorAll('#m-shelves [data-ev]').length === n, index.length + 1);
+  check(true, `one tab for the famous games and one per event (${index.length})`);
+  check(await page.locator('#m-games .mcard').count() >= 19, 'it opens on the famous games');
+  check(await page.getAttribute('#m-shelves .tab.on', 'data-ev') === 'famous', 'the Famous games tab is on');
+  const tabs = await page.locator('#m-shelves [data-ev]').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { top: r.top, text: b.textContent }; }));
+  check(tabs.every((t) => t.top > 0 && t.top < 700), 'desktop: every event tab is on screen at the top, no scrolling: ' + tabs.map((t) => Math.round(t.top)).join(','));
+  check(tabs.slice(1).every((t, i) => t.text.includes(index[i].name) && t.text.includes(String(index[i].count))), 'each event tab shows its name and number of games');
   const total = index.reduce((n, c) => n + c.count, 0);
   check(total >= 100, `the library holds ${total} games`);
-  check(await page.isVisible('#m-jump') && (await page.textContent('#m-jump')).includes(`${total} games from top events`), 'the top of the page points to the library');
-  await page.click('#m-jump-btn');
-  await page.waitForFunction(() => { const r = document.getElementById('m-lib').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; });
-  check(true, 'the jump link scrolls down to it');
-  await page.evaluate(() => scrollTo(0, 0));
+  check((await page.textContent('#m-shelf-sub')).includes(`${total} games`), 'the page says how many event games there are');
+  check(asked.join() === 'index.json', 'only the small index was downloaded: ' + asked.join());
+  await page.screenshot({ path: '/tmp/e2e-masters-library-top.png' });
+
+  // 2. Open an event: its games replace the famous ones, with Show more; no search needed.
+  await page.click(`#m-shelves [data-ev="${index[0].id}"]`);
+  await page.waitForSelector('#m-lib-games .mcard');
+  check(await page.isHidden('#m-famous'), 'the famous games make way');
+  check(await libCards(page).count() === Math.min(24, first.length), `${index[0].name}: its games are shown`);
+  check(asked.join() === `index.json,${index[0].id}.json`, 'only that event was downloaded: ' + asked.join());
+  check(/CC0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
+  check((await libCards(page).first().boundingBox()).y < 500, 'the first event game is near the top of the page');
   await page.waitForFunction(() => !document.querySelector('#m-lib-games .mwait'), null, { timeout: 8000 });
   check(await page.$$eval('#m-lib-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every library card gets its board');
-  await page.screenshot({ path: '/tmp/e2e-masters-library.png', fullPage: false, clip: { x: 0, y: 0, width: 1280, height: 900 } });
-
-  // 2. Another event, show more, search.
+  await page.screenshot({ path: '/tmp/e2e-masters-library.png' });
   if (big) {
-    await page.click(`#m-events [data-ev="${big.id}"]`);
+    await page.click(`#m-shelves [data-ev="${big.id}"]`);
     await page.waitForFunction((n) => document.querySelectorAll('#m-lib-games .mcard').length === n, 24);
     check(await page.isVisible('#m-lib-more'), `${big.name}: a Show more button for the rest`);
     check(new RegExp(`${big.count - 24} left`).test(await page.textContent('#m-lib-more')), 'it says how many are left');
@@ -59,21 +66,32 @@ try {
     const meta = await page.locator('#m-lib-games .mcard .meta').first().textContent();
     check(meta.includes(big.name) && /round \d+$/.test(meta.trim()), 'the cards name the event and the round: ' + meta.trim());
   } else check(false, 'some event has more than 24 games');
-  await page.click(`#m-events [data-ev="${index[0].id}"]`);
-  await page.waitForSelector('#m-lib-games .mcard');
+  await page.click('#m-shelves [data-ev="famous"]');
+  check(await page.isVisible('#m-famous') && await page.isHidden('#m-lib'), 'the Famous games tab brings the classics back');
+
+  // Search looks through every event and the famous games.
   const name = first[0].wShort;
   await page.fill('#m-lib-q', name.toLowerCase());
+  await page.waitForFunction(() => document.querySelectorAll('#m-lib-games .mcard').length > 0);
   const texts = await page.locator('#m-lib-games .mcard').allTextContents();
-  check(texts.length >= 1 && texts.every((t) => t.includes(name)), `searching "${name.toLowerCase()}" keeps only their games (${texts.length})`);
+  const theirs = allLib.filter((x) => `${x.white} ${x.black}`.toLowerCase().includes(name.toLowerCase()));
+  check(texts.length === Math.min(24, theirs.length) && texts.every((t) => t.includes(name)), `searching "${name.toLowerCase()}" finds their games in every event (${texts.length} of ${theirs.length})`);
+  check(await page.locator('#m-shelves .tab.on').count() === 0, 'no tab is on while searching');
+  await page.fill('#m-lib-q', 'kasparov');
+  await page.waitForFunction(() => /Kasparov/.test(document.querySelector('#m-lib-games')?.textContent || ''));
+  check(true, 'search finds famous games too');
   await page.fill('#m-lib-q', 'zzqqxx');
-  check(/No games with "zzqqxx"/.test(await page.textContent('#m-lib-games')), 'a search with no games says so');
+  await page.waitForFunction(() => /No games with "zzqqxx"/.test(document.querySelector('#m-lib-games')?.textContent || ''));
+  check(true, 'a search with no games says so');
   await page.fill('#m-lib-q', '');
+  check(await page.isVisible('#m-famous'), 'clearing the search goes back to the tab you were on');
+  await page.click(`#m-shelves [data-ev="${index[0].id}"]`);
+  await page.waitForSelector('#m-lib-games .mcard');
 
   // 3. Play a library game: the moment, Show me, and the progress on the card.
   const g = first[0];
   await page.click(`#m-lib-games .mcard a[href="#masters/${g.id}"]`);
   await page.waitForSelector('#m-study:not([hidden]) .mstudy');
-  check(await page.isHidden('#m-jump'), 'the jump link is hidden while playing a game');
   const prompt = await page.textContent('.mstudy .prompt');
   check(/^Find the move \S+ played/.test(prompt) && (prompt.includes(g.wShort) || prompt.includes(g.bShort)), 'it asks for the winner\'s move by name: ' + prompt);
   check((await page.textContent('.mstudy')).includes(index[0].name), 'the event is named');
@@ -85,6 +103,7 @@ try {
   check(await page.locator('.mstudy .found i.helped').count() === 1, 'it counts as found with help');
   await page.click('.mstudy .back');
   await page.waitForSelector('#m-lib-games .mcard');
+  check(await page.getAttribute('#m-shelves .tab.on', 'data-ev') === index[0].id, 'All games returns to the event you were in');
   check(new RegExp(`1 of ${g.keys.length} found|All found`).test(await page.textContent(`#m-lib-games .mcard:has(a[href="#masters/${g.id}"])`)), 'the card remembers the moment');
 
   // 4. A link straight to a library game opens it after a reload.
@@ -100,9 +119,9 @@ try {
   // 5. Phone layout.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${URL0}#masters`);
-  await page.waitForSelector('#m-lib-games .mcard');
+  await page.waitForSelector('#m-games .mcard');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: nothing runs off the side');
-  await page.locator('#m-lib').scrollIntoViewIfNeeded();
+  check(await page.isVisible('#m-shelves [data-ev="famous"]') && await page.isVisible(`#m-shelves [data-ev="${index[0].id}"]`), 'phone: the event tabs are at the top');
   await page.screenshot({ path: '/tmp/e2e-masters-library-phone.png' });
 
   check(errors.length === 0, 'no errors in the console: ' + errors.join(' | '));
@@ -113,7 +132,7 @@ try {
   await page2.route('**/data/masters/**', (r) => r.fulfill({ status: 500, body: '' }));
   await page2.goto(`${URL0}#masters`);
   await page2.waitForSelector('#m-games .mcard');
-  await page2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#m-lib-games')?.textContent || ''));
+  await page2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#m-shelf-sub')?.textContent || ''));
   check(true, 'a failed download says so');
   check(await page2.locator('#m-games .mcard').count() >= 19, 'and the famous games still show');
 } finally {
