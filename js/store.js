@@ -67,6 +67,18 @@ export const games = () => Object.values(state.games);
 // Games analyzed before the strengths report (no `found` list) count as not done, so they are checked again.
 export const hasGame = (gameId) => !!state.games[gameId]?.found;
 
+// Add details to a saved game record (such as ratings) without analyzing it again.
+// Returns true if anything changed.
+export function updateGame(gameId, fields) {
+  const g = state.games[gameId];
+  if (!g) return false;
+  const changed = Object.entries(fields).filter(([k, v]) => v != null && g[k] !== v);
+  if (!changed.length) return false;
+  for (const [k, v] of changed) g[k] = v;
+  save();
+  return true;
+}
+
 export function addGame(gameId, puzzles, summary) {
   state.analysed[gameId] = Date.now();
   if (summary) state.games[gameId] = { id: gameId, ...summary };

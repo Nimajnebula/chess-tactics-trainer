@@ -113,6 +113,9 @@ export function lineMotifs(fen, moves) {
   return [...out];
 }
 
+// At or below this much piece material (both sides, pawns and kings not counted) it is an endgame.
+export const ENDGAME_MATERIAL = 26;
+
 // Material on the board without pawns and kings, both sides together (62 at the start).
 export function pieceMaterial(fen) {
   let s = 0;

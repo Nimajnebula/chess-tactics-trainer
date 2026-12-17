@@ -180,3 +180,19 @@ test('pgn: opponent title from WhiteTitle / BlackTitle tags', () => {
   const [c] = pgnGames(pgn('Me', 'Rival', '1-0'), 'me');
   assert.deepEqual([a.opponentTitle, b.opponentTitle, c.opponentTitle], ['GM', 'WGM', '']);
 });
+
+test('chess.com: ratings for you and your opponent', async () => {
+  fakeChessCom([ccGame(9, 'Rival', 'Me', 'win', 'resigned', { white: { username: 'Rival', result: 'win', rating: 1650 }, black: { username: 'Me', result: 'resigned', rating: 1500 } })]);
+  const [g] = await chessComGames('me');
+  assert.deepEqual([g.myRating, g.oppRating], [1500, 1650]);
+});
+test('lichess: ratings for you and your opponent', async () => {
+  fakeLichess([liGame('r', { players: { white: { user: { name: 'Me' }, rating: 1720 }, black: { user: { name: 'Rival' }, rating: 1801 } } })]);
+  const [g] = await lichessGames('me');
+  assert.deepEqual([g.myRating, g.oppRating], [1720, 1801]);
+});
+test('lichess: a game without ratings has none', async () => {
+  fakeLichess([liGame('n')]);
+  const [g] = await lichessGames('me');
+  assert.equal('myRating' in g, false);
+});
