@@ -101,6 +101,9 @@ try {
   check(/solved puzzles/.test(await page.textContent('.rv-solve .status')), 'solving it says it moves to the solved puzzles');
   const stored = await page.evaluate((pid) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[pid], id);
   check(stored?.solved === 1, 'the puzzle is saved as solved');
+  await page.waitForFunction(() => document.getElementById('rv-bar-score')?.textContent === '1-0', null, { timeout: 10000 });
+  check(true, 'after solving, the evaluation bar shows the final position (1-0, mate)');
+  check(await page.isVisible('.rv-play-on'), 'it says you can keep playing moves from here');
   await page.click('[data-act="unsolve"]');
   check(/Solved/.test(await page.textContent('.rv-puzzles')), 'the list marks it solved');
 
