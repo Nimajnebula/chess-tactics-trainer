@@ -7,7 +7,7 @@ import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
-import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
+import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
@@ -475,6 +475,8 @@ $('import-form').addEventListener('submit', async (e) => {
   const accept = (batch) => {
     downloaded += batch.length;
     const fresh = skip ? batch.filter((g) => !store.hasGame(g.id)) : batch;
+    // Games skipped as already analyzed still pick up ratings saved before ratings were kept.
+    if (skip) for (const g of batch) if (!fresh.includes(g)) store.updateGame(g.id, gameRatings(g));
     skipped += batch.length - fresh.length;
     queue.push(fresh);
   };

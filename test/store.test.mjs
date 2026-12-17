@@ -142,3 +142,12 @@ test('a game counts as done only once its strengths data is saved', () => {
   assert.equal(store.hasGame('new'), true);
   assert.equal(store.hasGame('none'), false);
 });
+
+test('updateGame adds details to a saved game only', () => {
+  store.addGame('g1', [], { result: 'win', found: [] });
+  assert.equal(store.updateGame('g1', { myRating: 1500, oppRating: 1600 }), true);
+  assert.equal(store.games().find((g) => g.id === 'g1').oppRating, 1600);
+  assert.equal(store.updateGame('g1', { myRating: 1500, oppRating: 1600 }), false);
+  assert.equal(store.updateGame('g1', { myRating: undefined }), false);
+  assert.equal(store.updateGame('nope', { myRating: 1 }), false);
+});

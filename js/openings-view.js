@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
+import { ratings, pgnRatings } from './importers.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,10 +12,16 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
 
 // What is saved for each analyzed game.
+// Ratings saved with a game: from the site's data, or else from the PGN's Elo tags.
+export function gameRatings(g) {
+  const r = ratings(g.myRating, g.oppRating);
+  return Object.keys(r).length === 2 ? r : { ...pgnRatings(g.pgn, g.userColor), ...r };
+}
+
 export function gameRecord(g, summary) {
   return {
     site: g.site, url: g.url, date: g.date, timeClass: g.timeClass, userColor: g.userColor, opponent: g.opponent, ...(g.opponentTitle ? { opponentTitle: g.opponentTitle } : {}),
-    result: userResult(g), how: g.how || '', opening: openingInfo(g), ...summary,
+    ...gameRatings(g), result: userResult(g), how: g.how || '', opening: openingInfo(g), ...summary,
   };
 }
 

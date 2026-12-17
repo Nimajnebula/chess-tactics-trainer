@@ -50,6 +50,9 @@ try {
   check(/Losing on time/.test(body), 'clock finding listed');
   const good = await page.$$eval('.wk.good.core h3', (els) => els.map((e) => e.textContent.trim()));
   check(good.some((t) => /Punishing mistakes/.test(t)), 'core strengths: ' + good.join(' | '));
+  const allGood = await page.$$eval('.sw-col.good .wk h3', (els) => els.map((e) => e.textContent.trim()));
+  check(allGood.length >= 6, `strengths shown, core and more: ${allGood.length} (${allGood.join(' | ')})`);
+  check(allGood.some((t) => /No early blunders/.test(t)) && allGood.some((t) => /Hard to trick/.test(t)), 'newer strengths listed');
   check(await page.locator('.wk-tiles .stat').count() === 4, 'stat cards on top');
   check(/100%/.test(await page.textContent('.wk-tiles')), 'chances taken shown');
   check(/You found it/.test(await page.textContent('#wk-body table')), 'pattern table has a found column');

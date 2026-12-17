@@ -1,6 +1,6 @@
 // Finds puzzle-worthy moments in a game: missed wins, blunders and critical positional moves.
 import { Chess } from './vendor/chess.js';
-import { moveMotifs } from './motifs.js';
+import { moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -283,8 +283,14 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     at15 = Math.round(game.userColor === 'w' ? w : 100 - w);
   }
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, ...chancesTaken(moves, track, puzzles) };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles) };
   return { puzzles, summary };
+}
+
+// The move number where the game reached an endgame (few pieces left), or null if it never did.
+export function endgameStart(fens) {
+  const k = fens.findIndex((f) => pieceMaterial(f) <= ENDGAME_MATERIAL);
+  return k < 0 ? null : +fens[k].split(' ')[5];
 }
 
 export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };

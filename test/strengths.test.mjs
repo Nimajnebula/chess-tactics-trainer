@@ -220,3 +220,124 @@ test('with the real engine: taking a hung queen and playing a knight fork are re
     engine.terminate();
   }
 });
+
+/* ---------- More strengths ---------- */
+
+test('beating stronger players', () => {
+  const r = coreStrengths(games(10, (i) => (i < 4 ? { myRating: 1500, oppRating: 1650, result: i < 2 ? 'win' : i === 2 ? 'draw' : 'loss' } : { myRating: 1500, oppRating: 1500 })), []);
+  const s = find(r, 'upset');
+  assert.ok(s, JSON.stringify([...r.core, ...r.more].map((x) => x.key)));
+  assert.equal(s.stat, '63% vs higher-rated');
+  assert.match(s.detail, /Against 4 opponents rated 100\+ points above you \(150 on average\), you won 2 and drew 1/);
+});
+
+test('losing to stronger players is not a strength, and unrated games are ignored', () => {
+  assert.equal(find(coreStrengths(games(10, (i) => (i < 4 ? { myRating: 1500, oppRating: 1700, result: 'loss' } : {})), []), 'upset'), undefined);
+  assert.equal(find(coreStrengths(games(10, () => ({ result: 'win' })), []), 'upset'), undefined);
+});
+
+test('your best opening', () => {
+  const r = coreStrengths(games(10, (i) => (i < 4 ? { opening: { name: 'Italian Game: Two Knights' }, result: i < 3 ? 'win' : 'draw' } : { opening: { name: 'French Defense' }, userColor: 'b', result: 'loss' })), []);
+  const s = find(r, 'bestOpening');
+  assert.ok(s);
+  assert.equal(s.title, 'Italian Game as White');
+  assert.equal(s.stat, '88% score');
+  assert.match(s.detail, /3 wins, 1 draws and 0 losses in 4 games/);
+});
+
+test('an opening needs enough games and a name', () => {
+  assert.equal(find(coreStrengths(games(10, (i) => (i < 2 ? { opening: { name: 'Italian Game' }, result: 'win' } : {})), []), 'bestOpening'), undefined);
+  assert.equal(find(coreStrengths(games(10, () => ({ result: 'win' })), []), 'bestOpening'), undefined);
+});
+
+test('strongest time control', () => {
+  const r = coreStrengths(games(12, (i) => (i < 6 ? { timeClass: 'rapid', result: 'win' } : { timeClass: 'bullet', result: 'loss' })), []);
+  const s = find(r, 'timeClass');
+  assert.ok(s);
+  assert.equal(s.title, 'Strongest in rapid');
+  assert.match(s.detail, /100% in rapid \(6 games\), against 0% in bullet/);
+  assert.equal(find(coreStrengths(games(12, (i) => ({ timeClass: i < 6 ? 'rapid' : 'bullet', result: 'win' })), [], { timeClass: 'rapid' }), 'timeClass'), undefined);
+});
+
+test('no early blunders', () => {
+  const r = coreStrengths(games(10), [blunder('g1', 30)]);
+  const s = find(r, 'safeOpening');
+  assert.ok(s);
+  assert.match(s.detail, /any of your 10 games/);
+  const r2 = coreStrengths(games(10), ['g1', 'g2'].map((g) => blunder(g, 9)));
+  assert.equal(find(r2, 'safeOpening'), undefined);
+});
+
+test('steady in endgames', () => {
+  const r = coreStrengths(games(10, (i) => (i < 5 ? { endgameAt: 35, result: 'win' } : {})), [blunder('g1', 45)]);
+  const s = find(r, 'endgame');
+  assert.ok(s);
+  assert.equal(s.stat, '1 slip in 5 endgames');
+  assert.match(s.detail, /only 1 big mistake there. You won 5/);
+});
+
+test('many endgame mistakes is not steady', () => {
+  const r = coreStrengths(games(10, (i) => (i < 4 ? { endgameAt: 35 } : {})), ['g0', 'g1', 'g2'].map((g) => blunder(g, 45)));
+  assert.equal(find(r, 'endgame'), undefined);
+});
+
+test('finishing with checkmate (Chess.com and Lichess wording)', () => {
+  const r = coreStrengths(games(10, (i) => (i < 6 ? { result: 'win', how: i < 2 ? 'checkmated' : i < 3 ? 'mate' : 'resigned' } : {})), []);
+  const s = find(r, 'mate');
+  assert.ok(s);
+  assert.equal(s.stat, '3 of 6 wins');
+});
+
+test('quick wins', () => {
+  const r = coreStrengths(games(10, (i) => (i < 5 ? { result: 'win', plies: i < 3 ? 40 : 90 } : {})), []);
+  const s = find(r, 'quick');
+  assert.ok(s);
+  assert.match(s.detail, /3 of your 5 wins took 25 moves or fewer/);
+});
+
+test('improving: recent games better than the ones before', () => {
+  const r = coreStrengths(games(20, (i) => ({ date: 1000 + i, result: i >= 10 ? 'win' : 'loss' })), []);
+  const s = find(r, 'form');
+  assert.ok(s);
+  assert.match(s.detail, /100% in your last 10 games, up from 0%/);
+  assert.equal(find(coreStrengths(games(20, (i) => ({ date: 1000 + i, result: i < 10 ? 'win' : 'loss' })), []), 'form'), undefined);
+});
+
+test('hard to trick', () => {
+  const s = find(coreStrengths(games(10), []), 'trick');
+  assert.ok(s);
+  assert.match(s.detail, /never walked into/);
+});
+
+test('solid in quiet positions', () => {
+  assert.ok(find(coreStrengths(games(10), []), 'positional'));
+  const quiet = (g) => ({ id: `${g}#q`, gameId: g, category: 'positional', moveNo: 25, fen: FORK_FEN, solution: ['e1d2'], bestWin: 60, playedWin: 45, playedSan: 'Kd2' });
+  assert.equal(find(coreStrengths(games(10), ['g1', 'g2'].map(quiet)), 'positional'), undefined);
+});
+
+test('sharp tactical eye counts all named tactics together', () => {
+  const mixed = [fork(), free(), { ...fork(), motifs: ['pin'] }, { ...fork(), motifs: ['skewer'] }, { ...fork(), motifs: ['mate'] }];
+  const r = coreStrengths(games(10, (i) => (i === 0 ? { found: mixed } : {})), []);
+  const s = find(r, 'eye');
+  assert.ok(s, JSON.stringify([...r.core, ...r.more].map((x) => x.key)));
+  assert.equal(s.stat, '5 of 5 found');
+});
+
+test('with few strengths, the better color is shown anyway', () => {
+  const r = coreStrengths(games(6, (i) => (i < 3 ? { userColor: 'w', result: 'win' } : { userColor: 'b', result: 'draw' })), []);
+  const s = find(r, 'better:color');
+  assert.ok(s, JSON.stringify([...r.core, ...r.more].map((x) => x.key)));
+  assert.equal(s.title, 'Better with White');
+  assert.equal(s.stat, '100% vs 50%');
+});
+
+test('typical data now gives several strengths, all well formed', () => {
+  const r = coreStrengths(games(20, (i) => ({
+    date: i, result: i % 3 ? 'win' : 'loss', how: i % 3 ? 'checkmated' : 'resigned', plies: 40, endgameAt: i < 5 ? 40 : null,
+    opening: { name: 'London System' }, myRating: 1400, oppRating: i < 4 ? 1550 : 1400,
+  })), []);
+  const all = [...r.core, ...r.more];
+  assert.ok(all.length >= 8, all.map((s) => s.key).join());
+  for (const s of all) for (const k of ['title', 'stat', 'detail', 'advice']) assert.ok(s[k] && !/undefined|NaN/.test(s[k]), `${s.key}.${k}: ${s[k]}`);
+  assert.equal(new Set(all.map((s) => s.key)).size, all.length);
+});

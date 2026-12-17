@@ -1,7 +1,7 @@
 // Core weaknesses: the patterns behind your mistakes across many games. Do you blunder out of
 // the opening? Miss knight forks? Let winning positions slip? Pure functions, no DOM.
 import { Chess } from './vendor/chess.js';
-import { lineMotifs, moveMotifs, pieceMaterial } from './motifs.js';
+import { lineMotifs, moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 import { AT_MOVE } from './openings.js';
 
 export const RULES = {
@@ -13,7 +13,7 @@ export const RULES = {
   worseAt15: 40, // winning chances after move 15 at or below this = worse
   winning: 75, // winning chances at or above this = a winning position
   convertBelow: 0.7, // converting fewer winning positions than this is a weakness
-  endgameMaterial: 26, // pieces (not pawns) on the board, both sides, at or below this = endgame
+  endgameMaterial: ENDGAME_MATERIAL, // pieces (not pawns) on the board, both sides, at or below this = endgame
   endgameShare: 0.3, // endgame mistakes are a weakness when this share of all mistakes or more
   clockShare: 0.2, // losses on time: this share of losses or more
   colorGap: 15, // score gap (points out of 100) between White and Black

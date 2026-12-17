@@ -61,6 +61,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           userColor: isWhite ? 'w' : 'b',
           opponent: isWhite ? g.black?.username : g.white?.username,
           opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
+          ...ratings((isWhite ? g.white : g.black)?.rating, (isWhite ? g.black : g.white)?.rating),
           result: mine,
           how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
           opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
@@ -72,6 +73,21 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
     }
   }
   return games;
+}
+
+// { myRating, oppRating } with only the numbers that are known.
+export function ratings(mine, theirs) {
+  const out = {};
+  if (Number.isFinite(+mine) && +mine > 0) out.myRating = +mine;
+  if (Number.isFinite(+theirs) && +theirs > 0) out.oppRating = +theirs;
+  return out;
+}
+
+// Ratings from PGN tags (WhiteElo, BlackElo) for the given side.
+export function pgnRatings(pgn, userColor) {
+  const tag = (k) => ((pgn || '').match(new RegExp(`\\[${k} "(\\d+)"\\]`)) || [])[1];
+  const w = tag('WhiteElo'), b = tag('BlackElo');
+  return userColor === 'w' ? ratings(w, b) : ratings(b, w);
 }
 
 const LICHESS_PERF = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', daily: 'correspondence', classical: 'classical' };
@@ -102,6 +118,7 @@ function lichessGame(g, user) {
     userColor: isWhite ? 'w' : 'b',
     opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
     opponentTitle: cleanTitle(opp?.user?.title),
+    ...ratings((isWhite ? g.players?.white : g.players?.black)?.rating, opp?.rating),
     result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
     how: g.status, // mate, resign, outoftime, draw, ...
     opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,

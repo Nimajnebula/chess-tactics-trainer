@@ -49,7 +49,9 @@ The **Strengths & weaknesses** page looks across all your analyzed games for the
 
 - **punishing mistakes**: every time the opponent's move handed you a winning position (a jump of 20+ points to 70%+), the analysis notes whether you kept it, and names the tactic you played (`chancesTaken` in `js/analyzer.js`);
 - **finding a tactic** (knight forks, pins, free pieces, mates, ...) at least 3 times and at least 3 times in 4;
-- **good openings**, **converting winning positions**, **fighting back** from bad positions, **clean games** with no big mistake, a **strong colour**, **good clock handling** and **keeping your pieces safe**.
+- **good openings**, **your best opening** (by score, with its color), **no early blunders**, **converting winning positions**, **fighting back** from bad positions, **clean games** with no big mistake, a **strong color**, **your strongest time control**, **good clock handling** and **keeping your pieces safe**;
+- **beating stronger players** (opponents rated 100+ above you; ratings are saved from Chess.com, Lichess or PGN Elo tags), **steady in endgames** (few big mistakes once few pieces are left), **finishing with checkmate**, **quick wins** (25 moves or fewer), **improving** (your last 10 games against the 10 before), **hard to trick** (rarely walking into forks, pins, skewers or discoveries), **solid in quiet positions** and a **sharp tactical eye** (all named tactics together);
+- when fewer than three strengths qualify, your **better color** is shown anyway, so there is always something to build on.
 
 The page also shows when your big mistakes happen (opening, middlegame, endgame) and a table of every tactic pattern: found, missed and allowed. Weakness thresholds are in `RULES` in `js/weaknesses.js`. Games analyzed before strengths were tracked are checked once more on the next import.
 
