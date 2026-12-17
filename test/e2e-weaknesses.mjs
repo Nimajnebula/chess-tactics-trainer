@@ -70,8 +70,17 @@ try {
   check(await page.locator('.phase .ph').count() === 3 && await page.locator('.phase .ph.top').count() === 1, 'three phase bars, the biggest marked');
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
   const rows = await page.locator('table.score tbody tr').count();
-  check(rows >= 1 && await page.locator('table.score .split').count() === rows, 'each scorecard row has a share bar');
+  check(rows >= 1 && await page.locator('table.score .pill').count() === rows * 3, 'each scorecard row has found, missed and allowed pills');
   check(await page.locator('table.score button.pill[data-set]').count() >= 1, 'scorecard numbers are practise buttons');
+  // Compact: one report card, slim rows, tips folded until you open a row.
+  const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
+  check(wkH < 1150, `the page is short (${wkH}px at 1200x900)`);
+  const rowHs = await page.$$eval('.wk.core > summary', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  check(rowHs.length > 0 && rowHs.every((h) => h <= 80), 'each finding is a slim row: ' + rowHs.join(','));
+  check(await page.locator('.wk[open]').count() === 0 && !(await page.isVisible('.wk.core .tip')), 'tips stay folded at first');
+  await page.click('.sw-col.good .wk.core >> nth=0 >> summary');
+  check(await page.isVisible('.sw-col.good .wk.core[open] .tip'), 'clicking a row shows its tip');
+  check(await page.locator('.also').count() >= 1 && await page.locator('.also[open]').count() === 0, '"also" findings are folded away');
   check(!(await page.getAttribute('.how-calc', 'open')), 'how it is worked out starts folded');
   await page.click('.how-calc summary');
   check(await page.isVisible('.how-calc p'), 'and opens on click');

@@ -49,7 +49,20 @@ try {
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 120000 });
   await page.click('text=See your openings');
+  await page.waitForSelector('#op-high .hl');
+  // The full list is folded away: only the headline cards show until you ask for every opening.
+  check(await page.locator('details.op').count() === 0 && await page.isVisible('#op-all'), 'only the headline openings show at first');
+  check(/Show all \d+ openings?/.test(await page.textContent('#op-all')), 'button says how many openings there are: ' + await page.textContent('#op-all'));
+  await page.click('#op-high .hl.fav');
+  await page.waitForSelector('details.op[open]');
+  const favName = (await page.textContent('#op-high .hl.fav .hl-name b')).trim();
+  check((await page.textContent('details.op[open] .op-name')).includes(favName), 'clicking a highlight card opens that opening: ' + favName);
+  await page.click('#op-fewer');
+  check(await page.locator('details.op').count() === 0 && await page.isVisible('#op-all'), 'Show fewer folds the list again');
+  await page.evaluate(() => document.querySelectorAll('details.op[open]').forEach((d) => { d.open = false; }));
+  await page.click('#op-all');
   await page.waitForSelector('details.op');
+  await page.evaluate(() => document.querySelectorAll('details.op[open]').forEach((d) => d.removeAttribute('open')));
   const names = await page.$$eval('.op-name', (els) => els.map((e) => e.textContent.trim()));
   check(names[0].startsWith('Ruy Lopez'), 'most played opening first: ' + names.join(' | '));
   check(names.some((n) => /Queen's Gambit Declined\s*as Black/.test(n)), 'black opening labelled');
@@ -70,8 +83,10 @@ try {
   check((await page.locator('details.op[open] .chart .area').count()) === 1, 'chart shades the area under the line');
   const why = await page.textContent('details.op[open] .why');
   check(/After move 15 your winning chances average \d+%/.test(why), 'why: ' + why.replace(/\s+/g, ' ').slice(0, 160));
-  const box = await page.locator('details.op[open] .chart .hit').boundingBox();
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+  // The chart can sit below the fold now the list opens under the headline cards: hover scrolls to it.
+  const hit = page.locator('details.op[open] .chart .hit');
+  const box = await hit.boundingBox();
+  await hit.hover({ position: { x: box.width * 0.5, y: box.height / 2 } });
   check(/Move \d+/.test(await page.textContent('details.op[open] .tip')), 'chart tooltip on hover');
   await page.screenshot({ path: '/tmp/openings.png', fullPage: true });
 

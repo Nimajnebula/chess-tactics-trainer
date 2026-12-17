@@ -35,13 +35,14 @@ test('sort: newest game first within a kind', () => assert.deepEqual(sortPuzzles
 test('sort: does not change the input', () => { const ids = list.map((p) => p.id); sortPuzzles(list); assert.deepEqual(list.map((p) => p.id), ids); });
 
 const many = Array.from({ length: 45 }, (_, i) => i);
-test('page: first page holds PAGE_SIZE items', () => { const r = pageOf(many); assert.equal(r.items.length, PAGE_SIZE); assert.equal(r.from, 1); assert.equal(r.to, 20); });
+test('page: first page holds PAGE_SIZE items', () => { const r = pageOf(many); assert.equal(r.items.length, PAGE_SIZE); assert.equal(r.from, 1); assert.equal(r.to, PAGE_SIZE); });
+test('page: 15 a page, three rows of five cards', () => assert.equal(PAGE_SIZE, 15));
 test('page: counts pages', () => assert.equal(pageOf(many).pages, 3));
-test('page: last page holds the rest', () => { const r = pageOf(many, 2); assert.deepEqual(r.items, [40, 41, 42, 43, 44]); assert.equal(r.to, 45); });
+test('page: last page holds the rest', () => { const r = pageOf(many.slice(0, 40), 2); assert.deepEqual(r.items, [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]); assert.equal(r.to, 40); });
 test('page: past the end shows the last page', () => assert.equal(pageOf(many, 99).page, 2));
 test('page: negative page shows the first', () => assert.equal(pageOf(many, -3).page, 0));
 test('page: empty list has one empty page', () => assert.deepEqual(pageOf([]), { items: [], page: 0, pages: 1, from: 0, to: 0, total: 0 }));
-test('page: exact multiple has no empty page', () => assert.equal(pageOf(many.slice(0, 40)).pages, 2));
+test('page: exact multiple has no empty page', () => assert.equal(pageOf(many.slice(0, 30)).pages, 2));
 test('page: custom size', () => assert.equal(pageOf(many, 0, 10).pages, 5));
 
 test('kindCounts: totals per kind, no due counts', () => {

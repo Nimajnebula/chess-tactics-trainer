@@ -43,12 +43,12 @@
       </div>
       <div class="stats" id="t-stats" aria-label="Your progress"></div>
     </header>
-    <section class="potw" id="potw" aria-label="Puzzle of the week" hidden></section>
     <div class="train">
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="panel">
         <div id="puzzle-card"></div>
         <p id="f-set" class="set-note" hidden><span>Practising: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
+        <section class="potw" id="potw" aria-label="Puzzle of the week" hidden></section>
       </aside>
     </div>
     <section class="upnext" id="up-next" aria-label="Up next" hidden></section>
@@ -245,7 +245,6 @@
       <div>
         <p class="eyebrow">Your game</p>
         <h1>Strengths &amp; weaknesses</h1>
-        <p class="lede">What you do well, and the patterns behind your mistakes, across all your games.</p>
         <div class="filters">
           <label><span class="sr">Playing as</span><select id="w-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
           <label><span class="sr">Time control</span><select id="w-tc">
