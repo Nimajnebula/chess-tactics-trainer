@@ -6,52 +6,54 @@
 <title>Tactics from your games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div class="app">
-<aside class="side">
-  <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="30" height="30"><span>Tactics<small>from your games</small></span></a>
+<header class="side">
+  <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>Tactics Trainer</span></a>
   <nav aria-label="Main">
-    <p class="grp">Practice</p>
     <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span><span class="badge" id="n-due" hidden></span></a>
     <a href="#library" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
-    <p class="grp">Insights</p>
     <a href="#openings" data-view="openings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Openings</span><span class="short" aria-hidden="true">Openings</span></a>
     <a href="#weaknesses" data-view="weaknesses"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="lbl">Weaknesses</span><span class="short" aria-hidden="true">Weakness</span></a>
-    <a href="#how" data-view="how" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg><span class="lbl">How puzzles are chosen</span><span class="short" aria-hidden="true">How</span></a>
-    <p class="grp">Add games</p>
-    <a href="#import" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import your games</span><span class="short" aria-hidden="true">Import</span></a>
-    <a href="#masters" data-view="masters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Master games</span><span class="short" aria-hidden="true">Masters</span></a>
+    <a href="#how" data-view="how" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg><span class="lbl">How it works</span><span class="short" aria-hidden="true">How</span></a>
+    <a href="#import" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import games</span><span class="short" aria-hidden="true">Import</span></a>
+    <a href="#masters" data-view="masters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Masters</span><span class="short" aria-hidden="true">Masters</span></a>
   </nav>
-  <p class="side-foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device.</p>
-</aside>
+</header>
 <main>
   <section id="view-train" class="view">
-    <header class="head">
-      <div><h1>Train</h1><p class="lede">Find the move you missed. Solved puzzles come back less often. <a href="#how">How puzzles are chosen</a></p></div>
-      <div class="filters">
-        <label><span class="sr">Show</span>
-          <select id="f-cat">
-            <option value="all">All puzzles</option>
-            <option value="mine">From my games</option>
-            <option value="missed_win">Missed wins</option>
-            <option value="blunder">Blunders</option>
-            <option value="positional">Critical positional moves</option>
-            <option value="master">Master games</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="f-due" checked> Due only</label>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow" id="t-eyebrow">Train</p>
+        <h1 id="t-title">Train</h1>
+        <p class="lede">Find the move you missed. Solved puzzles come back less often. <a href="#how">How puzzles are chosen</a></p>
+        <div class="filters">
+          <label><span class="sr">Show</span>
+            <select id="f-cat">
+              <option value="all">All puzzles</option>
+              <option value="mine">From my games</option>
+              <option value="missed_win">Missed wins</option>
+              <option value="blunder">Blunders</option>
+              <option value="positional">Critical positional moves</option>
+              <option value="master">Master games</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="f-due" checked> Due only</label>
+        </div>
       </div>
+      <div class="stats" id="t-stats" aria-label="Your progress"></div>
     </header>
     <div class="train">
-      <div class="board-wrap"><div id="board" aria-label="Puzzle board"></div></div>
+      <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="panel">
         <div id="puzzle-card"></div>
         <p id="f-set" class="set-note" hidden><span>Practising: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
       </aside>
     </div>
+    <section class="upnext" id="up-next" aria-label="Up next" hidden></section>
   </section>
 
   <section id="view-import" class="view" hidden>
@@ -246,6 +248,7 @@
     </header>
     <div id="how-body" class="how-page"></div>
   </section>
+  <p class="foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device.</p>
 </main>
 </div>
 

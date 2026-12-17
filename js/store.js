@@ -1,4 +1,6 @@
 // Puzzles and review schedule, kept in this browser's localStorage.
+import { dayKey } from './lounge.js';
+
 const KEY = 'tactics-trainer.v1';
 const DAY = 86400000;
 export const INTERVALS = [0, 1, 3, 7, 16, 35]; // days until the next review, by box
@@ -77,6 +79,11 @@ export function record(id, correct) {
   p.box = correct ? Math.min(p.box + 1, INTERVALS.length - 1) : 0;
   p.due = Date.now() + (correct ? INTERVALS[p.box] * DAY : 10 * 60000);
   p.last = Date.now();
+  // One entry per day with a review, for the streak on the Train page.
+  const days = state.days || (state.days = []);
+  const today = dayKey(p.last);
+  if (days[days.length - 1] !== today) days.push(today);
+  if (days.length > 400) days.splice(0, days.length - 400);
   save();
 }
 
@@ -97,3 +104,6 @@ export function counts(now = Date.now()) {
   const ps = Object.values(state.puzzles);
   return { all: ps.length, due: ps.filter((p) => p.due <= now).length };
 }
+
+// Days (YYYY-MM-DD) with at least one review.
+export const reviewDays = () => state.days || [];

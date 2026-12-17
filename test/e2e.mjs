@@ -170,7 +170,7 @@ try {
   await mobile.screenshot({ path: '/tmp/e2e-mobile.png', fullPage: true });
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
 
-  // Layout: sidebar menu on desktop, bottom tab bar on phones; every page has the same header.
+  // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const v of ['train', 'library', 'openings', 'weaknesses', 'how', 'import', 'masters']) {
@@ -180,8 +180,8 @@ try {
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      if (w > 860) check(nav.length === 7 && onScreen && nav.every((n) => n.right <= 240) && new Set(nav.map((n) => n.top)).size === 7,
-        `${w}px ${v}: sidebar lists all 7 pages`);
+      if (w > 860) check(nav.length === 7 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
+        `${w}px ${v}: top menu lists all 7 pages in one row`);
       else check(nav.length === 6 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
         `${w}px ${v}: bottom bar holds the 6 main pages`);
       check(nav.filter((n) => n.on).length === (w <= 860 && v === 'how' ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
@@ -212,6 +212,52 @@ try {
     return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
   })();
   check(parseFloat(stripe) >= 3, 'puzzle card keeps its coloured stripe (' + stripe + ')');
+
+  // Members' lounge Train page: greeting, stat cards, what happened, up next.
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.uncheck('#f-due');
+  await page.selectOption('#f-cat', 'all'); // an earlier check picked Master games
+  await page.waitForSelector('#puzzle-card .card');
+  check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Train greets you: ' + await page.textContent('#t-title'));
+  check(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (morning|afternoon|evening)/i.test(await page.textContent('#t-eyebrow')), 'eyebrow names the day');
+  check(await page.locator('#t-stats .stat').count() === 4, 'four stat cards');
+  const statDue = await page.textContent('#t-stats .stat.due b');
+  check(statDue === (await page.textContent('#n-due')) || (statDue === '0' && await page.isHidden('#n-due')), `Due card matches the menu badge (${statDue})`);
+  check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
+  const nexts = await page.locator('#up-next .next').count();
+  check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);
+  check(await page.locator('#up-next .next').first().locator('.ms').count() === 64, 'each up-next board has 64 squares');
+  const before = await page.textContent('#puzzle-card .card-top .meta');
+  const label = await page.getAttribute('#up-next .next >> nth=0', 'aria-label');
+  await page.click('#up-next .next >> nth=0');
+  await page.waitForTimeout(200);
+  const after = await page.textContent('#puzzle-card .card-top .meta');
+  check(after !== before || /master/i.test(label), 'clicking an up-next board loads it: ' + label);
+  const lounge = await page.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    h1: getComputedStyle(document.getElementById('t-title')).fontFamily,
+    hint: document.getElementById('p-hint') ? getComputedStyle(document.getElementById('p-hint')).backgroundColor : '',
+    walnut: getComputedStyle(document.querySelector('.walnut')).backgroundImage,
+  }));
+  check(lounge.bg === 'rgb(247, 243, 234)', 'ivory page background (' + lounge.bg + ')');
+  check(/Sora/.test(lounge.h1), 'headings use Sora');
+  check(lounge.hint === 'rgb(232, 163, 23)', 'Show hint is the gold button (' + lounge.hint + ')');
+  check(/gradient/.test(lounge.walnut), 'board sits in a walnut frame');
+  for (const w of [1000, 1120]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.goto('http://127.0.0.1:8765/#train');
+    await page.waitForTimeout(150);
+    const fit = await page.$$eval('nav a', (as) => as.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
+    check(fit, `${w}px: all menu items fit in the top bar`);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.waitForTimeout(150);
+  const phoneStats = await page.$$eval('#t-stats .stat', (els) => els.map((e) => e.getBoundingClientRect()));
+  check(phoneStats.length === 4 && new Set(phoneStats.map((r) => Math.round(r.top))).size === 1 && phoneStats.every((r) => r.right <= 390),
+    'phone: four stat cards in one row');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: up-next strip scrolls inside itself, not the page');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {
