@@ -1,0 +1,99 @@
+// A small stand-in for a Supabase project: email and password sign-in (Auth) and the
+// REST API for the three account tables, with each row visible only to its owner (like the
+// row level security in supabase/accounts.sql). Used by the unit and browser tests.
+
+export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
+  const users = new Map(); // email -> { id, email, password }
+  const tokens = new Map(); // access token -> user id
+  const refresh = new Map(); // refresh token -> user id
+  const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
+  const log = [];
+  let clock = Date.UTC(2026, 11, 17, 12);
+  let n = 0;
+  const now = () => new Date((clock += 1000)).toISOString();
+  const reply = (status, body) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const session = (u) => {
+    const access = `at-${++n}`, ref = `rt-${n}`;
+    tokens.set(access, u.id);
+    refresh.set(ref, u.id);
+    return { access_token: access, refresh_token: ref, expires_in: tokenLife, token_type: 'bearer', user: { id: u.id, email: u.email } };
+  };
+
+  async function handle(url, init = {}) {
+    const u = new URL(url);
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : null;
+    const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+    log.push({ method, path: u.pathname + u.search, body });
+    if (!headers.apikey) return reply(401, { message: 'No API key found in request' });
+
+    if (u.pathname === '/auth/v1/signup') {
+      if (users.has(body.email)) return reply(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
+      if (String(body.password).length < 6) return reply(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
+      const user = { id: `00000000-0000-4000-8000-${String(users.size + 1).padStart(12, '0')}`, email: body.email, password: body.password, confirmed: !confirmEmail };
+      users.set(body.email, user);
+      return reply(200, confirmEmail ? { id: user.id, email: user.email } : session(user));
+    }
+    if (u.pathname === '/auth/v1/token') {
+      const grant = u.searchParams.get('grant_type');
+      if (grant === 'password') {
+        const user = users.get(body.email);
+        if (!user || user.password !== body.password) return reply(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+        if (!user.confirmed) return reply(400, { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
+        return reply(200, session(user));
+      }
+      if (grant === 'refresh_token') {
+        const id = refresh.get(body.refresh_token);
+        if (!id) return reply(400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' });
+        refresh.delete(body.refresh_token);
+        return reply(200, session([...users.values()].find((x) => x.id === id)));
+      }
+    }
+    if (u.pathname === '/auth/v1/logout') {
+      tokens.delete(String(headers.authorization || '').replace('Bearer ', ''));
+      return reply(204);
+    }
+
+    const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/);
+    if (m) {
+      const table = tables[m[1]];
+      if (!table) return reply(404, { code: '42P01', message: `relation "public.${m[1]}" does not exist` });
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      if (method === 'GET') {
+        let rows = table.filter((r) => r.user_id === uid);
+        const since = u.searchParams.get('updated_at');
+        if (since) rows = rows.filter((r) => r.updated_at >= since.replace(/^gte\./, ''));
+        rows.sort((a, b) => a.updated_at.localeCompare(b.updated_at) || String(a.id).localeCompare(String(b.id)));
+        const off = +(u.searchParams.get('offset') || 0), lim = +(u.searchParams.get('limit') || 1e9);
+        const cols = (u.searchParams.get('select') || '*').split(',');
+        return reply(200, rows.slice(off, off + lim).map((r) => (cols[0] === '*' ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))));
+      }
+      if (method === 'POST') {
+        const keyCols = (u.searchParams.get('on_conflict') || '').split(',');
+        for (const row of body) {
+          if (row.user_id !== uid) return reply(403, { code: '42501', message: 'new row violates row-level security policy' });
+          const at = table.findIndex((r) => keyCols.every((k) => r[k] === row[k]));
+          const stored = { ...row, updated_at: now() };
+          if (at >= 0) table[at] = stored; else table.push(stored);
+        }
+        return reply(201);
+      }
+    }
+    return reply(404, { message: 'not found' });
+  }
+
+  return {
+    users, tables, log, tokens,
+    fetch: (url, init) => handle(String(url), init),
+    // For the browser tests: answers a Playwright route with the same fake.
+    async route(route) {
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      const res = await handle(req.url(), { method: req.method(), headers: req.headers(), body: req.postData() || undefined });
+      return route.fulfill({ status: res.status, headers: { ...cors, 'content-type': 'application/json' }, body: await res.text() });
+    },
+  };
+}
+
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };

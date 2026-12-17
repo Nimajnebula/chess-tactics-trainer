@@ -14,6 +14,7 @@ import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lou
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
 import { refreshTitled, versus } from './titles.js';
+import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +31,7 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how'];
+const VIEWS = ['train', 'import', 'masters', 'library', 'openings', 'weaknesses', 'how', 'account'];
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'train';
@@ -40,6 +41,7 @@ function route() {
   if (v === 'masters') showMasters(arg);
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
+  if (v === 'account') renderAccount();
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
   if (v === 'train') { renderWeekly(); shareBest(); }
@@ -222,6 +224,7 @@ function nextPuzzle(id) {
         ? 'No puzzles of this kind left to solve. Pick another kind above, see the solved ones on the <a href="#library">Puzzles page</a>, or import more games.'
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a class="btn primary" href="#import">Import games</a>
+      <a class="btn" href="#account">Link my accounts</a>
       <a class="btn" href="#masters">Master games</a></div></div>`;
     renderUpNext();
     return;
@@ -447,6 +450,7 @@ $('import-form').addEventListener('submit', async (e) => {
   const mode = $('i-depth').value;
   const limit = modeOf(mode).minutes * 60000;
   const skip = $('i-skip').checked;
+  stopSync(); // a background check of linked accounts gives way to the import
   store.setLastImport({ site: s, user, max: maxVal, mode });
 
   abort = new AbortController();
@@ -712,10 +716,24 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
+initAccount({
+  isBusy: () => !!abort,
+  // New puzzles from a background check: update the counts, and fill an empty Train page.
+  // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
+  onPuzzles: ({ reset = false, synced = false } = {}) => {
+    if (reset || (cur && !store.get(cur.p.id))) cur = null;
+    if (!$('view-library').hidden && (reset || synced)) renderLibrary();
+    badges();
+    if (!cur && !$('view-train').hidden) nextPuzzle();
+  },
+});
 initMasters();
 wireOpenings();
 wireWeaknesses();
 route();
+// Signed in: bring in changes from other devices. Linked accounts: turn games played since
+// the last visit into puzzles.
+startAccount();
 // Titles for Chess.com opponents of games imported before titles were shown: refresh the lists
 // (once a week) and draw the current view again with the badges.
 if (store.all().some((p) => p.site === 'Chess.com' && !p.opponentTitle)) refreshTitled().then(() => {

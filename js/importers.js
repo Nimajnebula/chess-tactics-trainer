@@ -21,12 +21,13 @@ export const MAX_GAMES = 500;
 // (over 100 games) a few months download at once. `onGames(batch)`
 // receives each month's games as soon as they arrive, so analysis can start early.
 // titled: Map(lowercase username -> title) from Chess.com's titled-player lists, for opponent titles.
-export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames, titled = new Map() } = {}) {
+// since: only games that ended after this time (ms), for checking a linked account for new games.
+export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames, titled = new Map(), since = null } = {}) {
   const user = lower(username);
   max = Math.min(max, MAX_GAMES);
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user)}`;
   const { archives = [] } = await (await getJson(`${base}/games/archives`, { signal })).json();
-  const months = [...archives].reverse();
+  const months = [...archives].reverse().filter((url) => !since || monthEnd(url) > since);
   const parallel = max > 100 ? 4 : 1;
   const month = async (url) => {
     for (let tries = 0; ; tries++) {
@@ -47,6 +48,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
       for (const g of [...list].reverse()) {
         if (games.length >= max) break;
         if (g.rules !== 'chess' || !g.pgn) continue;
+        if (since && (g.end_time || 0) * 1000 <= since) continue;
         if (timeClass !== 'all' && g.time_class !== timeClass) continue;
         const isWhite = lower(g.white?.username) === user;
         const mine = (isWhite ? g.white : g.black)?.result;
@@ -73,6 +75,28 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
     }
   }
   return games;
+}
+
+// The end of the month a Chess.com archive URL (.../games/2026/12) covers, in ms (UTC).
+export function monthEnd(url) {
+  const m = String(url).match(/\/(\d{4})\/(\d{1,2})\/?$/);
+  return m ? Date.UTC(+m[1], +m[2], 1) : Infinity;
+}
+
+// Checks that a player exists, and returns the name with the site's own capitals.
+// Resolves { site, user } or throws with a message to show.
+export async function lookupPlayer(site, username, { signal, fetchFn = fetch } = {}) {
+  const user = lower(username);
+  const url = site === 'lichess'
+    ? `https://lichess.org/api/user/${encodeURIComponent(user)}`
+    : `https://api.chess.com/pub/player/${encodeURIComponent(user)}`;
+  const res = await fetchFn(url, { signal });
+  if (res.status === 404) throw new Error(`No ${site === 'lichess' ? 'Lichess' : 'Chess.com'} player is called "${username.trim()}".`);
+  if (res.status === 429) throw new Error('The site is rate-limiting requests. Wait a minute and try again.');
+  if (!res.ok) throw new Error(`Could not check that username (${res.status}).`);
+  const data = await res.json();
+  if (data?.disabled || data?.closed) throw new Error('That account is closed.');
+  return { site, user: (site === 'lichess' ? data.username : data.username || data.name) || username.trim() };
 }
 
 // { myRating, oppRating } with only the numbers that are known.
@@ -128,10 +152,12 @@ function lichessGame(g, user) {
 }
 
 // Lichess: one streaming NDJSON export, newest first. Games reach `onGames` as they stream in.
-export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
+// since: only games started after this time (ms).
+export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames, since = null } = {}) {
   const user = lower(username);
   const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true' });
   q.set('max', String(Math.min(max, MAX_GAMES)));
+  if (since) q.set('since', String(Math.floor(since)));
   const perf = LICHESS_PERF[timeClass];
   if (perf) q.set('perfType', perf);
   const res = await getJson(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, {

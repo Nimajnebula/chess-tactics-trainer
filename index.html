@@ -21,6 +21,7 @@
     <a href="#how" data-view="how" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg><span class="lbl">How it works</span><span class="short" aria-hidden="true">How</span></a>
     <a href="#import" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import games</span><span class="short" aria-hidden="true">Import</span></a>
     <a href="#masters" data-view="masters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Masters</span><span class="short" aria-hidden="true">Masters</span></a>
+    <a href="#account" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl">Account</span><span class="short" aria-hidden="true">Account</span></a>
   </nav>
 </header>
 <main>
@@ -96,6 +97,35 @@
       </ol>
       <p>New puzzles and ones you missed turn up first, so there is always something fresh to solve.</p>
     </aside>
+    </div>
+  </section>
+
+  <section id="view-account" class="view" hidden>
+    <header class="head">
+      <div><p class="eyebrow">Account</p><h1>Sign in and link your chess accounts</h1>
+        <p class="lede">Link the accounts you play on, Chess.com, Lichess or both. Each time you open this site, the games you played since your last visit are checked by Stockfish here in your browser and turned into puzzles. Linking only needs your public username, never your Chess.com or Lichess password. Sign in to keep your puzzles, progress and linked accounts on every device.</p></div>
+    </header>
+    <div class="import">
+      <div class="form acct">
+        <section id="acct-cloud" class="signin" aria-label="Sign in" hidden></section>
+        <h2 class="acct-h">Linked chess accounts</h2>
+        <div id="acct-sites"></div>
+        <label class="check"><input type="checkbox" id="acct-auto" checked> Check for new games each time I open the site</label>
+        <div class="row">
+          <button type="button" id="acct-check" class="primary" disabled>Check for new games now</button>
+          <button type="button" id="acct-stop" hidden>Stop</button>
+        </div>
+        <div id="acct-status" aria-live="polite"></div>
+      </div>
+      <aside class="how">
+        <h2>How it works</h2>
+        <ol>
+          <li><b>Link once</b><span>The first check turns your newest 25 games into puzzles.</span></li>
+          <li><b>Play as usual</b><span>Each visit checks for games you played since the last one (up to 50 at a time).</span></li>
+          <li><b>Train</b><span>New puzzles join the Train page. Solved ones wait for review and stay out of the way.</span></li>
+        </ol>
+        <p id="acct-where">Signed out, your linked accounts and puzzles are saved in this browser only. Signed in, they are saved to your account too, and only you can see them. For older games or a deeper analysis, use <a href="#import">Import games</a>.</p>
+      </aside>
     </div>
   </section>
 
@@ -264,7 +294,7 @@
     </header>
     <div id="how-body" class="how-page"></div>
   </section>
-  <p class="foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device.</p>
+  <p class="foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device, and in your account when you sign in.</p>
 </main>
 </div>
 
