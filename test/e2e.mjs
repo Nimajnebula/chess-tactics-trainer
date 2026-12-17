@@ -30,7 +30,7 @@ try {
 
   await page.goto('http://127.0.0.1:8765/#import');
   await page.fill('#i-user', 'TestUser');
-  await page.selectOption('#i-depth', '10');
+  await page.selectOption('#i-depth', 'quick');
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 60000 });
   check(true, 'import finished: ' + await page.textContent('#st-head'));
