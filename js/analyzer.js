@@ -1,5 +1,6 @@
 // Finds puzzle-worthy moments in a game: missed wins, blunders and critical positional moves.
 import { Chess } from './vendor/chess.js';
+import { pgnElos } from './players.js';
 import { moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -278,8 +279,10 @@ export function puzzleFor(game, moves, i, before, after, cfg = DEFAULTS) {
     site: game.site,
     gameUrl: game.url,
     date: game.date,
+    ...(game.user ? { user: game.user } : {}),
     opponent: game.opponent,
     ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
+    ...ratingsOf(game),
     timeClass: game.timeClass,
     userColor: game.userColor,
     ply: i,
@@ -305,6 +308,29 @@ export function endgameStart(fens) {
 }
 
 export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };
+
+// The players' ratings at the time of the game, for showing once a puzzle is over:
+// { myRating, oppRating } with the known ones, from the site's data or the PGN's Elo tags.
+export function ratingsOf(game) {
+  const ok = (v) => Number.isFinite(+v) && +v > 0;
+  const elos = pgnElos(game?.pgn);
+  const [mine, theirs] = game?.userColor === 'b' ? [elos.blackElo, elos.whiteElo] : [elos.whiteElo, elos.blackElo];
+  const out = {};
+  const my = ok(game?.myRating) ? +game.myRating : mine;
+  const opp = ok(game?.oppRating) ? +game.oppRating : theirs;
+  if (my) out.myRating = my;
+  if (opp) out.oppRating = opp;
+  return out;
+}
+
+// Titles from a master game's WhiteTitle and BlackTitle tags.
+function titlesOf(pgn) {
+  const tag = (k) => (String(pgn || '').match(new RegExp(`\\[${k} "([^"]*)"\\]`)) || [])[1] || '';
+  const out = {};
+  if (tag('WhiteTitle')) out.whiteTitle = tag('WhiteTitle');
+  if (tag('BlackTitle')) out.blackTitle = tag('BlackTitle');
+  return out;
+}
 
 // The opponent's mistakes and what you did with them. A chance is a move of yours where your
 // winning chances jumped (because of the opponent's last move) to a winning level. You took it
@@ -421,6 +447,8 @@ export async function analyzeMasterGame(game, engine, { cfg = MASTER_DEFAULTS, o
       year: game.year,
       white: game.white,
       black: game.black,
+      ...pgnElos(game.pgn),
+      ...titlesOf(game.pgn),
       player,
       opponent: m.color === 'w' ? game.black : game.white,
       timeClass: game.timeClass,

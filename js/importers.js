@@ -61,6 +61,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           date: g.end_time ? g.end_time * 1000 : null,
           timeClass: g.time_class,
           userColor: isWhite ? 'w' : 'b',
+          user: (isWhite ? g.white?.username : g.black?.username) || username,
           opponent: isWhite ? g.black?.username : g.white?.username,
           opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
           ...ratings((isWhite ? g.white : g.black)?.rating, (isWhite ? g.black : g.white)?.rating),
@@ -141,6 +142,7 @@ function lichessGame(g, user) {
     date: g.createdAt || null,
     timeClass: g.speed,
     userColor: isWhite ? 'w' : 'b',
+    user: (isWhite ? g.players?.white : g.players?.black)?.user?.name || user,
     opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
     opponentTitle: cleanTitle(opp?.user?.title),
     ...ratings((isWhite ? g.players?.white : g.players?.black)?.rating, opp?.rating),
@@ -215,8 +217,10 @@ export function pgnGames(text, username) {
       date: Date.parse(tag('UTCDate').replace(/\./g, '-') || tag('Date').replace(/\./g, '-')) || null,
       timeClass: null,
       userColor: isWhite ? 'w' : 'b',
+      ...(tag(isWhite ? 'White' : 'Black') ? { user: tag(isWhite ? 'White' : 'Black') } : {}),
       opponent: isWhite ? tag('Black') : tag('White'),
       opponentTitle: cleanTitle(isWhite ? tag('BlackTitle') : tag('WhiteTitle')),
+      ...pgnRatings(pgn, isWhite ? 'w' : 'b'),
       how: tag('Termination'),
     };
   });

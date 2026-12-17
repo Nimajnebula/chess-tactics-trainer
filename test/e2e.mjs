@@ -25,7 +25,7 @@ try {
     if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: [archive] }
       : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
-          white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
+          white: { username: 'TestUser', result: 'resigned', rating: 1432 }, black: { username: 'Rival', result: 'win', rating: 2611 } }] };
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
@@ -44,6 +44,9 @@ try {
   await page.waitForSelector('.chip');
   check((await page.textContent('.chip')) === 'Missed win', 'first puzzle is a missed win');
   await page.screenshot({ path: '/tmp/e2e-puzzle.png' });
+  const playersBefore = await page.textContent('#puzzle-card .pz-players');
+  check(/TestUser/.test(playersBefore) && /Rival/.test(playersBefore), 'the puzzle names both players: ' + playersBefore.trim());
+  check(!/1432|2611/.test(playersBefore) && await page.locator('#puzzle-card .pz-players .elo').count() === 0, 'ratings stay hidden until the puzzle is over');
 
   // Wrong move first, then the right one (Bxf7+ starts the Legal's mate line).
   await page.click('[data-sq="a2"]'); await page.click('[data-sq="a3"]');
@@ -57,6 +60,8 @@ try {
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''));
   check(true, 'solution accepted: ' + await page.textContent('.status'));
   check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
+  const elos = await page.locator('#puzzle-card .pz-players .elo').allTextContents();
+  check(elos.join(' ') === '1432 2611', 'once solved, both ratings show, White first: ' + elos.join(' '));
 
   // Once solved, the board becomes an analysis board: an evaluation bar, and the line to step through.
   check(await page.isVisible('#p-ex-bar') && await page.isVisible('#p-ex-tools'), 'after solving, the evaluation bar and analysis tools show');
@@ -411,12 +416,12 @@ try {
   const nexts = await page.locator('#up-next .next').count();
   check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);
   check(await page.locator('#up-next .next').first().locator('.ms').count() === 64, 'each up-next board has 64 squares');
-  const before = await page.textContent('#puzzle-card .card-top .meta');
+  const before = await page.getAttribute('#puzzle-card .card', 'data-id');
   const label = await page.getAttribute('#up-next .next >> nth=0', 'aria-label');
   await page.click('#up-next .next >> nth=0');
   check(await page.isHidden('#p-ex-tools') && await page.isHidden('#p-ex-bar'), 'a new puzzle closes the analysis board');
   await page.waitForTimeout(200);
-  const after = await page.textContent('#puzzle-card .card-top .meta');
+  const after = await page.getAttribute('#puzzle-card .card', 'data-id');
   check(after !== before || /master/i.test(label), 'clicking an up-next board loads it: ' + label);
   const lounge = await page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,

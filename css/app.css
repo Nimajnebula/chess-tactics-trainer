@@ -194,6 +194,15 @@ button.link:hover { background: none; }
 .chip.positional::before { background: var(--pos); }
 .chip.master { background: light-dark(#ece5fa, #2a2042); color: light-dark(#5b37a8, #c6b1f2); }
 .chip.master::before { background: var(--master); }
+/* The two players, White first. Ratings appear once the puzzle is over. */
+.pz-players { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13.5px; color: var(--ink); }
+.pz-players .pl { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-weight: 600; }
+.pz-players .nm { overflow-wrap: anywhere; }
+.pz-players .pz-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.pz-players .w .pz-dot { background: #fff; }
+.pz-players .b .pz-dot { background: #111; }
+.pz-players .vs { color: var(--muted); font-size: 12px; }
+.pz-players .elo { padding: 1px 7px; border-radius: 99px; background: var(--soft); color: var(--muted); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
 .title { display: flex; align-items: center; gap: 10px; font: 700 28px/1.2 var(--head-font); letter-spacing: -0.02em; }
 .turn { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); }
 .turn.w { background: #fff; }

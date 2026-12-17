@@ -18,6 +18,7 @@ import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lou
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
+import { playersHtml } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
@@ -342,7 +343,7 @@ function masterText(p) {
     : p.playedWin >= 80 ? `${who} found a winning move here. Find it.`
     : `Only one move keeps ${who}'s advantage here. Find it.`;
   const when = p.year || fmtDate(p.date);
-  const meta = `${esc(p.white || 'White')} vs ${esc(p.black || 'Black')} · ${esc([p.event, when].filter(Boolean).join(' '))} · move ${p.moveNo}`;
+  const meta = `${esc([p.event, when].filter(Boolean).join(' ') || 'Master game')} · move ${p.moveNo}`;
   const lines = [`${esc(who)} played <b>${esc(moveLabel(p, p.playedSan))}</b>.`];
   if (p.altSan && p.altWin != null && p.playedWin - p.altWin >= 5) {
     lines.push(`${p.mate > 0 ? `It forces mate in ${p.mate}.` : `It kept ${p.playedWin}% winning chances.`} The next-best move, ${esc(p.altSan)}, would have left ${p.altWin}%.`);
@@ -384,7 +385,8 @@ function renderCard() {
         ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
-    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `${versus(p, esc)} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : [esc(p.site || ''), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
     ${story}
