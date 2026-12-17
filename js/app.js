@@ -11,6 +11,8 @@ import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
+import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
+import { sharedConfig, fetchLastWeek, share } from './shared.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +39,7 @@ function route() {
   if (v === 'weaknesses') renderWeaknesses(practiseSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
+  if (v === 'train') { renderWeekly(); shareBest(); }
   badges();
 }
 addEventListener('hashchange', route);
@@ -79,6 +82,99 @@ function renderUpNext() {
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
       <span class="next-meta"><span><b>${esc(p.category === 'master' ? (p.player || p.white || 'Master game') : `vs ${p.opponent || 'opponent'}`)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
+}
+
+/* ---------- Puzzle of the week ---------- */
+// Everyone sees the same pick: the most interesting puzzle players shared last week, or,
+// before the shared database is set up (or in a quiet week), a famous combination.
+const SHARE_KEY = 'tactics-trainer.share';
+const SHARED_IDS = 'tactics-trainer.shared-ids';
+const WEEKLY_KEY = 'tactics-trainer.weekly';
+const shareCfg = sharedConfig();
+let weekly = null; // { week, puzzle, from: 'shared' | 'classic' }
+
+function weeklyPick() {
+  const now = Date.now();
+  const week = weekKey(now);
+  if (weekly?.week === week) return weekly;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(WEEKLY_KEY)); } catch {}
+  if (saved?.week === week && saved.puzzle) weekly = saved;
+  else weekly = { week, puzzle: classicOfWeek(now), from: 'classic' };
+  if (shareCfg && !(saved?.week === week && saved.from === 'shared')) loadShared(week, now);
+  return weekly;
+}
+
+let loading = null;
+function loadShared(week, now) {
+  if (loading === week) return;
+  loading = week;
+  fetchLastWeek(shareCfg, now).then((rows) => {
+    const p = sharedOfWeek(rows, now);
+    if (!p || weekly?.week !== week) return;
+    weekly = { week, puzzle: asTrainPuzzle(p, now), from: 'shared', count: rows.filter((r) => fromShared(r)).length };
+    try { localStorage.setItem(WEEKLY_KEY, JSON.stringify(weekly)); } catch {}
+    renderWeekly();
+  }).catch((e) => console.warn(e));
+}
+
+function renderWeekly() {
+  const box = $('potw');
+  if (!box) return;
+  const { puzzle: p, from, count } = weeklyPick();
+  box.hidden = !p;
+  if (!p) return;
+  const mine = store.get(p.id);
+  const { reasons } = interest(p);
+  const source = from === 'shared'
+    ? `Chosen from ${count ? `${count} puzzle${count === 1 ? '' : 's'}` : 'puzzles'} players shared last week${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''}`
+    : `${esc(p.title || 'A famous game')}: ${esc(p.white)} vs ${esc(p.black)}, ${esc(p.event)} ${p.year || ''}`;
+  const shareOn = localStorage.getItem(SHARE_KEY) === '1';
+  box.innerHTML = `<div class="potw-card">
+      <button type="button" class="potw-board" data-solve aria-label="Solve the puzzle of the week">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}</button>
+      <div class="potw-body">
+        <p class="eyebrow">Puzzle of the week · ${esc(weekLabel())}</p>
+        <h2><span class="turn ${p.userColor}"></span>${p.userColor === 'w' ? 'White' : 'Black'} to play${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
+        <p class="meta">${source}</p>
+        ${reasons.length ? `<div class="tags">${reasons.filter((r) => r !== 'Famous game').map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
+        <div class="row">
+          <button type="button" class="primary" data-solve>${mine?.solved ? 'Solve it again' : 'Solve it'}</button>
+          ${mine?.solved ? '<span class="potw-done">Solved</span>' : mine?.attempts ? '<span class="meta">Not solved yet</span>' : ''}
+        </div>
+        ${shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+          Share my best puzzles for future weeks <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : ''}
+      </div>
+    </div>`;
+}
+
+$('potw')?.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-solve]') || !weekly?.puzzle) return;
+  const p = store.addPuzzle(weekly.puzzle);
+  if (practising) endPractice();
+  location.hash = '#train';
+  nextPuzzle(p.id);
+  $('board').scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
+$('potw')?.addEventListener('change', (e) => {
+  if (e.target.id !== 'potw-share') return;
+  localStorage.setItem(SHARE_KEY, e.target.checked ? '1' : '0');
+  if (e.target.checked) shareBest();
+});
+
+// With sharing on, send the most interesting puzzles not sent yet (a few at a time).
+let sharing = false;
+async function shareBest() {
+  if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
+  let ids;
+  try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
+  const list = toShare(store.all(), ids);
+  if (!list.length) return;
+  sharing = true;
+  try {
+    await share(shareCfg, list);
+    list.forEach((p) => ids.add(p.id));
+    localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
+  } catch (e) { console.warn(e); } finally { sharing = false; }
 }
 
 /* ---------- Training ---------- */
@@ -138,6 +234,13 @@ function nextPuzzle(id) {
 
 // Text for a puzzle from a master game: [prompt, meta line, explanation].
 function masterText(p) {
+  if (p.weekly) {
+    return {
+      prompt: 'Puzzle of the week: find the strongest move.',
+      meta: `Puzzle of the week · ${p.sharedBy || 'shared by a player'} · move ${p.moveNo}`,
+      lines: [`The move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`],
+    };
+  }
   const who = p.player || sideName(p.userColor);
   const prompt = p.famous ? `${who} found the famous move of this game. Find it.`
     : p.playedWin >= 80 ? `${who} found a winning move here. Find it.`
@@ -267,6 +370,7 @@ function finish(correct, msg, altUci) {
   cur.done = true;
   store.record(cur.p.id, correct && cur.clean);
   badges();
+  if (cur.p.id === weekly?.puzzle?.id) renderWeekly();
   board.set({ locked: true });
   setMsg(cur.clean ? msg : `${msg} It counts as a miss, so it comes back soon.`, 'ok');
 }

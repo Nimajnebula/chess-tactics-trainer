@@ -495,6 +495,20 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
   nav .nav-extra { display: none; }
 }
 
+/* Puzzle of the week, on the Train page */
+.potw { margin: -8px 0 28px; }
+.potw-card { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; align-items: center; padding: 18px; border-radius: var(--r); background: var(--card); border: 1px solid color-mix(in srgb, var(--win) 45%, var(--line)); box-shadow: var(--shadow); }
+.potw-board { display: block; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; border-radius: 10px; }
+.potw-board:hover { background: none; box-shadow: var(--lift); }
+.potw-body { display: grid; gap: 8px; min-width: 0; }
+.potw-body .eyebrow { margin: 0; }
+.potw-body h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; }
+.potw-body .meta { margin: 0; }
+.potw-body .row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.potw-body .row .primary { flex: 0 0 auto; }
+.potw-done { font-weight: 600; color: var(--good); }
+.potw-share { font-size: 13px; align-items: flex-start; }
+@media (max-width: 640px) { .potw-card { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 14px; } .potw-body h2 { font-size: 18px; } }
 /* ---------- Puzzles page, lounge style: thumbnails, move swing, learned dots ---------- */
 .stat.learned b { color: light-dark(#c27c00, #e8b84a); }
 .stat.total b { color: var(--ink); }
