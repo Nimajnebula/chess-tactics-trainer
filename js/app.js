@@ -806,7 +806,10 @@ $('b-clear').addEventListener('click', () => {
   $('b-msg').textContent = 'All puzzles deleted.';
 });
 
-initAccount({
+// One page that fails to start must not blank the whole site (it once did, when a browser
+// mixed a cached old file with a new page): log it and start the rest.
+const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
+safely('Account', () => initAccount({
   isBusy: () => !!abort,
   // New puzzles from a background check: update the counts, and fill an empty Train page.
   // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
@@ -816,14 +819,14 @@ initAccount({
     badges();
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
-});
-initMasters();
-initEndgames();
+}));
+safely('Masters', initMasters);
+safely('Endgames', initEndgames);
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
-initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } });
-wireOpenings();
-wireWeaknesses();
-wireScorecard();
+safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
+safely('Openings', wireOpenings);
+safely('Weaknesses', wireWeaknesses);
+safely('Scorecard', wireScorecard);
 route();
 // Home is drawn by script: show it once it is filled in, so nothing jumps on a slow phone.
 document.documentElement.classList.add('ready');
