@@ -14,7 +14,7 @@
 <header class="side">
   <a class="brand" href="#train"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>Tactics Trainer</span></a>
   <nav aria-label="Main">
-    <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span><span class="badge" id="n-due" hidden></span></a>
+    <a href="#train" data-view="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span class="lbl">Train</span><span class="short" aria-hidden="true">Train</span></a>
     <a href="#library" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
     <a href="#openings" data-view="openings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Openings</span><span class="short" aria-hidden="true">Openings</span></a>
     <a href="#weaknesses" data-view="weaknesses"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="lbl">Strengths &amp; weaknesses</span><span class="short" aria-hidden="true">You</span></a>
@@ -29,7 +29,7 @@
       <div>
         <p class="eyebrow" id="t-eyebrow">Train</p>
         <h1 id="t-title">Train</h1>
-        <p class="lede">Find the move you missed. Solved puzzles come back less often. <a href="#how">How puzzles are chosen</a></p>
+        <p class="lede">Find the move you missed. Play as many as you like, in any order. <a href="#how">How puzzles are chosen</a></p>
         <div class="filters">
           <label><span class="sr">Show</span>
             <select id="f-cat">
@@ -41,7 +41,6 @@
               <option value="master">Master games</option>
             </select>
           </label>
-          <label class="check"><input type="checkbox" id="f-due" checked> Due only</label>
         </div>
       </div>
       <div class="stats" id="t-stats" aria-label="Your progress"></div>
@@ -97,7 +96,7 @@
         <li class="blunder"><b>Blunders</b><span>Moves that threw away a good or equal position.</span></li>
         <li class="positional"><b>Critical positional moves</b><span>Quiet moves that decided whether you won, drew or lost.</span></li>
       </ol>
-      <p>Puzzles you miss come back sooner. Ones you solve cleanly wait longer before your next review.</p>
+      <p>New puzzles and ones you missed turn up first, so there is always something fresh to solve.</p>
     </aside>
     </div>
   </section>
@@ -154,10 +153,9 @@
       <div>
         <p class="eyebrow">Your collection</p>
         <h1>Your puzzles</h1>
-        <p class="lede">Every position you've collected, and when each one comes back for review.</p>
+        <p class="lede">Every position you've collected. Click a board to play it.</p>
         <div class="filters">
           <label><span class="sr">Search puzzles</span><input type="search" id="l-q" placeholder="Search opponent or move" autocomplete="off" spellcheck="false"></label>
-          <label class="check"><input type="checkbox" id="l-due"> Due only</label>
         </div>
       </div>
       <div class="stats" id="l-stats" aria-label="Your collection"></div>

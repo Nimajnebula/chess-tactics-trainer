@@ -35,9 +35,10 @@ test('the numbers follow the settings when they change', () => {
   assert.match(t, /at least 33 points of winning chances/);
 });
 
-test('the review schedule lists every interval', () => {
-  for (const d of INTERVALS.slice(1)) assert.match(text, new RegExp(`\\b${d} days?\\b`));
-  assert.match(text, /about 10 minutes/);
+test('the order section says there are no due dates', () => {
+  assert.match(text, /There are no due dates/);
+  assert.match(text, /new puzzles and ones you missed first/);
+  assert.doesNotMatch(text, /due for review|comes back in/i);
 });
 
 test('master-game rules come from MASTER_DEFAULTS', () => {
