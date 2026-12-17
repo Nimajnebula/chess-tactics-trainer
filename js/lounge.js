@@ -96,3 +96,17 @@ export function miniBoardHtml(fen, orientation = 'w', lastMove = null) {
   }
   return `<div class="mini" aria-hidden="true">${html}</div>`;
 }
+
+// The position after a list of moves (SAN) from the start, for opening thumbnails.
+import { Chess } from './vendor/chess.js';
+export function positionAfter(sans = []) {
+  const c = new Chess();
+  let last = null;
+  for (const san of sans) {
+    try { const m = c.move(san); last = m.from + m.to; } catch { break; }
+  }
+  return { fen: c.fen(), lastMove: last };
+}
+
+// Colour for a percentage where 50 is level: good, even or bad.
+export const tone = (pct) => (pct == null ? 'none' : pct >= 55 ? 'good' : pct < 45 ? 'bad' : 'even');

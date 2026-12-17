@@ -65,7 +65,7 @@ try {
   check(/\[FEN "r2qkbnr/.test(clip) && /Bxf7\+/.test(clip), 'Copy PGN puts the puzzle on the clipboard');
 
   await page.goto('http://127.0.0.1:8765/#library');
-  check((await page.locator('tbody tr').count()) >= 1, 'library lists the puzzle');
+  check((await page.locator('#lib-list .pcard').count()) >= 1, 'library lists the puzzle');
   check(/1 puzzle\b/.test(await page.textContent('#x-msg')), 'export counts my puzzles: ' + await page.textContent('#x-msg'));
   check(await page.isHidden('#x-part-box'), 'no part picker for a small set');
   check(!(await page.isVisible('#x-download')), 'export tools start folded away');
@@ -94,20 +94,41 @@ try {
   await page.goto('http://127.0.0.1:8765/#import');
   await page.goto('http://127.0.0.1:8765/#library');
   await page.reload();
-  await page.waitForSelector('#lib-list tbody tr');
-  check((await page.locator('#lib-list tbody tr').count()) === 20, 'list shows 20 puzzles a page');
+  await page.waitForSelector('#lib-list .pcard');
+  check((await page.locator('#lib-list .pcard').count()) === 20, 'list shows 20 puzzles a page');
   check((await page.textContent('#l-range')) === '1–20 of 45', 'pager says 1–20 of 45: ' + await page.textContent('#l-range'));
   check(await page.isDisabled('#l-prev'), 'Previous is off on the first page');
+  // Lounge-style rows: stat cards, a thumbnail per row, review label and learned dots.
+  const lstats = await page.$$eval('#l-stats .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  check(lstats.length === 4 && /45/.test(lstats[0]), 'puzzle stat cards: ' + lstats.join(' | '));
+  check(/Due now/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name due, learned and solved');
+  check((await page.locator('#lib-list .pcard .mini').count()) === 20, 'every row has a board thumbnail');
+  check((await page.locator('#lib-list .pcard:first-child .mini .ms').count()) === 64, 'thumbnail has 64 squares');
+  check((await page.locator('#lib-list .pcard .mastery').count()) === 20
+    && (await page.locator('#lib-list .pcard:first-child .mastery i').count()) === 5, 'every row has 5 learned dots');
+  const whens = await page.$$eval('#lib-list .when', (els) => els.map((e) => e.textContent.trim()));
+  check(whens.length === 20 && whens.every((w) => /^(Due now|Tomorrow|In \d+ (days|weeks))$/.test(w)), 'review labels read plainly: ' + [...new Set(whens)].join(', '));
+  check((await page.locator('#lib-list .mvline .best').count()) === 20, 'every row shows the best move');
+  const cols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  check(cols >= 4, `puzzles sit in a board grid, ${cols} across on desktop`);
+  const bw = await page.$eval('#lib-list .pcard .mini', (m) => m.getBoundingClientRect().width);
+  check(bw >= 150, `grid boards are big enough to read (${Math.round(bw)}px)`);
+  const firstWho = (await page.textContent('#lib-list .pcard:first-child .pz-game')).trim();
+  await page.click('#lib-list .pcard:first-child .pc-board');
+  await page.waitForFunction(() => location.hash === '#train');
+  check(/to play/.test(await page.textContent('#puzzle-card')), 'clicking a grid board opens it in Train (' + firstWho + ')');
+  await page.goto('http://127.0.0.1:8765/#library');
+  await page.waitForSelector('#lib-list .pcard');
   await page.click('#l-next'); await page.click('#l-next');
-  check((await page.locator('#lib-list tbody tr').count()) === 5 && await page.isDisabled('#l-next'), 'last page holds the other 5');
+  check((await page.locator('#lib-list .pcard').count()) === 5 && await page.isDisabled('#l-next'), 'last page holds the other 5');
   await page.click('[data-cat="blunder"]');
   const blunderTab = await page.textContent('[data-cat="blunder"] b');
-  check((await page.locator('#lib-list tbody tr').count()) === +blunderTab && (await page.locator('#lib-list .chip:not(.blunder)').count()) === 0,
+  check((await page.locator('#lib-list .pcard').count()) === +blunderTab && (await page.locator('#lib-list .chip:not(.blunder)').count()) === 0,
     'Blunders tab shows only blunders: ' + blunderTab.trim());
   check(await page.getAttribute('[data-cat="blunder"]', 'aria-selected') === 'true', 'chosen tab is marked selected');
   await page.click('[data-cat="all"]');
   await page.fill('#l-q', 'zugzwang');
-  check((await page.locator('#lib-list tbody tr').count()) === 1 && await page.isHidden('#lib-pager'), 'search finds the one opponent and hides the pager');
+  check((await page.locator('#lib-list .pcard').count()) === 1 && await page.isHidden('#lib-pager'), 'search finds the one opponent and hides the pager');
   await page.fill('#l-q', 'nobody-at-all');
   check(/No puzzles match/.test(await page.textContent('#lib-list')), 'empty search says so');
   await page.fill('#l-q', '');
@@ -120,6 +141,12 @@ try {
   await page.setViewportSize({ width: 390, height: 800 });
   const hp = await page.evaluate(() => document.documentElement.scrollHeight);
   check(hp < 3400, `and on a phone (${hp}px)`);
+  const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(ov <= 0, `puzzles page has no sideways scroll on a phone (${ov})`);
+  const rowH = await page.$eval('#lib-list .pcard', (r) => r.getBoundingClientRect().height);
+  check(rowH < 300, `phone puzzle cards are compact (${Math.round(rowH)}px)`);
+  const pcols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  check(pcols === 2, `phone grid is 2 across (${pcols})`);
   await page.screenshot({ path: '/tmp/e2e-library-phone.png', fullPage: true });
   await page.setViewportSize({ width: 1200, height: 850 });
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), saved);
@@ -148,7 +175,7 @@ try {
   check(/Réti played/.test(await page.textContent('.explain')), 'explanation names the master');
   await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
   await page.goto('http://127.0.0.1:8765/#library');
-  check((await page.locator('tbody .chip.master').count()) >= 1, 'library lists the master puzzle');
+  check((await page.locator('#lib-list .chip.master').count()) >= 1, 'library lists the master puzzle');
 
   // Every square is the same size, even on empty ranks, and the panel fits the window.
   for (const [w, h] of [[1400, 860], [1120, 700], [900, 1000], [390, 800]]) {
@@ -201,9 +228,19 @@ try {
   // Menu badges show the puzzle counts.
   await page.setViewportSize({ width: 1400, height: 860 });
   await page.goto('http://127.0.0.1:8765/#library');
-  const total = await page.locator('#lib-list tbody tr').count();
+  const total = await page.locator('#lib-list .pcard').count();
   check((await page.textContent('#n-all')) === String(total), `Puzzles badge shows ${total}`);
   check(!(await page.isHidden('#n-all')), 'Puzzles badge visible');
+  if (total > 1) {
+    const before = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
+    await page.hover('#lib-list .pcard:first-child');
+    await page.waitForTimeout(300);
+    check(await page.$eval('#lib-list .pcard:first-child .pc-play', (e) => getComputedStyle(e).opacity) > 0.5, 'hovering a card shows Practise');
+    await page.click('#lib-list .pcard:first-child .pc-del');
+    check((await page.locator('#lib-list .pcard').count()) === total - 1 && (await page.textContent('#n-all')) === String(total - 1), 'the corner ✕ deletes a puzzle and the badge follows');
+    await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), before);
+    await page.reload();
+  }
   const stripe = await (async () => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
