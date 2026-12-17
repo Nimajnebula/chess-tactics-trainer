@@ -5,7 +5,6 @@ import { INTERVALS } from './store.js';
 import { MAX_GAMES } from './importers.js';
 import { AT_MOVE } from './openings.js';
 
-const days = (d) => (d === 0 ? 'the same day' : `${d} day${d === 1 ? '' : 's'}`);
 
 export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = INTERVALS, maxGames = MAX_GAMES) {
   const mw = cfg.missedWin, bl = cfg.blunder, po = cfg.positional;
@@ -63,8 +62,8 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-order">
   <h2 id="h-order">Which puzzle you see next</h2>
-  <p>Train shows puzzles that are due for review first, the longest-waiting first. Among puzzles due at the same time, missed wins come before blunders, then critical positional moves.</p>
-  <p>Solve a puzzle cleanly (no wrong moves, no hint) and it waits longer each time: ${intervals.slice(1).map(days).join(', then ')}. Miss it, or use the hint, and it starts again and comes back in about 10 minutes.</p>
+  <p>There are no due dates: play as many puzzles as you like, whenever you like. Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
+  <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
 </section>
 
 <section aria-labelledby="h-master">

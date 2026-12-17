@@ -1,10 +1,11 @@
 // Batch analysis of a whole game history: engine count, pacing, the game queue and the pool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, NOMINAL_MS, Pace, GameQueue, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from '../js/batch.js';
+import { LEVELS, NOMINAL_MS, Pace, GameQueue, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS, MODES, DEFAULT_MODE, modeOf } from '../js/batch.js';
 import { DEFAULTS } from '../js/analyzer.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fakeNow = (t = 0) => { const f = () => t; f.add = (ms) => (t += ms); return f; };
 
 test('engineCount leaves one core free', () => assert.equal(engineCount(8), 7));
 test('engineCount runs at least one engine', () => assert.equal(engineCount(1), 1));
@@ -20,25 +21,60 @@ test('levels go from most to least thorough', () => {
   for (let i = 1; i < LEVELS.length; i++) {
     assert.ok(LEVELS[i].cost < LEVELS[i - 1].cost);
     assert.ok(LEVELS[i].depth <= LEVELS[i - 1].depth);
-    assert.ok(LEVELS[i].screenNodes < LEVELS[i - 1].screenNodes);
+    if (LEVELS[i - 1].screen !== false) assert.ok(LEVELS[i].screenNodes < LEVELS[i - 1].screenNodes);
   }
 });
 test('auto deadline is five minutes', () => assert.equal(AUTO_DEADLINE_MS, 300000));
 
-test('cfgFor auto uses the level settings', () => {
-  const c = cfgFor('auto', 3);
+test('cfgFor uses the level settings', () => {
+  const c = cfgFor(3);
   assert.equal(c.depth, LEVELS[3].depth);
   assert.equal(c.screenNodes, LEVELS[3].screenNodes);
   assert.equal(c.screen, true);
   assert.equal(c.skipMoves, DEFAULTS.skipMoves);
 });
-test('cfgFor standard screens first', () => {
-  const c = cfgFor('14');
-  assert.equal(c.depth, 14);
-  assert.equal(c.screen, true);
+test('cfgFor: the top level checks every move', () => assert.equal(cfgFor(0).screen, false));
+test('cfgFor: other levels screen first', () => {
+  for (let l = 1; l < LEVELS.length; l++) assert.equal(cfgFor(l).screen, true);
 });
-test('cfgFor deep checks every move', () => assert.equal(cfgFor('18').screen, false));
-test('cfgFor quick uses a smaller screen', () => assert.ok(cfgFor('10').screenNodes < cfgFor('14').screenNodes));
+test('cfgFor: an out-of-range level is clamped', () => {
+  assert.equal(cfgFor(99).depth, LEVELS.at(-1).depth);
+  assert.equal(cfgFor(-3).depth, LEVELS[0].depth);
+});
+
+test("time limits are Ben's: quick 2, auto 5, standard 10, deep 20 minutes", () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, m.minutes])), { quick: 2, auto: 5, standard: 10, deep: 20 });
+});
+test('auto is the default setting', () => {
+  assert.equal(DEFAULT_MODE, 'auto');
+  assert.equal(modeOf('nonsense'), MODES.auto);
+});
+test('longer settings may go deeper', () => {
+  assert.ok(MODES.deep.maxLevel < MODES.standard.maxLevel);
+  assert.ok(MODES.standard.maxLevel < MODES.auto.maxLevel);
+  assert.ok(MODES.auto.maxLevel < MODES.quick.maxLevel);
+});
+test('only deep may check every move of a game fully', () => {
+  for (const [k, m] of Object.entries(MODES)) assert.equal(cfgFor(m.maxLevel).screen === false, k === 'deep', k);
+});
+test('the auto limit matches its setting', () => assert.equal(AUTO_DEADLINE_MS, MODES.auto.minutes * 60000));
+for (const [name, m] of Object.entries(MODES)) {
+  test(`${name}: 500 games fit in ${m.minutes} minutes on 8 engines`, () => {
+    const p = new Pace({ deadlineMs: m.minutes * 60000, workers: 8, maxLevel: m.maxLevel, now: fakeNow() });
+    const l = p.level(500);
+    assert.ok((LEVELS[l].cost * NOMINAL_MS * 500) / 8 <= m.minutes * 60000, `${name} picked level ${l}`);
+  });
+  test(`${name}: a few games get its most thorough level`, () => {
+    const p = new Pace({ deadlineMs: m.minutes * 60000, workers: 4, maxLevel: m.maxLevel, now: fakeNow() });
+    assert.equal(p.level(3), m.maxLevel);
+  });
+}
+test('a longer setting analyzes the same batch at least as deeply', () => {
+  const lv = (m) => new Pace({ deadlineMs: m.minutes * 60000, workers: 4, maxLevel: m.maxLevel, now: fakeNow() }).level(200);
+  assert.ok(lv(MODES.deep) <= lv(MODES.standard));
+  assert.ok(lv(MODES.standard) <= lv(MODES.auto));
+  assert.ok(lv(MODES.auto) <= lv(MODES.quick));
+});
 
 test('clock formats minutes and seconds', () => {
   assert.equal(clock(0), '0:00');
@@ -47,7 +83,6 @@ test('clock formats minutes and seconds', () => {
 });
 test('clock never goes negative', () => assert.equal(clock(-5000), '0:00'));
 
-const fakeNow = (t = 0) => { const f = () => t; f.add = (ms) => (t += ms); return f; };
 
 test('pace: a few games get the most thorough level', () => {
   const p = new Pace({ deadlineMs: 300000, workers: 4, now: fakeNow() });
@@ -93,7 +128,8 @@ test('pace: running out of time drops to the lightest level', () => {
 });
 test('pace: the first sample replaces the guess', () => {
   const p = new Pace({ deadlineMs: 300000, workers: 1, now: fakeNow() });
-  p.record(0, 1000);
+  const unit = LEVELS.findIndex((l) => l.cost === 1);
+  p.record(unit, 1000);
   assert.equal(p.speed, 1000);
 });
 

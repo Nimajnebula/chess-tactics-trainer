@@ -1,0 +1,43 @@
+// Talks to the shared puzzle table (Supabase's REST API). Nothing here runs unless
+// js/config.js has a project URL and key, and nothing is sent unless the player opts in.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { toShared, lastWeek } from './weekly.js';
+
+const TABLE = 'shared_puzzles';
+const FIELDS = 'fen,solution,category,themes,move_no,side,last_move,mate,best_win,played_win,time_class,created_at';
+
+export function sharedConfig(url = SUPABASE_URL, key = SUPABASE_KEY) {
+  return url && key ? { url: url.replace(/\/+$/, ''), key } : null;
+}
+
+function headers(cfg, extra = {}) {
+  const h = { apikey: cfg.key, ...extra };
+  if (cfg.key.startsWith('eyJ')) h.Authorization = `Bearer ${cfg.key}`; // older "anon" JWT keys
+  return h;
+}
+
+// The REST address for last week's shared puzzles.
+export function weekUrl(cfg, t = Date.now(), limit = 1000) {
+  const { from, to } = lastWeek(t);
+  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.asc', limit: String(limit) });
+  return `${cfg.url}/rest/v1/${TABLE}?${q}&created_at=gte.${new Date(from).toISOString()}&created_at=lt.${new Date(to).toISOString()}`;
+}
+
+export async function fetchLastWeek(cfg, t = Date.now(), fetchFn = fetch) {
+  const res = await fetchFn(weekUrl(cfg, t), { headers: headers(cfg) });
+  if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
+// Adds puzzles to the shared table; a position already there is skipped.
+export async function share(cfg, puzzles, fetchFn = fetch) {
+  if (!puzzles.length) return 0;
+  const res = await fetchFn(`${cfg.url}/rest/v1/${TABLE}?on_conflict=fen`, {
+    method: 'POST',
+    headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }),
+    body: JSON.stringify(puzzles.map(toShared)),
+  });
+  if (!res.ok) throw new Error(`Sharing: HTTP ${res.status}`);
+  return puzzles.length;
+}

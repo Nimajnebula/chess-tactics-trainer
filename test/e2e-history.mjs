@@ -3,6 +3,7 @@
 // Run: node test/e2e-history.mjs            (24 games, about a minute)
 //      GAMES=500 node test/e2e-history.mjs  (the full 500, to time the 5-minute goal)
 //      GAMES=500 HISTORY=2000 node test/e2e-history.mjs  (a longer history: only the newest 500 run)
+//      GAMES=500 MODE=quick node test/e2e-history.mjs     (time another setting against its limit)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -14,6 +15,8 @@ await new Promise((r) => setTimeout(r, 800));
 
 const COUNT = +process.env.GAMES || 24; // games expected to be analyzed
 const HISTORY = +process.env.HISTORY || COUNT; // games the fake account has
+const MODE = process.env.MODE || 'auto'; // quick, auto, standard or deep
+const LIMIT = { quick: 120, auto: 300, standard: 600, deep: 1200 }[MODE];
 const PER_MONTH = 30;
 const pgns = JSON.parse(readFileSync(new URL('./fixtures/sample-games.json', import.meta.url)));
 const months = Array.from({ length: Math.ceil(HISTORY / PER_MONTH) }, (_, i) => `https://api.chess.com/pub/player/testuser/games/m${String(i).padStart(3, '0')}`);
@@ -54,16 +57,17 @@ try {
   const choices = await page.$$eval('#i-max option', (os) => os.map((o) => o.value));
   check(choices.at(-1) === '500' && !choices.includes('all'), `most games offered is 500 (${choices.join(', ')})`);
   await page.fill('#i-user', 'TestUser');
+  await page.selectOption('#i-depth', MODE);
   await page.selectOption('#i-max', COUNT > 250 ? '500' : COUNT > 100 ? '250' : COUNT > 50 ? '100' : COUNT > 25 ? '50' : '25');
   const t0 = Date.now();
   await page.click('#i-go');
   await page.waitForFunction(() => /\d+:\d\d so far/.test(document.getElementById('st-sub')?.textContent || ''), null, { timeout: 30000 });
   check(true, 'progress shows the time so far: ' + await page.textContent('#st-sub'));
-  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 330000 });
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: (LIMIT + 60) * 1000 });
   const secs = (Date.now() - t0) / 1000;
   const headText = await page.textContent('#st-head');
   check(new RegExp(`from ${COUNT} games`).test(headText), headText);
-  check(secs < 300, `${COUNT} games analyzed in ${secs.toFixed(0)} s (limit 300 s)`);
+  check(secs < LIMIT, `${COUNT} games analyzed in ${secs.toFixed(0)} s on ${MODE} (limit ${LIMIT} s)`);
   const cores = await page.evaluate(() => navigator.hardwareConcurrency);
   const workers = await page.evaluate(() => window.__workers);
   check(workers === Math.max(1, Math.min(cores - 1, 8)), `${workers} engines on ${cores} cores`);

@@ -3,14 +3,16 @@ import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
-import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, AUTO_DEADLINE_MS } from './batch.js';
+import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
-import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, reviewLabel } from './library.js';
+import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
+import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
+import { sharedConfig, fetchLastWeek, share } from './shared.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,22 +41,22 @@ function route() {
   if (v === 'weaknesses') renderWeaknesses(practiseSet);
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
+  if (v === 'train') { renderWeekly(); shareBest(); }
   badges();
 }
 addEventListener('hashchange', route);
 
-// Menu badges: puzzles due now next to Train, the total next to Puzzles.
+// Menu badge: the number of puzzles next to Puzzles.
 function badges() {
-  const { all, due } = store.counts();
+  const { all } = store.counts();
   const set = (id, n) => { const el = $(id); if (el) { el.textContent = n > 999 ? '999+' : String(n); el.hidden = !n; } };
-  set('n-due', due);
   set('n-all', all);
   hero();
 }
 
 // Train page greeting and stat cards.
 const ICONS = {
-  due: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  fresh: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   streak: '<path d="M12 21c4 0 7-2.7 7-6.6 0-3.6-2.6-5.6-4.2-8.4-.5 2-1.6 3.2-2.8 3.6C12.3 6.8 10.6 4.6 9 3c.2 3.4-4 6.3-4 11.4C5 18.3 8 21 12 21z"/>',
   solved: '<path d="M5 12l5 5 9-10"/>',
   total: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -66,7 +68,7 @@ function hero() {
   $('t-eyebrow').textContent = eyebrow(now);
   $('t-title').textContent = headline(s, me(), now);
   const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
-  $('t-stats').innerHTML = card('due', s.due, 'Due now') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
+  $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
     + card('solved', s.solvedPct == null ? '–' : `${s.solvedPct}%`, 'Solved') + card('total', s.total, 'Puzzles');
 }
 
@@ -83,13 +85,106 @@ function renderUpNext() {
     </button>`).join('')}</div>`;
 }
 
+/* ---------- Puzzle of the week ---------- */
+// Everyone sees the same pick: the most interesting puzzle players shared last week, or,
+// before the shared database is set up (or in a quiet week), a famous combination.
+const SHARE_KEY = 'tactics-trainer.share';
+const SHARED_IDS = 'tactics-trainer.shared-ids';
+const WEEKLY_KEY = 'tactics-trainer.weekly';
+const shareCfg = sharedConfig();
+let weekly = null; // { week, puzzle, from: 'shared' | 'classic' }
+
+function weeklyPick() {
+  const now = Date.now();
+  const week = weekKey(now);
+  if (weekly?.week === week) return weekly;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(WEEKLY_KEY)); } catch {}
+  if (saved?.week === week && saved.puzzle) weekly = saved;
+  else weekly = { week, puzzle: classicOfWeek(now), from: 'classic' };
+  if (shareCfg && !(saved?.week === week && saved.from === 'shared')) loadShared(week, now);
+  return weekly;
+}
+
+let loading = null;
+function loadShared(week, now) {
+  if (loading === week) return;
+  loading = week;
+  fetchLastWeek(shareCfg, now).then((rows) => {
+    const p = sharedOfWeek(rows, now);
+    if (!p || weekly?.week !== week) return;
+    weekly = { week, puzzle: asTrainPuzzle(p, now), from: 'shared', count: rows.filter((r) => fromShared(r)).length };
+    try { localStorage.setItem(WEEKLY_KEY, JSON.stringify(weekly)); } catch {}
+    renderWeekly();
+  }).catch((e) => console.warn(e));
+}
+
+function renderWeekly() {
+  const box = $('potw');
+  if (!box) return;
+  const { puzzle: p, from, count } = weeklyPick();
+  box.hidden = !p;
+  if (!p) return;
+  const mine = store.get(p.id);
+  const { reasons } = interest(p);
+  const source = from === 'shared'
+    ? `Chosen from ${count ? `${count} puzzle${count === 1 ? '' : 's'}` : 'puzzles'} players shared last week${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''}`
+    : `${esc(p.title || 'A famous game')}: ${esc(p.white)} vs ${esc(p.black)}, ${esc(p.event)} ${p.year || ''}`;
+  const shareOn = localStorage.getItem(SHARE_KEY) === '1';
+  box.innerHTML = `<div class="potw-card">
+      <button type="button" class="potw-board" data-solve aria-label="Solve the puzzle of the week">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}</button>
+      <div class="potw-body">
+        <p class="eyebrow">Puzzle of the week · ${esc(weekLabel())}</p>
+        <h2><span class="turn ${p.userColor}"></span>${p.userColor === 'w' ? 'White' : 'Black'} to play${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
+        <p class="meta">${source}</p>
+        ${reasons.length ? `<div class="tags">${reasons.filter((r) => r !== 'Famous game').map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
+        <div class="row">
+          <button type="button" class="primary" data-solve>${mine?.solved ? 'Solve it again' : 'Solve it'}</button>
+          ${mine?.solved ? '<span class="potw-done">Solved</span>' : mine?.attempts ? '<span class="meta">Not solved yet</span>' : ''}
+        </div>
+        ${shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+          Share my best puzzles for future weeks <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : ''}
+      </div>
+    </div>`;
+}
+
+$('potw')?.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-solve]') || !weekly?.puzzle) return;
+  const p = store.addPuzzle(weekly.puzzle);
+  if (practising) endPractice();
+  location.hash = '#train';
+  nextPuzzle(p.id);
+  $('board').scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
+$('potw')?.addEventListener('change', (e) => {
+  if (e.target.id !== 'potw-share') return;
+  localStorage.setItem(SHARE_KEY, e.target.checked ? '1' : '0');
+  if (e.target.checked) shareBest();
+});
+
+// With sharing on, send the most interesting puzzles not sent yet (a few at a time).
+let sharing = false;
+async function shareBest() {
+  if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
+  let ids;
+  try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
+  const list = toShare(store.all(), ids);
+  if (!list.length) return;
+  sharing = true;
+  try {
+    await share(shareCfg, list);
+    list.forEach((p) => ids.add(p.id));
+    localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
+  } catch (e) { console.warn(e); } finally { sharing = false; }
+}
+
 /* ---------- Training ---------- */
 const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
 let practising = null; // { title, ids: Set } from the Weaknesses page
 
-// Train on one set of puzzles (a weakness), whether or not they are due.
+// Train on one set of puzzles (a weakness).
 function practiseSet({ title, ids }) {
   practising = { title, ids: new Set(ids) };
   $('f-set-name').textContent = title;
@@ -108,10 +203,8 @@ function queue() {
     return store.all().filter((p) => practising.ids.has(p.id)).sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
   }
   const cat = $('f-cat').value;
-  const dueOnly = $('f-due').checked;
-  const now = Date.now();
   return store.all()
-    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')) && (!dueOnly || p.due <= now))
+    .filter((p) => (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master')))
     .sort((a, b) => a.due - b.due || PRIORITY[a.category] - PRIORITY[b.category]);
 }
 
@@ -123,9 +216,9 @@ function nextPuzzle(id) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
     const total = store.all().length;
-    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'All caught up' : 'No puzzles yet'}</h2>
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
       <p class="meta">${total
-        ? 'Nothing in this list is due for review. Clear the checkbox above to practise anything, or import more games.'
+        ? 'No puzzles of this kind yet. Pick another kind above, or import more games.'
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
       <a href="#masters"><button type="button">Master games</button></a></div></div>`;
@@ -140,6 +233,13 @@ function nextPuzzle(id) {
 
 // Text for a puzzle from a master game: [prompt, meta line, explanation].
 function masterText(p) {
+  if (p.weekly) {
+    return {
+      prompt: 'Puzzle of the week: find the strongest move.',
+      meta: `Puzzle of the week · ${p.sharedBy || 'shared by a player'} · move ${p.moveNo}`,
+      lines: [`The move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`],
+    };
+  }
   const who = p.player || sideName(p.userColor);
   const prompt = p.famous ? `${who} found the famous move of this game. Find it.`
     : p.playedWin >= 80 ? `${who} found a winning move here. Find it.`
@@ -196,7 +296,7 @@ function renderCard() {
              : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
   </div>`;
 }
 
@@ -269,8 +369,9 @@ function finish(correct, msg, altUci) {
   cur.done = true;
   store.record(cur.p.id, correct && cur.clean);
   badges();
+  if (cur.p.id === weekly?.puzzle?.id) renderWeekly();
   board.set({ locked: true });
-  setMsg(cur.clean ? msg : `${msg} It counts as a miss, so it comes back soon.`, 'ok');
+  setMsg(cur.clean ? msg : `${msg} You'll see this one again soon.`, 'ok');
 }
 
 function showSolution() {
@@ -281,7 +382,7 @@ function showSolution() {
       cur.done = true;
       store.record(cur.p.id, false);
       badges();
-      return setMsg('Here is the solution. This one comes back soon.', 'no');
+      return setMsg("Here is the solution. You'll see this one again soon.", 'no');
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
@@ -311,7 +412,6 @@ $('up-next').addEventListener('click', (e) => {
   if (b) { nextPuzzle(b.dataset.id); scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
-$('f-due').addEventListener('change', () => { endPractice(); nextPuzzle(); });
 $('f-set-clear').addEventListener('click', () => { endPractice(); nextPuzzle(); });
 
 /* ---------- Import ---------- */
@@ -327,6 +427,7 @@ if (last) {
   $('i-user').value = last.user || '';
   // Older saves may hold a choice that no longer exists ("All my games", 1000): use the most.
   if (last.max) $('i-max').value = Math.min(+last.max || MAX_GAMES, MAX_GAMES);
+  if (MODES[last.mode]) $('i-depth').value = last.mode;
 }
 syncSite();
 
@@ -340,8 +441,9 @@ $('import-form').addEventListener('submit', async (e) => {
   const max = Math.min(+maxVal || MAX_GAMES, MAX_GAMES);
   const timeClass = $('i-tc').value;
   const mode = $('i-depth').value;
+  const limit = modeOf(mode).minutes * 60000;
   const skip = $('i-skip').checked;
-  store.setLastImport({ site: s, user, max: maxVal });
+  store.setLastImport({ site: s, user, max: maxVal, mode });
 
   abort = new AbortController();
   const signal = abort.signal;
@@ -388,7 +490,7 @@ $('import-form').addEventListener('submit', async (e) => {
       ? `Downloading and analyzing… ${analysed} of ${downloaded - skipped}${hint ? ` (about ${Math.max(0, Math.min(max, hint) - skipped)})` : ''} games done`
       : `Analyzing game ${Math.min(analysed + 1, total)} of ${total}…`);
     const eta = analysed >= 3 ? ((Date.now() - analysisStart) / analysed) * left : null;
-    sub(`${clock(Date.now() - started)} so far${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
+    sub(`${clock(Date.now() - started)} so far (limit ${clock(limit)})${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
   };
   const ticker = setInterval(progress, 1000);
 
@@ -419,7 +521,7 @@ $('import-form').addEventListener('submit', async (e) => {
       throw new Error(skipped ? 'NOTHING_NEW' : 'No standard chess games were found for that search.');
     }
     analysisStart = Date.now();
-    if (mode === 'auto') pace = new Pace({ deadlineMs: AUTO_DEADLINE_MS - (Date.now() - started), workers: pool.length });
+    pace = new Pace({ deadlineMs: limit - (Date.now() - started), workers: pool.length, maxLevel: modeOf(mode).maxLevel });
     progress();
 
     await analyzeMany({
@@ -428,7 +530,7 @@ $('import-form').addEventListener('submit', async (e) => {
       pace,
       signal,
       total: totalGuess,
-      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(mode, level), signal }),
+      analyze: (g, engine, level) => analyzeGameFull(g, engine, { cfg: cfgFor(level), signal }),
       onResult: (g, { puzzles, summary }) => {
         analysed++;
         store.addGame(g.id, puzzles, gameRecord(g, summary));
@@ -484,17 +586,17 @@ function renderLibrary() {
   const counts = kindCounts(all, now);
   const ls = libraryStats(all, now);
   const statCard = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
-  $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('due', ls.due, 'Due now')
+  $('l-stats').innerHTML = statCard('total', ls.total, 'Puzzles') + statCard('fresh', ls.fresh, 'New')
     + statCard('learned', ls.learned, 'Learned') + statCard('solved', ls.solvedPct == null ? '–' : `${ls.solvedPct}%`, 'Solved');
   $('lib-summary').innerHTML = ['all', ...KINDS].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
-      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b>${counts[k].due ? `<span class="meta">${counts[k].due} due</span>` : ''}</button>`).join('');
+      aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'All' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
   if (!all.length) {
     $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>';
     $('lib-pager').hidden = true;
     return;
   }
-  const shown = sortPuzzles(filterPuzzles(all, { cat: lib.cat, q: $('l-q').value, dueOnly: $('l-due').checked, now }));
+  const shown = sortPuzzles(filterPuzzles(all, { cat: lib.cat, q: $('l-q').value, now }));
   const pg = pageOf(shown, lib.page);
   lib.page = pg.page;
   $('lib-pager').hidden = pg.pages < 2;
@@ -507,12 +609,12 @@ function renderLibrary() {
   const move = (p) => (p.category === 'master'
     ? `<span class="mvline">${esc(p.player || '')} <b class="best">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta">${p.famous ? 'the famous move' : 'the only good move'}</span>`
     : `<span class="mvline"><s>${esc(moveLabel(p, p.playedSan))}</s> <span aria-hidden="true">→</span><span class="sr">, better was</span> <b class="best">${esc(p.bestSan)}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
-  // A grid of board cards: the position, what it is, the move, and when it comes back.
+  // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
     pg.items.map((p) => `<li class="pcard k-${p.category}">
       <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practise this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practise</span></button>
         <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
-      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.due <= now ? ' due' : ''}">${reviewLabel(p, now)}</span></div>
+      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
       <b class="pz-game" title="${when(p)}">${who(p)}</b>
       <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
     </li>`).join('')}</ul>`;
@@ -523,7 +625,6 @@ $('lib-summary').addEventListener('click', (e) => {
   lib.cat = t.dataset.cat; lib.page = 0; renderLibrary();
 });
 $('l-q').addEventListener('input', () => { lib.page = 0; renderLibrary(); });
-$('l-due').addEventListener('change', () => { lib.page = 0; renderLibrary(); });
 $('l-prev').addEventListener('click', () => { lib.page--; renderLibrary(); $('view-library').scrollIntoView({ block: 'start' }); });
 $('l-next').addEventListener('click', () => { lib.page++; renderLibrary(); $('view-library').scrollIntoView({ block: 'start' }); });
 

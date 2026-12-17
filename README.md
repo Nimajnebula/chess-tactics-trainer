@@ -21,15 +21,11 @@ The **Puzzles** page can save your puzzles as a PGN file (or copy it), for your 
 
 Once you have solved a puzzle, its card also links straight to that position on the Lichess and Chess.com analysis boards, and can copy that one puzzle's PGN. The code is in `js/export.js`.
 
-## Master games
+## Masters
 
-The **Master games** page turns strong players' games into puzzles, so you can practise finding what they found. Pick from:
+The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (filter by Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
 
-- **Famous games**: eleven classics, from Morphy's Opera Game (1858) to Kasparov vs Topalov (1999). Each game's celebrated move is always a puzzle, and the puzzle follows the game.
-- **A top player's online games**: any Chess.com or Lichess username, with suggestions such as Magnus Carlsen and Hikaru Nakamura. Only that player's moves are studied.
-- **Pasted PGN** of any game.
-
-Stockfish looks for the moves where one move keeps a clear advantage (at least 65% winning chances) and the next-best move is at least 20 points worse, or where the move starts a mate in five or fewer. Plain recaptures and forced replies to check are skipped, and the moves inside one combination become a single puzzle. Master puzzles appear in Train under "Master games" and use the same review schedule as your own. The game list lives in `js/masters.js` and the thresholds in `MASTER_DEFAULTS` in `js/analyzer.js`.
+There are 19 games with 44 moments, in `js/masters.js`. Under "Add more games" you can also add a top player's online games or any PGN: Stockfish picks the moments where one move keeps a clear advantage (at least 65% winning chances) and the next-best move is at least 20 points worse, or where the move starts a mate in five or fewer (`MASTER_DEFAULTS` in `js/analyzer.js`).
 
 ## Openings report
 
@@ -61,6 +57,20 @@ The page also shows when your big mistakes happen (opening, middlegame, endgame)
 
 The **How it works** page explains, in plain words, which moves become puzzles, the three kinds and their thresholds, what you must find, the order puzzles come in and the review schedule. Its numbers are read from the analyzer's settings (`js/how.js`), so it stays in step with the code.
 
+## Puzzle of the week
+
+The Train page opens with a puzzle of the week that every player sees. Players can tick "Share my best puzzles for future weeks"; each week the site picks the most interesting puzzle shared the week before (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` in `js/weekly.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+
+Until a shared database is set up, or in a week when nobody shared anything, the pick rotates through the famous combinations on the Masters page.
+
+To turn on sharing (free Supabase project, about five minutes):
+
+1. Sign up at supabase.com and create a project (the free plan is enough).
+2. Open **SQL Editor**, paste `supabase/setup.sql` and run it. It makes one table that anyone can add to and read, but not change or delete.
+3. In **Project Settings → API keys**, copy the project URL and the **publishable** key (or the legacy `anon` key) into `js/config.js`. Both are meant to be public; never paste the secret or `service_role` key.
+
+Note: Supabase pauses free projects after a week with no traffic; the site then falls back to the famous games until it is woken up in the dashboard.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -74,13 +84,24 @@ Opening `index.html` straight from disk will not work, because browsers block mo
 
 ## 500 games in five minutes
 
-An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: done in 5 minutes**. Three things make that possible:
+An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: 5 minutes or less**. Three things make that possible:
 
 - **A quick screen first.** Stockfish takes one small look at every position of the game. Only your moves where that look shows a drop in winning chances, or where it preferred a check, capture or promotion, get the full two-line check. Most moves need nothing more, so a game takes a fraction of the time.
 - **Several engines at once.** One Stockfish per processor core (leaving one free, up to eight; fewer on low-memory phones) analyzes games side by side.
-- **Pacing.** Auto measures how fast your computer is going and picks the depth so the whole batch finishes within five minutes: a handful of games get the deepest check, thousands get a lighter one. Newest games go first.
+- **Pacing.** The import measures how fast your computer is going and picks the depth so the whole batch finishes within the setting's time limit: a handful of games get that setting's deepest check, hundreds get a lighter one. Newest games go first.
 
-Downloads stream in while analysis runs (for imports over 100 games, Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half. The Quick, Standard and Deep settings still work as before: Deep checks every move fully.
+Downloads stream in while analysis runs (for imports over 100 games, Chess.com months arrive four at a time; Lichess games as they are sent, with Lichess's own evaluations used where you had a game analyzed there). On a 4-core test machine (three engines), 500 games finished in under five minutes; the old one-engine, full-check analysis would have taken over an hour and a half.
+
+Each Analysis setting has a time limit, and a longer one buys a deeper look (`MODES` in `js/batch.js`):
+
+| Setting | Time limit | Deepest check it uses |
+| --- | --- | --- |
+| Quick | 2 minutes or less | quick screen, depth 10 on flagged moves |
+| Auto (default) | 5 minutes or less | screen, depth 14 on flagged moves |
+| Standard | 10 minutes or less | bigger screen, depth 16 on flagged moves |
+| Deep | 20 minutes or less | every move checked fully at depth 16 |
+
+With many games, every setting steps down to lighter checks to stay inside its limit.
 
 ## How the analysis works
 
@@ -96,6 +117,7 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
+node test/e2e-weekly.mjs             # Puzzle of the week, with a mocked shared database
 ```
 
 ## Code
@@ -113,9 +135,11 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
 | `js/how.js` | The How it works page, built from the analyzer's settings |
+| `js/weekly.js` | Puzzle of the week: interest score, weekly pick, what is shared and the checks on shared rows |
+| `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
-| `js/masters.js`, `js/masters-view.js` | Famous games, suggested top players and the Master games screen |
+| `js/masters.js`, `js/study.js`, `js/masters-view.js` | Famous games, the find-the-move logic and progress, and the Masters page |
 
 ## Licences
 

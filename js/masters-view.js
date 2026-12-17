@@ -55,6 +55,7 @@ export function showMasters(arg) {
   const game = arg && findGame(decodeURIComponent(arg));
   $('m-gallery').hidden = !!game;
   $('m-study').hidden = !game;
+  $('m-lede').hidden = !!game;
   if (game) { if (s?.game.id !== game.id) openGame(game.id); else render(); }
   else renderGallery();
 }
@@ -75,7 +76,7 @@ function renderGallery() {
     const dots = (g.keys || []).map((k) => `<i class="${foundIn(g.id)[k.at] || ''}"></i>`).join('');
     return `<article class="mcard">
       <a href="#masters/${encodeURIComponent(g.id)}" class="mcard-link" aria-label="Play ${esc(g.title)}">
-        <div class="mini" aria-hidden="true">${miniBoardHtml(pos.fen(), first?.color || 'w', first ? st.moves[first.ply - 1]?.lan : null)}</div>
+        <div class="mboard" aria-hidden="true">${miniBoardHtml(pos.fen(), first?.color || 'w', first ? st.moves[first.ply - 1]?.lan : null)}</div>
         <div class="mcard-body">
           <h3>${esc(g.title)}</h3>
           <p class="meta">${esc(g.white)} vs ${esc(g.black)}<br>${esc([g.event, g.year].filter(Boolean).join(', '))}</p>

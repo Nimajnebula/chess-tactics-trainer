@@ -21,9 +21,9 @@ test('streak: an old run does not count', () => assert.equal(streak(['2026-12-10
 test('streak: crosses a month end', () => assert.equal(streak(['2026-11-30', '2026-12-01'], at(2026, 12, 1, 9)), 2));
 
 const P = (o) => ({ id: o.id || Math.random().toString(36), due: 0, attempts: 0, solved: 0, ...o });
-test('stats: counts due and total', () => {
-  const s = stats([P({ due: NOW - 1 }), P({ due: NOW + 1 }), P({ due: NOW })], [], NOW);
-  assert.equal(s.due, 2); assert.equal(s.total, 3);
+test('stats: counts new puzzles and total, not due ones', () => {
+  const s = stats([P({ due: NOW - 1 }), P({ due: NOW + 1, attempts: 2 }), P({ due: NOW })], [], NOW);
+  assert.equal(s.fresh, 2); assert.equal(s.total, 3); assert.equal('due' in s, false);
 });
 test('stats: solved share over all attempts', () => {
   assert.equal(stats([P({ attempts: 3, solved: 2 }), P({ attempts: 1, solved: 1 })], [], NOW).solvedPct, 75);
@@ -34,10 +34,10 @@ test('stats: streak also uses each puzzle\'s last review', () => {
   assert.equal(stats([P({ last: at(2026, 12, 15, 9) }), P({ last: at(2026, 12, 14, 9) })], [], NOW).streak, 2);
 });
 
-test('headline: waiting puzzles with a name', () => assert.equal(headline({ due: 12, total: 63 }, 'Ben', NOW), 'Good evening, Ben. 12 puzzles are waiting.'));
-test('headline: one puzzle', () => assert.equal(headline({ due: 1, total: 5 }, '', NOW), 'Good evening. 1 puzzle is waiting.'));
-test('headline: caught up', () => assert.match(headline({ due: 0, total: 5 }, '', NOW), /all caught up/));
-test('headline: no puzzles yet', () => assert.match(headline({ due: 0, total: 0 }, '', NOW), /find the tactics/));
+test('headline: new puzzles with a name', () => assert.equal(headline({ fresh: 12, total: 63 }, 'Ben', NOW), 'Good evening, Ben. 12 new puzzles to try.'));
+test('headline: one new puzzle', () => assert.equal(headline({ fresh: 1, total: 5 }, '', NOW), 'Good evening. 1 new puzzle to try.'));
+test('headline: nothing new still invites you to play', () => assert.equal(headline({ fresh: 0, total: 5 }, '', NOW), 'Good evening. Ready for a puzzle?'));
+test('headline: no puzzles yet', () => assert.match(headline({ fresh: 0, total: 0 }, '', NOW), /find the tactics/));
 
 test('title: missed win', () => assert.equal(titleFor({ category: 'missed_win', userColor: 'w' }), 'White to play and win'));
 test('title: blunder as Black', () => assert.equal(titleFor({ category: 'blunder', userColor: 'b' }), 'Black to play: find a better move'));
@@ -81,3 +81,31 @@ test('position after 1. e4 e5', () => {
 test('position after no moves is the start', () => assert.equal(positionAfter([]).lastMove, null));
 test('position stops at a bad move', () => assert.equal(positionAfter(['e4', 'Ke5', 'e5']).lastMove, 'e2e4'));
 test('tone: good, even, bad, none', () => assert.deepEqual([60, 50, 40, null].map(tone), ['good', 'even', 'bad', 'none']));
+
+import { statBadge, phaseTip } from '../js/lounge.js';
+test('statBadge: "X of Y unit" becomes X/Y', () => {
+  assert.deepEqual(statBadge('12 of 13 games'), { big: '12/13', small: 'games' });
+  assert.deepEqual(statBadge('0 of 4 losses on time'), { big: '0/4', small: 'losses on time' });
+});
+test('statBadge: percentages and other numbers', () => {
+  assert.deepEqual(statBadge('64% score'), { big: '64%', small: 'score' });
+  assert.deepEqual(statBadge('58% after move 15'), { big: '58%', small: 'after move 15' });
+  assert.deepEqual(statBadge('1.4 vs 0.6 mistakes a game'), { big: '1.4', small: 'vs 0.6 mistakes a game' });
+});
+test('statBadge: "None ..." becomes 0, empty is a dash', () => {
+  assert.deepEqual(statBadge('None hanging in 9 games'), { big: '0', small: 'hanging in 9 games' });
+  assert.deepEqual(statBadge(''), { big: '–', small: '' });
+  assert.deepEqual(statBadge(undefined), { big: '–', small: '' });
+});
+test('phaseTip names the phase with most mistakes', () => {
+  const t = phaseTip({ opening: 5, middlegame: 7, endgame: 2 });
+  assert.equal(t.phase, 'middlegame');
+  assert.equal(t.share, 50);
+  assert.match(t.text, /50% of your big mistakes come in the middlegame/);
+  assert.equal(phaseTip({ opening: 3, middlegame: 0, endgame: 0 }).phase, 'opening');
+  assert.equal(phaseTip({ opening: 0, middlegame: 1, endgame: 4 }).phase, 'endgame');
+});
+test('phaseTip is null with no mistakes', () => {
+  assert.equal(phaseTip({ opening: 0, middlegame: 0, endgame: 0 }), null);
+  assert.equal(phaseTip(null), null);
+});
