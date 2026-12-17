@@ -10,6 +10,7 @@ import { initMasters } from './masters-view.js';
 import { renderOpenings, wireOpenings, gameRecord } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { howHtml } from './how.js';
+import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +47,38 @@ function badges() {
   const set = (id, n) => { const el = $(id); if (el) { el.textContent = n > 999 ? '999+' : String(n); el.hidden = !n; } };
   set('n-due', due);
   set('n-all', all);
+  hero();
+}
+
+// Train page greeting and stat cards.
+const ICONS = {
+  due: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  streak: '<path d="M12 21c4 0 7-2.7 7-6.6 0-3.6-2.6-5.6-4.2-8.4-.5 2-1.6 3.2-2.8 3.6C12.3 6.8 10.6 4.6 9 3c.2 3.4-4 6.3-4 11.4C5 18.3 8 21 12 21z"/>',
+  solved: '<path d="M5 12l5 5 9-10"/>',
+  total: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+};
+function hero() {
+  if (!$('t-stats')) return;
+  const now = Date.now();
+  const s = stats(store.all(), store.reviewDays(), now);
+  $('t-eyebrow').textContent = eyebrow(now);
+  $('t-title').textContent = headline(s, me(), now);
+  const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
+  $('t-stats').innerHTML = card('due', s.due, 'Due now') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
+    + card('solved', s.solvedPct == null ? '–' : `${s.solvedPct}%`, 'Solved') + card('total', s.total, 'Puzzles');
+}
+
+// The next few puzzles, as small boards you can jump to.
+function renderUpNext() {
+  const box = $('up-next');
+  const list = cur ? upNext(queue(), cur.p.id, 5) : [];
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
+    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${p.opponent || 'opponent'}`}, move ${p.moveNo}`)}">
+      ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
+      <span class="next-meta"><span><b>${esc(p.category === 'master' ? (p.player || p.white || 'Master game') : `vs ${p.opponent || 'opponent'}`)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
+    </button>`).join('')}</div>`;
 }
 
 /* ---------- Training ---------- */
@@ -94,11 +127,13 @@ function nextPuzzle(id) {
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or start with tactics from famous master games.'}</p>
       <div class="row"><a href="#import"><button type="button" class="primary">Import games</button></a>
       <a href="#masters"><button type="button">Master games</button></a></div></div>`;
+    renderUpNext();
     return;
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '' };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   renderCard();
+  renderUpNext();
 }
 
 // Text for a puzzle from a master game: [prompt, meta line, explanation].
@@ -140,18 +175,25 @@ function renderCard() {
       <div class="wcs" aria-label="Winning chances">${bar(esc(p.bestSan), p.bestWin, 'best')}${bar(esc(p.playedSan), p.playedWin, 'played')}</div>
       <p class="meta">Your winning chances after each move</p></div>`;
   }
+  // Before it is solved: what happened in the game, without giving the answer away.
+  const story = !done && !master && p.playedSan ? `<div class="story">
+      <p class="bad"><b>In the game you played ${esc(moveLabel(p, p.playedSan))}</b><span>${p.bestWin != null && p.playedWin != null
+        ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
+      <p class="good"><b>The better move is still on the board</b><span>Hidden until you find it or ask for the solution.</span></p>
+    </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}">
-    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="turn ${p.userColor}">${sideName(p.userColor)} to move</span></div>
-    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}</p>
-    <p class="meta">${master ? master.meta : `Move ${p.moveNo} vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</p>
-    ${done ? `<div class="tags">${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
+    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
+    ${story}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
     ${explain}
     ${done ? siteLinks(p) : ''}
-    <div class="row">
+    <div class="row acts">
       ${done ? '<button type="button" id="p-next" class="primary">Next puzzle</button><button type="button" id="p-retry">Try again</button>'
-             : '<button type="button" id="p-hint">Hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip">Skip</button>'}
+             : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
+    ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
   </div>`;
 }
@@ -261,6 +303,10 @@ $('puzzle-card').addEventListener('click', (e) => {
     const btn = e.target;
     copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
   }
+});
+$('up-next').addEventListener('click', (e) => {
+  const b = e.target.closest('.next');
+  if (b) { nextPuzzle(b.dataset.id); scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
 $('f-due').addEventListener('change', () => { endPractice(); nextPuzzle(); });

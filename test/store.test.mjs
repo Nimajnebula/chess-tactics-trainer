@@ -113,3 +113,20 @@ test('counts: it is due again once its review date passes', () => {
   store.record('a', true);
   assert.equal(store.counts(Date.now() + 40 * DAY).due, 1);
 });
+test('review days: a review logs today once', () => {
+  store.addGame('g1', [P('a'), P('b')]);
+  store.record('a', true);
+  store.record('b', false);
+  assert.equal(store.reviewDays().length, 1);
+  const d = new Date();
+  assert.equal(store.reviewDays()[0], `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+});
+test('review days: empty before any review', () => assert.deepEqual(store.reviewDays(), []));
+test('review days survive a backup and restore', () => {
+  store.addGame('g1', [P('a')]);
+  store.record('a', true);
+  const text = store.exportJson();
+  store.clearAll();
+  store.importJson(text);
+  assert.equal(store.reviewDays().length, 1);
+});
