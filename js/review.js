@@ -93,6 +93,13 @@ export function gameAccuracy(scores, cfg = ACCURACY) {
   return Math.round(v * 10) / 10;
 }
 
+// The accuracy to show for one side: Chess.com's own number when the game has one (it is
+// exact, where ours is an estimate), otherwise ours. Returns { value, source, ours }.
+export function shownAccuracy(ours, chessCom) {
+  if (Number.isFinite(chessCom)) return { value: Math.round(chessCom * 10) / 10, source: 'chesscom', ours };
+  return { value: ours, source: 'ours', ours };
+}
+
 // How many plies are "book": from Chess.com's opening link (its last move is the end of the
 // book line) or Lichess's opening ply count. Returns 0 when unknown.
 export function bookPlies(headers = {}, sans = [], lichessPly = null) {

@@ -67,6 +67,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           result: mine,
           how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
           opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
+          ...accuraciesOf(g),
         };
         games.push(game);
         batch.push(game);
@@ -221,4 +222,28 @@ function hash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0).toString(36);
+}
+
+// Chess.com's own accuracy for a game, once someone has run Game Review on it there:
+// { accuracies: { w, b } } to spread into a game, or nothing.
+export function accuraciesOf(g) {
+  const a = g?.accuracies;
+  return Number.isFinite(a?.white) && Number.isFinite(a?.black) ? { accuracies: { w: a.white, b: a.black } } : {};
+}
+
+// Look a Chess.com game up again for its accuracy (it appears once the game has been reviewed
+// on Chess.com, which may be after it was imported). game: { url, pgn, date, userColor }.
+// Returns { w, b } or null.
+export async function chessComAccuracies(game, { signal } = {}) {
+  if (!game?.url || !/chess\.com\//.test(game.url)) return null;
+  const tag = (k) => (game.pgn?.match(new RegExp(`\\[${k} "([^"]*)"\\]`)) || [])[1] || '';
+  const user = game.userColor === 'b' ? tag('Black') : tag('White');
+  const end = tag('EndDate') || tag('UTCDate') || tag('Date');
+  const m = end.match(/^(\d{4})\.(\d{2})/);
+  const when = m ? [m[1], m[2]] : game.date ? [String(new Date(game.date).getUTCFullYear()), String(new Date(game.date).getUTCMonth() + 1).padStart(2, '0')] : null;
+  if (!user || !when) return null;
+  const res = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(lower(user))}/games/${when[0]}/${when[1]}`, { signal });
+  const { games = [] } = await res.json();
+  const found = games.find((g) => g.url === game.url);
+  return accuraciesOf(found).accuracies || null;
 }

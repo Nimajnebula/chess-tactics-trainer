@@ -6,12 +6,12 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
-import { chessComGames, lichessGames, pgnGames } from './importers.js';
+import { chessComGames, lichessGames, pgnGames, chessComAccuracies } from './importers.js';
 import * as store from './store.js';
 import { isSolved } from './library.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
-  userColorOf, arrowCoords, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
+  userColorOf, arrowCoords, shownAccuracy, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
 
 const $ = (id) => document.getElementById(id);
@@ -172,6 +172,7 @@ export async function openGame(game, saved = null) {
   picking = false;
   regrade();
   showReview();
+  if (!game.accuracies) lookUpChessCom(rv);
   if (cached) { finishReview(); return; }
   abort = new AbortController();
   const mine = rv;
@@ -188,7 +189,7 @@ export async function openGame(game, saved = null) {
     });
     if (rv !== mine) return;
     rv.running = false;
-    saveReview({ id: game.id, game, depth, evals: rv.evals, at: Date.now() });
+    saveReview({ id: game.id, game: rv.game, depth, evals: rv.evals, at: Date.now() });
     finishReview();
   } catch (err) {
     if (rv !== mine) return;
@@ -196,6 +197,18 @@ export async function openGame(game, saved = null) {
     rv.error = err.name === 'AbortError' ? null : err.message || 'The engine stopped.';
     render();
   }
+}
+
+// Chess.com adds its own accuracy once a game has been through its Game Review: look for it.
+async function lookUpChessCom(mine) {
+  try {
+    const acc = await chessComAccuracies(mine.game);
+    if (!acc || rv !== mine) return;
+    mine.game = { ...mine.game, accuracies: acc };
+    const saved = findReview(mine.game.id, 0);
+    if (saved) saveReview({ ...saved, game: mine.game });
+    render();
+  } catch (e) { console.warn(e); }
 }
 
 function regrade() {
@@ -385,7 +398,13 @@ function renderPanel(cur) {
   const total = rv.fens.length;
   const white = { name: rv.headers.White || 'White', s: sideSummary(graded, 'w') };
   const black = { name: rv.headers.Black || 'Black', s: sideSummary(graded, 'b') };
-  const acc = (p, c) => `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${p.s.accuracy == null ? '–' : p.s.accuracy.toFixed(1)}</b><small>accuracy</small></div>`;
+  const acc = (p, c) => {
+    const a = shownAccuracy(p.s.accuracy, game.accuracies?.[c]);
+    const note = a.source === 'chesscom'
+      ? `Chess.com accuracy${a.ours != null ? ` · our estimate ${a.ours.toFixed(1)}` : ''}`
+      : 'accuracy (our estimate)';
+    return `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}" data-source="${a.source}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${a.value == null ? '–' : a.value.toFixed(1)}</b><small>${note}</small></div>`;
+  };
   const status = rv.running
     ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
     : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
