@@ -61,6 +61,20 @@ The page also shows when your big mistakes happen (opening, middlegame, endgame)
 
 The **How it works** page explains, in plain words, which moves become puzzles, the three kinds and their thresholds, what you must find, the order puzzles come in and the review schedule. Its numbers are read from the analyzer's settings (`js/how.js`), so it stays in step with the code.
 
+## Puzzle of the week
+
+The Train page opens with a puzzle of the week that every player sees. Players can tick "Share my best puzzles for future weeks"; each week the site picks the most interesting puzzle shared the week before (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` in `js/weekly.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+
+Until a shared database is set up, or in a week when nobody shared anything, the pick rotates through the famous combinations on the Masters page.
+
+To turn on sharing (free Supabase project, about five minutes):
+
+1. Sign up at supabase.com and create a project (the free plan is enough).
+2. Open **SQL Editor**, paste `supabase/setup.sql` and run it. It makes one table that anyone can add to and read, but not change or delete.
+3. In **Project Settings → API keys**, copy the project URL and the **publishable** key (or the legacy `anon` key) into `js/config.js`. Both are meant to be public; never paste the secret or `service_role` key.
+
+Note: Supabase pauses free projects after a week with no traffic; the site then falls back to the famous games until it is woken up in the dashboard.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -96,6 +110,7 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
+node test/e2e-weekly.mjs             # Puzzle of the week, with a mocked shared database
 ```
 
 ## Code
@@ -113,6 +128,8 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
 | `js/how.js` | The How it works page, built from the analyzer's settings |
+| `js/weekly.js` | Puzzle of the week: interest score, weekly pick, what is shared and the checks on shared rows |
+| `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
 | `js/masters.js`, `js/masters-view.js` | Famous games, suggested top players and the Master games screen |
