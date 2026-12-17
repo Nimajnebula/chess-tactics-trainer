@@ -95,20 +95,20 @@ try {
   await page.goto('http://127.0.0.1:8765/#library');
   await page.reload();
   await page.waitForSelector('#lib-list .pcard');
-  check((await page.locator('#lib-list .pcard').count()) === 20, 'list shows 20 puzzles a page');
-  check((await page.textContent('#l-range')) === '1–20 of 45', 'pager says 1–20 of 45: ' + await page.textContent('#l-range'));
+  check((await page.locator('#lib-list .pcard').count()) === 15, 'list shows 15 puzzles a page');
+  check((await page.textContent('#l-range')) === '1–15 of 45', 'pager says 1–15 of 45: ' + await page.textContent('#l-range'));
   check(await page.isDisabled('#l-prev'), 'Previous is off on the first page');
   // Lounge-style rows: stat cards, a thumbnail per row, review label and learned dots.
   const lstats = await page.$$eval('#l-stats .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   check(lstats.length === 4 && /45/.test(lstats[0]), 'puzzle stat cards: ' + lstats.join(' | '));
   check(/New/.test(lstats[1]) && /Learned/.test(lstats[2]) && /Solved/.test(lstats[3]), 'stat cards name new, learned and solved');
-  check((await page.locator('#lib-list .pcard .mini').count()) === 20, 'every row has a board thumbnail');
+  check((await page.locator('#lib-list .pcard .mini').count()) === 15, 'every row has a board thumbnail');
   check((await page.locator('#lib-list .pcard:first-child .mini .ms').count()) === 64, 'thumbnail has 64 squares');
-  check((await page.locator('#lib-list .pcard .mastery').count()) === 20
+  check((await page.locator('#lib-list .pcard .mastery').count()) === 15
     && (await page.locator('#lib-list .pcard:first-child .mastery i').count()) === 5, 'every row has 5 learned dots');
   const whens = await page.$$eval('#lib-list .when', (els) => els.map((e) => e.textContent.trim()));
-  check(whens.length === 20 && whens.every((w) => /^(New|Solved \d+ of \d+)$/.test(w)), 'cards say New or how often solved: ' + [...new Set(whens)].join(', '));
-  check((await page.locator('#lib-list .mvline .best').count()) === 20, 'every row shows the best move');
+  check(whens.length === 15 && whens.every((w) => /^(New|Solved \d+ of \d+)$/.test(w)), 'cards say New or how often solved: ' + [...new Set(whens)].join(', '));
+  check((await page.locator('#lib-list .mvline .best').count()) === 15, 'every row shows the best move');
   const cols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   check(cols >= 4, `puzzles sit in a board grid, ${cols} across on desktop`);
   const bw = await page.$eval('#lib-list .pcard .mini', (m) => m.getBoundingClientRect().width);
@@ -120,7 +120,7 @@ try {
   await page.goto('http://127.0.0.1:8765/#library');
   await page.waitForSelector('#lib-list .pcard');
   await page.click('#l-next'); await page.click('#l-next');
-  check((await page.locator('#lib-list .pcard').count()) === 5 && await page.isDisabled('#l-next'), 'last page holds the other 5');
+  check((await page.locator('#lib-list .pcard').count()) === 15 && await page.isDisabled('#l-next'), 'last page holds the other 15');
   await page.click('[data-cat="blunder"]');
   const blunderTab = await page.textContent('[data-cat="blunder"] b');
   check((await page.locator('#lib-list .pcard').count()) === +blunderTab && (await page.locator('#lib-list .chip:not(.blunder)').count()) === 0,
@@ -137,10 +137,10 @@ try {
   check(!/\bdue\b/i.test(await page.textContent('#view-library')), 'Puzzles page never says due');
   check(!/Tomorrow|In \d+ (days|weeks)/.test(await page.textContent('#lib-list')), 'cards show no review dates');
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(h < 1800, `45 puzzles fit in a short page (${h}px)`);
+  check(h < 1550, `45 puzzles fit in a short page (${h}px)`);
   await page.setViewportSize({ width: 390, height: 800 });
   const hp = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(hp < 3400, `and on a phone (${hp}px)`);
+  check(hp < 2900, `and on a phone (${hp}px)`);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(ov <= 0, `puzzles page has no sideways scroll on a phone (${ov})`);
   const rowH = await page.$eval('#lib-list .pcard', (r) => r.getBoundingClientRect().height);
@@ -260,6 +260,17 @@ try {
   check(await page.locator('#f-due').count() === 0 && await page.locator('#n-due').count() === 0, 'Train has no Due only filter and no due badge');
   check(/New/.test(await page.textContent('#t-stats .stat.fresh')), 'first stat card counts new puzzles');
   check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const boardBottom = await page.$eval('#board', (b) => b.getBoundingClientRect().bottom + scrollY);
+  check(boardBottom <= 900, `the whole board is above the fold at 1440x900 (${Math.round(boardBottom)}px)`);
+  check(await page.$eval('#potw', (e) => !!e.closest('.panel')), 'puzzle of the week sits beside the board, not above it');
+  await page.goto('http://127.0.0.1:8765/#how');
+  await page.waitForSelector('#how-body h2');
+  const howH = await page.evaluate(() => document.documentElement.scrollHeight);
+  check(howH < 1700, `How it works fits in two columns (${howH}px)`);
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.waitForSelector('#puzzle-card .title');
+  await page.setViewportSize({ width: 1400, height: 860 });
   check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
   const nexts = await page.locator('#up-next .next').count();
   check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);

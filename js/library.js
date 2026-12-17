@@ -1,5 +1,5 @@
 // Puzzles page: which puzzles the list shows, and one page of them at a time.
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 15; // three rows of five board cards
 export const KINDS = ['missed_win', 'blunder', 'positional', 'master'];
 
 const text = (p) => [p.opponent, p.white, p.black, p.player, p.event, p.site, p.playedSan, p.bestSan, ...(p.themes || [])]

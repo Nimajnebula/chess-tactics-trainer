@@ -19,6 +19,7 @@ export function gameRecord(g, summary) {
 
 let practise = () => {};
 let open = new Set();
+let showAll = false; // the full list stays folded until asked for
 
 export function renderOpenings(onPractise) {
   if (onPractise) practise = onPractise;
@@ -36,7 +37,12 @@ export function renderOpenings(onPractise) {
     return;
   }
   renderHighlights(stats);
-  $('op-list').innerHTML = stats.map(renderOpening).join('');
+  if (!showAll) {
+    $('op-list').innerHTML = `<div class="op-more"><button type="button" id="op-all">Show all ${stats.length} opening${stats.length === 1 ? '' : 's'}</button>
+      <span class="meta">Every opening you've played, with your results, a chart of your winning chances, and the games.</span></div>`;
+    return;
+  }
+  $('op-list').innerHTML = `<div class="op-list-head"><h2>All your openings <span class="meta">${stats.length}</span></h2><button type="button" class="ghost" id="op-fewer">Show fewer</button></div>${stats.map(renderOpening).join('')}`;
   for (const d of $('op-list').querySelectorAll('details')) {
     if (open.has(d.dataset.key)) d.open = true;
     d.addEventListener('toggle', () => { d.open ? open.add(d.dataset.key) : open.delete(d.dataset.key); if (d.open) wireChart(d); });
@@ -58,7 +64,7 @@ const meter = (pct, lbl) => `<span class="meter ${tone(pct)}" title="${lbl}"><i 
 
 function renderHighlights(stats) {
   const h = highlights(stats);
-  const tile = (kind, title, s, note, sub = '') => (s ? `<div class="hl ${kind}">
+  const tile = (kind, title, s, note, sub = '') => (s ? `<div class="hl ${kind}" data-open="${esc(s.key)}" role="button" tabindex="0" aria-label="${esc(`${title}: ${s.name}. Show details`)}">
       <div class="hl-top">${thumb(s)}<div class="hl-name"><span class="hl-kind">${title}</span><b>${esc(s.name)}</b><span class="meta">as ${sideName(s.color)} · ${s.n} game${s.n === 1 ? '' : 's'}${sub ? ` · ${sub}` : ''}</span></div></div>
       <div class="hl-nums">
         <div><span class="big">${s.score}%</span><span class="meta">score</span></div>
@@ -75,7 +81,7 @@ function renderHighlights(stats) {
     ${same(h.best) ? '' : tile('best', 'You do best with', h.best, limit)}
     ${same(h.worst) ? '' : tile('worst', 'You do worst with', h.worst, limit)}
   </div>
-  <p class="meta">Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
+  <p class="meta">Click a card for the details. Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
 }
 
 function renderOpening(s) {
@@ -200,5 +206,17 @@ export function wireOpenings() {
   $('op-list').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]')?.dataset.go;
     if (go) practise(go);
+    if (e.target.closest('#op-all')) { showAll = true; renderOpenings(); }
+    if (e.target.closest('#op-fewer')) { showAll = false; renderOpenings(); $('view-openings').scrollIntoView({ block: 'start' }); }
   });
+  // A highlight card opens that opening's details in the full list.
+  const openTile = (e) => {
+    const key = e.target.closest('[data-open]')?.dataset.open;
+    if (!key || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    showAll = true; open.add(key); renderOpenings();
+    [...$('op-list').querySelectorAll('details.op')].find((d) => d.dataset.key === key)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  $('op-high').addEventListener('click', openTile);
+  $('op-high').addEventListener('keydown', openTile);
 }
