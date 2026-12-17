@@ -60,6 +60,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           pgn: g.pgn,
           date: g.end_time ? g.end_time * 1000 : null,
           timeClass: g.time_class,
+          ...(g.time_control ? { timeControl: String(g.time_control) } : {}),
           userColor: isWhite ? 'w' : 'b',
           user: (isWhite ? g.white?.username : g.black?.username) || username,
           opponent: isWhite ? g.black?.username : g.white?.username,
@@ -141,6 +142,7 @@ function lichessGame(g, user) {
     pgn: g.pgn,
     date: g.createdAt || null,
     timeClass: g.speed,
+    ...lichessClock(g),
     userColor: isWhite ? 'w' : 'b',
     user: (isWhite ? g.players?.white : g.players?.black)?.user?.name || user,
     opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
@@ -216,6 +218,7 @@ export function pgnGames(text, username) {
       pgn,
       date: Date.parse(tag('UTCDate').replace(/\./g, '-') || tag('Date').replace(/\./g, '-')) || null,
       timeClass: null,
+      ...(/^[\d+/]+$/.test(tag('TimeControl')) ? { timeControl: tag('TimeControl') } : {}),
       userColor: isWhite ? 'w' : 'b',
       ...(tag(isWhite ? 'White' : 'Black') ? { user: tag(isWhite ? 'White' : 'Black') } : {}),
       opponent: isWhite ? tag('Black') : tag('White'),
@@ -246,6 +249,49 @@ export function lichessStats(g) {
   if (Number.isFinite(w?.accuracy) && Number.isFinite(b?.accuracy)) out.accuracies = { w: w.accuracy, b: b.accuracy, site: 'Lichess' };
   if (Number.isFinite(w?.acpl) && Number.isFinite(b?.acpl)) out.acpl = { w: w.acpl, b: b.acpl, site: 'Lichess' };
   return out;
+}
+
+// A Lichess game's clock in Chess.com's form: { timeControl: "180+2" } (seconds + increment),
+// or "1/<seconds>" for correspondence. Nothing when the game has neither.
+export function lichessClock(g) {
+  if (g?.clock && Number.isFinite(+g.clock.initial)) return { timeControl: `${+g.clock.initial}+${+g.clock.increment || 0}` };
+  if (Number.isFinite(+g?.daysPerTurn) && +g.daysPerTurn > 0) return { timeControl: `1/${+g.daysPerTurn * 86400}` };
+  return {};
+}
+
+// Ratings and time control of the game a puzzle came from, looked up again on the site, for
+// puzzles saved before these were kept. p: { site, gameUrl, gameId, date, userColor }.
+// user: the player's username on that site (Chess.com's game lists are per player).
+// Returns { myRating, oppRating, timeControl, timeClass } with what was found, or null.
+export async function lookupGameDetails(p, { user = '', signal, fetchFn = fetch } = {}) {
+  const pick = (g, white, black, tc, speed) => {
+    if (!g) return null;
+    const out = { ...ratings(p.userColor === 'b' ? black : white, p.userColor === 'b' ? white : black) };
+    if (tc) out.timeControl = String(tc);
+    if (speed) out.timeClass = speed;
+    return Object.keys(out).length ? out : null;
+  };
+  const url = p?.gameUrl || '';
+  const liId = p?.gameId?.startsWith('lichess:') ? p.gameId.slice(8) : (url.match(/lichess\.org\/(\w{8})/) || [])[1];
+  if (liId) {
+    const res = await fetchFn(`https://lichess.org/game/export/${liId}?moves=false&clocks=false&evals=false&opening=false`, { signal, headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const g = await res.json();
+    return pick(g, g.players?.white?.rating, g.players?.black?.rating, lichessClock(g).timeControl, g.speed);
+  }
+  if (/chess\.com\//.test(url) && user && p.date) {
+    const d = new Date(p.date);
+    // The game is listed in the month it ended: try that month, then the next one.
+    for (const k of [0, 1]) {
+      const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1));
+      const res = await fetchFn(`https://api.chess.com/pub/player/${encodeURIComponent(lower(user))}/games/${m.getUTCFullYear()}/${String(m.getUTCMonth() + 1).padStart(2, '0')}`, { signal });
+      if (!res.ok) continue;
+      const { games = [] } = await res.json();
+      const g = games.find((x) => x.url === url);
+      if (g) return pick(g, g.white?.rating, g.black?.rating, g.time_control, g.time_class);
+    }
+  }
+  return null;
 }
 
 // Look a Lichess game up again, for its accuracy once it has been analyzed on Lichess.

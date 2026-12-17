@@ -2,7 +2,7 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
 import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
-import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES } from './importers.js';
+import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES, lookupGameDetails } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
 import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
@@ -18,7 +18,7 @@ import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lou
 import { dayKey, dayLabel, interest, yourBest, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchRecent, share } from './shared.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
-import { playersHtml } from './players.js';
+import { playersHtml, needsDetails } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
@@ -412,6 +412,22 @@ function renderCard() {
 }
 
 const me = () => store.lastImport()?.user || '';
+
+// Puzzles saved before ratings and time controls were kept: once the puzzle is over, look the
+// game up again on its site, save what it gives, and show it. Each puzzle is tried once a visit.
+const detailsTried = new Set();
+function fillDetails(p) {
+  const game = store.game(p.gameId);
+  if (detailsTried.has(p.id) || !needsDetails(p, game)) return;
+  detailsTried.add(p.id);
+  const linked = store.accounts()[p.site === 'Lichess' ? 'lichess' : 'chesscom']?.user;
+  lookupGameDetails(p, { user: p.user || game?.user || linked || me() }).then((d) => {
+    if (!d) return;
+    if (store.get(p.id)) store.updatePuzzle(p.id, d);
+    if (game) store.updateGame(p.gameId, d);
+    if (cur?.p.id === p.id) { cur.p = { ...cur.p, ...d }; if (cur.done) renderCard(); }
+  }).catch(() => {});
+}
 function siteLinks(p) {
   return `<p class="analyse">Analyze this position on
     <a href="${esc(lichessAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Lichess</a> ·
@@ -483,6 +499,7 @@ function finish(correct, msg, altUci) {
   if (cur.p.id === shown?.id) renderDaily();
   board.set({ locked: true });
   setMsg(cur.clean ? msg : `${msg} You'll see this one again soon.`, 'ok');
+  fillDetails(cur.p);
   explore();
 }
 
@@ -495,6 +512,7 @@ function showSolution() {
       store.record(cur.p.id, false);
       badges();
       setMsg("Here is the solution. You'll see this one again soon.", 'no');
+      fillDetails(cur.p);
       return explore();
     }
     const u = cur.p.solution[cur.step++];
