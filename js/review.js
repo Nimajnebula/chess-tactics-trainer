@@ -7,14 +7,16 @@ import { winPct, uciToMove, puzzleFor, DEFAULTS } from './analyzer.js';
 
 // Grades, best first. `mark` is the short sign shown next to a move.
 export const GRADES = {
+  book: { label: 'Book move', mark: '≡' },
   forced: { label: 'Only legal move', mark: '□' },
+  brilliant: { label: 'Brilliant', mark: '!!' },
   great: { label: 'Only good move', mark: '!' },
   best: { label: 'Best move', mark: '★' },
   excellent: { label: 'Excellent', mark: '✓' },
   good: { label: 'Good', mark: '•' },
   inaccuracy: { label: 'Inaccuracy', mark: '?!' },
   mistake: { label: 'Mistake', mark: '?' },
-  miss: { label: 'Missed win', mark: '✗' },
+  miss: { label: 'Miss', mark: '✗' },
   blunder: { label: 'Blunder', mark: '??' },
 };
 export const GRADE_ORDER = Object.keys(GRADES);
@@ -24,28 +26,122 @@ export const DROPS = { excellent: 2, good: 5, inaccuracy: 10, mistake: 20 };
 
 export const DEPTHS = { quick: 10, standard: 12, deep: 16 };
 
-// Pure grade for one move. m: { played, bestUci, bestWin, secondWin, playedWin, legal }
+// Pure grade for one move. m: { played, bestUci, bestWin, secondWin, playedWin, legal,
+// prevDrop (what the opponent's last move gave away), sacrifice (material given up, in pawns),
+// capture (the move takes something) }
+// The cutoffs are Chess.com's published expected-points ranges (best 0, excellent up to 0.02,
+// good 0.05, inaccuracy 0.10, mistake 0.20, blunder beyond), on a 0..100 scale.
 export function gradeMove(m) {
   const drop = Math.max(0, m.bestWin - m.playedWin);
   if (m.legal === 1) return 'forced';
-  if (m.played === m.bestUci || drop < 0.5) {
-    // The best move, and every other move was clearly worse: the only good move.
-    if (m.secondWin != null && m.bestWin - m.secondWin >= 20 && m.playedWin >= 35) return 'great';
+  const top = m.played === m.bestUci || drop < 0.5;
+  // A sound sacrifice: the best (or nearly best) move gives up material, the player isn't
+  // already completely winning, and the position is still fine afterward.
+  if (drop < DROPS.excellent && (m.sacrifice || 0) >= 2 && m.bestWin < 90 && m.playedWin >= 45) return 'brilliant';
+  if (top) {
+    // The best move, and every other move was clearly worse: the only good move. Captures
+    // don't count (taking back a piece is rarely hard to find).
+    if (!m.capture && m.secondWin != null && m.bestWin - m.secondWin >= 20 && m.playedWin >= 35) return 'great';
     return 'best';
   }
   if (drop < DROPS.excellent) return 'excellent';
   if (drop < DROPS.good) return 'good';
-  if (drop < DROPS.inaccuracy) return 'inaccuracy';
-  // A winning position let slip: a missed win, not just a mistake.
+  // A miss: the opponent's last move gave something away, and this move hands it back
+  // (or a winning position let slip).
+  if (drop >= DROPS.good && (m.prevDrop || 0) >= MISS.opponentGave) return 'miss';
   if (m.bestWin >= 75 && m.playedWin < 65 && drop >= DROPS.mistake) return 'miss';
+  if (drop < DROPS.inaccuracy) return 'inaccuracy';
   if (drop < DROPS.mistake) return 'mistake';
   return 'blunder';
 }
 
-// Lichess's per-move accuracy: 100 for a perfect move, falling as winning chances are lost.
+// "Miss": the opponent's last move lost at least this much (a mistake or worse).
+export const MISS = { opponentGave: 10 };
+
+// Lichess's per-move accuracy (kept for reference and the tests).
 export function moveAccuracy(drop) {
   const a = 103.1668 * Math.exp(-0.04354 * Math.max(0, drop)) - 3.1669;
   return Math.max(0, Math.min(100, a));
+}
+
+// Game accuracy, calibrated against Chess.com: Chess.com's formula isn't public, so these
+// numbers were fitted to the accuracies Chess.com gave 307 real games (average gap about
+// 3.5 points, against 11 with the plain Lichess average). Each move scores
+// 100 * e^(-rate * winning chances lost), on a flatter winning-chances curve than the board
+// uses, and the scores are combined with a power mean that weighs bad moves more.
+export const ACCURACY = { curve: 0.0025, rate: 0.1, power: 0.25 };
+
+// A move's score (0..100) from the winning chances (on the accuracy curve) it lost.
+export const accuracyOf = (loss, cfg = ACCURACY) => Math.max(1, 100 * Math.exp(-cfg.rate * Math.max(0, loss)));
+
+// Winning chances (0..100, side to move) on the accuracy curve.
+export function accuracyWin(ev, cfg = ACCURACY) {
+  if (ev.over === 'mate') return 0;
+  if (ev.over === 'draw') return 50;
+  const l = ev.lines?.[0];
+  if (!l) return ev.win ?? 50;
+  if (l.mate != null) return l.mate > 0 ? 100 : 0;
+  return 100 / (1 + Math.exp(-cfg.curve * Math.max(-1000, Math.min(1000, l.cp))));
+}
+
+// Combine move scores: a power mean (power 1 is the plain average; lower punishes bad moves more).
+export function gameAccuracy(scores, cfg = ACCURACY) {
+  if (!scores.length) return null;
+  const p = cfg.power;
+  const v = p === 0 ? Math.exp(scores.reduce((s, a) => s + Math.log(a), 0) / scores.length)
+    : (scores.reduce((s, a) => s + a ** p, 0) / scores.length) ** (1 / p);
+  return Math.round(v * 10) / 10;
+}
+
+// How many plies are "book": from Chess.com's opening link (its last move is the end of the
+// book line) or Lichess's opening ply count. Returns 0 when unknown.
+export function bookPlies(headers = {}, sans = [], lichessPly = null) {
+  if (Number.isFinite(lichessPly) && lichessPly > 0) return Math.min(lichessPly, sans.length);
+  const url = headers.ECOUrl || '';
+  const tail = decodeURIComponent(url.split('/').pop() || '');
+  const parts = tail.split('-');
+  const clean = (x) => String(x || '').replace(/[+#]/g, '');
+  let ply = -1;
+  for (let j = 0; j < parts.length; j++) {
+    const num = parts[j].match(/^(\d+)(\.\.\.|\.)(.+)$/);
+    if (num) ply = 2 * (+num[1] - 1) + (num[2] === '...' ? 1 : 0);
+    else if (ply >= 0) ply++;
+    else continue;
+    let san = num ? num[3] : parts[j];
+    // Castling is split by the dashes: put O-O (or O-O-O) back together, as the game has it.
+    if (san === 'O') {
+      const want = clean(sans[ply]).startsWith('O-O-O') ? 3 : 2;
+      san = parts.slice(j, j + want).map((x, n) => (n === 0 && num ? num[3] : x)).join('-');
+      j += want - 1;
+    }
+    if (clean(sans[ply]) !== clean(san)) return 0; // the link doesn't match this game
+  }
+  return ply + 1;
+}
+
+// Material (in pawns) the mover gives up along the engine's line after their move, compared
+// with before it: positive when the move is a sacrifice. Looks at the first `plies` replies.
+export function sacrificed(fenBefore, uci, replyPv = [], plies = 4) {
+  const val = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const c = new Chess(fenBefore);
+  const me = c.turn();
+  const mat = () => {
+    let s = 0;
+    for (const row of c.board()) for (const p of row) if (p) s += (p.color === me ? 1 : -1) * val[p.type];
+    return s;
+  };
+  const start = mat();
+  let worst = 0;
+  try { c.move(uciToMove(uci)); } catch { return 0; }
+  const moved = c.history({ verbose: true })[0];
+  if (moved.piece === 'p') return 0; // pawn moves aren't counted as sacrifices
+  worst = Math.min(worst, mat() - start);
+  for (const u of replyPv.slice(0, plies)) {
+    try { c.move(uciToMove(u)); } catch { break; }
+    worst = Math.min(worst, mat() - start);
+  }
+  // Only the material still missing at the end of the line counts (a trade isn't a sacrifice).
+  return Math.max(0, -(mat() - start) >= 2 ? -worst : 0);
 }
 
 // Evaluation for a finished position, or null if the engine is needed.
@@ -113,26 +209,31 @@ export function lineSan(fen, pv = [], n = 6) {
 }
 
 // Per-move report. Needs evals for positions k and k+1 to grade move k; moves not yet
-// checked come back without a grade.
-export function gradeMoves(moves, evals) {
-  return moves.map((m, i) => {
+// checked come back without a grade. `book`: how many plies at the start are book moves.
+export function gradeMoves(moves, evals, { book = 0 } = {}) {
+  const out = [];
+  moves.forEach((m, i) => {
     const moveNo = +m.before.split(' ')[5];
     const base = { i, san: m.san, lan: m.lan, color: m.color, moveNo, from: m.from, to: m.to };
     const b = evals[i], a = evals[i + 1];
-    if (!b || !a) return base;
+    if (!b || !a) { out.push(base); return; }
     const best = b.lines[0];
     const bestWin = b.win;
     const playedWin = 100 - a.win;
     const drop = Math.max(0, bestWin - playedWin);
     const legal = new Chess(m.before).moves().length;
-    const grade = gradeMove({ played: m.lan, bestUci: best?.pv[0], bestWin, secondWin: b.lines[1]?.win, playedWin, legal });
-    return {
-      ...base, grade, drop, bestWin, playedWin,
+    const prevDrop = out[i - 1]?.drop ?? 0;
+    const sacrifice = drop < DROPS.excellent ? sacrificed(m.before, m.lan, a.lines[0]?.pv) : 0;
+    const grade = i < book ? 'book' : gradeMove({ played: m.lan, bestUci: best?.pv[0], bestWin, secondWin: b.lines[1]?.win, playedWin, legal, prevDrop, sacrifice, capture: !!m.captured });
+    const accLoss = Math.max(0, accuracyWin(b) - (100 - accuracyWin(a)));
+    out.push({
+      ...base, grade, drop, bestWin, playedWin, prevDrop,
       bestUci: best?.pv[0] || null,
       bestSan: best ? sanOf(m.before, best.pv[0]) : null,
-      accuracy: moveAccuracy(drop),
-    };
+      accuracy: accuracyOf(accLoss),
+    });
   });
+  return out;
 }
 
 // Accuracy (0..100) and grade counts for one side. Forced moves don't count toward accuracy.
@@ -141,8 +242,7 @@ export function sideSummary(graded, color) {
   const scored = mine.filter((g) => g.grade !== 'forced');
   const counts = Object.fromEntries(GRADE_ORDER.map((k) => [k, 0]));
   for (const g of mine) counts[g.grade]++;
-  const accuracy = scored.length ? Math.round(scored.reduce((s, g) => s + g.accuracy, 0) / scored.length * 10) / 10 : null;
-  return { accuracy, counts, moves: mine.length };
+  return { accuracy: gameAccuracy(scored.map((g) => g.accuracy)), counts, moves: mine.length };
 }
 
 // One line explaining a move. who: the mover's name (or "You").
@@ -151,12 +251,16 @@ export function explain(g, who) {
   const label = `${g.moveNo}${g.color === 'w' ? '.' : '...'} ${g.san}`;
   const chances = `${who === 'You' ? 'Your' : `${who}'s`} winning chances went from ${Math.round(g.bestWin)}% to ${Math.round(g.playedWin)}%.`;
   switch (g.grade) {
+    case 'book': return `${label} is a book move: a standard opening move.`;
     case 'forced': return `${label} was the only legal move.`;
+    case 'brilliant': return `${label} is brilliant: a sound sacrifice, and one of the best moves here.`;
     case 'great': return `${label} is the only good move here. Every other move was clearly worse.`;
     case 'best': return `${label} is the best move.`;
     case 'excellent': return `${label} is excellent, almost as strong as ${g.bestSan}.`;
     case 'good': return `${label} is good. ${g.bestSan} was a little stronger.`;
-    case 'miss': return `${label} missed a win. ${g.bestSan} was winning. ${chances}`;
+    case 'miss': return (g.prevDrop || 0) >= MISS.opponentGave
+      ? `${label} is a miss: it gave back what the opponent's last move handed over. The best move was ${g.bestSan}. ${chances}`
+      : `${label} missed a win. ${g.bestSan} was winning. ${chances}`;
     default: return `${label} is ${g.grade === 'inaccuracy' ? 'an inaccuracy' : `a ${g.grade}`}. The best move was ${g.bestSan}. ${chances}`;
   }
 }
