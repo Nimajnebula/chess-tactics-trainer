@@ -294,7 +294,7 @@ function renderCard() {
              : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · reviewed ${p.attempts} time${p.attempts === 1 ? '' : 's'}</p>
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
   </div>`;
 }
 
