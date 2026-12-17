@@ -90,6 +90,7 @@ function touch(kind, id) {
 export const all = () => Object.values(state.puzzles);
 export const get = (id) => state.puzzles[id];
 export const isAnalysed = (gameId) => !!state.analysed[gameId];
+export const analysedAt = (gameId) => state.analysed[gameId] || 0;
 export const lastImport = () => state.lastImport;
 export function setLastImport(v) { state.lastImport = v; save(); }
 

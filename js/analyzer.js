@@ -282,6 +282,7 @@ export function puzzleFor(game, moves, i, before, after, cfg = DEFAULTS) {
     ...(game.user ? { user: game.user } : {}),
     opponent: game.opponent,
     ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
+    ...(game.userTitle ? { userTitle: game.userTitle } : {}),
     ...ratingsOf(game),
     timeClass: game.timeClass,
     ...(game.timeControl ? { timeControl: game.timeControl } : {}),
