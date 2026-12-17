@@ -14,7 +14,7 @@ const now = Date.now();
 const games = {};
 const puzzles = {};
 for (let i = 0; i < 10; i++) {
-  games[`g${i}`] = { id: `g${i}`, userColor: i < 5 ? 'w' : 'b', result: i < 3 ? 'loss' : 'win', how: i < 2 ? 'timeout' : '', timeClass: 'blitz', at15: 50, curve: [[5, 50], [20, 55]], opponent: 'Rival',
+  games[`g${i}`] = { id: `g${i}`, userColor: i < 5 ? 'w' : 'b', result: i < 3 ? 'loss' : 'win', how: i < 2 ? 'timeout' : '', timeClass: 'blitz', date: now - (10 - i) * 86400000, at15: 50, curve: [[5, 50], [20, 55]], opponent: 'Rival',
     found: i >= 3 && i < 9 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
 }
 for (const g of ['g0', 'g1', 'g2', 'g3']) {
@@ -84,7 +84,8 @@ try {
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
   // Compact: one report card, slim rows, tips folded until you open a row.
   const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(wkH < 1150, `the page is short (${wkH}px at 1200x900)`);
+  // Taller than before: the Start here plan and the skill profile sit above the report.
+  check(wkH < 1500, `the page is short (${wkH}px at 1200x900)`);
   const rowHs = await page.$$eval('.wk.core > summary', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   check(rowHs.length > 0 && rowHs.every((h) => h <= 80), 'each finding is a slim row: ' + rowHs.join(','));
   check(await page.locator('.wk[open]').count() === 0 && !(await page.isVisible('.wk.core .tip')), 'tips stay folded at first');
@@ -95,6 +96,32 @@ try {
   await page.click('.how-calc summary');
   check(await page.isVisible('.how-calc p'), 'and opens on click');
   await page.screenshot({ path: '/tmp/weaknesses.png', fullPage: true });
+
+  // Start here: the top weakness as a plan, a tactic first, with steps you can act on.
+  check(/Start here · Tactical vision/.test(await page.textContent('.plan .eyebrow')), 'the plan starts with a tactic: ' + await page.textContent('.plan .eyebrow'));
+  check(/Missing knight forks/.test(await page.textContent('.plan h2')), 'the plan is for missing knight forks');
+  check(await page.locator('.plan .pl-steps li').count() >= 4, 'the plan has numbered steps');
+  check(await page.isVisible('.plan .pl-practice button[data-set="missed:knight-fork"]') && /Practice 4/.test(await page.textContent('.plan .pl-practice')), 'step 1 practices the 4 positions');
+  check(await page.isVisible('.plan .pl-drill a[href="#survival"]'), 'a tactic is drilled further in Puzzle survival');
+  check(/Learn from Mikhail Tal/.test(await page.textContent('.plan .pl-model')), 'the plan names a strong player known for it');
+  check(await page.locator('.pl-checks li').count() >= 2, 'a checklist to use before every move');
+  // Is it getting better? The knight forks were all in the oldest games.
+  check(/Improving/.test(await page.textContent('.plan h2 .trend.better')), 'the plan says the weakness is improving');
+  check(await page.locator('.sw-col.bad .wk .trend').count() >= 1, 'weakness rows carry a trend');
+  check(/\d+ of your last \d+ games, against \d+ of the \d+ before/.test(await page.textContent('.plan > .meta')), 'the trend is spelled out: ' + await page.textContent('.plan > .meta'));
+  // The skill profile: eight areas, rated out of 100.
+  check(await page.locator('.profile .sk').count() === 8, 'eight skill areas');
+  const ratings = await page.$$eval('.profile .sk:not(.none) summary b', (els) => els.map((e) => +e.textContent));
+  check(ratings.length >= 4 && ratings.every((r) => r >= 0 && r <= 100), 'rated areas out of 100: ' + ratings.join(','));
+  check(await page.locator('.profile .sk.none').count() >= 1 && /Too few/.test(await page.textContent('.profile .sk.none')), 'areas without enough games say so');
+  await page.click('.profile .sk[data-area="tactics"] summary');
+  check(/Model: Mikhail Tal/.test(await page.textContent('.profile .sk[data-area="tactics"]')), 'an area opens to how it is measured and a model player');
+  await page.click('.plan .pl-practice button');
+  await page.waitForFunction(() => location.hash === '#train');
+  check(/Missing knight forks/.test(await page.textContent('#f-set')), 'the plan opens its positions in Train');
+  await page.click('#f-set-clear');
+  await page.goto('http://127.0.0.1:8767/#weaknesses');
+  await page.waitForSelector('.plan');
 
   await page.selectOption('#w-color', 'b');
   check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'color filter');
@@ -176,6 +203,22 @@ try {
   check(clipped === 0, `phone stat labels fit (${clipped} clipped)`);
   const cols = await page.$eval('.sw', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
   check(cols === 1, 'phone stacks the two columns');
+
+  // Progress: a solved position counts down the Practice buttons.
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const progress = JSON.parse(saved);
+  progress.puzzles['g0#20'].solved = 1;
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify(progress));
+  await page.goto('http://127.0.0.1:8767/#weaknesses');
+  await page.reload();
+  await page.waitForSelector('.plan');
+  check(/1 done, 3 to go/.test(await page.textContent('.plan .pl-practice')) && /Practice 3/.test(await page.textContent('.plan .pl-practice button')), 'the plan counts solved positions');
+  check(/Practice 3/.test(await page.locator('.wk-item', { hasText: 'Missing knight forks' }).locator('.wk-go').textContent()), 'the row button counts down too');
+  check(await page.$eval('.pl-bar i', (e) => e.style.width) === '25%', 'a progress bar fills');
+  // A color link opens the Openings page for that color.
+  await page.goto('http://127.0.0.1:8767/#openings/w');
+  await page.waitForTimeout(200);
+  check(await page.$eval('#o-color', (e) => e.value) === 'w', '#openings/w opens the Openings page for White');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {

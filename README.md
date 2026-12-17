@@ -90,7 +90,13 @@ The **Strengths & weaknesses** page looks across all your analyzed games for the
 - **beating stronger players** (opponents rated 100+ above you; ratings are saved from Chess.com, Lichess or PGN Elo tags), **steady in endgames** (few big mistakes once few pieces are left), **finishing with checkmate**, **quick wins** (25 moves or fewer), **improving** (your last 10 games against the 10 before), **hard to trick** (rarely walking into forks, pins, skewers or discoveries), **solid in quiet positions** and a **sharp tactical eye** (all named tactics together);
 - when fewer than three strengths qualify, your **better color** is shown anyway, so there is always something to build on.
 
-The page also shows when your big mistakes happen (opening, middlegame, endgame) and a table of every tactic pattern: found, missed and allowed. Weakness thresholds are in `RULES` in `js/weaknesses.js`. Games analyzed before strengths were tracked are checked once more on the next import.
+The page also shows when your big mistakes happen (opening, middlegame, endgame) and a table of every tactic pattern: found, missed and allowed. Weakness thresholds are in `RULES` in `js/weaknesses.js`.
+
+To turn the report into training, the page opens with:
+
+- **Start here**: your top weakness (a tactic or a phase of the game first, since those can be trained on your own positions) as a short plan: solve the positions from your games (with a solved count), one habit to build, a page to drill it further (Puzzle survival, Endgames, Openings for one color, Masters), and a reminder to check back. It names a strong player known for that skill and ends with a short checklist to use before every move.
+- **Trends**: each weakness says whether it is improving, getting worse or unchanged, comparing your most recent third of games with the ones before.
+- **Your skill profile**: the eight areas a coach looks at (tactical vision, safety, openings, positional play, endgames, converting, defense, clock management), each rated out of 100 from your games. 40 is the line below which an area needs work, 70 the line for a strength. The ratings are one vector (`skillProfile().vector` in `js/skills.js`), the starting point for a later "Your Chess Profile" that compares you with titled players. Games analyzed before strengths were tracked are checked once more on the next import.
 
 ## How puzzles are chosen
 
@@ -191,7 +197,7 @@ node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the pu
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
-| `js/weaknesses.js`, `js/strengths.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
+| `js/weaknesses.js`, `js/strengths.js`, `js/skills.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
 | `js/how.js` | The How it works page, built from the analyzer's settings |
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |

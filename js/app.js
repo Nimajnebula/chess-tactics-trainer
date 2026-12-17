@@ -61,6 +61,8 @@ function route() {
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
   if (v === 'analysis') showReview();
+  // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
+  if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'scorecard') renderScorecard(practiceSet);
