@@ -165,7 +165,7 @@ function renderHomeLinks() {
     ['openings', '#openings', 'Openings', 'Your results and winning chances in each opening you play.'],
     ['analysis', '#analysis', 'Analyze a game', 'Free Stockfish review of any game, move by move.'],
     ['masters', '#masters', 'Masters', 'Find the winning moves in famous games.'],
-    ['endgames', '#endgames', 'Endgames', 'Play out endgames against the computer.'],
+    ['endgames', '#endgames', 'Endgames', 'Play out endgames and famous mates against the computer.'],
   ];
   $('home-links').innerHTML = tiles.map(([key, href, title, text]) => `<a class="home-link ${key}" href="${href}">
     <span class="hl-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${HOME_ICONS[key]}</svg></span>

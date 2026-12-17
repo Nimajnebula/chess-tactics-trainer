@@ -136,7 +136,84 @@ test('winGone: the computer no longer sees itself losing', () => {
   assert.equal(E.winGone({ mate: 3 }), true);
 });
 test('every way a game can end has a message', () => {
-  for (const r of ['checkmate', 'checkmated', 'stalemate', 'insufficient', 'repetition', 'fifty', 'promoted', 'held']) assert.ok(E.REASONS[r], r);
+  for (const r of ['checkmate', 'checkmated', 'stalemate', 'insufficient', 'repetition', 'fifty', 'promoted', 'held', 'slow']) assert.ok(E.REASONS[r], r);
+});
+
+/* ---------- Famous checkmate patterns ---------- */
+const PATTERNS = E.ENDGAMES.filter((e) => e.group === 'patterns');
+test('there are at least eight famous checkmate patterns', () => {
+  assert.ok(PATTERNS.length >= 8, PATTERNS.length);
+  assert.ok(E.GROUPS.some((g) => g.id === 'patterns' && /checkmate patterns/i.test(g.name)));
+});
+test('the classic named mates are all there', () => {
+  const titles = PATTERNS.map((e) => e.title).join(' | ');
+  for (const n of ['Back-rank', 'Smothered', 'Anastasia', 'Arabian', 'Boden', 'L\u00e9gal', 'Epaulette', 'Damiano', 'Opera']) assert.match(titles, new RegExp(n), n);
+});
+for (const e of PATTERNS) {
+  test(`${e.id}: a checkmate goal with a move limit`, () => {
+    assert.equal(e.goal, 'mate');
+    assert.ok(Number.isInteger(e.mateIn) && e.mateIn >= 1 && e.mateIn <= 5, e.mateIn);
+  });
+}
+test('only the patterns have a move limit', () => {
+  for (const e of E.ENDGAMES.filter((x) => x.group !== 'patterns')) assert.equal(e.mateIn, undefined, e.id);
+});
+test('a pattern is played as Black too', () => {
+  assert.ok(PATTERNS.some((e) => E.sideToPlay(e) === 'b'));
+});
+test('goalText names the move limit, and the plain goal otherwise', () => {
+  assert.equal(E.goalText(eg('back-rank')), 'Checkmate in one move');
+  assert.equal(E.goalText(eg('anastasia')), 'Checkmate in 2 moves');
+  assert.equal(E.goalText(eg('smothered')), 'Checkmate in 4 moves');
+  assert.equal(E.goalText(eg('queen-mate')), E.GOALS.mate);
+  assert.equal(E.goalText(eg('philidor')), E.GOALS.draw);
+});
+test('validate rejects a move limit of zero or on a goal that is not mate', () => {
+  assert.ok(!E.validate({ ...eg('back-rank'), mateIn: 0 }));
+  assert.ok(!E.validate({ ...eg('back-rank'), goal: 'draw' }));
+});
+test('the right move wins a pattern', () => {
+  const c = new Chess(eg('back-rank').fen);
+  c.move('Rd1#');
+  assert.deepEqual(E.outcome(eg('back-rank'), c, 'b', 1), { state: 'won', reason: 'checkmate' });
+});
+test('missing the mate uses up the move limit and loses', () => {
+  const c = new Chess(eg('back-rank').fen);
+  c.move('Rd2');
+  assert.deepEqual(E.outcome(eg('back-rank'), c, 'b', 1), { state: 'lost', reason: 'slow' });
+});
+test('a pattern keeps going while there are moves left', () => {
+  const c = new Chess(eg('anastasia').fen);
+  c.move('Qxh7+'); c.move('Kxh7');
+  assert.equal(E.outcome(eg('anastasia'), c, 'w', 1).state, 'playing');
+  c.move('Rh3#');
+  assert.deepEqual(E.outcome(eg('anastasia'), c, 'w', 2), { state: 'won', reason: 'checkmate' });
+});
+test('slow moves use up the limit and lose a pattern on the move limit', () => {
+  const c = new Chess(eg('anastasia').fen);
+  c.move('h3'); c.move(c.moves()[0]);
+  assert.equal(E.outcome(eg('anastasia'), c, 'w', 1).state, 'playing');
+  c.move('Kh2'); c.move(c.moves()[0]);
+  assert.ok(!c.isGameOver());
+  assert.deepEqual(E.outcome(eg('anastasia'), c, 'w', 2), { state: 'lost', reason: 'slow' });
+});
+test('the basic mates have no move limit', () => {
+  const c = new Chess(eg('queen-mate').fen);
+  assert.equal(E.outcome(eg('queen-mate'), c, 'w', 200).state, 'playing');
+});
+test('the classic lines of the patterns are mates', () => {
+  const lines = {
+    'back-rank': ['Rd1#'], arabian: ['Rh7#'], epaulette: ['Qe6#'],
+    anastasia: ['Qxh7+', 'Kxh7', 'Rh3#'], boden: ['Qxc6+', 'bxc6', 'Ba6#'],
+    damiano: ['Qh5', 'e5', 'Qh7#'], legal: ['Bxf7+', 'Ke7', 'Nd5#'], opera: ['Qb8+', 'Nxb8', 'Rd8#'],
+    smothered: ['Nf7+', 'Kg8', 'Nh6+', 'Kh8', 'Qg8+', 'Nxg8', 'Nf7#'],
+  };
+  for (const [id, sans] of Object.entries(lines)) {
+    const c = new Chess(eg(id).fen);
+    for (const m of sans) c.move(m);
+    assert.ok(c.isCheckmate(), id);
+    assert.equal(Math.ceil(sans.length / 2), eg(id).mateIn, id);
+  }
 });
 
 /* ---------- Stars and progress (no schedule) ---------- */
@@ -212,6 +289,13 @@ for (const e of E.ENDGAMES) {
   });
 }
 
+for (const e of PATTERNS) {
+  test(`${e.id}: Stockfish finds mate in exactly ${e.mateIn}`, async () => {
+    const { lines } = await engine.analyse(e.fen, { depth: 18 });
+    assert.equal(lines[0].mate, e.mateIn);
+  });
+}
+
 // Plays a whole endgame, Stockfish on both sides, with the page's own rules for when it ends.
 async function playOut(e, mine, maxMoves = 60) {
   const c = new Chess(e.fen);
@@ -253,5 +337,17 @@ test('pushing the pawn too early lets the defender draw', async () => {
   // White pushes the pawn every move it can, with the king left behind.
   const pawnFirst = async (c) => (c.moves({ verbose: true }).find((m) => m.piece === 'p') || c.moves({ verbose: true })[0]).lan;
   const r = await playOut(eg('opposition'), pawnFirst);
+  assert.equal(r.state, 'lost');
+});
+for (const e of PATTERNS) {
+  test(`${e.id}: best play against the strong computer mates within the limit`, async () => {
+    const r = await playOut(e, best, e.mateIn + 1);
+    assert.deepEqual([r.state, r.reason], ['won', 'checkmate']);
+    assert.ok(r.moves <= e.mateIn);
+  });
+}
+test('a quiet first move misses the smothered mate', async () => {
+  const quiet = async (c) => (c.moves({ verbose: true }).find((m) => m.piece === 'p') || c.moves({ verbose: true })[0]).lan;
+  const r = await playOut(eg('smothered'), quiet, 6);
   assert.equal(r.state, 'lost');
 });
