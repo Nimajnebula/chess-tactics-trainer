@@ -266,6 +266,12 @@ function goPly(k) {
 /* ---------- Trying your own moves (exploring) ---------- */
 async function boardMove(uci) {
   if (!rv) return;
+  // A solved puzzle: carry on from its final position as your own line.
+  if (rv.solving?.done) {
+    const chess = new Chess(rv.solving.chess.fen());
+    stopSolving();
+    rv.explore = { chess, from: rv.ply, sans: [], ev: null, last: null };
+  }
   if (rv.solving) return solveMove(uci);
   // Playing the game's own next move just steps forward.
   if (!rv.explore && rv.moves[rv.ply]?.lan === uci) return nav('next');
@@ -345,6 +351,22 @@ function solved(uci, msg) {
   s.cls = 'ok';
   onPuzzles();
   render();
+  evalSolved(s);
+}
+
+// The evaluation bar for a finished puzzle's final position.
+async function evalSolved(s) {
+  try {
+    const c = new Chess(s.chess.fen());
+    let ev;
+    if (c.isCheckmate()) ev = { win: 0, lines: [], over: 'mate' };
+    else if (c.isDraw()) ev = { win: 50, lines: [], over: 'draw' };
+    else {
+      const { lines } = await (await getEngine()).analyse(c.fen(), { depth: Math.max(rv.depth, 14), multipv: 1 });
+      ev = { win: lines[0] ? winPct(lines[0]) : 50, lines };
+    }
+    if (rv?.solving === s) { s.ev = ev; render(); }
+  } catch (e) { console.warn(e); }
 }
 
 function showAnswer() {
@@ -359,13 +381,14 @@ function showAnswer() {
   s.cls = 'no';
   onPuzzles();
   render();
+  evalSolved(s);
 }
 
 /* ---------- Drawing ---------- */
 function current() {
   if (rv.solving) {
     const s = rv.solving;
-    return { chess: s.chess, last: s.last, marks: s.marks, ev: null, locked: s.done };
+    return { chess: s.chess, last: s.last, marks: s.marks, ev: s.done ? s.ev || null : null, locked: false };
   }
   if (rv.explore) {
     const ex = rv.explore;
@@ -450,6 +473,7 @@ function renderPanel(cur) {
       <h2><span class="turn ${s.p.userColor}"></span>${s.p.userColor === 'w' ? 'White' : 'Black'} to play</h2>
       <p class="meta">In the game you played ${esc(s.p.playedSan)}. ${s.p.solution.length > 1 ? `Find the line (${Math.ceil(s.p.solution.length / 2)} moves).` : 'Find a better move.'}</p>
       <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
+      ${s.done ? '<p class="meta rv-play-on">Play any move on the board to keep analyzing from here.</p>' : ''}
       <div class="row">${s.done ? '<button type="button" data-act="unsolve" class="primary">Back to the game</button>'
         : '<button type="button" data-act="hint">Hint</button><button type="button" data-act="answer">Show answer</button><button type="button" data-act="unsolve" class="ghost">Back to the game</button>'}</div></div>`;
   } else if (rv.explore) {

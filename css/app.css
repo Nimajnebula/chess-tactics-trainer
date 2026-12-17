@@ -1275,3 +1275,21 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1400px) { .home-links { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .home-links { grid-template-columns: minmax(0, 1fr); } }
 #view-endgames .head + div { max-width: none; }
+
+/* ---------- Analysis board after a puzzle ---------- */
+.ex-col { display: grid; gap: 12px; min-width: 0; }
+.ex-wrap.exploring { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; }
+.ex-tools { display: grid; gap: 8px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.ex-tools[hidden] { display: none; }
+.ex-tools p { margin: 0; }
+.ex-title { font-size: 14px; }
+.ex-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; }
+.ex-no { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-mv { min-height: 0; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.ex-mv:hover { background: var(--soft); }
+.ex-mv.on { background: var(--accent); color: #fff; }
+.ex-start { font-weight: 500; color: var(--muted); }
+.ex-best { font-size: 13.5px; }
+@media (max-width: 600px) {
+  .ex-wrap.exploring { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+}

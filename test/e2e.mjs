@@ -57,6 +57,32 @@ try {
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''));
   check(true, 'solution accepted: ' + await page.textContent('.status'));
   check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
+
+  // Once solved, the board becomes an analysis board: an evaluation bar, and the line to step through.
+  check(await page.isVisible('#p-ex-bar') && await page.isVisible('#p-ex-tools'), 'after solving, the evaluation bar and analysis tools show');
+  await page.waitForFunction(() => document.querySelector('#p-ex-bar b')?.textContent === '1-0', null, { timeout: 10000 });
+  check(true, 'the bar reads 1-0 on the checkmate');
+  const exMoves = await page.locator('#p-ex-tools .ex-line .ex-mv').allTextContents();
+  check(exMoves.join(' ') === 'Start Bxf7+ Ke7 Nd5#', 'the line lists the moves played: ' + exMoves.join(' '));
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Nd5#', 'it starts on the final move');
+  await page.click('#p-ex-tools [data-nav="prev"]');
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Ke7', 'back steps to the previous move');
+  await page.waitForFunction(() => /^[+-]?(\d|M)/.test(document.querySelector('#p-ex-bar b')?.textContent || ''), null, { timeout: 30000 });
+  check(true, 'Stockfish evaluates the position: ' + await page.textContent('#p-ex-bar b'));
+  check(/Best line: .*Nd5#/.test(await page.textContent('#p-ex-tools .ex-best')), 'it shows the best line: ' + await page.textContent('#p-ex-tools .ex-best'));
+  await page.click('#p-ex-tools [data-nav="first"]');
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Start' && await page.isDisabled('#p-ex-tools [data-nav="prev"]'), 'first goes to the puzzle position and back is disabled there');
+  await page.keyboard.press('ArrowRight');
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Bxf7+', 'the right arrow key steps forward');
+  await page.keyboard.press('ArrowRight');
+  // Try another move instead of Nd5#: it starts a new line.
+  await page.click('[data-sq="c3"]'); await page.click('[data-sq="b5"]');
+  const branched = await page.locator('#p-ex-tools .ex-line .ex-mv').allTextContents();
+  check(branched.join(' ') === 'Start Bxf7+ Ke7 Nb5', 'a different move replaces the rest of the line: ' + branched.join(' '));
+  check(await page.locator('[data-sq="b5"] .pc.wN').count() === 1 && await page.locator('[data-sq="c3"] .pc').count() === 0, 'the board is unlocked and the knight moved');
+  check(/Solved/.test(await page.textContent('.status')), 'the puzzle card still says solved');
+  await page.click('#p-ex-tools .ex-mv[data-ply="3"]');
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Nb5', 'clicking a move jumps to it');
   await page.screenshot({ path: '/tmp/e2e-solved.png' });
 
   const lich = await page.getAttribute('.analyse a[href*="lichess.org"]', 'href');
@@ -198,8 +224,14 @@ try {
   await page.waitForFunction(() => /That's it/.test(document.querySelector('.mstudy .status')?.textContent || ''), null, { timeout: 10000 });
   check(true, 'the queen sacrifice line is found: ' + await page.textContent('.mstudy .status'));
   check(/double check/.test(await page.textContent('.mstudy .explain')), 'the note explains the moment');
+  check(await page.isVisible('#m-ex-bar') && await page.isVisible('#m-ex-tools'), 'a found moment opens the analysis board');
+  const mLine = await page.locator('#m-ex-tools .ex-line .ex-mv').allTextContents();
+  check(mLine.join(' ') === 'Start Qd8+ Kxd8 Bg5+ Kc7 Bd8#', 'its line is the moves just played: ' + mLine.join(' '));
+  await page.click('#m-ex-tools [data-nav="first"]');
+  check(await page.textContent('#m-ex-tools .ex-mv.on') === 'Start', 'it steps back to the moment\'s position');
   await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
   await page.click('#m-end');
+  check(await page.isHidden('#m-ex-tools'), 'the end of the game closes the analysis board');
   check(/R\u00e9ti won\. You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
   await page.goto('http://127.0.0.1:8765/#masters');
   await page.waitForSelector('.mcard');
@@ -214,7 +246,9 @@ try {
   await page.click('#m-show');
   await page.waitForSelector('#m-next', { timeout: 10000 });
   check(/Fischer played 18\. Bxd4/.test(await page.textContent('.mstudy .prompt')), 'show me plays the game move');
+  check(await page.isVisible('#m-ex-tools'), 'Show me opens the analysis board too');
   await page.click('#m-next');
+  check(await page.isHidden('#m-ex-tools'), 'the next moment closes it');
   check(/Find the move Fischer played/.test(await page.textContent('.mstudy .prompt')), 'next moment: Rf6');
   await page.click('.mstudy .back');
   await page.waitForSelector('.mcard');
@@ -363,6 +397,7 @@ try {
   const before = await page.textContent('#puzzle-card .card-top .meta');
   const label = await page.getAttribute('#up-next .next >> nth=0', 'aria-label');
   await page.click('#up-next .next >> nth=0');
+  check(await page.isHidden('#p-ex-tools') && await page.isHidden('#p-ex-bar'), 'a new puzzle closes the analysis board');
   await page.waitForTimeout(200);
   const after = await page.textContent('#puzzle-card .card-top .meta');
   check(after !== before || /master/i.test(label), 'clicking an up-next board loads it: ' + label);

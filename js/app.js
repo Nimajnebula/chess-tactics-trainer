@@ -13,6 +13,7 @@ import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
+import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
@@ -262,7 +263,10 @@ async function shareBest() {
 }
 
 /* ---------- Training ---------- */
-const board = new Board($('board'), { onMove: (uci) => userMove(uci) });
+const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
+// Once a puzzle is over, the board turns into an analysis board on that position.
+const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden });
+const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
 let practicing = null; // { title, ids: Set } from the Weaknesses page
@@ -288,6 +292,7 @@ function queue() {
 }
 
 function nextPuzzle(id) {
+  explorer.close();
   badges();
   const list = queue();
   let p = id ? store.get(id) : list.find((x) => x.id !== cur?.p.id) || list[0];
@@ -459,6 +464,7 @@ function finish(correct, msg, altUci) {
   if (cur.p.id === weekly?.puzzle?.id) renderWeekly();
   board.set({ locked: true });
   setMsg(cur.clean ? msg : `${msg} You'll see this one again soon.`, 'ok');
+  explore();
 }
 
 function showSolution() {
@@ -469,7 +475,8 @@ function showSolution() {
       cur.done = true;
       store.record(cur.p.id, false);
       badges();
-      return setMsg("Here is the solution. You'll see this one again soon.", 'no');
+      setMsg("Here is the solution. You'll see this one again soon.", 'no');
+      return explore();
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });

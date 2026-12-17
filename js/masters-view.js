@@ -7,6 +7,7 @@ import { analyzeMasterGame, MASTER_DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import { CLASSICS, TOP_PLAYERS } from './masters.js';
 import { miniBoardHtml } from './lounge.js';
+import { mountExplorer } from './explore.js';
 import {
   buildStudy, positionAt, judge, movesText, resultText, markFound, foundIn, progressOf, resetProgress,
   addStudyGames, addedGames, removeAdded, studyGameFrom, playerFilters, depthOf,
@@ -23,10 +24,12 @@ const findGame = (id) => allGames().find((g) => g.id === id);
 
 let filter = 'All';
 let board = null;
+let explorer = null; // the analysis board shown once a moment is over
 let s = null; // { game, study, k, step, chess, clean, done, msg, cls, end }
 
 export function initMasters() {
-  board = new Board($('m-board'), { onMove: (uci) => userMove(uci) });
+  board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
+  explorer = mountExplorer({ boardEl: $('m-board'), board, prefix: 'm-ex', getEngine, isShown: () => !$('view-masters').hidden && !$('m-study').hidden });
   $('m-players').addEventListener('click', (e) => {
     const b = e.target.closest('[data-p]');
     if (!b) return;
@@ -100,6 +103,7 @@ function openGame(id) {
 }
 
 function goMoment(k) {
+  explorer.close();
   const m = s.study.moments[k];
   if (!m) return playToEnd();
   Object.assign(s, { k, step: 0, clean: true, done: false, end: false, msg: '', cls: '' });
@@ -109,6 +113,7 @@ function goMoment(k) {
 }
 
 function playToEnd() {
+  explorer.close();
   const st = s.study;
   s.end = true; s.done = true;
   s.chess = positionAt(st, st.moves.length);
@@ -187,6 +192,9 @@ function finish(msg) {
   markFound(s.game.id, m.at, s.clean);
   board.set({ locked: true });
   setMsg(s.clean ? msg : `${msg} Found with a little help.`, 'ok');
+  // An analysis board from the moment's position, with the moves just played.
+  const played = s.chess.history({ verbose: true }).slice(-s.step).map((x) => x.lan);
+  explorer.open(positionAt(s.study, m.ply).fen(), s.step ? played : [], { orientation: m.color });
 }
 
 function hint() {
