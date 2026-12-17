@@ -110,3 +110,23 @@ export function summaryText({ checked = [], errors = [], fresh = 0 }, puzzles = 
   for (const e of errors) parts.push(`${SITES[e.site]?.name || e.site}: ${e.message}`);
   return parts.join(' ');
 }
+
+// The name to greet the player by: their linked Chess.com username, else their linked Lichess
+// one. With no account linked, whoever played the first games imported (Chess.com games
+// first, then Lichess): the first import is nearly always your own, so importing another
+// player's games later, such as a streamer's, doesn't rename you. '' when nothing is known.
+// games: saved game records ({ id, site, user }); firstSeen(id): when that game was analyzed.
+export function displayName(accounts = {}, games = [], firstSeen = () => 0) {
+  const linked = accounts?.chesscom?.user || accounts?.lichess?.user;
+  if (linked) return linked;
+  for (const site of ['Chess.com', 'Lichess']) {
+    let best = null;
+    for (const g of games) {
+      if (g?.site !== site || !g.user || String(g.id || '').startsWith('master:')) continue;
+      const t = +firstSeen(g.id) || Infinity;
+      if (!best || t < best.t) best = { name: g.user, t };
+    }
+    if (best) return best.name;
+  }
+  return '';
+}

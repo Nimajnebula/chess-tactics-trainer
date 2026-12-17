@@ -79,6 +79,16 @@ export function opponentTitle(p, titled = known) {
   return '';
 }
 
+// The title of the player whose games these are (the "you" side of a puzzle): its own, the
+// game's, else Chess.com's list for that player's username on a Chess.com game.
+export function userTitle(p, game = null, titled = known) {
+  const own = cleanTitle(p?.userTitle) || cleanTitle(game?.userTitle);
+  if (own) return own;
+  const name = p?.user || game?.user;
+  const chessCom = (p?.site || game?.site) === 'Chess.com' || /chess\.com\//.test(p?.gameUrl || game?.url || '');
+  return chessCom && name ? cleanTitle(titled.get(lower(name))) : '';
+}
+
 // The title of either player of a game: the PGN's WhiteTitle/BlackTitle tag (Lichess and most
 // PGNs), the opponent's title saved with the game, else Chess.com's lists for a Chess.com game.
 // game: { site, url, userColor, opponentTitle }, headers: the PGN tags, color: 'w' | 'b'.
