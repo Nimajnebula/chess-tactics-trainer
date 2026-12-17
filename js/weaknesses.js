@@ -20,11 +20,39 @@ export const RULES = {
   colorMinGames: 5,
   timeClassRatio: 2, // mistakes per game in one time control at least this many times another's
   timeClassMinGames: 5,
+  trendMin: 4, // games on each side (recent and before) to say whether a weakness is changing
+  trendShare: 1 / 3, // the most recent third of your games counts as "recent"
+  trendGap: 0.1, // a change in rate smaller than this is "no clear change"
 };
 
 const MISTAKES = new Set(['missed_win', 'blunder']);
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// Is a weakness getting better? hitIds: games that show it. pool: the games it could show up in
+// (records with a date). Splits the pool into your most recent games and the ones before, and
+// compares how often it showed up in each. dir: 'better', 'worse', 'same', or null (too few games).
+export function trendOf(hitIds, pool, rules = RULES) {
+  const hits = new Set(hitIds);
+  const dated = pool.filter((g) => g.date).sort((a, b) => a.date - b.date);
+  const k = Math.max(rules.trendMin, Math.ceil(dated.length * rules.trendShare));
+  const recent = dated.slice(-k);
+  const before = dated.slice(0, -k);
+  const side = (gs) => ({ hits: gs.filter((g) => hits.has(g.id)).length, n: gs.length });
+  const out = { recent: side(recent), before: side(before), dir: null };
+  if (out.recent.n < rules.trendMin || out.before.n < rules.trendMin) return out;
+  const diff = out.recent.hits / out.recent.n - out.before.hits / out.before.n;
+  out.dir = Math.abs(diff) < rules.trendGap ? 'same' : diff < 0 ? 'better' : 'worse';
+  return out;
+}
+
+// The games and puzzles in view for the page's filters (color, time control).
+export function inView(games, puzzles, { color = 'all', timeClass = 'all' } = {}) {
+  const tcMatch = (g) => timeClass === 'all' || g.timeClass === timeClass || (timeClass === 'daily' && g.timeClass === 'correspondence');
+  const gs = games.filter((g) => g.result && (color === 'all' || g.userColor === color) && tcMatch(g));
+  const ids = new Set(gs.map((g) => g.id));
+  return { gs, ps: puzzles.filter((p) => p.category !== 'master' && ids.has(p.gameId)) };
+}
 
 // Which part of the game a puzzle comes from.
 export function phaseOf(p, rules = RULES) {
@@ -120,17 +148,14 @@ const ADVICE = {
   convert: 'When you are winning, slow down: trade pieces, remove the opponent\'s counterplay, and check their checks and captures.',
   endgame: 'Practice basic endgames (king activity, passed pawns, rook endings) and take extra care once the queens come off.',
   clock: 'Spend less time early on and keep a reserve for the end; a slower time control may help.',
-  color: 'Look at the Openings page for the color where you score less, to see which openings drag it down.',
+  color: 'Pick one opening with this color and learn its first ten moves and main plans, instead of a new one each game.',
   timeClass: 'Your accuracy drops with less time; play more of the slower games or pre-plan simple moves.',
   positional: 'In quiet positions, compare a few candidate moves and ask what each one does for your worst piece.',
 };
 
 // games: per-game records (store.games()). puzzles: all saved puzzles. Returns the report.
 export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all' } = {}, rules = RULES) {
-  const tcMatch = (g) => timeClass === 'all' || g.timeClass === timeClass || (timeClass === 'daily' && g.timeClass === 'correspondence');
-  const gs = games.filter((g) => g.result && (color === 'all' || g.userColor === color) && tcMatch(g));
-  const ids = new Set(gs.map((g) => g.id));
-  const ps = puzzles.filter((p) => p.category !== 'master' && ids.has(p.gameId));
+  const { gs, ps } = inView(games, puzzles, { color, timeClass });
   const n = gs.length;
   const byGame = new Map(gs.map((g) => [g.id, []]));
   for (const p of ps) byGame.get(p.gameId).push(p);
@@ -150,7 +175,10 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
   });
 
   const findings = [];
-  const add = (f) => findings.push({ stat: `${f.count} of ${n} games`, ...f, rate: f.rate ?? (n ? f.count / n : 0), puzzles: (f.puzzles || []).map((p) => p.id) });
+  // Each finding keeps the games that show it (gameIds) out of the games it could show up in
+  // (pool, all games by default), so the page can say whether it is getting better lately.
+  const add = ({ gameIds = [], pool = gs, ...f }) => findings.push({ stat: `${f.count} of ${n} games`, ...f, rate: f.rate ?? (n ? f.count / n : 0),
+    puzzles: (f.puzzles || []).map((p) => p.id), gameIds: [...gameIds], trend: trendOf(gameIds, pool, rules) });
   const often = (count) => count >= rules.minCount && n && count / n >= rules.minRate;
 
   for (const pat of patterns) {
@@ -166,6 +194,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
           : `Your move let the opponent play one of these in ${plural(hits.games, 'game')} of ${n}.`,
         advice: ADVICE[pat.key],
         puzzles: hits.puzzles,
+        gameIds: new Set(hits.puzzles.map((p) => p.gameId)),
       });
     }
   }
@@ -187,6 +216,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       detail: `In ${openingGames.size} of ${n} games the opening went wrong: ${bits.join(', and ')}.`,
       advice: ADVICE.opening,
       puzzles: phases.opening,
+      gameIds: openingGames,
     });
   }
 
@@ -202,6 +232,8 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       detail: `You reached a winning position (${rules.winning}%+ winning chances) in ${reached.length} games and won only ${reached.length - slipped.length} of them.`,
       advice: ADVICE.convert,
       puzzles: slipped.flatMap((g) => byGame.get(g.id) || []).filter((p) => MISTAKES.has(p.category)),
+      gameIds: slipped.map((g) => g.id),
+      pool: reached,
     });
   }
 
@@ -216,6 +248,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       detail: `${phases.endgame.length} of your ${mistakes.length} big mistakes (${pct(phases.endgame.length, mistakes.length)}%) came in the endgame, in ${plural(endGames.size, 'game')}.`,
       advice: ADVICE.endgame,
       puzzles: phases.endgame,
+      gameIds: endGames,
     });
   }
 
@@ -230,6 +263,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       count: onTime.length,
       detail: `${onTime.length} of your ${losses.length} losses (${pct(onTime.length, losses.length)}%) were on time.`,
       advice: ADVICE.clock,
+      gameIds: onTime.map((g) => g.id),
     });
   }
 
@@ -245,6 +279,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       detail: `In ${quietGames} of ${n} games one quiet move (no check or capture) decided the result and you played something else.`,
       advice: ADVICE.positional,
       puzzles: quiet,
+      gameIds: new Set(quiet.map((p) => p.gameId)),
     });
   }
 
@@ -259,6 +294,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
     const weak = colorScore.w.score < colorScore.b.score ? 'w' : 'b';
     const strong = weak === 'w' ? 'b' : 'w';
     const name = { w: 'White', b: 'Black' };
+    const weakGames = gs.filter((g) => g.userColor === weak);
     add({
       key: 'color',
       kind: 'result',
@@ -268,6 +304,11 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       stat: `${colorScore[weak].score}% vs ${colorScore[strong].score}% score`,
       detail: `You score ${colorScore[weak].score}% with ${name[weak]} (${colorScore[weak].n} games) and ${colorScore[strong].score}% with ${name[strong]} (${colorScore[strong].n} games).`,
       advice: ADVICE.color,
+      color: weak,
+      // The big mistakes from those games, to practice; the trend follows your losses with that color.
+      puzzles: weakGames.flatMap((g) => byGame.get(g.id) || []).filter((p) => MISTAKES.has(p.category)),
+      gameIds: weakGames.filter((g) => g.result === 'loss').map((g) => g.id),
+      pool: weakGames,
     });
   }
 
@@ -278,7 +319,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       const tg = gs.filter((g) => g.timeClass === tc);
       if (tg.length < rules.timeClassMinGames) continue;
       const m = tg.reduce((s, g) => s + (byGame.get(g.id) || []).filter((p) => MISTAKES.has(p.category)).length, 0);
-      rates.push({ tc, n: tg.length, per: m / tg.length });
+      rates.push({ tc, n: tg.length, per: m / tg.length, games: tg });
     }
     rates.sort((a, b) => b.per - a.per);
     const [hi, lo] = [rates[0], rates.at(-1)];
@@ -292,6 +333,10 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
         stat: `${hi.per.toFixed(1)} vs ${lo.per.toFixed(1)} mistakes a game`,
         detail: `You make ${hi.per.toFixed(1)} big mistakes per ${hi.tc} game and ${lo.per.toFixed(1)} per ${lo.tc} game.`,
         advice: ADVICE.timeClass,
+        timeClass: hi.tc,
+        puzzles: hi.games.flatMap((g) => byGame.get(g.id) || []).filter((p) => MISTAKES.has(p.category)),
+        gameIds: hi.games.filter((g) => (byGame.get(g.id) || []).some((p) => MISTAKES.has(p.category))).map((g) => g.id),
+        pool: hi.games,
       });
     }
   }
