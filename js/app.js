@@ -15,8 +15,8 @@ import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
-import { dayKey, dayLabel, interest, yourBest, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchRecent, share, fetchAllShared } from './shared.js';
+import { dayKey, dayLabel, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared } from './shared.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
@@ -183,15 +183,15 @@ function renderHomeLinks() {
 
 /* ---------- Move of the day ---------- */
 // Everyone sees the same pick: the most interesting position players shared from their own
-// imported games (never the built-in master games), new each day. Before anything is shared,
-// or without the shared database, it is the best position from your own games, and with
-// no games of your own there is nothing to show.
+// imported games (never the built-in master games), new each day. Only flashy or hard-to-spot
+// moves are featured (standout() in daily.js); on a day with none, the card says so instead.
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
-const DAILY_KEY = 'tactics-trainer.daily';
+const DAILY_KEY = 'tactics-trainer.daily.v2';
 const shareCfg = sharedConfig();
-let daily = null; // { day, puzzle, count } once today's shared pick is in
-try { localStorage.removeItem('tactics-trainer.weekly'); } catch {} // the old weekly pick
+let daily = null; // { day, puzzle, count } once today's pick is in
+// Earlier picks, saved before only standout moves were featured.
+try { ['tactics-trainer.weekly', 'tactics-trainer.daily'].forEach((k) => localStorage.removeItem(k)); } catch {}
 
 function dailyPick() {
   const now = Date.now();
@@ -203,19 +203,18 @@ function dailyPick() {
     if (saved?.day === day && saved.puzzle) daily = saved;
     else if (shareCfg) loadShared(day, now);
   }
-  if (daily) return { ...daily, from: 'shared' };
-  const own = yourBest(store.all(), now);
-  return own ? { day, puzzle: own, from: 'yours' } : { day, puzzle: null };
+  return daily || { day, puzzle: null };
 }
 
 let loading = null;
 function loadShared(day, now) {
   if (loading === day) return;
   loading = day;
-  fetchRecent(shareCfg, now).then((rows) => {
+  fetchDailyPool(shareCfg, now).then((rows) => {
     const p = sharedOfDay(rows, now);
     if (!p || dayKey() !== day) return;
-    daily = { day, puzzle: asTrainPuzzle(p, now), count: rows.filter((r) => fromShared(r)).length };
+    const count = rows.filter((r) => { const x = fromShared(r); return x && standout(x); }).length;
+    daily = { day, puzzle: asTrainPuzzle(p, now), count };
     try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch {}
     renderDaily();
   }).catch((e) => console.warn(e));
@@ -225,29 +224,38 @@ let shown = null; // the puzzle on the card right now
 function renderDaily() {
   const box = $('potw');
   if (!box) return;
-  const { puzzle: p, from, count } = dailyPick();
+  const { puzzle: p, count } = dailyPick();
   shown = p;
-  box.hidden = !p;
-  if (!p) { box.innerHTML = ''; return; }
-  const mine = store.get(p.id);
-  const { reasons } = interest(p);
-  const source = from === 'shared'
-    ? `From a player's ${p.timeClass ? `${esc(p.timeClass)} ` : ''}game · picked from ${count ? `${count} position${count === 1 ? '' : 's'}` : 'positions'} players shared in the last two weeks`
-    : `From your own games, ${versus(p, esc)}, move ${p.moveNo}`;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
+  const shareBox = shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+          Put my best moves in the running for Move of the day <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : '';
+  // No standout move to show: the card only appears when you can put your own moves forward.
+  box.hidden = !p && !shareBox;
+  if (!p) {
+    box.innerHTML = shareBox ? `<div class="potw-card potw-empty"><div class="potw-body">
+        <p class="eyebrow">Move of the day</p>
+        <h2>No standout move today</h2>
+        <p class="meta">Move of the day only features sacrifices, forced mates, underpromotions and winning quiet moves, forks and combinations from players' own games.</p>
+        ${shareBox}
+      </div></div>` : '';
+    return;
+  }
+  const mine = store.get(p.id);
+  const kind = standout(p);
+  const tags = [...new Set([kind, ...interest(p).reasons].filter((r) => r && r !== 'Famous game'))];
+  const source = `From a player's ${p.timeClass ? `${esc(p.timeClass)} ` : ''}game · picked from ${count ? `${count} standout move${count === 1 ? '' : 's'}` : 'standout moves'} players have shared`;
   box.innerHTML = `<div class="potw-card">
       <button type="button" class="potw-board" data-solve aria-label="Solve the move of the day">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}</button>
       <div class="potw-body">
         <p class="eyebrow">Move of the day · ${esc(dayLabel())}</p>
         <h2><span class="turn ${p.userColor}"></span>${p.userColor === 'w' ? 'White' : 'Black'} to play${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
         <p class="meta">${source}</p>
-        ${reasons.length ? `<div class="tags">${reasons.filter((r) => r !== 'Famous game').map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
+        ${tags.length ? `<div class="tags">${tags.map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
         <div class="row">
           <button type="button" class="primary" data-solve>${mine?.solved ? 'Solve it again' : 'Solve it'}</button>
           ${mine?.solved ? '<span class="potw-done">Solved</span>' : mine?.attempts ? '<span class="meta">Not solved yet</span>' : ''}
         </div>
-        ${shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
-          Put my best moves in the running for Move of the day <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : ''}
+        ${shareBox}
       </div>
     </div>`;
 }

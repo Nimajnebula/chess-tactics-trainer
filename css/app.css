@@ -1551,3 +1551,6 @@ input[type=search]:focus { border-color: var(--accent); }
 .sv-runlog { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 14px; }
 .sv-runlog i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
 .sv-runlog i.no { background: light-dark(#c0392b, #ef7a6d); }
+
+/* Move of the day with no standout move to show: just the text and the share option */
+.potw-card.potw-empty, .panel .potw-card.potw-empty { grid-template-columns: minmax(0, 1fr); }
