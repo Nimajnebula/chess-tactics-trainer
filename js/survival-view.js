@@ -4,9 +4,8 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { uciToMove, winPct } from './analyzer.js';
-import { classicPuzzles } from './weekly.js';
 import { titleFor } from './lounge.js';
-import { LIVES, survivalPool, pickNext, newRun, scoreRun, topRating, better, targetRating, fromLabel } from './survival.js';
+import { LIVES, classicPuzzles, survivalPool, pickNext, newRun, scoreRun, topRating, better, targetRating, fromLabel } from './survival.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

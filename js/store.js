@@ -112,6 +112,18 @@ export function updateGame(gameId, fields) {
   return true;
 }
 
+// Add details to a saved puzzle (ratings, time control looked up later). Returns true if anything changed.
+export function updatePuzzle(id, fields) {
+  const p = state.puzzles[id];
+  if (!p) return false;
+  const changed = Object.entries(fields).filter(([k, v]) => v != null && p[k] !== v);
+  if (!changed.length) return false;
+  for (const [k, v] of changed) p[k] = v;
+  touch('p', id);
+  save();
+  return true;
+}
+
 export function addGame(gameId, puzzles, summary) {
   state.analysed[gameId] = Date.now();
   if (summary) { state.games[gameId] = { id: gameId, ...summary }; touch('g', gameId); }
@@ -121,7 +133,7 @@ export function addGame(gameId, puzzles, summary) {
   save();
 }
 
-// One puzzle on its own (the puzzle of the week), without marking its game as analyzed.
+// One puzzle on its own (the move of the day), without marking its game as analyzed.
 export function addPuzzle(p) {
   if (!state.puzzles[p.id]) { state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() }; touch('p', p.id); }
   save();

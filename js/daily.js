@@ -1,33 +1,29 @@
-// Puzzle of the week: which positions are interesting, which week it is, and which puzzle
-// everyone sees this week. Pure functions, so they can be tested in Node without a browser.
+// Move of the day: which positions are interesting, which day it is, and which position
+// everyone sees today. Only positions from players' own imported games are used (never the
+// built-in master games). Pure functions, so they can be tested in Node without a browser.
 import { Chess } from './vendor/chess.js';
 import { VALUES, uciToMove, themesFor } from './analyzer.js';
-import { CLASSICS, classicPgn } from './masters.js';
 
 const DAY = 86400000;
-const WEEK = 7 * DAY;
-const CATEGORIES = ['missed_win', 'blunder', 'positional', 'master'];
+const CATEGORIES = ['missed_win', 'blunder', 'positional'];
 export const MAX_SOLUTION = 15;
+// How far back shared positions stay in the running.
+export const WINDOW_DAYS = 14;
 
-// Weeks run Monday to Sunday in UTC, so every player sees the same pick at the same time.
-export function weekStart(t = Date.now()) {
+// Days run midnight to midnight in UTC, so every player sees the same pick at the same time.
+export function dayStart(t = Date.now()) {
   const d = new Date(t);
-  const day = (d.getUTCDay() + 6) % 7; // Monday = 0
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - day * DAY;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
-// ISO week name, such as "2026-W51".
-export function weekKey(t = Date.now()) {
-  const start = weekStart(t);
-  const thursday = new Date(start + 3 * DAY);
-  const year = thursday.getUTCFullYear();
-  const week = Math.floor((thursday - Date.UTC(year, 0, 1)) / WEEK) + 1;
-  return `${year}-W${String(week).padStart(2, '0')}`;
+// The day's name, such as "2026-12-17".
+export function dayKey(t = Date.now()) {
+  return new Date(dayStart(t)).toISOString().slice(0, 10);
 }
 
-// "Week of Dec 14"
-export function weekLabel(t = Date.now()) {
-  return `Week of ${new Date(weekStart(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+// "Dec 17"
+export function dayLabel(t = Date.now()) {
+  return new Date(dayStart(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 // Does the first move give up material? The piece lands where it can be taken and is worth
@@ -50,7 +46,7 @@ export function isSacrifice(fen, uci) {
   return given - taken >= 2 && (!defended || cheapest < given);
 }
 
-// How interesting a puzzle is, with the reasons, for picking the puzzle of the week.
+// How interesting a puzzle is, with the reasons, for picking the move of the day.
 // Rewards sacrifices, quiet moves, forks, longer mates and big swings; a plain capture
 // or a mate in one scores low.
 export function interest(p) {
@@ -72,63 +68,28 @@ export function interest(p) {
   return { score: Math.round(score), reasons };
 }
 
-// A small stable hash, so a week maps to the same pick for everyone.
+// A small stable hash, so a day maps to the same pick for everyone.
 export function hash(s) {
   let h = 2166136261;
   for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return h >>> 0;
 }
 
-// Highest score wins; ties go to the one the week's hash favours, so the result never
+// Highest score wins; ties go to the one the day's hash favors, so the result never
 // depends on the order the puzzles arrived in.
-export function best(puzzles, week) {
+export function best(puzzles, day, score = (p) => interest(p).score) {
   let top = null;
   for (const p of puzzles) {
-    const s = interest(p).score;
-    const tie = hash(`${week}|${p.fen}`);
+    const s = score(p);
+    const tie = hash(`${day}|${p.fen}`);
     if (!top || s > top.s || (s === top.s && tie > top.tie)) top = { p, s, tie };
   }
   return top?.p || null;
 }
 
-// The famous combinations that ship with the site, as puzzles (no engine needed: the
-// solution follows the game). Same ids as the Masters page, so solving one twice is one puzzle.
-export function classicPuzzles(classics = CLASSICS) {
-  const out = [];
-  for (const g of classics) {
-    const c = new Chess();
-    c.loadPgn(classicPgn(g));
-    const moves = c.history({ verbose: true });
-    for (const k of g.keys || []) {
-      const i = moves.findIndex((m) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '...'}${m.san}` === k.at);
-      if (i < 0) continue;
-      const m = moves[i];
-      const solution = moves.slice(i, i + 2 * (k.moves || 1) - 1).map((x) => x.lan);
-      const end = new Chess(moves[i + solution.length - 1].after);
-      const mate = end.isCheckmate() ? Math.ceil(solution.length / 2) : null;
-      out.push({
-        id: `classic:${g.id}#${i}`, gameId: `classic:${g.id}`, source: 'master', category: 'master',
-        site: 'Classic game', event: g.event, year: g.year, white: g.white, black: g.black,
-        player: m.color === 'w' ? g.white : g.black, opponent: m.color === 'w' ? g.black : g.white,
-        userColor: m.color, ply: i, moveNo: +m.before.split(' ')[5], fen: m.before,
-        lastMove: moves[i - 1]?.lan || null, themes: themesFor(m.before, { pv: [m.lan], mate }),
-        solution, famous: true, bestSan: m.san, playedSan: m.san, mate, title: g.title,
-      });
-    }
-  }
-  return out;
-}
-
-// Without shared puzzles, the week's pick rotates through the famous combinations.
-export function classicOfWeek(t = Date.now(), pool = classicPuzzles()) {
-  if (!pool.length) return null;
-  const sorted = [...pool].sort((a, b) => (a.id < b.id ? -1 : 1));
-  return sorted[hash(weekKey(t)) % sorted.length];
-}
-
 // The one of your own puzzles you would most enjoy showing someone.
 export function yourBest(puzzles, t = Date.now()) {
-  return best(puzzles.filter((p) => p.category !== 'master'), weekKey(t));
+  return best(puzzles.filter((p) => CATEGORIES.includes(p.category)), dayKey(t));
 }
 
 /* ---------- Sharing ---------- */
@@ -179,19 +140,36 @@ export function fromShared(row) {
   };
 }
 
-// The puzzle of the week from shared puzzles: the most interesting one shared last week.
-export function sharedOfWeek(rows, t = Date.now()) {
-  const puzzles = rows.map(fromShared).filter(Boolean);
-  return best(puzzles, weekKey(t));
+// The move of the day from shared positions: each day takes the most interesting position
+// shared before that day that no earlier day has used, so it changes every day and nothing
+// repeats while there is something new (once all are used, a new round starts). Days are replayed from the start of the window, so
+// everyone who loads the same rows on the same day gets the same pick.
+export function sharedOfDay(rows, t = Date.now()) {
+  const today = dayStart(t);
+  const puzzles = rows.map(fromShared).filter(Boolean)
+    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0 }))
+    .filter((x) => x.at < today);
+  if (!puzzles.length) return null;
+  const scores = new Map(puzzles.map((x) => [x.p, interest(x.p).score]));
+  const score = (p) => scores.get(p);
+  const used = new Set();
+  let pick = null;
+  for (let d = today - (WINDOW_DAYS - 1) * DAY; d <= today; d += DAY) {
+    const ready = puzzles.filter((x) => x.at < d).map((x) => x.p);
+    if (ready.length && ready.every((p) => used.has(p.fen))) used.clear(); // all used: start a new round
+    pick = best(ready.filter((p) => !used.has(p.fen)), dayKey(d), score);
+    if (pick) used.add(pick.fen);
+  }
+  return pick;
 }
 
 // As a puzzle for the Train page: it plays like a master puzzle ("find the strongest move").
 export function asTrainPuzzle(p, t = Date.now()) {
-  const week = weekKey(t);
+  const day = dayKey(t);
   return {
-    ...p, id: `weekly:${week}`, gameId: `weekly:${week}`, source: 'weekly', category: 'master', weekly: week,
+    ...p, id: `daily:${day}`, gameId: `daily:${day}`, source: 'daily', category: 'master', daily: day,
     player: p.userColor === 'w' ? 'White' : 'Black', white: 'White', black: 'Black',
-    event: `Puzzle of the week, ${weekLabel(t).replace('Week of ', '')}`, playedSan: p.bestSan, famous: false,
+    event: `Move of the day, ${dayLabel(t)}`, playedSan: p.bestSan, famous: false,
   };
 }
 
@@ -206,4 +184,5 @@ export function toShare(puzzles, sharedIds, n = 5, minScore = 40) {
     .map((x) => x.p);
 }
 
-export const lastWeek = (t = Date.now()) => ({ from: weekStart(t) - WEEK, to: weekStart(t) });
+// The shared positions still in the running today.
+export const recentWindow = (t = Date.now()) => ({ from: dayStart(t) - WINDOW_DAYS * DAY, to: dayStart(t) });

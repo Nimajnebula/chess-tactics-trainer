@@ -7,8 +7,9 @@
 // position and its answer, and each one you solve brings a harder one. Three mistakes and
 // the run is over.
 import { Chess } from './vendor/chess.js';
-import { uciToMove } from './analyzer.js';
-import { fromShared, isSacrifice, hash } from './weekly.js';
+import { uciToMove, themesFor } from './analyzer.js';
+import { fromShared, isSacrifice, hash } from './daily.js';
+import { CLASSICS, classicPgn } from './masters.js';
 
 export const LIVES = 3;
 export const START_RATING = 800; // the first puzzle of a run
@@ -82,6 +83,33 @@ export function recordCommunity(progress, id, correct) {
 }
 
 /* ---------- Survival ---------- */
+
+// The famous combinations that ship with the site, as puzzles (no engine needed: the
+// solution follows the game). Same ids as the Masters page.
+export function classicPuzzles(classics = CLASSICS) {
+  const out = [];
+  for (const g of classics) {
+    const c = new Chess();
+    c.loadPgn(classicPgn(g));
+    const moves = c.history({ verbose: true });
+    for (const k of g.keys || []) {
+      const i = moves.findIndex((m) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '...'}${m.san}` === k.at);
+      if (i < 0) continue;
+      const m = moves[i];
+      const solution = moves.slice(i, i + 2 * (k.moves || 1) - 1).map((x) => x.lan);
+      const end = new Chess(moves[i + solution.length - 1].after);
+      const mate = end.isCheckmate() ? Math.ceil(solution.length / 2) : null;
+      out.push({
+        id: `classic:${g.id}#${i}`, gameId: `classic:${g.id}`, source: 'master', category: 'master',
+        event: g.event, year: g.year, white: g.white, black: g.black,
+        player: m.color === 'w' ? g.white : g.black, userColor: m.color, moveNo: +m.before.split(' ')[5],
+        fen: m.before, lastMove: moves[i - 1]?.lan || null, themes: themesFor(m.before, { pv: [m.lan], mate }),
+        solution, famous: true, bestSan: m.san, mate,
+      });
+    }
+  }
+  return out;
+}
 
 // Every puzzle for a run, once each: other players', your own (not master games), and the
 // famous combinations. Each carries its rating and where it came from.

@@ -7,7 +7,7 @@ import {
   difficulty, communityPuzzles, communityId, recordCommunity, survivalPool, targetRating, pickNext,
   newRun, scoreRun, topRating, better, fromLabel, LIVES, START_RATING, STEP, MIN_RATING, MAX_RATING,
 } from '../js/survival.js';
-import { classicPuzzles } from '../js/weekly.js';
+import { classicPuzzles } from '../js/survival.js';
 import { allUrl, fetchAllShared } from '../js/shared.js';
 import { puzzlePlayers } from '../js/players.js';
 

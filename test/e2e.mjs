@@ -24,7 +24,7 @@ try {
     // Chess.com's titled-player lists: the opponent, Rival, is a Grandmaster.
     if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: [archive] }
-      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', time_control: '180+2', end_time: 1765900000,
           white: { username: 'TestUser', result: 'resigned', rating: 1432 }, black: { username: 'Rival', result: 'win', rating: 2611 } }] };
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -62,6 +62,7 @@ try {
   check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
   const elos = await page.locator('#puzzle-card .pz-players .elo').allTextContents();
   check(elos.join(' ') === '1432 2611', 'once solved, both ratings show, White first: ' + elos.join(' '));
+  check(await page.textContent('#puzzle-card .pz-players .tc') === 'Blitz · 3+2', 'once solved, the time control shows: ' + await page.textContent('#puzzle-card .pz-players .tc'));
 
   // Once solved, the board becomes an analysis board: an evaluation bar, and the line to step through.
   check(await page.isVisible('#p-ex-bar') && await page.isVisible('#p-ex-tools'), 'after solving, the evaluation bar and analysis tools show');
@@ -216,6 +217,28 @@ try {
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), saved);
   await page.reload();
   await page.screenshot({ path: '/tmp/e2e-library.png', fullPage: true });
+
+  // A puzzle saved before ratings and time controls were kept: once it is over, they are
+  // looked up on Chess.com again, shown, and saved.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    for (const p of Object.values(s.puzzles)) { delete p.myRating; delete p.oppRating; delete p.timeControl; delete p.user; }
+    for (const g of Object.values(s.games)) { delete g.myRating; delete g.oppRating; delete g.timeControl; }
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.reload();
+  await page.waitForSelector('#p-show');
+  check(await page.locator('#puzzle-card .pz-players .elo').count() === 0, 'an older puzzle starts with no ratings');
+  await page.click('#p-show');
+  await page.waitForFunction(() => document.querySelectorAll('#puzzle-card .pz-players .elo').length === 2, null, { timeout: 15000 }).catch(() => {});
+  const looked = await page.locator('#puzzle-card .pz-players .elo').allTextContents();
+  check(looked.join(' ') === '1432 2611', 'an older puzzle gets its ratings from Chess.com once shown: ' + looked.join(' '));
+  check(await page.textContent('#puzzle-card .pz-players .tc').catch(() => '') === 'Blitz · 3+2', 'and its time control');
+  const kept = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles)[0]);
+  check(kept.myRating === 1432 && kept.oppRating === 2611 && kept.timeControl === '180+2', 'the looked-up details are saved with the puzzle');
+  await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), saved);
+  await page.reload();
 
   // Masters: its own page with famous games, no schedule, and nothing added to Train.
   const puzzlesBefore = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);

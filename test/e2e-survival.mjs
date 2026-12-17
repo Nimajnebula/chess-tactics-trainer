@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
-import { classicPuzzles } from '../js/weekly.js';
+import { classicPuzzles } from '../js/survival.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8775', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
