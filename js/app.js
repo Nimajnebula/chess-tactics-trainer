@@ -30,6 +30,8 @@ import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, c
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game' };
+// The chip on a puzzle: its kind, but the move of the day is never called a master game.
+const chipLabel = (p) => (p.daily ? 'Move of the day' : p.weekly ? 'Puzzle of the week' : CAT[p.category]);
 const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3 }; // Ben's order of importance
 const PROMPT = {
   missed_win: 'You had a winning move here. Find it.',
@@ -123,9 +125,9 @@ function renderUpNext() {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
-    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${oppText(p)}`}, move ${p.moveNo}`)}">
+    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${chipLabel(p)}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${oppText(p)}`}, move ${p.moveNo}`)}">
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
-      <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
+      <span class="next-meta"><span><b>${p.community ? esc(p.players ? `${p.players.w.name || 'White'} vs ${p.players.b.name || 'Black'}` : 'Shared by a player') : p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
 }
 
@@ -190,11 +192,11 @@ function renderHomeLinks() {
 // moves are featured (standout() in daily.js); on a day with none, the card says so instead.
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
-const DAILY_KEY = 'tactics-trainer.daily.v2';
+const DAILY_KEY = 'tactics-trainer.daily.v3'; // v3: with the players' names
 const shareCfg = sharedConfig();
 let daily = null; // { day, puzzle, count } once today's pick is in
 // Earlier picks, saved before only standout moves were featured.
-try { ['tactics-trainer.weekly', 'tactics-trainer.daily'].forEach((k) => localStorage.removeItem(k)); } catch {}
+try { ['tactics-trainer.weekly', 'tactics-trainer.daily', 'tactics-trainer.daily.v2'].forEach((k) => localStorage.removeItem(k)); } catch {}
 
 function dailyPick() {
   const now = Date.now();
@@ -217,7 +219,7 @@ function loadShared(day, now) {
     const p = sharedOfDay(rows, now);
     if (!p || dayKey() !== day) return;
     const count = rows.filter((r) => { const x = fromShared(r); return x && standout(x); }).length;
-    daily = { day, puzzle: asTrainPuzzle(p, now), count };
+    daily = { day, puzzle: asTrainPuzzle(p, now, store.all().find((x) => x.fen === p.fen && x.category !== 'master')), count };
     try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch {}
     renderDaily();
   }).catch((e) => console.warn(e));
@@ -239,7 +241,7 @@ function renderDaily() {
   shown = p;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
   const shareBox = shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
-          Put my best moves in the running for Move of the day <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : '';
+          Put my best moves in the running for Move of the day <span class="meta">(the position, the answer, and both players' names and ratings: no game links or dates)</span></label>` : '';
   // No standout move to show: the card only appears when you can put your own moves forward.
   box.hidden = !p && !shareBox;
   if (!p) {
@@ -453,19 +455,21 @@ function masterText(p) {
   return { prompt, meta, lines };
 }
 
-// Text for another player's puzzle: [prompt, meta line, explanation]. Shared puzzles carry
-// no names, so it speaks of "a player"; the move they played isn't shared either.
+// Text for another player's puzzle: [prompt, meta line, explanation]. It names the player to
+// move when the puzzle was shared with names, else speaks of "a player"; the move they played
+// isn't shared.
 const COMMUNITY_PROMPT = {
-  missed_win: 'A player had a winning move here and missed it. Find it.',
-  blunder: 'A player went wrong here. Find the better move.',
-  positional: 'A quiet move decided this game. Find it.',
+  missed_win: (who) => `${who} had a winning move here and missed it. Find it.`,
+  blunder: (who) => `${who} went wrong here. Find the better move.`,
+  positional: () => 'A quiet move decided this game. Find it.',
 };
 function communityText(p) {
+  const name = p.players?.[p.userColor]?.name;
   const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`];
-  if (p.bestWin != null && p.playedWin != null) lines.push(`The player's move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
+  if (p.bestWin != null && p.playedWin != null) lines.push(`${name ? `${esc(name)}'s` : 'The player\'s'} move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
   return {
-    prompt: COMMUNITY_PROMPT[p.category] || 'Find the strongest move.',
-    meta: `Shared by a player${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''} · rating ${p.rating}`,
+    prompt: COMMUNITY_PROMPT[p.category] ? esc(COMMUNITY_PROMPT[p.category](name || 'A player')) : 'Find the strongest move.',
+    meta: `Shared by a player${p.from ? ` on ${esc(p.from)}` : ''}${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''} · puzzle rating ${p.rating}`,
     lines,
   };
 }
@@ -504,7 +508,7 @@ function renderCard() {
         ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
-    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
@@ -885,7 +889,7 @@ function renderLibrary() {
     pg.items.map((p) => `<li class="pcard k-${p.category}">
       <div class="pc-wrap"><button type="button" class="pc-board" data-go="${esc(p.id)}" aria-label="Practice this puzzle">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span class="pc-play" aria-hidden="true">Practice</span></button>
         <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
-      <div class="pc-top"><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
+      <div class="pc-top"><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
       <b class="pz-game" title="${when(p)}">${who(p)}</b>
       <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
     </li>`).join('')}</ul>`;

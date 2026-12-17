@@ -4,6 +4,8 @@
 // be tested in Node without a browser.
 import { Chess } from './vendor/chess.js';
 import { VALUES, uciToMove, themesFor } from './analyzer.js';
+import { cleanTitle } from './titles.js';
+import { siteOf } from './players.js';
 
 const DAY = 86400000;
 const CATEGORIES = ['missed_win', 'blunder', 'positional'];
@@ -159,9 +161,11 @@ export function yourBest(puzzles, t = Date.now()) {
 
 /* ---------- Sharing ---------- */
 
-// What leaves the browser when a player shares a puzzle: the position and the answer only.
-// No usernames, opponents, game links or dates.
+// What leaves the browser when a player shares a puzzle: the position, the answer, and the
+// two players' names, ratings and titles with the game's time control and site, so others see
+// who played it. No game links or dates.
 export function toShared(p) {
+  const pl = sharedPlayers(p);
   return {
     fen: p.fen,
     solution: p.solution,
@@ -174,7 +178,33 @@ export function toShared(p) {
     best_win: p.bestWin ?? null,
     played_win: p.playedWin ?? null,
     time_class: p.timeClass || null,
+    white: pl?.w.name || null,
+    black: pl?.b.name || null,
+    white_elo: pl?.w.elo ?? null,
+    black_elo: pl?.b.elo ?? null,
+    white_title: pl?.w.title || null,
+    black_title: pl?.b.title || null,
+    time_control: cleanTc(p.timeControl),
+    site: cleanSite(siteOf(p)),
   };
+}
+// The columns shared before names were (for a database that hasn't added the new ones yet).
+export const BASE_COLUMNS = ['fen', 'solution', 'category', 'themes', 'move_no', 'side', 'last_move', 'mate', 'best_win', 'played_win', 'time_class'];
+
+const NAME = /^[\p{L}\p{N}_. ,'()-]{1,40}$/u;
+const cleanName = (v) => (typeof v === 'string' && NAME.test(v.trim()) ? v.trim() : null);
+const cleanElo = (v) => (Number.isFinite(+v) && v !== null && v !== '' && +v >= 100 && +v <= 4000 ? Math.round(+v) : null);
+const cleanTc = (v) => (typeof v === 'string' && /^(\d{1,5}(\+\d{1,3})?|1\/\d{1,7})$/.test(v) ? v : null);
+const cleanSite = (v) => (['Lichess', 'Chess.com'].includes(v) ? v : null);
+
+// Both players of one of your puzzles, as shared: { w: { name, elo, title }, b: {...} }, or
+// null when the puzzle names neither.
+export function sharedPlayers(p) {
+  const mine = p?.userColor === 'b' ? 'b' : 'w';
+  const you = { name: cleanName(p?.user), elo: cleanElo(p?.myRating), title: cleanTitle(p?.userTitle) };
+  const them = { name: cleanName(p?.opponent), elo: cleanElo(p?.oppRating), title: cleanTitle(p?.opponentTitle) };
+  if (!you.name && !them.name) return null;
+  return mine === 'w' ? { w: you, b: them } : { w: them, b: you };
 }
 
 // Anyone can write to the shared table, so every row is checked before it is shown:
@@ -201,8 +231,18 @@ export function fromShared(row) {
     lastMove, mate, themes: themesFor(row.fen, { pv: row.solution, mate }),
     bestSan: sans[0], bestWin: num(row.best_win, 0, 100), playedWin: num(row.played_win, 0, 100),
     timeClass: typeof row.time_class === 'string' ? row.time_class.slice(0, 20) : null,
+    timeControl: cleanTc(row.time_control),
+    players: playersFromRow(row),
+    ...(cleanSite(row.site) ? { from: cleanSite(row.site) } : {}),
     sharedAt: row.created_at || null,
   };
+}
+
+// The players a shared row names, checked like everything else in it, or null.
+function playersFromRow(row) {
+  const side = (c) => ({ name: cleanName(row[c]), elo: cleanElo(row[`${c}_elo`]), title: cleanTitle(row[`${c}_title`]) });
+  const w = side('white'), b = side('black');
+  return w.name || b.name ? { w, b } : null;
 }
 
 // The move of the day from shared positions: only flashy or hard-to-spot moves (see
@@ -232,12 +272,17 @@ export function sharedOfDay(rows, t = Date.now()) {
   return pick;
 }
 
-// As a puzzle for the Train page: it plays like a master puzzle ("find the strongest move").
-export function asTrainPuzzle(p, t = Date.now()) {
+// As a puzzle for the Train page: it plays like a master puzzle ("find the strongest move"),
+// with the players' names when the row has them. own: one of your own puzzles on the same
+// position (you probably shared it), to name the players of positions shared before names were.
+export function asTrainPuzzle(p, t = Date.now(), own = null) {
   const day = dayKey(t);
+  const players = p.players || (own ? sharedPlayers(own) : null);
+  const timeControl = p.timeControl || (own ? cleanTc(own.timeControl) : null);
+  const name = (c) => players?.[c]?.name || (c === 'w' ? 'White' : 'Black');
   return {
-    ...p, id: `daily:${day}`, gameId: `daily:${day}`, source: 'daily', category: 'master', daily: day,
-    player: p.userColor === 'w' ? 'White' : 'Black', white: 'White', black: 'Black',
+    ...p, id: `daily:${day}`, gameId: `daily:${day}`, source: 'daily', category: 'master', daily: day, players, timeControl,
+    player: name(p.userColor), white: name('w'), black: name('b'),
     event: `Move of the day, ${dayLabel(t)}`, playedSan: p.bestSan, famous: false,
   };
 }

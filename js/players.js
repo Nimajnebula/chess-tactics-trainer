@@ -19,7 +19,14 @@ export function pgnElos(pgn) {
 // game: the saved game record (for puzzles made before ratings were saved with each puzzle).
 // me: the user's own name, when the puzzle doesn't carry it.
 export function puzzlePlayers(p, { game = null, me = '' } = {}) {
-  if (!p || p.daily || p.weekly || p.community) return []; // shared puzzles leave names out on purpose
+  if (!p) return [];
+  // Shared puzzles (move of the day, other players'): the names they were shared with, if any.
+  if (p.daily || p.weekly || p.community) {
+    const pl = p.players;
+    if (!pl?.w?.name && !pl?.b?.name) return [];
+    const side = (c) => ({ color: c, name: pl[c]?.name || (c === 'w' ? 'White' : 'Black'), elo: num(pl[c]?.elo), title: cleanTitle(pl[c]?.title), you: false });
+    return [side('w'), side('b')];
+  }
   if (p.category === 'master') {
     return [
       { color: 'w', name: p.white || 'White', elo: num(p.whiteElo), title: cleanTitle(p.whiteTitle), you: false },

@@ -116,9 +116,14 @@ test('toShared sends the position and the answer', () => {
   assert.deepEqual(s.solution, ['b5c7']);
   assert.equal(s.side, 'w');
 });
-test('toShared leaves out names and links', () => {
+test('toShared leaves out game links, puzzle ids and dates', () => {
   const text = JSON.stringify(toShared(own));
-  for (const bad of ['SecretRival', 'lichess.org', 'g1#40', '2026-12-01']) assert.ok(!text.includes(bad), bad);
+  for (const bad of ['lichess.org', 'g1#40', '2026-12-01']) assert.ok(!text.includes(bad), bad);
+});
+test('toShared sends both players\' names, so others see who played it', () => {
+  const s = toShared(own);
+  assert.equal(s.black, 'SecretRival');
+  assert.equal(s.site, 'Lichess');
 });
 test('toShared keeps at most 8 themes', () => assert.equal(toShared(mk({ themes: Array(12).fill('x') })).themes.length, 8));
 
@@ -327,7 +332,8 @@ test('share posts only the shared fields and skips duplicates', async () => {
   assert.equal(opts.method, 'POST');
   assert.ok(url.endsWith('/rest/v1/shared_puzzles?on_conflict=fen'));
   assert.match(opts.headers.Prefer, /ignore-duplicates/);
-  assert.ok(!opts.body.includes('SecretRival'));
+  assert.ok(opts.body.includes('SecretRival'), 'the players\' names go with the puzzle');
+  assert.ok(!opts.body.includes('lichess.org/abc'), 'the game link never does');
 });
 test('share with nothing sends nothing', async () => {
   let called = false;

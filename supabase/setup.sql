@@ -18,6 +18,17 @@ create table if not exists public.shared_puzzles (
   time_class  text check (char_length(time_class) <= 20)
 );
 
+-- The players' names, ratings and titles, the time control and the site, shown with the puzzle
+-- (added later: running this file again adds them to a table made before).
+alter table public.shared_puzzles add column if not exists white        text check (char_length(white) <= 40);
+alter table public.shared_puzzles add column if not exists black        text check (char_length(black) <= 40);
+alter table public.shared_puzzles add column if not exists white_elo    int  check (white_elo between 100 and 4000);
+alter table public.shared_puzzles add column if not exists black_elo    int  check (black_elo between 100 and 4000);
+alter table public.shared_puzzles add column if not exists white_title  text check (char_length(white_title) <= 4);
+alter table public.shared_puzzles add column if not exists black_title  text check (char_length(black_title) <= 4);
+alter table public.shared_puzzles add column if not exists time_control text check (char_length(time_control) <= 20);
+alter table public.shared_puzzles add column if not exists site         text check (site in ('Lichess', 'Chess.com'));
+
 create index if not exists shared_puzzles_created_at on public.shared_puzzles (created_at);
 
 alter table public.shared_puzzles enable row level security;
@@ -31,5 +42,6 @@ create policy "anyone can add" on public.shared_puzzles for insert to anon, auth
 -- Only these columns can be written; id and created_at always come from the database.
 revoke all on public.shared_puzzles from anon, authenticated;
 grant select on public.shared_puzzles to anon, authenticated;
-grant insert (fen, solution, category, themes, move_no, side, last_move, mate, best_win, played_win, time_class)
+grant insert (fen, solution, category, themes, move_no, side, last_move, mate, best_win, played_win, time_class,
+              white, black, white_elo, black_elo, white_title, black_title, time_control, site)
   on public.shared_puzzles to anon, authenticated;
