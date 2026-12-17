@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dayStart, dayKey, dayLabel, isSacrifice, interest, hash, best,
-  yourBest, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, recentWindow, MAX_SOLUTION, WINDOW_DAYS,
+  standout, STANDOUT, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, poolEnd, MAX_SOLUTION,
 } from '../js/daily.js';
-import { sharedConfig, recentUrl, fetchRecent, share } from '../js/shared.js';
+import { sharedConfig, dailyUrl, fetchDailyPool, share } from '../js/shared.js';
 
 const T = Date.UTC(2026, 11, 17, 12); // Thursday 17 Dec 2026
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
@@ -22,12 +22,7 @@ test('dayKey is the same all day', () => assert.equal(dayKey(TODAY), dayKey(TODA
 test('dayKey crosses the new year', () => assert.equal(dayKey(Date.UTC(2027, 0, 1, 3)), '2027-01-01'));
 test('dayLabel names the day', () => assert.equal(dayLabel(T), 'Dec 17'));
 test('dayLabel uses UTC, not the local clock', () => assert.equal(dayLabel(TODAY + DAY - 1), 'Dec 17'));
-test('recentWindow is the two weeks before today', () => {
-  const { from, to } = recentWindow(T);
-  assert.equal(to, TODAY);
-  assert.equal(from, TODAY - WINDOW_DAYS * DAY);
-  assert.equal(WINDOW_DAYS, 14);
-});
+test('the pool ends at the start of today', () => assert.equal(poolEnd(T), TODAY));
 
 test('sacrifice: queen check that a pawn can take', () => assert.ok(isSacrifice('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1', 'd1d8') === false));
 test('sacrifice: bishop takes a defended pawn', () => assert.ok(isSacrifice('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'c4f7')));
@@ -71,22 +66,6 @@ test('best does not depend on order', () => {
   assert.equal(best([a, b], '2026-W51').id, best([b, a], '2026-W51').id);
 });
 test('best of nothing is null', () => assert.equal(best([], 'w'), null));
-test('yourBest ignores master puzzles', () => {
-  const m = mk({ id: 'm', category: 'master', famous: true, mate: 5 });
-  const own = mk({ id: 'o', category: 'blunder' });
-  assert.equal(yourBest([m, own], T).id, 'o');
-});
-test('yourBest with no own puzzles is null', () => assert.equal(yourBest([], T), null));
-
-test('yourBest picks only from imported-game categories', () => {
-  const odd = mk({ id: 'x', category: 'weird', mate: 5 });
-  assert.equal(yourBest([odd, mk({ id: 'o' })], T).id, 'o');
-});
-test('yourBest is the same all day', () => {
-  const list = [mk({ id: 'a' }), mk({ id: 'b', fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', solution: ['a1a8'], themes: [] })];
-  assert.equal(yourBest(list, TODAY).id, yourBest(list, TODAY + DAY - 1).id);
-});
-
 /* what is shared */
 const own = mk({ id: 'g1#40', opponent: 'SecretRival', gameUrl: 'https://lichess.org/abc', site: 'Lichess', date: '2026-12-01', lastMove: 'e7e8', timeClass: 'blitz' });
 test('toShared sends the position and the answer', () => {
@@ -127,53 +106,105 @@ test('fromShared counts a mate that ends the line', () => {
 test('fromShared rejects master games: only imported games count', () => assert.equal(fromShared({ ...row, category: 'master' }), null));
 test('fromShared keeps when it was shared', () => assert.equal(fromShared(row).sharedAt, '2026-12-10T10:00:00Z'));
 
-/* the daily pick */
-const MATE1 = { ...row, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], category: 'blunder', last_move: null, themes: [] };
-const MATE1B = { ...MATE1, fen: '6k1/5ppp/8/8/8/8/8/R6K w - - 0 1', solution: ['a1a8'] };
-const at = (r, d) => ({ ...r, created_at: new Date(TODAY - d * DAY + 3600000).toISOString() }); // shared d days ago
-test('sharedOfDay skips bad rows', () => assert.equal(sharedOfDay([{ ...row, fen: 'x' }, row], T).fen, FORK));
-test('sharedOfDay of nothing is null', () => assert.equal(sharedOfDay([], T), null));
-test('sharedOfDay picks the most interesting', () => assert.equal(sharedOfDay([MATE1, row], T).fen, FORK));
-test('sharedOfDay never picks a master game', () => {
-  assert.equal(sharedOfDay([{ ...row, category: 'master' }], T), null);
-  assert.equal(sharedOfDay([{ ...row, category: 'master', fen: FORK }, MATE1], T).fen, MATE1.fen);
+/* what counts as a standout move */
+const QUIET = '4k3/8/8/8/8/8/8/R3K3 w - - 0 1';
+const OPERA = '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16';
+const PROMO = '8/5P1k/8/8/8/8/8/4K3 w - - 0 1';
+const sd = (o) => standout(mk(o));
+test('standout: a sacrifice', () => assert.equal(sd({ fen: OPERA, solution: ['b3b8', 'd7b8', 'd1d8'], themes: [], mate: 2, bestWin: 100, playedWin: 60 }), 'Sacrifice'));
+test('standout: a sacrifice with no win figures still counts', () => assert.equal(sd({ fen: OPERA, solution: ['b3b8'], themes: [], bestWin: null, playedWin: null }), 'Sacrifice'));
+test('standout: a sacrifice that does not win is left out', () => assert.equal(sd({ fen: OPERA, solution: ['b3b8'], themes: [], bestWin: 40, playedWin: 5 }), null));
+test('standout: a forced mate in two or more', () => assert.equal(sd({ solution: ['b5c7', 'e8d8', 'c7a8'], themes: [], mate: 3, bestWin: 100, playedWin: 90 }), 'Mate in 3'));
+test('standout: a mate in one never counts', () => assert.equal(sd({ fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], mate: 1, bestWin: 100, playedWin: 10 }), null));
+test('standout: an underpromotion that wins', () => assert.equal(sd({ fen: PROMO, solution: ['f7f8n'], themes: ['promotion'], bestWin: 90, playedWin: 20 }), 'Underpromotion'));
+test('standout: promoting to a queen is not an underpromotion', () => assert.equal(sd({ fen: PROMO, solution: ['f7f8q'], themes: ['promotion'], bestWin: 90, playedWin: 20 }), null));
+test('standout: a winning quiet move the player missed', () => assert.equal(sd({ fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], bestWin: 85, playedWin: 30 }), 'Quiet move'));
+test('standout: a quiet move with a small swing is left out', () => assert.equal(sd({ fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], bestWin: 85, playedWin: 70 }), null));
+test('standout: a quiet move that does not win is left out', () => assert.equal(sd({ fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], bestWin: 60, playedWin: 10 }), null));
+test('standout: a quiet move with no win figures is left out', () => assert.equal(sd({ fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], bestWin: null, playedWin: null }), null));
+test('standout: a winning fork played out', () => assert.equal(sd({ solution: ['b5c7', 'e8d8', 'c7a8'], bestWin: 95, playedWin: 30 }), 'Fork'));
+test('standout: a one-move fork is left out', () => assert.equal(sd({ solution: ['b5c7'], bestWin: 95, playedWin: 30 }), null));
+test('standout: a winning combination', () => assert.equal(sd({ solution: ['b5c7', 'e8d8', 'c7a8'], themes: ['check'], bestWin: 95, playedWin: 30 }), 'Combination'));
+test('standout: a plain capture is left out', () => assert.equal(sd({ fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5'], themes: ['capture'], bestWin: 95, playedWin: 20 }), null));
+test('standout: a combination that starts with a capture is left out', () => {
+  assert.equal(sd({ fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5', 'e8e7', 'd5d6'], themes: ['capture'], bestWin: 95, playedWin: 20 }), null);
 });
+test('standout: thresholds', () => assert.deepEqual(STANDOUT, { win: 70, swing: 30, sacrificeWin: 60 }));
+test('standout: a broken position or move is left out', () => {
+  assert.equal(sd({ fen: 'nonsense' }), null);
+  assert.equal(sd({ solution: ['a1a8'] }), null);
+  assert.equal(sd({ solution: [] }), null);
+  assert.equal(standout(null), null);
+});
+
+/* the daily pick */
+const FORK3 = { ...row, solution: ['b5c7', 'e8d8', 'c7a8'], best_win: 95, played_win: 30 };
+const QROW = { ...row, fen: QUIET, solution: ['a1a5'], last_move: null, best_win: 85, played_win: 25, category: 'positional' };
+const SAC = { ...row, fen: OPERA, solution: ['b3b8', 'd7b8', 'd1d8'], last_move: null, best_win: 100, played_win: 50, mate: null };
+const MATE1 = { ...row, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], category: 'blunder', last_move: null, themes: [] };
+const at = (r, d) => ({ ...r, created_at: new Date(TODAY - d * DAY + 3600000).toISOString() }); // shared d days ago
+test('sharedOfDay skips bad rows', () => assert.equal(sharedOfDay([{ ...FORK3, fen: 'x' }, FORK3], T).fen, FORK));
+test('sharedOfDay of nothing is null', () => assert.equal(sharedOfDay([], T), null));
+test('sharedOfDay only features standout moves', () => {
+  assert.equal(sharedOfDay([row, MATE1], T), null);
+  assert.equal(sharedOfDay([row, MATE1, QROW], T).fen, QUIET);
+});
+test('sharedOfDay picks the most interesting standout', () => assert.equal(sharedOfDay([QROW, SAC], T).fen, OPERA));
+test('sharedOfDay never picks a master game', () => {
+  assert.equal(sharedOfDay([{ ...SAC, category: 'master' }], T), null);
+  assert.equal(sharedOfDay([{ ...SAC, category: 'master' }, QROW], T).fen, QUIET);
+});
+test('sharedOfDay uses positions from any time before today', () => assert.equal(sharedOfDay([at(FORK3, 400)], T).fen, FORK));
 test('sharedOfDay waits until a position was shared before today', () => {
-  const today = { ...row, created_at: new Date(TODAY + 3600000).toISOString() };
+  const today = { ...FORK3, created_at: new Date(TODAY + 3600000).toISOString() };
   assert.equal(sharedOfDay([today], T), null);
   assert.equal(sharedOfDay([today], T + DAY).fen, FORK);
 });
 test('sharedOfDay does not depend on row order', () => {
-  const rows = [at(row, 5), at(MATE1, 3), at(MATE1B, 2)];
+  const rows = [at(FORK3, 5), at(QROW, 3), at(SAC, 2)];
   assert.equal(sharedOfDay(rows, T).fen, sharedOfDay([...rows].reverse(), T).fen);
 });
 test('sharedOfDay is the same all day', () => {
-  const rows = [at(row, 5), at(MATE1, 3), at(MATE1B, 2)];
+  const rows = [at(FORK3, 5), at(QROW, 3), at(SAC, 2)];
   assert.equal(sharedOfDay(rows, TODAY).fen, sharedOfDay(rows, TODAY + DAY - 1).fen);
 });
 test('sharedOfDay moves on to a new position the next day', () => {
-  const rows = [at(row, 5), at(MATE1, 5)];
-  const a = sharedOfDay(rows, T).fen;
-  const b = sharedOfDay(rows, T + DAY).fen;
-  assert.notEqual(a, b);
+  const rows = [at(FORK3, 5), at(QROW, 5)];
+  assert.notEqual(sharedOfDay(rows, T).fen, sharedOfDay(rows, T + DAY).fen);
 });
 test('sharedOfDay does not repeat while there is something new', () => {
-  const rows = [at(row, 10), at(MATE1, 4), at(MATE1B, 4)];
+  const rows = [at(FORK3, 100), at(QROW, 100), at(SAC, 100)];
   const picks = [0, 1, 2].map((i) => sharedOfDay(rows, TODAY + i * DAY).fen);
   assert.equal(new Set(picks).size, 3, picks.join(' | '));
 });
 test('sharedOfDay: a newly shared standout is picked the next day', () => {
-  const rows = [at(MATE1, 6), at(MATE1B, 6), { ...row, created_at: new Date(TODAY + 3600000).toISOString() }];
-  assert.notEqual(sharedOfDay(rows, T).fen, FORK);
-  assert.equal(sharedOfDay(rows, T + DAY).fen, FORK);
+  const rows = [at(FORK3, 40), at(QROW, 40), { ...SAC, created_at: new Date(TODAY + 3600000).toISOString() }];
+  assert.notEqual(sharedOfDay(rows, T).fen, OPERA);
+  assert.equal(sharedOfDay(rows, T + DAY).fen, OPERA);
 });
-test('sharedOfDay with one position keeps showing it', () => {
-  const rows = [at(row, 10)];
+test('sharedOfDay with one standout keeps showing it', () => {
+  const rows = [at(FORK3, 10), at(MATE1, 10)];
   assert.equal(sharedOfDay(rows, T).fen, FORK);
   assert.equal(sharedOfDay(rows, T + DAY).fen, FORK);
 });
+test('sharedOfDay never shows the same move two days running while there are others', () => {
+  const rows = [at(FORK3, 90), at(QROW, 60), at(SAC, 30)];
+  const picks = Array.from({ length: 40 }, (_, i) => sharedOfDay(rows, TODAY + i * DAY).fen);
+  for (let i = 1; i < picks.length; i++) assert.notEqual(picks[i], picks[i - 1], `day ${i}`);
+});
+test('sharedOfDay shows each move once per round', () => {
+  const rows = [at(FORK3, 90), at(QROW, 90), at(SAC, 90)];
+  const picks = Array.from({ length: 9 }, (_, i) => sharedOfDay(rows, TODAY + i * DAY).fen);
+  for (let i = 0; i < 9; i += 3) assert.equal(new Set(picks.slice(i, i + 3)).size, 3, picks.join(' | '));
+});
+test('sharedOfDay copes with a big pool quickly', () => {
+  const many = Array.from({ length: 2000 }, (_, i) => ({ ...QROW, fen: QUIET, created_at: new Date(TODAY - (i % 365 + 1) * DAY).toISOString() }));
+  const t0 = Date.now();
+  sharedOfDay(many, T);
+  assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0}ms`);
+});
 test('sharedOfDay starts a new round once everything has been used', () => {
-  const rows = [at(row, 10), at(MATE1, 10)];
+  const rows = [at(FORK3, 10), at(QROW, 10)];
   const picks = [0, 1, 2, 3].map((i) => sharedOfDay(rows, TODAY + i * DAY).fen);
   assert.equal(new Set(picks).size, 2);
   assert.notEqual(picks[0], picks[1]);
@@ -197,6 +228,15 @@ test('toShare picks the most interesting first', () => {
 });
 test('toShare skips ones already shared', () => assert.equal(toShare([mk({ id: 'a' })], new Set(['a'])).length, 0));
 test('toShare skips master games', () => assert.equal(toShare([mk({ category: 'master', famous: true })], new Set()).length, 0));
+test('toShare sends standout moves first', () => {
+  const big = mk({ id: 'big', playedWin: 0 });
+  const star = mk({ id: 'star', fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], category: 'blunder', bestWin: 85, playedWin: 30 });
+  assert.equal(toShare([big, star], new Set())[0].id, 'star');
+});
+test('toShare sends a standout even with a low score', () => {
+  const star = mk({ id: 'star', fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], category: 'blunder', bestWin: 72, playedWin: 40 });
+  assert.equal(toShare([star], new Set(), 5, 999).length, 1);
+});
 test('toShare skips dull ones', () => assert.equal(toShare([mk({ category: 'blunder', themes: ['capture'], bestWin: 60, playedWin: 50 })], new Set()).length, 0));
 test('toShare sends at most n', () => {
   const list = Array.from({ length: 9 }, (_, i) => mk({ id: `p${i}` }));
@@ -213,30 +253,30 @@ test('the shipped key is a public one, never a secret', () => {
   assert.ok(!/secret|service_role/i.test(key));
 });
 test('config trims the trailing slash', () => assert.equal(cfg.url, 'https://abc.supabase.co'));
-test('recentUrl asks for the last two weeks, up to today', () => {
-  const u = recentUrl(cfg, T);
+test('dailyUrl asks for everything shared before today', () => {
+  const u = dailyUrl(cfg, T);
   assert.ok(u.startsWith('https://abc.supabase.co/rest/v1/shared_puzzles?'));
-  assert.ok(u.includes('created_at=gte.2026-12-03T00:00:00.000Z'));
+  assert.ok(!u.includes('created_at=gte'));
   assert.ok(u.includes('created_at=lt.2026-12-17T00:00:00.000Z'));
 });
-test('recentUrl leaves out master games', () => assert.ok(recentUrl(cfg, T).includes('category=neq.master')));
-test('fetchRecent sends the key and returns rows', async () => {
+test('dailyUrl leaves out master games', () => assert.ok(dailyUrl(cfg, T).includes('category=neq.master')));
+test('fetchDailyPool sends the key and returns rows', async () => {
   let seen;
-  const rows = await fetchRecent(cfg, T, async (url, opts) => { seen = opts; return { ok: true, json: async () => [row] }; });
+  const rows = await fetchDailyPool(cfg, T, async (url, opts) => { seen = opts; return { ok: true, json: async () => [row] }; });
   assert.equal(rows.length, 1);
   assert.equal(seen.headers.apikey, 'sb_publishable_x');
   assert.equal(seen.headers.Authorization, undefined);
 });
-test('fetchRecent sends a bearer for older anon keys', async () => {
+test('fetchDailyPool sends a bearer for older anon keys', async () => {
   let seen;
-  await fetchRecent(sharedConfig('https://a.co', 'eyJabc'), T, async (u, o) => { seen = o; return { ok: true, json: async () => [] }; });
+  await fetchDailyPool(sharedConfig('https://a.co', 'eyJabc'), T, async (u, o) => { seen = o; return { ok: true, json: async () => [] }; });
   assert.equal(seen.headers.Authorization, 'Bearer eyJabc');
 });
-test('fetchRecent fails on an error', async () => {
-  await assert.rejects(fetchRecent(cfg, T, async () => ({ ok: false, status: 500 })), /500/);
+test('fetchDailyPool fails on an error', async () => {
+  await assert.rejects(fetchDailyPool(cfg, T, async () => ({ ok: false, status: 500 })), /500/);
 });
-test('fetchRecent copes with a non-list answer', async () => {
-  assert.deepEqual(await fetchRecent(cfg, T, async () => ({ ok: true, json: async () => ({}) })), []);
+test('fetchDailyPool copes with a non-list answer', async () => {
+  assert.deepEqual(await fetchDailyPool(cfg, T, async () => ({ ok: true, json: async () => ({}) })), []);
 });
 test('share posts only the shared fields and skips duplicates', async () => {
   let url, opts;

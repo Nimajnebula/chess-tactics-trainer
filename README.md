@@ -118,9 +118,18 @@ Until step 1 is done, signing in works but saving says the account tables are no
 
 ## Move of the day
 
-The Home page shows a move of the day that every player sees, taken only from games players have imported (never the built-in master games). Players can tick "Put my best moves in the running for Move of the day". Each day (midnight UTC) the site picks the most interesting position shared in the last two weeks that no earlier day has used (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` and `sharedOfDay()` in `js/daily.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+The Home page shows a move of the day that every player sees. It comes only from positions players have shared from their own imported games (never the built-in master games, and not just your own games), and only flashy or hard-to-spot moves are featured (`standout()` in `js/daily.js`):
 
-Until a shared database is set up, or when nobody has shared anything in the last two weeks, each player sees the best position from their own games. A player with no games of their own sees no card.
+- **Sacrifice**: the first move gives up material, and it still wins.
+- **Mate in N**: a forced mate in two or more. A mate in one never counts.
+- **Underpromotion**: promoting to a rook, bishop or knight.
+- **Quiet move, fork or combination**: only when it turns the game into a win (at least 70% winning chances) and is at least 30 points better than what was played, so the player missed it. A quiet move has no check, capture or promotion. A fork has to be played out over several moves, and a combination can't start with a capture.
+
+A plain capture, a simple check or a one-move tactic is never featured. Each day (midnight UTC) the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared today join the running tomorrow.
+
+Players tick "Put my best moves in the running for Move of the day" to share; standout moves are sent first. Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+
+Until a shared database is set up, or while nobody has shared a standout move, there is no move of the day. Players with games of their own see a short card with the share option instead.
 
 To turn on sharing (free Supabase project, about five minutes):
 
@@ -128,7 +137,7 @@ To turn on sharing (free Supabase project, about five minutes):
 2. Open **SQL Editor**, paste `supabase/setup.sql` and run it. It makes one table that anyone can add to and read, but not change or delete.
 3. In **Project Settings → API keys**, copy the project URL and the **publishable** key (or the legacy `anon` key) into `js/config.js`. Both are meant to be public; never paste the secret or `service_role` key.
 
-Note: Supabase pauses free projects after a week with no traffic; the site then falls back to each player's own games until it is woken up in the dashboard.
+Note: Supabase pauses free projects after a week with no traffic; the move of the day is hidden until it is woken up in the dashboard.
 
 ## Run it
 

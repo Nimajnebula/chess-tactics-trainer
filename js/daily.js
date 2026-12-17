@@ -1,14 +1,12 @@
 // Move of the day: which positions are interesting, which day it is, and which position
 // everyone sees today. Only positions from players' own imported games are used (never the
-// built-in master games). Pure functions, so they can be tested in Node without a browser.
+// built-in master games), and only flashy or hard-to-spot ones. Pure functions, so they can be tested in Node without a browser.
 import { Chess } from './vendor/chess.js';
 import { VALUES, uciToMove, themesFor } from './analyzer.js';
 
 const DAY = 86400000;
 const CATEGORIES = ['missed_win', 'blunder', 'positional'];
 export const MAX_SOLUTION = 15;
-// How far back shared positions stay in the running.
-export const WINDOW_DAYS = 14;
 
 // Days run midnight to midnight in UTC, so every player sees the same pick at the same time.
 export function dayStart(t = Date.now()) {
@@ -68,6 +66,37 @@ export function interest(p) {
   return { score: Math.round(score), reasons };
 }
 
+// Is this a move worth featuring as the move of the day? Only flashy or hard-to-spot moves
+// qualify, and the first one that fits names it:
+//   Sacrifice       the first move gives up material (and it still wins)
+//   Mate in N       a forced mate in two or more (a mate in one never counts)
+//   Underpromotion  promoting to a rook, bishop or knight because a queen would not do
+//   Quiet move      no check, no capture, no promotion, yet it turns the game into a win
+//   Fork            a double attack that turns the game into a win
+//   Combination     two or more forcing moves in a row that turn the game into a win
+// "Turns the game into a win" means the move takes the winning chances to at least 70% and
+// is at least 30 points better than what was played in the game (so the player missed it).
+// A plain capture, a simple check or a one-move tactic is never featured.
+export const STANDOUT = { win: 70, swing: 30, sacrificeWin: 60 };
+export function standout(p) {
+  const first = p?.solution?.[0];
+  if (!first || p.mate === 1) return null;
+  let c, mv;
+  try { c = new Chess(p.fen); mv = c.move(uciToMove(first)); } catch { return null; }
+  if (!mv) return null;
+  const known = p.bestWin != null && p.playedWin != null;
+  const wins = known && p.bestWin >= STANDOUT.win && p.bestWin - p.playedWin >= STANDOUT.swing;
+  const themes = p.themes || [];
+  if (isSacrifice(p.fen, first) && (p.bestWin == null || p.bestWin >= STANDOUT.sacrificeWin || p.mate > 0)) return 'Sacrifice';
+  if (p.mate != null && p.mate >= 2) return `Mate in ${p.mate}`;
+  if (mv.promotion && mv.promotion !== 'q' && (wins || p.mate > 0)) return 'Underpromotion';
+  if (!wins) return null;
+  if (!mv.captured && !mv.promotion && !/[+#]/.test(mv.san)) return 'Quiet move';
+  if (themes.includes('fork') && p.solution.length >= 3) return 'Fork';
+  if (Math.ceil(p.solution.length / 2) >= 2 && !mv.captured) return 'Combination';
+  return null;
+}
+
 // A small stable hash, so a day maps to the same pick for everyone.
 export function hash(s) {
   let h = 2166136261;
@@ -88,8 +117,9 @@ export function best(puzzles, day, score = (p) => interest(p).score) {
 }
 
 // The one of your own puzzles you would most enjoy showing someone.
+// Only flashy or hard-to-spot moves (see standout()).
 export function yourBest(puzzles, t = Date.now()) {
-  return best(puzzles.filter((p) => CATEGORIES.includes(p.category)), dayKey(t));
+  return best(puzzles.filter((p) => CATEGORIES.includes(p.category) && standout(p)), dayKey(t));
 }
 
 /* ---------- Sharing ---------- */
@@ -140,23 +170,27 @@ export function fromShared(row) {
   };
 }
 
-// The move of the day from shared positions: each day takes the most interesting position
-// shared before that day that no earlier day has used, so it changes every day and nothing
-// repeats while there is something new (once all are used, a new round starts). Days are replayed from the start of the window, so
-// everyone who loads the same rows on the same day gets the same pick.
+// The move of the day from shared positions: only flashy or hard-to-spot moves (see
+// standout()) are in the running. Each day takes the most interesting one that no earlier day
+// has shown; once every one has been shown, a new round starts. The days are replayed from the
+// first day anything was shared, so the history is the same for everyone and never changes:
+// a position shared today joins from tomorrow on.
 export function sharedOfDay(rows, t = Date.now()) {
   const today = dayStart(t);
-  const puzzles = rows.map(fromShared).filter(Boolean)
-    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0 }))
-    .filter((x) => x.at < today);
+  const puzzles = rows.map(fromShared).filter((p) => p && standout(p))
+    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0, score: interest(p).score }))
+    .filter((x) => x.at < today)
+    .sort((a, b) => a.at - b.at || (a.p.fen < b.p.fen ? -1 : 1));
   if (!puzzles.length) return null;
-  const scores = new Map(puzzles.map((x) => [x.p, interest(x.p).score]));
+  const scores = new Map(puzzles.map((x) => [x.p, x.score]));
   const score = (p) => scores.get(p);
   const used = new Set();
+  const ready = [];
+  let next = 0;
   let pick = null;
-  for (let d = today - (WINDOW_DAYS - 1) * DAY; d <= today; d += DAY) {
-    const ready = puzzles.filter((x) => x.at < d).map((x) => x.p);
-    if (ready.length && ready.every((p) => used.has(p.fen))) used.clear(); // all used: start a new round
+  for (let d = dayStart(puzzles[0].at) + DAY; d <= today; d += DAY) {
+    while (next < puzzles.length && puzzles[next].at < d) ready.push(puzzles[next++].p);
+    if (ready.every((p) => used.has(p.fen))) used.clear(); // all shown: start a new round
     pick = best(ready.filter((p) => !used.has(p.fen)), dayKey(d), score);
     if (pick) used.add(pick.fen);
   }
@@ -173,16 +207,17 @@ export function asTrainPuzzle(p, t = Date.now()) {
   };
 }
 
-// Which of a player's puzzles to share: the most interesting ones not shared yet.
+// Which of a player's puzzles to share: standout moves first (the ones that can be the move
+// of the day), then the most interesting others, none shared before.
 export function toShare(puzzles, sharedIds, n = 5, minScore = 40) {
   return puzzles
     .filter((p) => p.category !== 'master' && !sharedIds.has(p.id) && Array.isArray(p.solution) && p.solution.length)
-    .map((p) => ({ p, s: interest(p).score }))
-    .filter((x) => x.s >= minScore)
-    .sort((a, b) => b.s - a.s)
+    .map((p) => ({ p, s: interest(p).score, star: standout(p) ? 1 : 0 }))
+    .filter((x) => x.star || x.s >= minScore)
+    .sort((a, b) => b.star - a.star || b.s - a.s)
     .slice(0, n)
     .map((x) => x.p);
 }
 
-// The shared positions still in the running today.
-export const recentWindow = (t = Date.now()) => ({ from: dayStart(t) - WINDOW_DAYS * DAY, to: dayStart(t) });
+// Every position shared before today is in the running (today's shares wait for tomorrow).
+export const poolEnd = (t = Date.now()) => dayStart(t);

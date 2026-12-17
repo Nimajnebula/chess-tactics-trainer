@@ -1,5 +1,5 @@
-// Browser test for the move of the day on the Home page: nothing with no games, your own best
-// position with no database, then a pretend shared database (Supabase's REST API, mocked here)
+// Browser test for the move of the day on the Home page: nothing without the shared database,
+// nothing when only dull or master moves were shared, then a pretend shared database (Supabase's REST API, mocked here)
 // that picks from positions players shared from their own games (never master games) and
 // receives a player's best puzzles.
 // Run: node test/e2e-daily.mjs   (needs playwright and Chrome; starts python's http.server on :8768)
@@ -37,22 +37,15 @@ try {
   check(await page.$eval('#potw', (e) => e.hidden), 'with no imported games there is no move of the day');
   check(!/ vs .*(Morphy|Kasparov|Anderssen)/.test(await page.textContent('#potw')), 'no famous game stands in');
 
-  // 2. No database, but games of your own: the best position from them.
+  // 2. No database, even with a standout move in your own games: only shared moves are featured.
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.reload();
-  await page.waitForSelector('#potw .potw-card');
-  const text = (await page.textContent('#potw')).replace(/\s+/g, ' ');
-  const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  check(text.includes(`Move of the day · ${today}`), 'home page shows the move of the day, dated today: ' + text.slice(0, 80));
-  check(!/Puzzle of the week|Week of/.test(text), 'the old weekly name is gone');
-  check(/From your own games, vs SecretRival, move 20/.test(text), 'without a database it is from your own games: ' + text.slice(0, 160));
-  check(!(await page.$('#potw-share')), 'no share option without a database');
-  await page.click('#potw [data-solve].primary');
-  await page.waitForSelector('#puzzle-card .card');
-  const n = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
-  check(n === 1, 'Solve it opens your own puzzle, no copy is saved');
+  await page.waitForSelector('#home-train h2');
+  await page.waitForTimeout(300);
+  check(await page.$eval('#potw', (e) => e.hidden), 'without the shared database your own games are not featured');
+  check(!/SecretRival/.test(await page.textContent('#potw')), 'none of your own game details appear');
 
-  // 2. A shared database with one good puzzle from last week.
+  // 3. A shared database.
   const MATE = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
   const masterRow = { fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16', solution: ['b3b8', 'd7b8', 'd1d8'], category: 'master', themes: [], move_no: 16, side: 'w', last_move: null, mate: 2, best_win: 100, played_win: 100, time_class: null, created_at: new Date(now - 3 * 86400000).toISOString() };
   const shared = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(now - 7 * 86400000).toISOString() };
@@ -68,26 +61,34 @@ try {
     asked = req.url();
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows) });
   });
-  // Only a master game was shared: it is never used, so your own games stand in.
+  // Only a master game and dull moves were shared: nothing is featured, but you can put yours forward.
+  const dull = { ...shared, fen: MATE, solution: ['a1a8'], category: 'blunder', themes: [], best_win: 100, played_win: 10, created_at: new Date(now - 2 * 86400000).toISOString() };
+  const capture = { ...shared, fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5'], themes: [], best_win: 95, played_win: 20, created_at: new Date(now - 2 * 86400000).toISOString() };
+  rows = [masterRow, dull, capture];
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.goto(URL0 + '#home');
   await page.reload();
   await page.waitForSelector('#potw .potw-card');
   await page.waitForTimeout(600);
   const t1 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
-  check(/From your own games/.test(t1) && !/players shared/.test(t1), 'a shared master game is never the move of the day: ' + t1.slice(0, 120));
+  check(/No standout move today/.test(t1) && !(await page.$('#potw [data-solve]')), 'a master game, a mate in one and a plain capture are never featured: ' + t1.slice(0, 120));
+  check(!!(await page.$('#potw-share')), 'the share option is still there');
+  check(!/SecretRival/.test(t1), 'your own games are not featured');
   check(/category=neq\.master/.test(asked), 'asks the database for players\' games only');
+  check(!/created_at=gte\./.test(asked) && /created_at=lt\./.test(asked), 'asks for everything shared before today');
 
-  // A position from a player's imported game was shared: everyone gets it.
-  rows = [masterRow, shared, { ...shared, fen: 'broken' }, { ...shared, fen: MATE, solution: ['a1a8'], category: 'blunder', last_move: null, created_at: new Date(now + 86400000).toISOString() }];
-  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily'));
+  // A standout move from a player's imported game was shared: everyone gets it.
+  rows = [masterRow, dull, capture, shared, { ...shared, fen: 'broken' }];
+  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v2'));
   await page.reload();
-  await page.waitForFunction(() => /players shared/.test(document.querySelector('#potw')?.textContent || ''));
+  await page.waitForFunction(() => /players have shared/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
-  check(/From a player's blitz game · picked from 2 positions players shared in the last two weeks/.test(t2), 'picks from positions shared from players\' games: ' + t2.slice(0, 200));
-  check(/Fork/.test(t2) && /2-move combination/.test(t2), 'says why it is interesting');
-  check(/created_at=gte\./.test(asked) && /created_at=lt\./.test(asked), 'asks for a date range only');
-  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily')));
+  check(/From a player's blitz game · picked from 1 standout move players have shared/.test(t2), 'picks from standout moves players shared: ' + t2.slice(0, 200));
+  check(/Fork/.test(t2) && /2-move combination/.test(t2), 'says why it stands out');
+  const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  check(t2.includes(`Move of the day · ${today}`), 'dated today');
+  check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
+  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v2')));
   const todayKey = new Date().toISOString().slice(0, 10);
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
