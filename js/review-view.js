@@ -12,7 +12,7 @@ import { isSolved } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
-  userColorOf, arrowCoords, shownAccuracy, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
+  userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
 
 const $ = (id) => document.getElementById(id);
@@ -520,8 +520,12 @@ function renderPanel(cur) {
   const cplFrom = game.acpl?.site === 'Lichess' && Number.isFinite(game.acpl.w) ? 'Average centipawn loss, from Lichess' : 'Average centipawn loss per move (Lichess\'s method)';
   const shown = GRADE_ORDER.filter((k) => k !== 'forced' && (white.s.counts[k] || black.s.counts[k]));
   const hasCpl = cpl('w') != null || cpl('b') != null;
-  const table = shown.length || hasCpl ? `<table class="rv-counts"><thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead><tbody>${
+  // Lichess's performance rating: the opponent's rating, +500 for a win, -500 for a loss.
+  const perf = gamePerformance(rv.headers, game);
+  const hasPerf = perf.w != null || perf.b != null;
+  const table = shown.length || hasCpl || hasPerf ? `<table class="rv-counts"><thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead><tbody>${
     hasCpl ? `<tr class="rv-cpl" title="${cplFrom}"><th>Centipawn Loss</th><td>${cpl('w') ?? '–'}</td><td>${cpl('b') ?? '–'}</td></tr>` : ''}${
+    hasPerf ? `<tr class="rv-cpl rv-perf" title="Lichess's performance rating for one game: the opponent's rating, plus 500 for a win, minus 500 for a loss, the same for a draw"><th>Performance rating</th><td>${perf.w ?? '–'}</td><td>${perf.b ?? '–'}</td></tr>` : ''}${
     shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}</tbody></table>` : '';
 
   const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h3>Puzzles from this game</h3><ul>${rv.puzzles.map((p) => {

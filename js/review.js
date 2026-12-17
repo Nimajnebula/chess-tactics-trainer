@@ -426,3 +426,34 @@ export function puzzleStep(solution, step, uci) {
   if (uci.slice(0, 4) !== solution[step]?.slice(0, 4)) return 'wrong';
   return step + 1 >= solution.length ? 'done' : 'right';
 }
+
+// Lichess's performance rating for one game (the one its arenas average over a tournament):
+// the opponent's rating, plus 500 for a win, minus 500 for a loss, the same for a draw.
+// `score`: 1, 0.5 or 0. Null without the opponent's rating or a result.
+export function lichessPerformance(oppRating, score) {
+  if (!Number.isFinite(+oppRating) || +oppRating <= 0 || ![0, 0.5, 1].includes(score)) return null;
+  return Math.round(+oppRating) + (score === 1 ? 500 : score === 0 ? -500 : 0);
+}
+
+// Both players' ratings and scores for one game, from the PGN tags (WhiteElo, BlackElo,
+// Result), filled in from what the import saved (myRating, oppRating, result).
+export function gameRatingsAndScores(headers = {}, game = {}) {
+  const elo = (v) => (Number.isFinite(+v) && +v > 0 ? +v : null);
+  const mine = game.userColor;
+  const rating = {
+    w: elo(headers.WhiteElo) ?? (mine === 'w' ? elo(game.myRating) : mine === 'b' ? elo(game.oppRating) : null),
+    b: elo(headers.BlackElo) ?? (mine === 'b' ? elo(game.myRating) : mine === 'w' ? elo(game.oppRating) : null),
+  };
+  let w = { '1-0': 1, '0-1': 0, '1/2-1/2': 0.5 }[headers.Result];
+  if (w == null && mine && ['win', 'loss', 'draw'].includes(game.result)) {
+    const s = { win: 1, loss: 0, draw: 0.5 }[game.result];
+    w = mine === 'w' ? s : 1 - s;
+  }
+  return { rating, score: w == null ? { w: null, b: null } : { w, b: 1 - w } };
+}
+
+// Each player's Lichess performance rating in this game: { w, b }, null where unknown.
+export function gamePerformance(headers, game) {
+  const { rating, score } = gameRatingsAndScores(headers, game);
+  return { w: lichessPerformance(rating.b, score.w), b: lichessPerformance(rating.w, score.b) };
+}
