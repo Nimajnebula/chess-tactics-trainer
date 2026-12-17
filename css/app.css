@@ -462,6 +462,12 @@ button.link:hover { background: none; }
 .wks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .wk { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
 .wk.core { border-top: 4px solid var(--blunder); }
+.wk.good.core { border-top-color: var(--good); }
+.wk.good .rank { background: var(--good); }
+.sw { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sw .wks { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 860px) { .sw { grid-template-columns: minmax(0, 1fr); } }
+.wk-tiles { margin-bottom: 24px; }
 .wk h3 { margin: 0; font-size: 17px; display: flex; gap: 8px; align-items: center; }
 .wk p { margin: 0; }
 .wk .rank { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blunder); color: #fff; font-size: 13px; }

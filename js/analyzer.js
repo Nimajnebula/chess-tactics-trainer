@@ -1,5 +1,6 @@
 // Finds puzzle-worthy moments in a game: missed wins, blunders and critical positional moves.
 import { Chess } from './vendor/chess.js';
+import { moveMotifs } from './motifs.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -191,6 +192,7 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   const userPlies = moves.filter((m) => m.color === game.userColor).length;
   let done = 0;
   const curve = [];
+  const track = []; // { i, moveNo, win } for each of the user's moves checked
   if (engine.newGame) await engine.newGame();
   const fens = moves.map((m) => m.before);
   if (moves.length) fens.push(moves[moves.length - 1].after);
@@ -218,11 +220,13 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
 
     if (screen && !needsCheck(screen, i, m.lan, m.before, cfg)) {
       curve.push([moveNo, Math.round(screen.win[i])]);
+      track.push({ i, moveNo, win: screen.win[i] });
       continue;
     }
     const before = await evaluate(engine, m.before, 2, cfg.depth, cache);
     const best = before.lines[0];
     curve.push([moveNo, Math.round(before.win)]);
+    track.push({ i, moveNo, win: before.win });
     if (!best) continue;
     const played = m.lan;
     if (best.pv[0] === played) continue;
@@ -278,8 +282,31 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     at15 = Math.round(game.userColor === 'w' ? w : 100 - w);
   }
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, ...chancesTaken(moves, track, puzzles) };
   return { puzzles, summary };
+}
+
+export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };
+
+// The opponent's mistakes and what you did with them. A chance is a move of yours where your
+// winning chances jumped (because of the opponent's last move) to a winning level. You took it
+// if your move kept the advantage (no missed win or blunder there). Returns
+// { found: [{ ply, moveNo, san, motifs, win }], chancesMissed } for the strengths report.
+export function chancesTaken(moves, track, puzzles = [], cfg = CHANCE) {
+  const found = [];
+  let chancesMissed = 0;
+  const bad = new Set(puzzles.filter((p) => p.category === 'missed_win' || p.category === 'blunder').map((p) => p.ply));
+  for (let k = 1; k < track.length; k++) {
+    const t = track[k], prev = track[k - 1];
+    if (t.i !== prev.i + 2 || t.win < cfg.atLeast || t.win - prev.win < cfg.jump) continue;
+    const next = track[k + 1];
+    const ended = !next && t.i >= moves.length - 2;
+    if (!ended && (!next || next.i !== t.i + 2)) continue; // can't tell
+    if (bad.has(t.i) || (next && next.win < t.win - cfg.kept)) { chancesMissed++; continue; }
+    const m = moves[t.i];
+    found.push({ ply: t.i, moveNo: t.moveNo, san: m.san, motifs: moveMotifs(m.before, m.lan), win: Math.round(t.win) });
+  }
+  return { found, chancesMissed };
 }
 
 /* ---------- Master games ---------- */

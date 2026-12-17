@@ -41,15 +41,21 @@ The **Openings** page groups every imported game by opening (or by variation) an
 
 Opening names come from Chess.com's and Lichess's own opening data. Games analyzed before this page existed are checked once more on the next import, to fill it in.
 
-## Core weaknesses
+## Core strengths and weaknesses
 
-The **Weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practise exactly those puzzles. It looks for:
+The **Strengths & weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practise exactly those puzzles. It looks for:
 
 - **tactics you missed or walked into**: knight forks, other forks, pins, skewers, discovered attacks and checks, checkmates, back-rank mates, free (hanging) pieces and promotions. Each puzzle's best line is checked for the tactic you missed, and the opponent's best reply for the one your move allowed (`js/motifs.js`);
 - **trouble out of the opening**: a blunder by move 15, or already worse at move 15;
 - **letting winning positions slip**, **endgame mistakes**, **losing on time**, **missing the key quiet move**, a **weaker colour**, and **more mistakes in one time control**.
 
-It also shows when your big mistakes happen (opening, middlegame, endgame), a table of every tactic pattern, and what is going well. Thresholds are in `RULES` in `js/weaknesses.js`.
+**Core strengths** sit beside them, ranked the same way (`js/strengths.js`, thresholds in `STRENGTH_RULES`):
+
+- **punishing mistakes**: every time the opponent's move handed you a winning position (a jump of 20+ points to 70%+), the analysis notes whether you kept it, and names the tactic you played (`chancesTaken` in `js/analyzer.js`);
+- **finding a tactic** (knight forks, pins, free pieces, mates, ...) at least 3 times and at least 3 times in 4;
+- **good openings**, **converting winning positions**, **fighting back** from bad positions, **clean games** with no big mistake, a **strong colour**, **good clock handling** and **keeping your pieces safe**.
+
+The page also shows when your big mistakes happen (opening, middlegame, endgame) and a table of every tactic pattern: found, missed and allowed. Weakness thresholds are in `RULES` in `js/weaknesses.js`. Games analyzed before strengths were tracked are checked once more on the next import.
 
 ## How puzzles are chosen
 
@@ -105,7 +111,7 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
-| `js/weaknesses.js`, `js/weaknesses-view.js` | Core weaknesses report and its screen |
+| `js/weaknesses.js`, `js/strengths.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
 | `js/how.js` | The How it works page, built from the analyzer's settings |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/app.js` | The Train, Import and Puzzles screens |
