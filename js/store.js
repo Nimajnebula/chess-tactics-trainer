@@ -60,7 +60,8 @@ export function setLastImport(v) { state.lastImport = v; save(); }
 
 // Per-game records for the opening report (result, opening, winning chances by move).
 export const games = () => Object.values(state.games);
-export const hasGame = (gameId) => !!state.games[gameId];
+// Games analyzed before the strengths report (no `found` list) count as not done, so they are checked again.
+export const hasGame = (gameId) => !!state.games[gameId]?.found;
 
 export function addGame(gameId, puzzles, summary) {
   state.analysed[gameId] = Date.now();

@@ -14,7 +14,8 @@ const now = Date.now();
 const games = {};
 const puzzles = {};
 for (let i = 0; i < 10; i++) {
-  games[`g${i}`] = { id: `g${i}`, userColor: i < 5 ? 'w' : 'b', result: i < 3 ? 'loss' : 'win', how: i < 2 ? 'timeout' : '', timeClass: 'blitz', at15: 50, curve: [[5, 50], [20, 55]], opponent: 'Rival' };
+  games[`g${i}`] = { id: `g${i}`, userColor: i < 5 ? 'w' : 'b', result: i < 3 ? 'loss' : 'win', how: i < 2 ? 'timeout' : '', timeClass: 'blitz', at15: 50, curve: [[5, 50], [20, 55]], opponent: 'Rival',
+    found: i >= 3 && i < 9 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
 }
 for (const g of ['g0', 'g1', 'g2', 'g3']) {
   puzzles[`${g}#20`] = { id: `${g}#20`, gameId: g, category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 90, playedWin: 50, userColor: 'w', themes: ['check', 'fork'], opponent: 'Rival', box: 0, due: now + 5 * 86400000, attempts: 0, solved: 0 };
@@ -43,14 +44,20 @@ try {
   check(titles.some((t) => /Missing knight forks/.test(t)), 'core weaknesses: ' + titles.join(' | '));
   check(titles.some((t) => /Letting winning positions slip/.test(t)), 'converting shows up');
   const body = await page.textContent('#wk-body');
-  check(/Based on 10 analyzed games/.test(body), 'counts the games');
+  check(/Games analyzed\s*10/.test(await page.textContent('.wk-tiles')), 'counts the games');
   check(/Losing on time/.test(body), 'clock finding listed');
+  const good = await page.$$eval('.wk.good.core h3', (els) => els.map((e) => e.textContent.trim()));
+  check(good.some((t) => /Punishing mistakes/.test(t)), 'core strengths: ' + good.join(' | '));
+  check(await page.locator('.wk-tiles .stat').count() === 4, 'stat cards on top');
+  check(/100%/.test(await page.textContent('.wk-tiles')), 'chances taken shown');
+  check(/You found it/.test(await page.textContent('#wk-body table')), 'pattern table has a found column');
+  check(!/analyzed before strengths were tracked/.test(body), 'no re-import note when data is there');
   check(await page.locator('.phase i.middlegame').count() === 1, 'phase bar drawn');
   check(/Knight forks/.test(await page.textContent('#wk-body table')), 'pattern table lists knight forks');
   await page.screenshot({ path: '/tmp/weaknesses.png', fullPage: true });
 
   await page.selectOption('#w-color', 'b');
-  check(/Based on 5 analyzed games/.test(await page.textContent('#wk-body')), 'colour filter');
+  check(/Games analyzed\s*5/.test(await page.textContent('.wk-tiles')), 'colour filter');
   await page.selectOption('#w-color', 'all');
 
   // Practise a weakness: the not-yet-due puzzles open in Train as a set.

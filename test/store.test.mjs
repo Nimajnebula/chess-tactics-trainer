@@ -130,3 +130,11 @@ test('review days survive a backup and restore', () => {
   store.importJson(text);
   assert.equal(store.reviewDays().length, 1);
 });
+
+test('a game counts as done only once its strengths data is saved', () => {
+  store.addGame('old', [], { result: 'win', curve: [] });
+  store.addGame('new', [], { result: 'win', curve: [], found: [], chancesMissed: 0 });
+  assert.equal(store.hasGame('old'), false);
+  assert.equal(store.hasGame('new'), true);
+  assert.equal(store.hasGame('none'), false);
+});
