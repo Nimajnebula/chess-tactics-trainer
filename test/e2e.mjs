@@ -202,6 +202,8 @@ try {
   await page.goto('http://127.0.0.1:8765/#masters');
   await page.waitForSelector('.mcard');
   check((await page.locator('.mcard').count()) >= 19, 'the Masters page lists the famous games: ' + await page.locator('.mcard').count());
+  await page.waitForFunction(() => !document.querySelector('#m-games .mwait'), null, { timeout: 5000 });
+  check(await page.$$eval('#m-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every Masters card gets its board (drawn a few at a time)');
   for (const name of ['Tal', 'Nezhmetdinov', 'Karpov', 'Kasparov', 'Fischer']) {
     check((await page.locator(`#m-players [data-p="${name}"]`).count()) === 1, `there is a ${name} filter`);
   }
