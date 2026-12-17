@@ -39,7 +39,12 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 const PUZZLE_VIEWS = ['train', 'library', 'scorecard'];
 const VIEWS = ['home', 'train', 'scorecard', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
+// A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
+// list opened with its board scrolled off a phone screen.
+let lastHash = null;
 function route() {
+  if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
+  lastHash = location.hash;
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));

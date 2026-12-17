@@ -1,0 +1,71 @@
+// The phone polish, checked in the stylesheet itself (the browser run is test/e2e-phone.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const phone = css.slice(css.indexOf('Phone polish'));
+const block = () => { const i = phone.indexOf('@media (max-width: 600px)'); assert.ok(i >= 0, 'the phone block exists'); return phone.slice(i); };
+
+test('no leftover merge-conflict markers in the stylesheet, page or scripts', () => {
+  for (const [name, text] of [['css/app.css', css], ['index.html', html]]) {
+    assert.doesNotMatch(text, /^(<{7}|={7}|>{7})( |$)/m, `${name} has a conflict marker`);
+  }
+});
+
+test('the endgames section rule is no longer swallowed by a stray marker', () => {
+  assert.match(css, /\/\* -+ Endgames page -+ \*\/\n#view-endgames \.head \+ div/);
+});
+
+test('the phone polish comes last, so it wins over the earlier passes', () => {
+  assert.ok(css.lastIndexOf('Phone polish') > css.lastIndexOf('Cleaner pass'));
+});
+
+test('phone fields use 16px text so tapping one does not zoom the page', () => {
+  assert.match(block(), /input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select, textarea \{ font-size: 16px !important; \}/);
+});
+
+test('the search box has the same border as the other fields, not the sunken browser one', () => {
+  assert.match(phone, /input\[type=search\] \{[^}]*appearance: none;[^}]*border: 1px solid/);
+});
+
+test('the Analysis picker is one column on narrow screens', () => {
+  assert.match(phone, /@media \(max-width: 960px\) \{ \.rv-pick \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
+});
+
+test('the More menu dims the page behind it on phones', () => {
+  assert.match(phone, /\.side:has\(\.more-sheet:not\(\[hidden\]\)\)::before \{[^}]*position: fixed; inset: 0;/);
+});
+
+test('Puzzles tabs are 40px tall to tap on phones', () => {
+  assert.match(block(), /\.subnav a \{[^}]*min-height: 40px;/);
+});
+
+test('boards get a slimmer wood frame on phones so the squares get the room', () => {
+  assert.match(block(), /\.walnut \{ padding: 4px;/);
+});
+
+test('Train hides its page title on phones but keeps it for screen readers', () => {
+  assert.match(block(), /#view-train \.head h1 \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/);
+});
+
+test('reviewing a game on a phone drops the long intro and puts the current move first', () => {
+  assert.match(block(), /#view-analysis:has\(#rv-main:not\(\[hidden\]\)\) \.head :is\(\.eyebrow, \.lede\) \{ display: none; \}/);
+  assert.match(block(), /\.rv-card > :is\(\.rv-progress, \.rv-move, \.rv-solve\) \{ order: -2; \}/);
+});
+
+test('playing an endgame or a master game on a phone starts with the board', () => {
+  assert.match(block(), /#view-endgames:has\(#eg-play:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
+  assert.match(block(), /#view-masters:has\(#m-study:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
+  assert.match(block(), /\.mstudy > :is\(\.story-text, \.mlist, \.eg-strength\) \{ order: 1; \}/);
+});
+
+test('the Openings filters give "Playing as" its own row on phones', () => {
+  assert.match(block(), /\.op-filters label:first-child \{ grid-column: 1 \/ -1; \}/);
+});
+
+test('the analysis depth choice spans the full row on the Import form', () => {
+  assert.match(block(), /\.form \.row label:has\(#i-depth\) \{ flex-basis: 100%; \}/);
+  assert.match(html, /<select id="i-depth">/);
+});

@@ -16,7 +16,7 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 - **Home**: a greeting, your stats, the next puzzle to play, the puzzle of the week, and a way into every report.
 - **Puzzles**: one section with three tabs. **Train** plays your puzzles one at a time, **Collection** shows them all as boards, and the **Tactics scorecard** counts every fork, pin, skewer and mate you found, missed or allowed, with practice buttons for each.
-- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More.
+- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More. On a phone, the pages with a board (Train, a game under review, an endgame, a master game) put the board at the top with the next step right under it, and every page opens scrolled to its top.
 
 ## Study your puzzles on Lichess or Chess.com
 

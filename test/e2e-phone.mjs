@@ -1,0 +1,152 @@
+// Browser test at phone size: every page fits the screen, board pages put the board and the
+// next step first, fields don't zoom when tapped, and the More menu dims the page.
+// Run: node test/e2e-phone.mjs   (needs playwright and Chrome; starts python's http.server on :8774)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8774', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const URL_ = 'http://127.0.0.1:8774/';
+
+const pgn = '[Event "Live Chess"]\n[Site "Chess.com"]\n[White "TestUser"]\n[Black "Rival"]\n[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 4. Nc3 Bg4 5. h3 Bh5 6. Nxe5 Bxd1 7. a3 Nxe5 0-1';
+const archive = 'https://api.chess.com/pub/player/testuser/games/2026/12';
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: [] }, headers: { 'access-control-allow-origin': '*' } });
+    const body = url.endsWith('/archives') ? { archives: [archive] }
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
+          white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
+    route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  await page.route('https://lichess.org/**', (r) => r.fulfill({ status: 404, body: '' }));
+
+  // A game to work with: import one, as a player would.
+  await page.goto(URL_ + '#import');
+  const depth = await page.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return { d: r('i-depth').width, u: r('i-user').width }; });
+  check(Math.abs(depth.d - depth.u) < 2, `the Analysis choice is as wide as the username field (${Math.round(depth.d)} vs ${Math.round(depth.u)})`);
+  check(await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('i-user')).fontSize)) >= 16, 'fields use 16px text, so tapping one does not zoom the page');
+  await page.fill('#i-user', 'TestUser');
+  await page.selectOption('#i-depth', 'quick');
+  await page.click('#i-go');
+  await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 90000 });
+
+  // Nothing runs off the side of the screen on any page.
+  for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account', 'how']) {
+    await page.goto(URL_ + '#' + v);
+    await page.waitForTimeout(400);
+    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(w <= 360, `#${v} fits a 360px screen (page is ${w}px wide)`);
+  }
+
+  // Train: the board starts near the top, and the puzzle's prompt is on the first screen.
+  await page.goto(URL_ + '#train');
+  await page.waitForSelector('#puzzle-card .chip');
+  const train = await page.evaluate(() => ({
+    board: document.getElementById('board').getBoundingClientRect().top,
+    title: document.querySelector('#puzzle-card .title, #puzzle-card h2')?.getBoundingClientRect().bottom,
+    nav: document.querySelector('.side').getBoundingClientRect().top,
+    h1: getComputedStyle(document.querySelector('#view-train .head h1')).clipPath,
+    tab: document.querySelector('#view-train .subnav a').getBoundingClientRect().height }));
+  check(train.board < 150, `the Train board starts near the top (${Math.round(train.board)}px)`);
+  check(train.title && train.title < train.nav, `"White to play" shows above the tab bar without scrolling (${Math.round(train.title)} < ${Math.round(train.nav)})`);
+  check(train.h1 === 'inset(50%)', 'the Train title is kept for screen readers only');
+  check(train.tab >= 40, `the Puzzles tabs are at least 40px tall (${train.tab}px)`);
+  const boardW = await page.evaluate(() => document.getElementById('board').getBoundingClientRect().width);
+  check(boardW >= 320, `the board is nearly as wide as the screen (${Math.round(boardW)}px of 360)`);
+
+  // The More menu dims the page, and a tap on the dimmed page closes it.
+  await page.click('#nav-more');
+  const dim = await page.evaluate(() => getComputedStyle(document.querySelector('.side'), '::before').backgroundColor);
+  check(/rgba?\(8, 18, 13/.test(dim), `the page behind the More menu is dimmed (${dim})`);
+  await page.mouse.click(180, 40);
+  check(await page.isHidden('#more-sheet'), 'a tap on the dimmed page closes the More menu');
+
+  // Collection: the search box has the plain one-pixel border, and fills the row.
+  await page.goto(URL_ + '#library');
+  const q = await page.evaluate(() => { const i = document.getElementById('l-q'); const cs = getComputedStyle(i);
+    return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .subnav').getBoundingClientRect().top,
+      stats: document.getElementById('l-stats').getBoundingClientRect().top }; });
+  check(q.border === '1px solid', `the search box has a 1px border, not the sunken one (${q.border})`);
+  check(q.w > 320, `the search box fills the row (${Math.round(q.w)}px)`);
+  check(q.tabs < q.stats, 'the Puzzles tabs come before the counts on Collection');
+
+  // Openings: "Playing as" has its own row, so "White and Black" is not cut off.
+  await page.goto(URL_ + '#openings');
+  const op = await page.evaluate(() => { const s = document.getElementById('o-color'); return { w: s.getBoundingClientRect().width, sw: s.scrollWidth }; });
+  check(op.w > 300, `"Playing as" spans the row (${Math.round(op.w)}px)`);
+
+  // Analysis: the picker is one column; reviewing, the board comes right under the title.
+  await page.goto(URL_ + '#analysis');
+  await page.waitForSelector('.rv-pick');
+  const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.rv-pick')).gridTemplateColumns.split(' ').length);
+  check(cols === 1, 'the Analysis picker is one column on a phone');
+  await page.fill('#rv-user', 'TestUser');
+  await page.click('#rv-load');
+  await page.waitForSelector('[data-recent="0"]');
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.click('[data-recent="0"]');
+  await page.waitForSelector('#rv-main:not([hidden])');
+  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
+  const rv = await page.evaluate(() => ({
+    lede: getComputedStyle(document.querySelector('#view-analysis .head .lede')).display,
+    board: document.getElementById('rv-board').getBoundingClientRect().top,
+    move: document.querySelector('.rv-card .rv-move, .rv-card .rv-solve')?.getBoundingClientRect().top,
+    accs: document.querySelector('.rv-card .rv-accs').getBoundingClientRect().top,
+    nav: [...document.querySelectorAll('#rv-nav button')].map((b) => b.getBoundingClientRect().bottom) }));
+  check(rv.lede === 'none', 'the long Analysis intro is hidden while reviewing on a phone');
+  check(rv.board < 90, `the analysis board starts right under the title (${Math.round(rv.board)}px)`);
+  check(rv.move < rv.accs, 'the note on the current move comes before the accuracy tiles');
+  check(new Set(rv.nav.map(Math.round)).size === 1, 'the move buttons sit on one row');
+
+  // Endgames: playing one starts with the board, and Hint shows before the intro story.
+  await page.goto(URL_ + '#endgames/queen-mate');
+  await page.waitForSelector('#eg-hint');
+  const eg = await page.evaluate(() => ({
+    board: document.getElementById('eg-board').getBoundingClientRect().top,
+    hint: document.getElementById('eg-hint').getBoundingClientRect(),
+    story: document.querySelector('.eg-play-card .story-text')?.getBoundingClientRect().top,
+    nav: document.querySelector('.side').getBoundingClientRect().top }));
+  check(eg.board < 40, `the endgame board is at the top of the screen (${Math.round(eg.board)}px)`);
+  check(eg.hint.bottom < eg.nav, 'the Hint button is on the first screen');
+  check(!eg.story || eg.hint.top < eg.story, 'the buttons come before the intro story');
+
+  // Masters: the same for a famous game.
+  await page.goto(URL_ + '#masters');
+  await page.locator('#m-games .mcard-link').nth(12).scrollIntoViewIfNeeded();
+  check(await page.evaluate(() => scrollY) > 500, 'scrolled down the Masters list');
+  await page.locator('#m-games .mcard-link').nth(12).click();
+  await page.waitForSelector('#m-hint');
+  const ms = await page.evaluate(() => ({ board: document.getElementById('m-board').getBoundingClientRect().top,
+    hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('.side').getBoundingClientRect().top }));
+  check(ms.board < 40 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
+
+  // Desktop is untouched: the full board frame and the Train title are still there.
+  const deskPage = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  await deskPage.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await deskPage.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  await deskPage.goto(URL_ + '#train');
+  await deskPage.waitForSelector('#view-train .board-wrap');
+  const desk = await deskPage.evaluate(() => ({ pad: getComputedStyle(document.querySelector('#view-train .walnut')).paddingTop,
+    h1: getComputedStyle(document.querySelector('#view-train .head h1')).position }));
+  check(desk.pad === '10px' && desk.h1 !== 'absolute', `desktop keeps its board frame and the Train title (${desk.pad}, ${desk.h1})`);
+
+  check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(ok ? 'All phone checks passed.' : 'Some phone checks FAILED.');
+process.exit(ok ? 0 : 1);
