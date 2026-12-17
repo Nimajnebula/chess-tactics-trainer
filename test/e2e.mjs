@@ -259,13 +259,28 @@ try {
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
       if (w > 860) check(nav.length === 9 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
         `${w}px ${v}: top menu lists all 9 pages in one row`);
-      else check(nav.length === 8 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80,
-        `${w}px ${v}: bottom bar holds the 8 main pages`);
-      check(nav.filter((n) => n.on).length === (w <= 860 && v === 'how' ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
+        `${w}px ${v}: bottom bar holds the 4 main pages and More`);
+      const extra = ['openings', 'masters', 'import', 'account', 'how'].includes(v);
+      check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
+  // On a phone, More opens a sheet with the other pages, and choosing one goes there and closes it.
+  await page.goto('http://127.0.0.1:8765/#train');
+  check(await page.isHidden('#more-sheet'), 'phone: the More sheet starts closed');
+  await page.click('#nav-more');
+  const sheet = await page.$$eval('#more-sheet a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { v: a.dataset.view, ok: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 40 }; }));
+  check(sheet.map((x) => x.v).join() === 'openings,masters,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Openings, Masters, Import, Account and How it works, all on screen');
+  check(await page.getAttribute('#nav-more', 'aria-expanded') === 'true', 'phone: More says it is open');
+  await page.click('#more-sheet a[data-view="masters"]');
+  await page.waitForSelector('.mcard');
+  check(await page.isHidden('#more-sheet') && (await page.evaluate(() => location.hash)) === '#masters', 'phone: choosing a page in More goes there and closes the sheet');
+  await page.click('#nav-more');
+  await page.keyboard.press('Escape');
+  check(await page.isHidden('#more-sheet'), 'phone: Escape closes the More sheet');
   // The bottom bar must not cover the end of the page on a phone.
   await page.goto('http://127.0.0.1:8765/#import');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));

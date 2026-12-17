@@ -37,7 +37,10 @@ function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'train';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
+  document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
+  // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
+  $('nav-more')?.classList.toggle('on', ['openings', 'masters', 'import', 'account', 'how'].includes(v));
+  moreMenu(false);
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'analysis') showReview();
@@ -50,6 +53,17 @@ function route() {
   badges();
 }
 addEventListener('hashchange', route);
+
+// Phones: the More button opens a sheet with the pages that do not fit in the bottom bar.
+function moreMenu(open) {
+  const btn = $('nav-more'), sheet = $('more-sheet');
+  if (!btn || !sheet) return;
+  sheet.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+}
+$('nav-more')?.addEventListener('click', () => moreMenu($('more-sheet').hidden));
+document.addEventListener('click', (e) => { if (!e.target.closest('#nav-more, #more-sheet')) moreMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') moreMenu(false); });
 
 // Menu badge: the number of puzzles next to Puzzles.
 function badges() {
