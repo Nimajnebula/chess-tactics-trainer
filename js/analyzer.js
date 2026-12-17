@@ -257,6 +257,7 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
       gameUrl: game.url,
       date: game.date,
       opponent: game.opponent,
+      ...(game.opponentTitle ? { opponentTitle: game.opponentTitle } : {}),
       timeClass: game.timeClass,
       userColor: game.userColor,
       ply: i,

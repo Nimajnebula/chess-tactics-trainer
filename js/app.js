@@ -13,6 +13,7 @@ import { howHtml } from './how.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
+import { refreshTitled, versus } from './titles.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -81,7 +82,7 @@ function renderUpNext() {
   box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
     <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${p.opponent || 'opponent'}`}, move ${p.moveNo}`)}">
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
-      <span class="next-meta"><span><b>${esc(p.category === 'master' ? (p.player || p.white || 'Master game') : `vs ${p.opponent || 'opponent'}`)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
+      <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
 }
 
@@ -284,7 +285,7 @@ function renderCard() {
       <p class="good"><b>The better move is still on the board</b><span>Hidden until you find it or ask for the solution.</span></p>
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}">
-    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `vs ${esc(p.opponent || 'opponent')} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : `${versus(p, esc)} · ${esc(p.site || '')} · ${fmtDate(p.date)}`} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
     ${story}
@@ -505,7 +506,9 @@ $('import-form').addEventListener('submit', async (e) => {
     } else {
       if (s === 'lichess' && max > 100) lichessGameCount(user, timeClass, { signal }).then((c) => { hint = c; });
       const fetchGames = s === 'chesscom' ? chessComGames : lichessGames;
-      download = fetchGames(user, { max, timeClass, signal, onGames: accept });
+      // Chess.com games don't carry titles: look opponents up in its titled-player lists (at most 4s).
+      const titled = s === 'chesscom' ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
+      download = fetchGames(user, { max, timeClass, signal, onGames: accept, titled });
     }
     download = download.then(
       () => { downloading = false; queue.close(); },
@@ -604,11 +607,12 @@ function renderLibrary() {
   $('l-prev').disabled = pg.page === 0;
   $('l-next').disabled = pg.page >= pg.pages - 1;
   if (!shown.length) { $('lib-list').innerHTML = '<p class="empty">No puzzles match. Try another tab or clear the search.</p>'; return; }
-  const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : `vs ${esc(p.opponent || 'opponent')}`);
+  const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : versus(p, esc));
   const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : `${fmtDate(p.date)} · ${esc(p.site || '')}`);
+  // Never the answer: what you played and what it cost, or whose move to find.
   const move = (p) => (p.category === 'master'
-    ? `<span class="mvline">${esc(p.player || '')} <b class="best">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta">${p.famous ? 'the famous move' : 'the only good move'}</span>`
-    : `<span class="mvline"><s>${esc(moveLabel(p, p.playedSan))}</s> <span aria-hidden="true">→</span><span class="sr">, better was</span> <b class="best">${esc(p.bestSan)}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
+    ? `<span class="mvline">Find ${esc(p.player || 'the')}'s move</span> <span class="meta">${p.famous ? 'a famous one' : 'the only good one'}</span>`
+    : `<span class="mvline">You played <s>${esc(moveLabel(p, p.playedSan))}</s></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
   // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
     pg.items.map((p) => `<li class="pcard k-${p.category}">
@@ -702,3 +706,10 @@ initMasters();
 wireOpenings();
 wireWeaknesses();
 route();
+// Titles for Chess.com opponents of games imported before titles were shown: refresh the lists
+// (once a week) and draw the current view again with the badges.
+if (store.all().some((p) => p.site === 'Chess.com' && !p.opponentTitle)) refreshTitled().then(() => {
+  if (!$('view-library').hidden) renderLibrary();
+  if (!$('view-openings').hidden) renderOpenings();
+  if (!$('view-train').hidden && cur) { renderCard(); renderUpNext(); }
+}).catch(() => {});

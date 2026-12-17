@@ -21,6 +21,8 @@ try {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
+    // Chess.com's titled-player lists: the opponent, Rival, is a Grandmaster.
+    if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: [archive] }
       : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
           white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
@@ -68,6 +70,10 @@ try {
 
   await page.goto('http://127.0.0.1:8765/#library');
   check((await page.locator('#lib-list .pcard').count()) >= 1, 'library lists the puzzle');
+  check(await page.locator('#lib-list .pcard abbr.ttl-gm').count() >= 1 && await page.getAttribute('#lib-list abbr.ttl-gm', 'title') === 'Grandmaster', 'a titled opponent shows a GM badge on the card');
+  const stored = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles)[0]);
+  check(stored.opponentTitle === 'GM', 'the puzzle keeps the opponent\'s title');
+  check(!(await page.textContent('#lib-list')).includes(stored.bestSan), 'the card does not give away the answer (' + stored.bestSan + ')');
   check(/1 puzzle\b/.test(await page.textContent('#x-msg')), 'export counts my puzzles: ' + await page.textContent('#x-msg'));
   check(await page.isHidden('#x-part-box'), 'no part picker for a small set');
   check(!(await page.isVisible('#x-download')), 'export tools start folded away');
@@ -110,7 +116,13 @@ try {
     && (await page.locator('#lib-list .pcard:first-child .mastery i').count()) === 5, 'every row has 5 learned dots');
   const whens = await page.$$eval('#lib-list .when', (els) => els.map((e) => e.textContent.trim()));
   check(whens.length === 15 && whens.every((w) => /^(New|Solved \d+ of \d+)$/.test(w)), 'cards say New or how often solved: ' + [...new Set(whens)].join(', '));
-  check((await page.locator('#lib-list .mvline .best').count()) === 15, 'every row shows the best move');
+  // The cards never give the answer away: what you played, never the best move.
+  check((await page.locator('#lib-list .best').count()) === 0, 'no card shows the best move');
+  const answers = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).map((p) => p.bestSan).filter(Boolean));
+  const cardText = await page.textContent('#lib-list');
+  const leaked = [...new Set(answers)].filter((a) => new RegExp(`(^|[^A-Za-z0-9])${a.replace(/[+#]/g, '\\$&')}([^A-Za-z0-9]|$)`).test(cardText.replace(/You played \S+/g, '')));
+  check(leaked.length === 0, 'card text holds none of the answers: ' + leaked.join(', '));
+  check((await page.locator('#lib-list .mvline').count()) === 15 && /You played/.test(cardText), 'cards say what you played');
   const cols = await page.$eval('#lib-list .pgrid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   check(cols >= 4, `puzzles sit in a board grid, ${cols} across on desktop`);
   const bw = await page.$eval('#lib-list .pcard .mini', (m) => m.getBoundingClientRect().width);
