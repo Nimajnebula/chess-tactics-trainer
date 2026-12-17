@@ -6,6 +6,7 @@
   node test/e2e.mjs             # browser run (needs Playwright and Chrome)
   node test/e2e-openings.mjs    # Openings page in the browser
   node test/e2e-weaknesses.mjs  # Weaknesses and How it works pages
+  node test/e2e-weekly.mjs      # Puzzle of the week, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.

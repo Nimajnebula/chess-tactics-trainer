@@ -46,6 +46,7 @@
       </div>
       <div class="stats" id="t-stats" aria-label="Your progress"></div>
     </header>
+    <section class="potw" id="potw" aria-label="Puzzle of the week" hidden></section>
     <div class="train">
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="panel">
@@ -238,15 +239,20 @@
     </div>
   </section>
   <section id="view-weaknesses" class="view" hidden>
-    <header class="head">
-      <div><h1>Your strengths and weaknesses</h1><p class="lede">What you do well and the patterns behind your mistakes, across all your games: do you punish blunders and find forks, or blunder out of the opening and let winning positions slip?</p></div>
-      <div class="filters">
-        <label>Playing as <select id="w-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
-        <label>Time control <select id="w-tc">
-          <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
-          <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
-        </select></label>
+    <header class="head hero">
+      <div>
+        <p class="eyebrow">Your game</p>
+        <h1>Strengths &amp; weaknesses</h1>
+        <p class="lede">What you do well, and the patterns behind your mistakes, across all your games.</p>
+        <div class="filters">
+          <label><span class="sr">Playing as</span><select id="w-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
+          <label><span class="sr">Time control</span><select id="w-tc">
+            <option value="all">All time controls</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+            <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
+          </select></label>
+        </div>
       </div>
+      <div class="stats wk-tiles" id="w-stats" aria-label="Your games at a glance"></div>
     </header>
     <div id="wk-body"></div>
   </section>
