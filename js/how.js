@@ -62,13 +62,14 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-order">
   <h2 id="h-order">Which puzzle you see next</h2>
-  <p>There are no due dates: play as many puzzles as you like, whenever you like. Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves, then master games.</p>
+  <p>There are no due dates: play as many puzzles as you like, whenever you like. Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
   <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
 </section>
 
 <section aria-labelledby="h-master">
-  <h2 id="h-master">Master game puzzles</h2>
-  <p>For master games, Stockfish (depth ${master.depth}, from move ${master.skipMoves}) looks for moves the player <i>found</i>: the move leaves them at least <b>${master.atLeast}%</b> winning chances and the next-best move is at least <b>${master.onlyMoveGap} points</b> worse, or it starts a mate in 5 or fewer. Plain recaptures and forced replies to check are skipped, the moves inside one combination become a single puzzle, and a famous game's celebrated move is always a puzzle.</p>
+  <h2 id="h-master">The Masters page</h2>
+  <p>The <a href="#masters">Masters</a> page is separate from your puzzles and has no review schedule. Each famous game stops at its turning points and asks you to find the move the master played. The game move is the answer, and any other move that mates on the spot counts too.</p>
+  <p>You can add more games from a top player's account or a PGN. For those, Stockfish (depth ${master.depth}, from move ${master.skipMoves}) looks for moves the player <i>found</i>: the move leaves them at least <b>${master.atLeast}%</b> winning chances and the next-best move is at least <b>${master.onlyMoveGap} points</b> worse, or it starts a mate in 5 or fewer. Plain recaptures and forced replies to check are skipped, and the moves inside one combination become one moment.</p>
 </section>
 
 <section aria-labelledby="h-weak">

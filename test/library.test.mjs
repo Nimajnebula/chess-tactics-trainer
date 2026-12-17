@@ -50,7 +50,7 @@ test('kindCounts: totals per kind, no due counts', () => {
   assert.deepEqual(c.all, { n: 5 });
   assert.deepEqual(c.missed_win, { n: 2 });
   assert.deepEqual(c.positional, { n: 1 });
-  assert.deepEqual(c.master, { n: 1 });
+  assert.equal(c.master, undefined, 'master games have their own page, not a puzzle kind');
 });
 test('kindCounts: empty list', () => assert.deepEqual(kindCounts([]).all, { n: 0 }));
 

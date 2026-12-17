@@ -28,6 +28,8 @@ try {
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
 
   // 1. No database: a famous combination, right on the home page.
+  await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript',
+    body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.goto(URL0);
   await page.waitForSelector('#potw .potw-card');
   const text = await page.textContent('#potw');
@@ -44,6 +46,7 @@ try {
   const shared = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(now - 7 * 86400000).toISOString() };
   const posted = [];
   let asked = '';
+  await page.unroute('**/js/config.js');
   await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = 'https://demo.supabase.co'; export const SUPABASE_KEY = 'sb_publishable_test';" }));
   await page.route('https://demo.supabase.co/**', async (r) => {
