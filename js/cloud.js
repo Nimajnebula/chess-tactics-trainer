@@ -1,0 +1,214 @@
+// Sign-in and cloud sync through the site's Supabase project (the same one as the puzzle of
+// the week): email and password accounts (Supabase Auth), and three tables that hold each
+// player's puzzles, games and profile, readable and writable only by that player
+// (supabase/accounts.sql). It talks to Supabase's REST API directly: no library to load.
+//
+// Signed out, nothing here runs and the site keeps everything in the browser as before.
+
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const SESSION_KEY = 'tactics-trainer.session';
+export const TABLES = { p: 'user_puzzles', g: 'user_games', profile: 'user_profiles' };
+export const PAGE = 1000; // rows per download request
+export const CHUNK = 200; // rows per upload request
+// Downloads ask for rows changed a minute before the last one seen, so a row saved at nearly
+// the same moment by another device is not missed. Seeing a row twice changes nothing.
+export const OVERLAP_MS = 60000;
+
+export function cloudConfig(url = SUPABASE_URL, key = SUPABASE_KEY) {
+  return url && key ? { url: url.replace(/\/+$/, ''), key } : null;
+}
+
+// Supabase Auth's error codes and messages, in plain words.
+export function authMessage(status, body = {}) {
+  const code = body.error_code || body.code || body.error || '';
+  const msg = String(body.msg || body.error_description || body.message || '');
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'That email and password do not match an account.';
+  if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'This email address has not been confirmed yet. Look for the confirmation email, then sign in.';
+  if (code === 'user_already_exists' || /already registered/i.test(msg)) return 'There is already an account with this email. Sign in instead.';
+  if (code === 'weak_password' || /password should be/i.test(msg)) return 'Choose a longer password (at least 6 characters).';
+  if (code === 'validation_failed' || /invalid format|unable to validate email/i.test(msg)) return 'That does not look like an email address.';
+  if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return 'New accounts are turned off on this site.';
+  if (code === 'over_request_rate_limit' || status === 429) return 'Too many tries. Wait a minute and try again.';
+  return msg || `Sign-in failed (${status}).`;
+}
+
+export function checkCredentials(email, password) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return 'Type your email address.';
+  if (String(password || '').length < 6) return 'Passwords are at least 6 characters.';
+  return null;
+}
+
+export class Cloud {
+  constructor({ cfg = cloudConfig(), fetchFn = (...a) => fetch(...a), storage = globalThis.localStorage, now = () => Date.now() } = {}) {
+    this.cfg = cfg;
+    this.fetch = fetchFn;
+    this.storage = storage;
+    this.now = now;
+  }
+
+  get enabled() { return !!this.cfg; }
+
+  get session() {
+    try { return JSON.parse(this.storage.getItem(SESSION_KEY)) || null; } catch { return null; }
+  }
+  set session(s) {
+    if (s) this.storage.setItem(SESSION_KEY, JSON.stringify(s));
+    else this.storage.removeItem(SESSION_KEY);
+  }
+  get user() { return this.session?.user || null; }
+
+  headers(token, extra = {}) {
+    return { apikey: this.cfg.key, Authorization: `Bearer ${token || this.cfg.key}`, ...extra };
+  }
+
+  async auth(path, body, token) {
+    const res = await this.fetch(`${this.cfg.url}/auth/v1/${path}`, {
+      method: 'POST',
+      headers: this.headers(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body ?? {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(authMessage(res.status, data));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  keep(data) {
+    const expiresAt = data.expires_at ? data.expires_at * 1000 : this.now() + (data.expires_in || 3600) * 1000;
+    const s = { access_token: data.access_token, refresh_token: data.refresh_token, expires_at: expiresAt,
+      user: { id: data.user?.id, email: data.user?.email } };
+    this.session = s;
+    return s;
+  }
+
+  // Resolves { session } when signed in, or { confirm: true } when the project asks new
+  // accounts to confirm their email first.
+  async signUp(email, password) {
+    const data = await this.auth('signup', { email: email.trim(), password });
+    if (data.access_token) return { session: this.keep(data) };
+    return { confirm: true };
+  }
+
+  async signIn(email, password) {
+    return this.keep(await this.auth('token?grant_type=password', { email: email.trim(), password }));
+  }
+
+  async signOut() {
+    const s = this.session;
+    this.session = null;
+    if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
+  }
+
+  // A fresh access token, renewing the session when it is about to run out.
+  // A refused renewal (the account was deleted, or signed out everywhere) signs this browser out.
+  async token({ force = false } = {}) {
+    const s = this.session;
+    if (!s) throw new Error('Not signed in.');
+    if (!force && s.expires_at - this.now() > 60000) return s.access_token;
+    try {
+      return this.keep(await this.auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token })).access_token;
+    } catch (err) {
+      if (err.status >= 400 && err.status < 500) { this.session = null; err.signedOut = true; }
+      throw err;
+    }
+  }
+
+  async rest(path, { method = 'GET', body, prefer } = {}, retried = false) {
+    const token = await this.token();
+    const res = await this.fetch(`${this.cfg.url}/rest/v1/${path}`, {
+      method,
+      headers: this.headers(token, { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(prefer ? { Prefer: prefer } : {}) }),
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (res.status === 401 && !retried) {
+      await this.token({ force: true });
+      return this.rest(path, { method, body, prefer }, true);
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      const missing = res.status === 404 || /does not exist|schema cache/i.test(text);
+      const err = new Error(missing ? 'The account tables are not set up yet (supabase/accounts.sql).' : `Sync failed (${res.status}).`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.status === 204 || method !== 'GET' ? null : res.json();
+  }
+
+  // Rows of a table changed since `since` (an ISO time, or null for all), oldest first.
+  async pull(table, since = null) {
+    const rows = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const q = new URLSearchParams({ select: 'id,data,updated_at', order: 'updated_at.asc,id.asc', limit: String(PAGE), offset: String(offset) });
+      if (since) q.set('updated_at', `gte.${since}`);
+      const page = await this.rest(`${table}?${q}`);
+      rows.push(...(page || []));
+      if (!page || page.length < PAGE) return rows;
+    }
+  }
+
+  async push(table, rows) {
+    const user_id = this.user?.id;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      await this.rest(`${table}?on_conflict=user_id,id`, {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: rows.slice(i, i + CHUNK).map((r) => ({ user_id, id: r.id, data: r.data })),
+      });
+    }
+  }
+
+  async getProfile() {
+    const rows = await this.rest(`${TABLES.profile}?select=data,updated_at&limit=1`);
+    return rows?.[0]?.data || null;
+  }
+
+  async putProfile(data) {
+    await this.rest(`${TABLES.profile}?on_conflict=user_id`, {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: [{ user_id: this.user?.id, data }],
+    });
+  }
+}
+
+// The newest updated_at among rows, less the overlap, as the next download's starting point.
+export function nextCursor(rows, prev = null) {
+  let max = prev ? Date.parse(prev) + OVERLAP_MS : 0;
+  for (const r of rows) { const t = Date.parse(r.updated_at); if (t > max) max = t; }
+  return max ? new Date(max - OVERLAP_MS).toISOString() : null;
+}
+
+// One round of sync: download what changed in the account, merge it here (newer copy wins),
+// then upload what changed here. `store` is js/store.js (or a stand-in in tests).
+// Returns { down, up } counts.
+export async function syncOnce(cloud, store) {
+  const user = cloud.user;
+  if (!user?.id) throw new Error('Not signed in.');
+  let state = store.cloud();
+  if (!state || state.user !== user.id) {
+    // First sync with this account in this browser: what is here goes up unless the account has newer.
+    store.setCloud({ user: user.id, cursor: {} });
+    store.markAllDirty();
+    state = store.cloud();
+  }
+  const cursor = { ...(state.cursor || {}) };
+  let down = 0;
+  for (const kind of ['p', 'g']) {
+    const rows = await cloud.pull(TABLES[kind], cursor[kind] || null);
+    down += store.applyRemote(kind, rows);
+    cursor[kind] = nextCursor(rows, cursor[kind] || null);
+  }
+  if (store.applyProfile(await cloud.getProfile())) down++;
+
+  const out = store.pending();
+  if (out.p.length) await cloud.push(TABLES.p, out.p);
+  if (out.g.length) await cloud.push(TABLES.g, out.g);
+  if (out.profile) await cloud.putProfile(out.profile);
+  store.markSynced(out.stamps);
+  store.setCloud({ user: user.id, cursor, syncedAt: Date.now() });
+  return { down, up: out.p.length + out.g.length + (out.profile ? 1 : 0) };
+}

@@ -1,0 +1,112 @@
+// Linked Chess.com and Lichess accounts: which usernames are linked, when each was last
+// checked, and the check itself (download the games played since, skip ones already analyzed,
+// hand the rest to the analysis). The page that shows it is js/account-view.js.
+
+import { GameQueue } from './batch.js';
+
+const MIN = 60000;
+const DAY = 86400000;
+
+export const SITES = {
+  chesscom: { name: 'Chess.com', profile: (u) => `https://www.chess.com/member/${encodeURIComponent(u)}` },
+  lichess: { name: 'Lichess', profile: (u) => `https://lichess.org/@/${encodeURIComponent(u)}` },
+};
+
+// How much one check takes: the newest games when an account is first linked, and at most
+// this many new games on later checks (more than that is a job for the Import page).
+export const FIRST_GAMES = 25;
+export const MAX_NEW = 50;
+// Don't check the same account again within this time (opening several tabs, reloading).
+export const MIN_GAP = 10 * MIN;
+// Later checks look back a day before the last check, so a game that was still being played
+// then is not missed. Games already analyzed are skipped, so the overlap costs nothing.
+export const OVERLAP = DAY;
+
+const PATTERNS = {
+  chesscom: /^[A-Za-z0-9_-]{3,25}$/,
+  lichess: /^[A-Za-z0-9][A-Za-z0-9_-]{0,28}[A-Za-z0-9]$/,
+};
+
+// Turns what a player typed (a name, "@name" or a profile link) into a username.
+// Returns { user } or { error }.
+export function cleanUsername(site, raw) {
+  let s = String(raw ?? '').trim();
+  const link = s.match(/(?:chess\.com\/(?:member|players?)\/|lichess\.org\/@\/)([^/?#\s]+)/i);
+  if (link) s = link[1];
+  s = s.replace(/^@/, '');
+  if (!s) return { error: 'Type your username.' };
+  if (!PATTERNS[site]?.test(s)) {
+    return { error: site === 'lichess'
+      ? 'Lichess usernames are 2 to 30 letters, numbers, hyphens or underscores.'
+      : 'Chess.com usernames are 3 to 25 letters, numbers, hyphens or underscores.' };
+  }
+  return { user: s };
+}
+
+export const linkedSites = (accounts) => Object.keys(SITES).filter((s) => accounts?.[s]?.user);
+
+// The sites to check now: never checked, or not checked in the last MIN_GAP (any time if forced).
+export function dueSites(accounts, now = Date.now(), force = false) {
+  return linkedSites(accounts).filter((s) => {
+    const at = accounts[s].checkedAt;
+    return force || !at || now - at >= MIN_GAP;
+  });
+}
+
+export const sinceFor = (account) => (account?.checkedAt ? account.checkedAt - OVERLAP : null);
+export const maxFor = (account) => (account?.checkedAt ? MAX_NEW : FIRST_GAMES);
+
+// "just now", "5 minutes ago", "3 hours ago", "yesterday", "4 days ago", then a date.
+export function agoText(t, now = Date.now()) {
+  if (!t) return 'never';
+  const d = Math.max(0, now - t);
+  if (d < MIN) return 'just now';
+  if (d < 60 * MIN) { const m = Math.floor(d / MIN); return `${m} minute${m === 1 ? '' : 's'} ago`; }
+  if (d < DAY) { const h = Math.floor(d / (60 * MIN)); return `${h} hour${h === 1 ? '' : 's'} ago`; }
+  if (d < 2 * DAY) return 'yesterday';
+  if (d < 7 * DAY) return `${Math.floor(d / DAY)} days ago`;
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// Checks the due accounts for new games. Downloads run side by side and feed one queue;
+// `analyze(queue)` takes games from it (the caller runs the engines) and resolves when the
+// queue is empty and closed. Games `hasGame` already knows are skipped.
+// fetchers: { chesscom(user, opts), lichess(user, opts) } with the importers' options.
+// Returns { checked: [site], errors: [{ site, message }], fresh, skipped }.
+export async function syncAccounts({ accounts, now = Date.now(), force = false, fetchers, hasGame = () => false, analyze, signal }) {
+  const sites = dueSites(accounts, now, force);
+  const out = { checked: [], errors: [], fresh: 0, skipped: 0 };
+  if (!sites.length) return out;
+  const queue = new GameQueue();
+  const accept = (batch) => {
+    const fresh = batch.filter((g) => !hasGame(g.id));
+    out.skipped += batch.length - fresh.length;
+    out.fresh += fresh.length;
+    queue.push(fresh);
+  };
+  const downloads = Promise.all(sites.map(async (site) => {
+    const a = accounts[site];
+    try {
+      await fetchers[site](a.user, { max: maxFor(a), since: sinceFor(a), signal, onGames: accept });
+      out.checked.push(site);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      out.errors.push({ site, message: err?.message || String(err) });
+    }
+  })).finally(() => queue.close());
+  await Promise.all([downloads, analyze(queue)]);
+  if (signal?.aborted) throw new DOMException('Check stopped', 'AbortError');
+  return out;
+}
+
+// One line about a finished check, for the page and the toast.
+export function summaryText({ checked = [], errors = [], fresh = 0 }, puzzles = 0) {
+  const parts = [];
+  if (checked.length) {
+    parts.push(fresh
+      ? `${fresh} new game${fresh === 1 ? '' : 's'} analyzed, ${puzzles} new puzzle${puzzles === 1 ? '' : 's'}.`
+      : 'No new games since the last check.');
+  }
+  for (const e of errors) parts.push(`${SITES[e.site]?.name || e.site}: ${e.message}`);
+  return parts.join(' ');
+}

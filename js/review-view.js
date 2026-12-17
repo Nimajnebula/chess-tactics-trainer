@@ -27,7 +27,7 @@ let picking = true;
 let recent = []; // games listed in the picker
 let abort = null;
 
-const names = () => [store.lastImport()?.user].filter(Boolean);
+const names = () => [store.lastImport()?.user, ...Object.values(store.accounts()).map((a) => a?.user)].filter(Boolean);
 
 export function initReview({ onChange } = {}) {
   if (onChange) onPuzzles = onChange;
@@ -59,10 +59,14 @@ export function showReview() {
 let src = null;
 function renderPick() {
   const last = store.lastImport();
-  const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || (last?.site === 'lichess' ? 'lichess' : last?.site === 'pgn' ? 'pgn' : 'chesscom');
-  src = chosen;
+  const linked = store.accounts();
+  const firstLinked = linked.chesscom?.user ? 'chesscom' : linked.lichess?.user ? 'lichess' : null;
+  const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || firstLinked || (last?.site === 'lichess' ? 'lichess' : last?.site === 'pgn' ? 'pgn' : 'chesscom');
   const saved = loadReviews();
-  const user = $('rv-user')?.value ?? (last?.site !== 'pgn' ? last?.user || '' : '');
+  // Your linked account on that site first, then the name you last imported with.
+  const typed = chosen === src && $('rv-user') ? $('rv-user').value : null;
+  const user = typed ?? (linked[chosen]?.user || (last?.site === chosen ? last.user : '') || '');
+  src = chosen;
   $('rv-pick').innerHTML = `<div class="rv-pick">
     <form class="form" id="rv-form">
       <fieldset class="sites">

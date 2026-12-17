@@ -121,6 +121,18 @@ try {
   check(overflow <= 0, 'no sideways scrolling on a phone');
   await page.screenshot({ path: '/tmp/e2e-analysis-phone.png', fullPage: true });
 
+  // A linked Lichess account (from the Account page) fills in the picker.
+  const fresh = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await fresh.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await fresh.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  await fresh.goto('http://127.0.0.1:8768/#train');
+  await fresh.evaluate(() => localStorage.setItem('tactics-trainer.v1', JSON.stringify({ puzzles: {}, analysed: {}, games: {}, autoCheck: false, accounts: { lichess: { user: 'LinkedLi', linkedAt: 1 } } })));
+  await fresh.goto('http://127.0.0.1:8768/#analysis');
+  await fresh.reload();
+  await fresh.waitForSelector('#rv-user');
+  check(await fresh.isChecked('input[name=rv-src][value=lichess]') && await fresh.inputValue('#rv-user') === 'LinkedLi', 'a linked Lichess account is picked and filled in');
+  await fresh.close();
+
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
   await browser.close();

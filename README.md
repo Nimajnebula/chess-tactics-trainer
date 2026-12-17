@@ -10,7 +10,7 @@ It finds three kinds of puzzles, in this order of priority:
 
 Puzzles come back on a spaced-repetition schedule: solve one cleanly and it waits longer before the next review; miss it and it returns soon.
 
-Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage. Use the backup box on the Puzzles page to move them to another browser.
+Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup box on the Puzzles page to move them to another browser.
 
 ## Study your puzzles on Lichess or Chess.com
 
@@ -70,6 +70,20 @@ The page also shows when your big mistakes happen (opening, middlegame, endgame)
 ## How puzzles are chosen
 
 The **How it works** page explains, in plain words, which moves become puzzles, the three kinds and their thresholds, what you must find, the order puzzles come in and the review schedule. Its numbers are read from the analyzer's settings (`js/how.js`), so it stays in step with the code.
+
+## Sign in and linked accounts
+
+The **Account** page lets a player link their Chess.com and Lichess usernames (one, or both). Each time the site opens, it downloads the games played since the last check (the newest 25 the first time, then up to 50 new ones), has Stockfish analyze them in the background and adds their puzzles. Games already analyzed are skipped, and an account is not checked again within 10 minutes. Linking only needs the public username: Chess.com and Lichess are never asked for a password. The checks are in `js/accounts.js`, the page in `js/account-view.js`.
+
+Players can also **sign in** with an email and a password. Signed in, their puzzles, progress, games, linked accounts and review days are saved to their account in the site's Supabase project and follow them to any device; each row can only be read or changed by its owner. Changes go up a few seconds after they happen; on another device the newer copy of each puzzle wins. Signing out saves the last changes and empties that browser. Signed out, everything works in the browser as before. The code is `js/cloud.js` (Supabase's Auth and REST APIs, no library).
+
+To turn on sign-in (same Supabase project as the puzzle of the week, about five minutes):
+
+1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change.
+2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. (To keep email confirmation, set up your own email service under **Authentication → Emails → SMTP Settings** first.)
+3. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
+
+Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
 
 ## Puzzle of the week
 
