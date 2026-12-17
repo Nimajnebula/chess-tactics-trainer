@@ -8,6 +8,7 @@ import { getEngine } from './engine.js';
 import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import * as store from './store.js';
+import { isSolved } from './library.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
@@ -411,7 +412,7 @@ function renderPanel(cur) {
       <p>${esc(explain(g, who(g.color)))}</p>
       ${bad && g.bestUci ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${nextBest ? `<p class="meta">Engine line from here: ${esc(nextBest)}</p>` : ''}
-      ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${store.get(pz.id)?.solved ? 'Solve it again' : 'Solve this as a puzzle'}</button></div>` : ''}
+      ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Solve this as a puzzle'}</button></div>` : ''}
       ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide' : 'Show'} the move played vs the best move</button></p>` : ''}</div>`;
   } else if (rv.ply === 0) {
     focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through the game with the arrows below the board, the arrow keys, or by clicking a move or the graph. Move a piece yourself to try another line.'}</p></div>`;
@@ -441,7 +442,7 @@ function renderPanel(cur) {
   const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h3>Puzzles from this game</h3><ul>${rv.puzzles.map((p) => {
     const st = store.get(p.id);
     return `<li><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span>Move ${p.moveNo}: you played ${esc(p.playedSan)}</span>
-      ${st?.solved ? '<span class="rv-done">Solved</span>' : `<button type="button" class="primary" data-solve="${esc(p.id)}">Solve</button>`}</li>`;
+      ${st && isSolved(st) ? '<span class="rv-done">Solved</span>' : `<button type="button" class="primary" data-solve="${esc(p.id)}">Solve</button>`}</li>`;
   }).join('')}</ul><p class="meta">Solved puzzles leave the Train queue. You can still find them on the Puzzles page.</p></div>`
     : !rv.running && !rv.error ? `<p class="meta rv-none">No puzzles from your moves in this game. (Moves before move ${DEFAULTS.skipMoves} count as the opening and don't become puzzles.)</p>` : '';
 

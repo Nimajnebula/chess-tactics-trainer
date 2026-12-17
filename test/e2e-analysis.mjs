@@ -89,6 +89,16 @@ try {
   await page.click('[data-act="unsolve"]');
   check(/Solved/.test(await page.textContent('.rv-puzzles')), 'the list marks it solved');
 
+  // Solved here means solved everywhere: it shows under Solved and leaves the Train queue.
+  await page.goto('http://127.0.0.1:8768/#library');
+  await page.click('#lib-summary [data-cat="solved"]');
+  check(await page.locator('#lib-list .pcard').count() === 1, 'the puzzle is under Solved on the Puzzles page');
+  await page.goto('http://127.0.0.1:8768/#train');
+  await page.waitForTimeout(300);
+  const trainId = await page.getAttribute('#puzzle-card [data-id]', 'data-id').catch(() => null);
+  check(trainId !== id, 'Train does not offer the solved puzzle (shows ' + trainId + ')');
+  await page.goto('http://127.0.0.1:8768/#analysis');
+
   // Reopening the game is instant: the review was kept.
   await page.click('[data-act="pick"]');
   await page.waitForSelector('[data-saved]');

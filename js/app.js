@@ -716,7 +716,7 @@ $('b-clear').addEventListener('click', () => {
 
 initMasters();
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
-initReview({ onChange: () => { badges(); if (cur && store.get(cur.p.id)?.solved) cur = null; } });
+initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } });
 wireOpenings();
 wireWeaknesses();
 route();
