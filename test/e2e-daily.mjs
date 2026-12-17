@@ -4,6 +4,7 @@
 // receives a player's best puzzles.
 // Run: node test/e2e-daily.mjs   (needs playwright and Chrome; starts python's http.server on :8768)
 import { chromium } from 'playwright';
+import { dayKey, dayLabel } from '../js/daily.js';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -85,11 +86,11 @@ try {
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
   check(/From a player's blitz game · picked from 1 standout move players have shared/.test(t2), 'picks from standout moves players shared: ' + t2.slice(0, 200));
   check(/Fork/.test(t2) && /2-move combination/.test(t2), 'says why it stands out');
-  const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const today = dayLabel();
   check(t2.includes(`Move of the day · ${today}`), 'dated today');
   check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
   const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v2')));
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = dayKey();
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
 
@@ -120,6 +121,35 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const w = await page.$eval('.potw-card', (e) => e.getBoundingClientRect().right);
   check(w <= 390, `card fits a phone (${Math.round(w)}px)`);
+
+  // 5. Same pick everywhere, new at 7:00 AM Eastern: a player in Tokyo and one in Los Angeles,
+  // a minute before 7:00 AM in New York, then the page left open past it.
+  const before = Date.UTC(2026, 11, 17, 11, 59); // 6:59 AM EST on Dec 17
+  const seen = {};
+  for (const timezoneId of ['Asia/Tokyo', 'America/Los_Angeles']) {
+    const ctx = await browser.newContext({ timezoneId, viewport: { width: 1200, height: 900 } });
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errors.push(`${timezoneId}: ${e.message}`));
+    await p2.clock.install({ time: before });
+    await p2.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+    await p2.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
+      body: "export const SUPABASE_URL = 'https://demo.supabase.co'; export const SUPABASE_KEY = 'sb_publishable_test';" }));
+    await p2.route('https://demo.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ ...shared, created_at: '2026-12-01T10:00:00Z' }]) }));
+    await p2.goto(URL0 + '#home');
+    await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
+    await p2.reload();
+    await p2.waitForFunction(() => /Move of the day · /.test(document.querySelector('#potw')?.textContent || ''));
+    const a = (await p2.textContent('#potw .eyebrow')).trim();
+    await p2.clock.runFor(2 * 60 * 1000 + 3000); // past 7:00 AM in New York, page still open
+    await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .eyebrow')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    const b = (await p2.textContent('#potw .eyebrow')).trim();
+    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v2'))?.day)];
+    await ctx.close();
+  }
+  const [tokyo, la] = [seen['Asia/Tokyo'], seen['America/Los_Angeles']];
+  check(tokyo[0] === 'Move of the day · Dec 16' && la[0] === 'Move of the day · Dec 16', `6:59 AM Eastern is still Dec 16's move everywhere: ${tokyo[0]} / ${la[0]}`);
+  check(tokyo[1] === 'Move of the day · Dec 17' && la[1] === 'Move of the day · Dec 17', `at 7:00 AM Eastern the open page moves to Dec 17: ${tokyo[1]} / ${la[1]}`);
+  check(tokyo[2] === '2026-12-17' && la[2] === '2026-12-17', 'both save the same day');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {

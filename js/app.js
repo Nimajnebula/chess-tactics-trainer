@@ -15,7 +15,7 @@ import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
-import { dayKey, dayLabel, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
+import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared } from './shared.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { initSurvival, showSurvival } from './survival-view.js';
@@ -186,7 +186,7 @@ function renderHomeLinks() {
 
 /* ---------- Move of the day ---------- */
 // Everyone sees the same pick: the most interesting position players shared from their own
-// imported games (never the built-in master games), new each day. Only flashy or hard-to-spot
+// imported games (never the built-in master games), new each day at 7:00 AM Eastern. Only flashy or hard-to-spot
 // moves are featured (standout() in daily.js); on a day with none, the card says so instead.
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
@@ -224,9 +224,17 @@ function loadShared(day, now) {
 }
 
 let shown = null; // the puzzle on the card right now
+// With Home open at 7:00 AM Eastern, the card moves on to the new day's pick by itself.
+let rollover = null;
+function scheduleRollover() {
+  clearTimeout(rollover);
+  const wait = Math.min(nextDayStart() - Date.now() + 2000, 2 ** 31 - 1);
+  rollover = setTimeout(() => { if (!$('view-home').hidden) renderDaily(); else scheduleRollover(); }, wait);
+}
 function renderDaily() {
   const box = $('potw');
   if (!box) return;
+  scheduleRollover();
   const { puzzle: p, count } = dailyPick();
   shown = p;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
