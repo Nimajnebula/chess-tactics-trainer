@@ -189,6 +189,8 @@ export async function openGame(game, saved = null) {
   picking = false;
   regrade();
   showReview();
+  // The game list can be long: open the review at the top, with the board in view.
+  scrollTo(0, 0);
   if (!game.accuracies) lookUpSiteAccuracy(rv);
   // Chess.com's titled-player lists (refreshed weekly), so title badges can show.
   if (/chess\.com/i.test(`${game.site} ${game.url} ${headers.Site}`)) refreshTitled().then(() => { if (rv?.game === game || rv?.game.id === game.id) render(); }).catch(() => {});
@@ -591,7 +593,7 @@ function panelClick(e) {
     return goPly(Math.round(((e.clientX - r.left) / r.width) * (rv.fens.length - 1)));
   }
   const act = t.closest('[data-act]')?.dataset.act;
-  if (act === 'pick') { abort?.abort(); picking = true; showReview(); }
+  if (act === 'pick') { abort?.abort(); picking = true; showReview(); scrollTo(0, 0); }
   else if (act === 'back') { rv.explore = null; render(); }
   else if (act === 'unsolve') { stopSolving(); render(); }
   else if (act === 'answer') showAnswer();

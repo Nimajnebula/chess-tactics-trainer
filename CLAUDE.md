@@ -11,6 +11,7 @@
   node test/e2e-analysis.mjs    # Analysis page: grade a game, solve its puzzle
   node test/e2e-account.mjs     # Account page: linked accounts, sign-in and sync (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
+  node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   ```
