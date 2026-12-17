@@ -16,7 +16,7 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 - **Home**: a greeting, your stats, the next puzzle to play, the puzzle of the week, and a way into every report.
 - **Puzzles**: one section with three tabs. **Train** plays your puzzles one at a time, **Collection** shows them all as boards, and the **Tactics scorecard** counts every fork, pin, skewer and mate you found, missed or allowed, with practice buttons for each.
-- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More.
+- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More. On a phone, the pages with a board (Train, a game under review, an endgame, a master game) put the board at the top with the next step right under it, and every page opens scrolled to its top.
 
 ## Study your puzzles on Lichess or Chess.com
 
@@ -134,6 +134,10 @@ python3 -m http.server 8000
 ```
 
 Opening `index.html` straight from disk will not work, because browsers block modules and workers on `file://` pages.
+
+### Fresh files after an update
+
+GitHub Pages lets browsers keep a file for 10 minutes. Right after an update, a browser could run the new page with an old cached script, and one such mix once crashed the whole site. So `index.html` asks for every script and the style sheet by a version made from the file's contents (`js/app.js?v=1a2b3c4d`), through an import map for the modules: a changed file gets an address no cache holds. After changing anything in `js/` or `css/app.css`, run `node tools/versions.mjs`; `test/versions.test.mjs` fails until you do. On top of that, `js/app.js` starts each page on its own, so if one fails to start the others still work.
 
 ## 500 games in five minutes
 

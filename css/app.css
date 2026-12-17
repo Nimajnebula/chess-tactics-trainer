@@ -1259,7 +1259,6 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
   .ht-body h2 { font-size: 17px; }
   .home .potw-card { align-items: start; }
 }
-=======
 /* ---------- Endgames page ---------- */
 #view-endgames .head + div { max-width: 1080px; }
 .eg-stats { grid-template-columns: repeat(2, minmax(120px, 158px)); }
@@ -1433,3 +1432,90 @@ main { padding-top: 30px; }
 @keyframes tt-reveal { to { visibility: visible; } }
 /* Masters: an empty board holds each card's place until its position is drawn. */
 .mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }
+
+/* ==============================================================
+   Phone polish: on a board page the board and the next step come first,
+   filters fit without being cut off, the board runs nearly edge to edge,
+   and tabs and buttons are easy to tap.
+   ============================================================== */
+/* The search box had the browser's sunken border: give it the same look as the other fields. */
+input[type=search] { -webkit-appearance: none; appearance: none; border: 1px solid light-dark(#e2d9c5, #2c463b); background-color: var(--card); color: var(--ink); font-family: inherit; }
+input[type=search]:focus { border-color: var(--accent); }
+/* The Analysis picker: one column once two no longer fit. */
+@media (max-width: 960px) { .rv-pick { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 860px) {
+  /* The More menu dims the page behind it; a tap on the dimmed page closes it. */
+  .side:has(.more-sheet:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(8 18 13 / .5); }
+  .more-sheet a { min-height: 48px; align-content: center; }
+}
+
+@media (max-width: 600px) {
+  main { padding: 16px 14px calc(92px + env(safe-area-inset-bottom)); }
+  /* Phones zoom the page in on any field with text under 16px when it is tapped. */
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
+  h1 { font-size: 25px; letter-spacing: -0.015em; }
+  .eyebrow { margin-bottom: 4px; font-size: 11px; }
+  .lede { font-size: 14px; line-height: 1.5; }
+  .head { margin-bottom: 16px; gap: 12px; }
+  .card { padding: 16px; gap: 12px; border-radius: 16px; }
+  .card .row > button, .card .row > .btn { flex: 1 1 0; padding-inline: 10px; }
+
+  /* Puzzles tabs: a full 40px to tap. */
+  .subnav { gap: 20px; margin-bottom: 4px; }
+  .subnav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0; font-size: 14px; }
+
+  /* Boards: a slimmer wood frame, so the squares get the room. */
+  .walnut { padding: 4px; border-radius: 10px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 12px 24px -16px rgb(40 24 10 / .7); }
+  .train { gap: 14px; }
+
+  /* Train: the page title is the tab, so the board starts higher. */
+  #view-train .head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #view-train .head { margin-bottom: 12px; }
+  #view-train .head .filters select { min-height: 40px; }
+
+  /* Analysis, while reviewing a game: the board right under the title, and what this
+     move was right under the board. */
+  #view-analysis:has(#rv-main:not([hidden])) .head :is(.eyebrow, .lede) { display: none; }
+  #view-analysis:has(#rv-main:not([hidden])) .head { margin-bottom: 12px; }
+  #view-analysis:has(#rv-main:not([hidden])) h1 { font-size: 21px; }
+  .rv-boardwrap { grid-template-columns: 22px minmax(0, 1fr); gap: 6px; padding: 0; }
+  .rv-bar b { font-size: 8.5px; letter-spacing: -0.03em; }
+  .rv-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 8px; }
+  .rv-nav button { min-width: 0; padding: 8px 6px; }
+  .rv-nav [data-nav=flip] { padding-inline: 8px; }
+  .rv-card > :is(.card-top, .rv-title) { order: -3; }
+  .rv-card > :is(.rv-progress, .rv-move, .rv-solve) { order: -2; }
+  .rv-card .card-top { flex-wrap: wrap; gap: 4px 12px; }
+
+  /* Endgames and Masters, while playing: the board first, then the goal and the buttons;
+     the opening story and the extras move below them. */
+  #view-endgames:has(#eg-play:not([hidden])) > .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+  #view-masters:has(#m-study:not([hidden])) > .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+  .mstudy > :is(.story-text, .mlist, .eg-strength) { order: 1; }
+  .mstudy h2 { font-size: 19px; }
+  .mstudy .prompt { font-size: 17px; }
+  .mstudy .story-text { font-size: 14px; }
+
+  /* Two filters share a row only when both choices fit in full. */
+  .head .filters > label:not(.check) { flex: 1 1 165px; }
+  .head .filters select { width: 100%; }
+  .ht-body > .row .btn { padding-inline: 8px; white-space: nowrap; }
+
+  /* Openings: "Playing as" gets its own row so no choice is cut off. */
+  .op-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .op-filters label:first-child { grid-column: 1 / -1; }
+  .op-filters select { width: 100%; }
+
+  /* Collection: tabs first, then the title and search; the counts under them. */
+  #view-library .stats { order: 0; }
+  #view-library .head .filters, #view-library .head .filters label { width: 100%; }
+  #view-library .head .filters { margin-top: 12px; }
+  #l-q { min-height: 42px; }
+  #lib-summary { flex-wrap: wrap; overflow: visible; }
+
+  /* Import and the Analysis picker: full-width choices. */
+  .form .row label { flex: 1 1 140px; max-width: none; }
+  .form .row label:has(#i-depth) { flex-basis: 100%; }
+  .form button[type=submit], .form .row > button.primary { width: 100%; }
+}
