@@ -25,7 +25,7 @@ try {
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
     const body = url.endsWith('/archives') ? { archives: [archive] }
-      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000,
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000, accuracies: { white: 71.04, black: 64.38 },
           white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -49,6 +49,10 @@ try {
   check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
   const accs = await page.locator('.rv-acc b').allTextContents();
   check(accs.length === 2 && accs.every((a) => /^\d+(\.\d)?$/.test(a)), 'both players get an accuracy: ' + accs.join(', '));
+  const shown = await page.locator('.rv-acc').allTextContents();
+  check(/71\.0/.test(shown[0]) && /Chess\.com accuracy/.test(shown[0]) && /Lichess formula \d/.test(shown[0]) && /ACPL \d+/.test(shown[0]) && /64\.4/.test(shown[1]),
+    'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula and ACPL beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
+  check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
   check(await page.locator('.rv-graph path.rv-g-area').count() === 1, 'the evaluation graph is drawn');
   check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
 
@@ -113,6 +117,9 @@ try {
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
+  const pasted = await page.textContent('.rv-acc');
+  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Lichess formula/.test(pasted) && /ACPL \d+/.test(pasted) && /Chess\.com-style estimate \d/.test(pasted),
+    'a pasted game shows Lichess\'s formula, ACPL and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
   check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
   await page.click('.rv-mv[data-ply="2"]');
   check(/Book move/.test(await page.textContent('.rv-grade')), 'a book move says so');

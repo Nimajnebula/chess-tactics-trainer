@@ -6,12 +6,12 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
-import { chessComGames, lichessGames, pgnGames } from './importers.js';
+import { chessComGames, lichessGames, pgnGames, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { isSolved } from './library.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
-  userColorOf, arrowCoords, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
+  userColorOf, arrowCoords, shownAccuracy, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
 
 const $ = (id) => document.getElementById(id);
@@ -180,6 +180,7 @@ export async function openGame(game, saved = null) {
   picking = false;
   regrade();
   showReview();
+  if (!game.accuracies) lookUpSiteAccuracy(rv);
   if (cached) { finishReview(); return; }
   abort = new AbortController();
   const mine = rv;
@@ -196,7 +197,7 @@ export async function openGame(game, saved = null) {
     });
     if (rv !== mine) return;
     rv.running = false;
-    saveReview({ id: game.id, game, depth, evals: rv.evals, at: Date.now() });
+    saveReview({ id: game.id, game: rv.game, depth, evals: rv.evals, at: Date.now() });
     finishReview();
   } catch (err) {
     if (rv !== mine) return;
@@ -204,6 +205,21 @@ export async function openGame(game, saved = null) {
     rv.error = err.name === 'AbortError' ? null : err.message || 'The engine stopped.';
     render();
   }
+}
+
+// Chess.com and Lichess add their own accuracy once a game has been analyzed there: look for it.
+async function lookUpSiteAccuracy(mine) {
+  try {
+    const g = mine.game;
+    let found = null;
+    if (/chess\.com\//.test(g.url || '')) { const a = await chessComAccuracies(g); if (a) found = { accuracies: a }; }
+    else if (g.id?.startsWith('lichess:') || /lichess\.org\//.test(g.url || '')) found = await lichessGameStats(g);
+    if (!found || rv !== mine) return;
+    mine.game = { ...g, ...found };
+    const saved = findReview(g.id, 0);
+    if (saved) saveReview({ ...saved, game: mine.game });
+    render();
+  } catch (e) { console.warn(e); }
 }
 
 function regrade() {
@@ -393,7 +409,23 @@ function renderPanel(cur) {
   const total = rv.fens.length;
   const white = { name: rv.headers.White || 'White', s: sideSummary(graded, 'w') };
   const black = { name: rv.headers.Black || 'Black', s: sideSummary(graded, 'b') };
-  const acc = (p, c) => `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${p.s.accuracy == null ? '–' : p.s.accuracy.toFixed(1)}</b><small>accuracy</small></div>`;
+  // Accuracy: Chess.com's or Lichess's own number when the game has one, else Lichess's formula
+  // on our analysis. Average centipawn loss (Lichess's method) for every game.
+  const cps = lichessCps(rv.evals, rv.fens);
+  const start = rv.fens[0].split(' ')[1];
+  const formula = lichessAccuracy(cps, start);
+  const ourAcpl = lichessAcpl(cps, start);
+  const SOURCE = { chesscom: 'Chess.com accuracy', lichess: 'Lichess accuracy', formula: 'accuracy (Lichess formula)' };
+  const acc = (p, c) => {
+    const a = shownAccuracy(formula[c], game.accuracies, c);
+    const acpl = Number.isFinite(game.acpl?.[c]) ? game.acpl[c] : ourAcpl[c];
+    const extra = [
+      acpl != null ? `<span class="rv-acpl">ACPL ${acpl}</span>` : '',
+      a.source === 'formula' && p.s.accuracy != null ? `<span>Chess.com-style estimate ${p.s.accuracy.toFixed(1)}</span>` : '',
+      a.source !== 'formula' && a.lichess != null ? `<span>Lichess formula ${a.lichess.toFixed(1)}</span>` : '',
+    ].filter(Boolean).join(' · ');
+    return `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}" data-source="${a.source}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${a.value == null ? '–' : a.value.toFixed(1)}</b><small>${SOURCE[a.source]}</small>${extra ? `<small class="rv-acc-more">${extra}</small>` : ''}</div>`;
+  };
   const status = rv.running
     ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
     : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
