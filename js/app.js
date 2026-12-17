@@ -10,6 +10,7 @@ import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
+import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
@@ -33,25 +34,43 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-const VIEWS = ['train', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
+const PUZZLE_VIEWS = ['train', 'library', 'scorecard'];
+const VIEWS = ['home', 'train', 'scorecard', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
-  const v = VIEWS.includes(name) ? name : 'train';
+  const v = VIEWS.includes(name) ? name : 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
+  // Train, the collection and the scorecard are one section: Puzzles.
+  const section = PUZZLE_VIEWS.includes(v) ? 'puzzles' : v;
+  document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === section));
+  // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
+  $('nav-more')?.classList.toggle('on', ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v));
+  moreMenu(false);
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
   if (v === 'analysis') showReview();
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
+  if (v === 'scorecard') renderScorecard(practiceSet);
+  if (v === 'home') { renderHome(); renderWeekly(); shareBest(); }
   if (v === 'account') renderAccount();
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
-  if (v === 'train') { renderWeekly(); shareBest(); }
   badges();
 }
 addEventListener('hashchange', route);
+
+// Phones: the More button opens a sheet with the pages that do not fit in the bottom bar.
+function moreMenu(open) {
+  const btn = $('nav-more'), sheet = $('more-sheet');
+  if (!btn || !sheet) return;
+  sheet.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+}
+$('nav-more')?.addEventListener('click', () => moreMenu($('more-sheet').hidden));
+document.addEventListener('click', (e) => { if (!e.target.closest('#nav-more, #more-sheet')) moreMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') moreMenu(false); });
 
 // Menu badge: the number of puzzles next to Puzzles.
 function badges() {
@@ -90,6 +109,61 @@ function renderUpNext() {
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
       <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
+}
+
+/* ---------- Home ---------- */
+// The lobby: carry on training, the puzzle of the week, and a way into every report.
+function renderHome() {
+  const box = $('home-train');
+  if (!box) return;
+  const all = store.all();
+  const mine = all.filter((p) => p.category !== 'master');
+  const next = trainQueue(all, { cat: 'all', ids: null, seed: SHUFFLE_SEED })[0];
+  const k = kindCounts(all);
+  if (!next) {
+    const done = mine.length > 0;
+    box.innerHTML = `<div class="ht-empty">
+      <p class="eyebrow">${done ? 'All solved' : 'Get started'}</p>
+      <h2>${done ? `You've solved all ${mine.length} of your puzzles.` : 'Turn your own games into puzzles.'}</h2>
+      <p class="meta">${done ? 'Import more games for fresh ones, or play the masters while you wait.' : 'Link Chess.com or Lichess, or import your recent games. Stockfish checks them here in your browser and every missed win and blunder becomes a puzzle.'}</p>
+      <div class="row"><a class="btn primary" href="#account">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a></div>
+    </div>`;
+  } else {
+    const kinds = ['missed_win', 'blunder', 'positional'].filter((c) => k[c]?.n).map((c) => `<span class="ht-kind ${c}"><b>${k[c].n}</b> ${CAT[c].replace('Critical positional move', 'Positional').replace(/^(Missed win|Blunder)$/, '$1s')}</span>`).join('');
+    box.innerHTML = `<a class="ht-board" href="#train" aria-label="Start training">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>
+      <div class="ht-body">
+        <p class="eyebrow">Continue training</p>
+        <h2>${esc(titleFor(next))}</h2>
+        <p class="meta"><span class="chip ${next.category}">${CAT[next.category]}</span> ${next.category === 'master' ? esc(next.player || next.white || 'Master game') : versus(next, esc)} · move ${next.moveNo}</p>
+        <p class="ht-left"><b>${k.all.n}</b> puzzle${k.all.n === 1 ? '' : 's'} to solve${k.solved.n ? ` · ${k.solved.n} solved` : ''}</p>
+        ${kinds ? `<div class="ht-kinds">${kinds}</div>` : ''}
+        <div class="row"><a class="btn primary" href="#train">Start training</a><a class="btn" href="#library">Browse puzzles</a></div>
+      </div>`;
+  }
+  renderHomeLinks();
+}
+
+const HOME_ICONS = {
+  weaknesses: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+  scorecard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  openings: '<path d="M6 20h12M8 20l1-6h6l1 6M9 14c-1-2-2-3.5-2-5.5a5 5 0 0 1 10 0c0 2-1 3.5-2 5.5"/>',
+  analysis: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/>',
+  masters: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+  endgames: '<path d="M8 21h8M9 17h6l1 4H8zM10 17l-1-7h6l-1 7M12 4v4M10 6h4"/>',
+};
+function renderHomeLinks() {
+  const games = store.games().length;
+  const tiles = [
+    ['weaknesses', '#weaknesses', 'Strengths & weaknesses', games ? `What you do well and what to fix, from ${games} game${games === 1 ? '' : 's'}.` : 'What you do well and what to fix, once your games are in.'],
+    ['scorecard', '#scorecard', 'Tactics scorecard', 'Forks, pins, skewers and mates: found, missed and allowed.'],
+    ['openings', '#openings', 'Openings', 'Your results and winning chances in each opening you play.'],
+    ['analysis', '#analysis', 'Analyze a game', 'Free Stockfish review of any game, move by move.'],
+    ['masters', '#masters', 'Masters', 'Find the winning moves in famous games.'],
+    ['endgames', '#endgames', 'Endgames', 'Play out endgames against the computer.'],
+  ];
+  $('home-links').innerHTML = tiles.map(([key, href, title, text]) => `<a class="home-link ${key}" href="${href}">
+    <span class="hl-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${HOME_ICONS[key]}</svg></span>
+    <span><b>${esc(title)}</b><small>${esc(text)}</small></span></a>`).join('');
 }
 
 /* ---------- Puzzle of the week ---------- */
@@ -737,6 +811,7 @@ initEndgames();
 initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } });
 wireOpenings();
 wireWeaknesses();
+wireScorecard();
 route();
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles.

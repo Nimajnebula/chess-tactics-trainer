@@ -12,6 +12,12 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup box on the Puzzles page to move them to another browser.
 
+## Pages
+
+- **Home**: a greeting, your stats, the next puzzle to play, the puzzle of the week, and a way into every report.
+- **Puzzles**: one section with three tabs. **Train** plays your puzzles one at a time, **Collection** shows them all as boards, and the **Tactics scorecard** counts every fork, pin, skewer and mate you found, missed or allowed, with practice buttons for each.
+- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More.
+
 ## Study your puzzles on Lichess or Chess.com
 
 The **Puzzles** page can save your puzzles as a PGN file (or copy it), for your own games, one kind of puzzle, master games, or everything. Each puzzle is one game in the file: it starts at the position before your move, the best line is the main line, and the move you played is a side line with both moves' winning chances in comments.
@@ -95,7 +101,7 @@ Until step 1 is done, signing in works but saving says the account tables are no
 
 ## Puzzle of the week
 
-The Train page opens with a puzzle of the week that every player sees. Players can tick "Share my best puzzles for future weeks"; each week the site picks the most interesting puzzle shared the week before (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` in `js/weekly.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+The Home page shows a puzzle of the week that every player sees. Players can tick "Share my best puzzles for future weeks"; each week the site picks the most interesting puzzle shared the week before (sacrifices, quiet moves, forks, longer mates and big swings score highest; see `interest()` in `js/weekly.js`). Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
 
 Until a shared database is set up, or in a week when nobody shared anything, the pick rotates through the famous combinations on the Masters page.
 
@@ -175,9 +181,10 @@ node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the pu
 | `js/weekly.js` | Puzzle of the week: interest score, weekly pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
-| `js/app.js` | The Train, Import and Puzzles screens |
+| `js/app.js` | The Home, Train, Import and Puzzles screens |
+| `js/scorecard.js`, `js/scorecard-view.js` | The Tactics scorecard (under Puzzles): each tactic found, missed and allowed, spot rates and what to practice first |
 | `js/masters.js`, `js/study.js`, `js/masters-view.js` | Famous games, the find-the-move logic and progress, and the Masters page |
 
-## Licences
+## Licenses
 
 Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`). The piece images in `img/pieces` are by Colin M.L. Burnett, GPLv2+ (via Lichess).
