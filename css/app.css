@@ -343,6 +343,7 @@ td button { min-height: 34px; padding: 5px 12px; font-size: 13px; }
 .tab.missed_win::before { background: var(--win); }
 .tab.blunder::before { background: var(--blunder); }
 .tab.positional::before { background: var(--pos); }
+.tab.solved::before { background: light-dark(#1a7f4b, #6fd39b); }
 .tab.master::before { background: var(--master); }
 .tab.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
 .tab.on .meta { color: color-mix(in srgb, var(--card) 70%, transparent); }
