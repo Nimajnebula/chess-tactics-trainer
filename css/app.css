@@ -890,6 +890,8 @@ abbr.ttl-lm { background: #5a6b2f; }
 .rv-dot.g-miss, .rv-mark.g-miss { fill: #b85cb3; background: #b85cb3; }
 .rv-mark { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 99px; font: 700 11px/1 Inter, system-ui, sans-serif; font-style: normal; color: #fff; background: var(--muted); }
 .rv-mark.g-great { background: var(--master); }
+.rv-mark.g-brilliant { background: #1aa3b8; }
+.rv-mark.g-book { background: #a08a6a; }
 .rv-mark.g-best { background: var(--good); }
 .rv-mark.g-excellent { background: #47b07a; }
 .rv-mark.g-good { background: #8aa79a; }
@@ -898,6 +900,8 @@ abbr.ttl-lm { background: #5a6b2f; }
 .rv-move { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: var(--soft); border-left: 4px solid var(--line); }
 .rv-move p { margin: 0; }
 .rv-move.g-best, .rv-move.g-great, .rv-move.g-excellent { border-left-color: var(--good); }
+.rv-move.g-brilliant { border-left-color: #1aa3b8; }
+.rv-move.g-book { border-left-color: #a08a6a; }
 .rv-move.g-inaccuracy { border-left-color: var(--win); }
 .rv-move.g-mistake { border-left-color: #e2702a; }
 .rv-move.g-blunder { border-left-color: var(--blunder); }

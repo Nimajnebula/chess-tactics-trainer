@@ -4,7 +4,7 @@ import { nodeEngine } from './node-engine.mjs';
 import {
   GRADES, GRADE_ORDER, gradeMove, moveAccuracy, finalEval, scoreText, whiteWin, gameMoves, reviewGame, gradeMoves,
   sideSummary, explain, reviewPuzzles, userColorOf, arrowCoords, graphPoints, lineSan, saveReview, loadReviews,
-  findReview, KEEP_REVIEWS, puzzleStep, DEPTHS,
+  findReview, KEEP_REVIEWS, puzzleStep, DEPTHS, ACCURACY, accuracyOf, accuracyWin, gameAccuracy, bookPlies, sacrificed, MISS,
 } from '../js/review.js';
 import { analyzeGame, DEFAULTS } from '../js/analyzer.js';
 
@@ -138,13 +138,15 @@ const graded = [
   { color: 'w', grade: 'mistake', accuracy: 50 },
   { color: 'b' },
 ];
-test('accuracy averages a side\'s moves and skips forced ones', () => {
+test('accuracy combines a side\'s moves, weighs bad ones more, and skips forced ones', () => {
   const w = sideSummary(graded, 'w');
-  assert.equal(w.accuracy, 75);
+  // Power mean (0.25) of 100 and 50: below the plain average of 75.
+  assert.equal(w.accuracy, 71.8);
   assert.equal(w.counts.best, 1);
   assert.equal(w.counts.forced, 1);
   assert.equal(w.moves, 3);
   assert.equal(sideSummary(graded, 'b').accuracy, 20);
+  assert.equal(sideSummary([{ color: 'w', grade: 'best', accuracy: 100 }], 'w').accuracy, 100);
   assert.equal(sideSummary([], 'w').accuracy, null);
 });
 test('explanations name the move, the better move and the cost', () => {
@@ -175,7 +177,7 @@ test('reviewGame checks every position', async () => {
   assert.ok(evals[0].lines.length === 2, 'two lines per position');
   review = { moves, fens, evals };
 });
-test('the blunder and the missed win are graded', () => {
+test('the blunder and the miss that follows it are graded', () => {
   const gr = gradeMoves(review.moves, review.evals);
   assert.equal(gr.length, 14);
   assert.equal(gr[11].san, 'Bxd1');
@@ -204,4 +206,98 @@ test('a cancelled review stops', async () => {
   const ac = new AbortController();
   ac.abort();
   await assert.rejects(reviewGame(review.fens, engine, { signal: ac.signal }), /cancelled/);
+});
+
+/* ---------- Calibrated to Chess.com ---------- */
+test('the accuracy settings are the ones fitted to Chess.com', () => {
+  assert.deepEqual(ACCURACY, { curve: 0.0025, rate: 0.1, power: 0.25 });
+});
+test('a move\'s accuracy score falls with what it lost', () => {
+  assert.equal(accuracyOf(0), 100);
+  assert.equal(Math.round(accuracyOf(10)), 37);
+  assert.ok(accuracyOf(5) > accuracyOf(6));
+  assert.equal(accuracyOf(500), 1, 'never below 1, so one blunder can\'t zero a game');
+  assert.equal(accuracyOf(-3), 100);
+});
+test('the accuracy curve is flatter than the board\'s', () => {
+  const ev = { win: 75, lines: [{ cp: 300 }] };
+  const w = accuracyWin(ev);
+  assert.ok(w > 60 && w < 75, String(w));
+  assert.equal(accuracyWin({ lines: [{ mate: 2 }] }), 100);
+  assert.equal(accuracyWin({ lines: [{ mate: -1 }] }), 0);
+  assert.equal(accuracyWin({ over: 'mate', lines: [] }), 0);
+  assert.equal(accuracyWin({ over: 'draw', lines: [] }), 50);
+  assert.equal(Math.round(accuracyWin({ lines: [{ cp: 5000 }] })), Math.round(accuracyWin({ lines: [{ cp: 1000 }] })), 'big scores are capped');
+});
+test('game accuracy is a power mean that a single bad move pulls down hard', () => {
+  assert.equal(gameAccuracy([]), null);
+  assert.equal(gameAccuracy([90, 90, 90]), 90);
+  const oneBad = gameAccuracy([100, 100, 100, 100, 10]);
+  assert.ok(oneBad < 82, String(oneBad)); // the plain average would be 82
+  assert.equal(gameAccuracy([100, 50], { ...ACCURACY, power: 1 }), 75);
+  assert.equal(gameAccuracy([100, 1], { ...ACCURACY, power: 0 }), 10);
+});
+test('book moves come from Chess.com\'s opening link', () => {
+  const sans = ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Bf5', 'Ng3', 'Bg6', 'Nf3', 'Nd7', 'Bc4', 'e6', 'O-O', 'Ngf6', 'Bg5'];
+  assert.equal(bookPlies({ ECOUrl: 'https://www.chess.com/openings/Caro-Kann-Defense-Classical-Variation...7.Bc4-e6-8.O-O-Ngf6' }, sans), 16);
+  assert.equal(bookPlies({ ECOUrl: 'https://www.chess.com/openings/Caro-Kann-Defense-Classical-Variation-6...Nd7' }, sans), 12);
+  assert.equal(bookPlies({ ECOUrl: 'https://www.chess.com/openings/Caro-Kann-Defense-Classical-Variation' }, sans), 0, 'a name alone gives no book length');
+  assert.equal(bookPlies({ ECOUrl: 'https://www.chess.com/openings/Kings-Pawn-Opening-2.Nf3' }, sans), 0, 'a link for another game is ignored');
+  assert.equal(bookPlies({}, sans), 0);
+});
+test('book moves come from Lichess\'s opening ply count', () => {
+  assert.equal(bookPlies({}, ['e4', 'e5', 'Nf3'], 2), 2);
+  assert.equal(bookPlies({}, ['e4'], 9), 1, 'never more than the game has');
+});
+test('castling in an opening link is read as one move', () => {
+  assert.equal(bookPlies({ ECOUrl: 'https://www.chess.com/openings/X-1.e4-e5-2.Nf3-Nc6-3.Bc4-Bc5-4.O-O-O-O' }, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O', 'O-O', 'd3']), 8);
+});
+test('book moves are graded as book', () => {
+  const { moves, fens } = gameMoves('1. e4 e5 2. Nf3 *');
+  const evals = fens.map(() => ({ win: 50, lines: [{ pv: ['a2a3'], cp: 0, win: 50 }] }));
+  const gr = gradeMoves(moves, evals, { book: 2 });
+  assert.deepEqual(gr.map((m) => m.grade), ['book', 'book', 'best']);
+});
+
+const sacFen = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+test('a piece left for the taking is a sacrifice', () => {
+  // Bxf7+: the bishop is taken and not won back in the line.
+  assert.equal(sacrificed(sacFen, 'c4f7', ['e8f7', 'f3g5']), 2);
+  assert.equal(sacrificed(sacFen, 'c4f7', []), 0, 'not taken (yet) in the line: no sacrifice');
+});
+test('a fair trade is not a sacrifice', () => {
+  assert.equal(sacrificed('4k3/8/8/3r4/8/8/3R4/4K3 w - - 0 1', 'd2d5', []), 0);
+  assert.equal(sacrificed('4k3/3r4/8/3r4/8/8/3R4/4K3 w - - 0 1', 'd2d5', ['d7d5']), 0, 'rook for rook is even');
+  assert.equal(sacrificed('4k3/3r4/8/3n4/8/8/3R4/4K3 w - - 0 1', 'd2d5', ['d7d5']), 2, 'rook for knight gives up the exchange');
+});
+test('pawn moves are never sacrifices', () => {
+  assert.equal(sacrificed('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', 'e4e5', []), 0);
+});
+
+test('a sound sacrifice that is (nearly) best is brilliant', () => {
+  assert.equal(g({ bestUci: 'e2e4', sacrifice: 3, bestWin: 70, playedWin: 70 }), 'brilliant');
+  assert.equal(g({ sacrifice: 3, bestWin: 70, playedWin: 69 }), 'brilliant');
+});
+test('no brilliant when already completely winning, or when it loses', () => {
+  assert.equal(g({ bestUci: 'e2e4', sacrifice: 3, bestWin: 95, secondWin: 94, playedWin: 95 }), 'best');
+  assert.equal(g({ sacrifice: 3, bestWin: 50, playedWin: 30 }), 'blunder');
+  assert.equal(g({ bestUci: 'e2e4', sacrifice: 1, bestWin: 70, playedWin: 70 }), 'best', 'a pawn isn\'t enough');
+});
+test('a capture is never the only good move', () => {
+  assert.equal(g({ bestUci: 'e2e4', secondWin: 10, playedWin: 60, capture: true }), 'best');
+  assert.equal(g({ bestUci: 'e2e4', secondWin: 10, playedWin: 60 }), 'great');
+});
+test('handing back what the opponent just gave away is a miss', () => {
+  assert.equal(g({ prevDrop: MISS.opponentGave, playedWin: 52 }), 'miss');
+  assert.equal(g({ prevDrop: 40, playedWin: 30 }), 'miss');
+  assert.equal(g({ prevDrop: MISS.opponentGave - 1, playedWin: 52 }), 'inaccuracy');
+  assert.equal(g({ prevDrop: 40, playedWin: 57 }), 'good', 'a small loss is still good');
+});
+test('the miss explanation says what was given back', () => {
+  const m = { moveNo: 10, color: 'b', san: 'Be7', grade: 'miss', bestSan: 'Nxe4', bestWin: 91, playedWin: 50, prevDrop: 41 };
+  assert.match(explain(m, 'You'), /gave back what the opponent's last move handed over/);
+});
+test('book and brilliant moves are explained', () => {
+  assert.match(explain({ moveNo: 1, color: 'w', san: 'e4', grade: 'book' }, 'You'), /book move/);
+  assert.match(explain({ moveNo: 4, color: 'w', san: 'Bxf7+', grade: 'brilliant' }, 'You'), /sound sacrifice/);
 });

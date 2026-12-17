@@ -145,7 +145,7 @@ function lichessGame(g, user) {
     ...ratings((isWhite ? g.players?.white : g.players?.black)?.rating, opp?.rating),
     result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
     how: g.status, // mate, resign, outoftime, draw, ...
-    opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,
+    opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '', ...(g.opening.ply ? { ply: g.opening.ply } : {}) } : null,
     // Lichess's own analysis, if the game was analyzed there: one score per move, from White's side.
     ...(Array.isArray(g.analysis) && g.analysis.length ? { evals: g.analysis.map((a) => ({ eval: a.eval, mate: a.mate })) } : {}),
   };

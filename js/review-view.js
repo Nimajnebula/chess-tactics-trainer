@@ -10,7 +10,7 @@ import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import * as store from './store.js';
 import { isSolved } from './library.js';
 import {
-  GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, sideSummary, explain, reviewPuzzles,
+  GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
 
@@ -207,7 +207,8 @@ export async function openGame(game, saved = null) {
 }
 
 function regrade() {
-  rv.graded = gradeMoves(rv.moves, rv.evals);
+  if (rv.book == null) rv.book = bookPlies(rv.headers, rv.moves.map((m) => m.san), rv.game.opening?.ply);
+  rv.graded = gradeMoves(rv.moves, rv.evals, { book: rv.book });
 }
 
 // Analysis done: turn the user's mistakes into puzzles (kept with the rest of the collection).

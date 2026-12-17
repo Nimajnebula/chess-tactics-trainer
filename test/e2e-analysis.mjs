@@ -63,7 +63,7 @@ try {
 
   // Keyboard: the right arrow goes to 7. a3, the missed win.
   await page.keyboard.press('ArrowRight');
-  check(/Missed win/.test(await page.textContent('.rv-grade')), '7. a3 is graded a missed win');
+  check(/Miss/.test(await page.textContent('.rv-grade')) && /gave back/.test(await page.textContent('.rv-move')), '7. a3 is graded a miss: it gave back what 6...Bxd1 handed over');
   await page.screenshot({ path: '/tmp/e2e-analysis.png' });
 
   // Try your own move: the board leaves the game and Stockfish evaluates the new line.
@@ -108,12 +108,15 @@ try {
   // Paste a PGN with Black as the user.
   await page.click('[data-act="pick"]');
   await page.check('input[name=rv-src][value=pgn]');
-  await page.fill('#rv-pgn', '[White "Someone"]\n[Black "Me"]\n[Result "*"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 *');
+  await page.fill('#rv-pgn', '[White "Someone"]\n[Black "Me"]\n[Result "*"]\n[ECOUrl "https://www.chess.com/openings/Kings-Pawn-Opening-1...e5-2.Qh5"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 *');
   await page.fill('#rv-me', 'Me');
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
-  check(/Blunder|Missed win/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
+  check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
+  await page.click('.rv-mv[data-ply="2"]');
+  check(/Book move/.test(await page.textContent('.rv-grade')), 'a book move says so');
+  check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
 
   // Phone size: the page still fits.
   await page.setViewportSize({ width: 390, height: 844 });
