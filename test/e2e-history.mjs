@@ -44,6 +44,8 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
+    // Chess.com's titled-player lists (asked for opponent titles): nobody here has a title.
+    if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: months } : { games: monthGames(months.indexOf(url)) };
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });

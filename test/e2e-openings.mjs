@@ -98,6 +98,8 @@ try {
 
   const italian = page.locator('details.op', { hasText: 'Italian Game' });
   await italian.locator('summary').click();
+  const mist = await italian.locator('.mist').textContent().catch(() => '');
+  check(!/\bbest\b/i.test(mist) && !/Better was/.test(await italian.textContent()), 'mistakes to practise do not give away the answer');
   const practise = italian.locator('[data-go]');
   if (await practise.count()) {
     await practise.first().click();

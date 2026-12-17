@@ -1,6 +1,7 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
+import { versus, titleBadge, opponentTitle } from './titles.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +13,7 @@ const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
 // What is saved for each analyzed game.
 export function gameRecord(g, summary) {
   return {
-    site: g.site, url: g.url, date: g.date, timeClass: g.timeClass, userColor: g.userColor, opponent: g.opponent,
+    site: g.site, url: g.url, date: g.date, timeClass: g.timeClass, userColor: g.userColor, opponent: g.opponent, ...(g.opponentTitle ? { opponentTitle: g.opponentTitle } : {}),
     result: userResult(g), how: g.how || '', opening: openingInfo(g), ...summary,
   };
 }
@@ -104,9 +105,9 @@ function renderOpening(s) {
         <div class="op-why"><h3>Why</h3>
         <ul class="why">${why}</ul></div>
         ${s.line.length >= 2 ? `<p class="meta">Your usual line: <span class="line">${esc(movesText(s.line, startPly))}</span></p>` : ''}
-        ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Better was <b>${esc(ps[0].bestSan)}</b>.`).join(' ')}</p>` : ''}
+        ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Practise it below to find the better move.`).join(' ')}</p>` : ''}
         ${mistakes.length ? `<h3>Mistakes to practise</h3><ul class="mist">${mistakes.map((p) => `<li>
-          <span><b>${esc(moveLabel(p, p.playedSan))}</b> vs ${esc(p.opponent || 'opponent')} <span class="meta">best ${esc(p.bestSan)} · ${p.bestWin}% → ${p.playedWin}%</span></span>
+          <span><b>${esc(moveLabel(p, p.playedSan))}</b> ${versus(p, esc)} <span class="meta">${p.bestWin}% → ${p.playedWin}%</span></span>
           <button type="button" data-go="${esc(p.id)}">Practise</button></li>`).join('')}</ul>` : ''}
       </div>
       <div>
@@ -118,7 +119,7 @@ function renderOpening(s) {
         <table class="stack"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>After move ${AT_MOVE}</th><th>What decided it</th></tr></thead><tbody>
         ${s.games.map((g) => `<tr>
           <td data-l="Date">${fmtDate(g.date)}</td>
-          <td data-l="Opponent">${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.opponent || 'opponent')}</a>` : esc(g.opponent || 'opponent')}</td>
+          <td data-l="Opponent">${titleBadge(opponentTitle(g))}${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.opponent || 'opponent')}</a>` : esc(g.opponent || 'opponent')}</td>
           <td data-l="Result"><span class="res ${g.result}">${RESULT[g.result]}</span></td>
           <td data-l="After move ${AT_MOVE}">${g.at15 == null ? '<span class="meta">ended before</span>' : `${g.at15}%`}</td>
           <td data-l="What decided it">${esc(decided(g))}</td>

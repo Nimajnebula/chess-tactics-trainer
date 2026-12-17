@@ -154,3 +154,29 @@ test('pgn: ECOUrl tag from a chess.com download is used', () => {
   const [g] = pgnGames(pgn('Me', 'R', '0-1', '[ECOUrl "https://www.chess.com/openings/Scandinavian-Defense-Mieses-Kotroc-Variation"]\n'), 'me');
   assert.equal(openingInfo(g).name, 'Scandinavian Defense: Mieses Kotroc Variation');
 });
+
+// Opponent titles.
+test('chess.com: opponent title comes from the titled-player lists', async () => {
+  fakeChessCom([ccGame(30, 'Me', 'Hikaru', 'win', 'resigned'), ccGame(31, 'BotezLive', 'me', 'win', 'resigned'), ccGame(32, 'me', 'Nobody', 'win', 'resigned')]);
+  const titled = new Map([['hikaru', 'GM'], ['botezlive', 'WFM']]);
+  const gs = await chessComGames('me', { titled });
+  assert.deepEqual(gs.map((g) => [g.opponent, g.opponentTitle]), [['Nobody', ''], ['BotezLive', 'WFM'], ['Hikaru', 'GM']]);
+});
+test('chess.com: no titled lists means no titles', async () => {
+  fakeChessCom([ccGame(33, 'Me', 'Hikaru', 'win', 'resigned')]);
+  const [g] = await chessComGames('me');
+  assert.equal(g.opponentTitle, '');
+});
+test('lichess: opponent title comes with the game', async () => {
+  fakeLichess([liGame('t1', { players: { white: { user: { name: 'Me' } }, black: { user: { name: 'DrNykterstein', title: 'GM' } } } }),
+    liGame('t2', { players: { white: { user: { name: 'SomeNM', title: 'nm' } }, black: { user: { name: 'me' } } } }),
+    liGame('t3', { players: { white: { user: { name: 'me' } }, black: { user: { name: 'maia1', title: 'BOT' } } } })]);
+  const gs = await lichessGames('me');
+  assert.deepEqual(gs.map((g) => g.opponentTitle), ['GM', 'NM', '']);
+});
+test('pgn: opponent title from WhiteTitle / BlackTitle tags', () => {
+  const [a] = pgnGames(pgn('Me', 'Carlsen', '1-0', '[BlackTitle "GM"]\n[WhiteTitle "FM"]\n'), 'me');
+  const [b] = pgnGames(pgn('Polgar', 'Me', '1-0', '[WhiteTitle "WGM"]\n'), 'me');
+  const [c] = pgnGames(pgn('Me', 'Rival', '1-0'), 'me');
+  assert.deepEqual([a.opponentTitle, b.opponentTitle, c.opponentTitle], ['GM', 'WGM', '']);
+});

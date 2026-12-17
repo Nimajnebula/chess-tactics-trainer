@@ -798,3 +798,9 @@ table.lib .acts button { border-radius: 99px; }
   .mcard h3 { font-size: 15px; }
   .mcard .meta { font-size: 12px; }
 }
+
+/* Opponent title badge: GM, IM, FM, CM, NM and the women's titles */
+abbr.ttl { display: inline-block; text-decoration: none; cursor: help; margin-right: 1px; padding: 0 5px; border-radius: 5px; background: #b8323a; color: #fff; font: 700 10.5px/17px Inter, sans-serif; letter-spacing: .02em; vertical-align: 1px; }
+abbr.ttl-wgm, abbr.ttl-wim, abbr.ttl-wfm, abbr.ttl-wcm, abbr.ttl-wnm { background: #9b3d8f; }
+abbr.ttl-nm, abbr.ttl-cm { background: #c06a12; }
+abbr.ttl-lm { background: #5a6b2f; }

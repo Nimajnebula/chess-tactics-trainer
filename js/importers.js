@@ -1,5 +1,7 @@
 // Pull a player's recent games straight from Chess.com or Lichess (no login needed).
 
+import { cleanTitle } from './titles.js';
+
 const lower = (s) => (s || '').trim().toLowerCase();
 
 async function getJson(url, init) {
@@ -18,7 +20,8 @@ export const MAX_GAMES = 500;
 // Chess.com: list monthly archives, then walk back from the newest month. For big imports
 // (over 100 games) a few months download at once. `onGames(batch)`
 // receives each month's games as soon as they arrive, so analysis can start early.
-export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames } = {}) {
+// titled: Map(lowercase username -> title) from Chess.com's titled-player lists, for opponent titles.
+export async function chessComGames(username, { max = 10, timeClass = 'all', signal, onGames, titled = new Map() } = {}) {
   const user = lower(username);
   max = Math.min(max, MAX_GAMES);
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(user)}`;
@@ -57,6 +60,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           timeClass: g.time_class,
           userColor: isWhite ? 'w' : 'b',
           opponent: isWhite ? g.black?.username : g.white?.username,
+          opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
           result: mine,
           how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
           opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
@@ -97,6 +101,7 @@ function lichessGame(g, user) {
     timeClass: g.speed,
     userColor: isWhite ? 'w' : 'b',
     opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
+    opponentTitle: cleanTitle(opp?.user?.title),
     result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
     how: g.status, // mate, resign, outoftime, draw, ...
     opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '' } : null,
@@ -163,6 +168,7 @@ export function pgnGames(text, username) {
       timeClass: null,
       userColor: isWhite ? 'w' : 'b',
       opponent: isWhite ? tag('Black') : tag('White'),
+      opponentTitle: cleanTitle(isWhite ? tag('BlackTitle') : tag('WhiteTitle')),
       how: tag('Termination'),
     };
   });
