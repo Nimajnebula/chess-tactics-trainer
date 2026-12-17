@@ -68,36 +68,58 @@ export class Line {
   }
 }
 
+// How many engine lines to show (1 to 5), kept between visits.
+const LINES_KEY = 'tactics-trainer.engineLines';
+export const MAX_LINES = 5;
+export const clampLines = (n) => Math.max(1, Math.min(MAX_LINES, Math.round(+n) || 1));
+function savedLines() {
+  try { return clampLines(localStorage.getItem(LINES_KEY) || 1); } catch { return 1; }
+}
+
+// The engine's lines as rows to show: score from White's view ("+1.2", "-M3"), the moves
+// in SAN (up to `n` plies), and the first move to play when the row is picked.
+export function lineRows(fen, lines = [], n = 8) {
+  const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w';
+  return lines.filter((l) => l?.pv?.length).map((l) => ({
+    score: scoreText({ lines: [l] }, turn),
+    sans: lineSan(fen, l.pv, n),
+    first: l.pv[0],
+  }));
+}
+
 // The analysis board itself. `els`: { wrap, bar, tools } elements in the page; `board`: a Board.
 export function createExplorer({ board, els, getEngine, depth = 16, isShown = () => true }) {
   let line = null;
   let orient = 'w';
-  const evals = new Map(); // fen -> { win, lines, over }
+  const evals = new Map(); // `${lines}|${fen}` -> { win, lines, over }
+  let shownLines = savedLines();
+  const key = (fen) => `${shownLines}|${fen}`;
 
   const fill = () => els.bar.querySelector('i');
   const score = () => els.bar.querySelector('b');
 
   function evalOf(fen) {
-    if (evals.has(fen)) return evals.get(fen);
+    if (evals.has(key(fen))) return evals.get(key(fen));
     const c = new Chess(fen);
-    if (c.isCheckmate()) evals.set(fen, { win: 0, lines: [], over: 'mate' });
-    else if (c.isDraw()) evals.set(fen, { win: 50, lines: [], over: 'draw' });
-    return evals.get(fen) || null;
+    if (c.isCheckmate()) evals.set(key(fen), { win: 0, lines: [], over: 'mate' });
+    else if (c.isDraw()) evals.set(key(fen), { win: 50, lines: [], over: 'draw' });
+    return evals.get(key(fen)) || null;
   }
 
   async function analyse(fen) {
-    if (evalOf(fen) || evals.has(`?${fen}`)) return;
-    evals.set(`?${fen}`, true);
+    const k = key(fen);
+    if (evalOf(fen) || evals.has(`?${k}`)) return;
+    evals.set(`?${k}`, true);
     try {
       const eng = await getEngine();
-      const { lines } = await eng.analyse(fen, { depth, multipv: 1 });
-      evals.set(fen, { win: lines[0] ? winPct(lines[0]) : 50, lines });
+      const { lines } = await eng.analyse(fen, { depth, multipv: shownLines });
+      evals.set(k, { win: lines[0] ? winPct(lines[0]) : 50, lines });
     } catch (e) {
       console.warn(e);
     } finally {
-      evals.delete(`?${fen}`);
+      evals.delete(`?${k}`);
     }
-    if (line && line.fen() === fen) render();
+    if (line && line.fen() === fen && key(fen) === k) render();
   }
 
   function render() {
@@ -116,12 +138,18 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     score().textContent = ev ? scoreText(ev, turn) : '…';
     bar.setAttribute('aria-label', ev ? `Evaluation ${scoreText(ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
     const moves = line.numbered().map((m) => `${m.num ? `<span class="ex-no">${m.num}</span>` : ''}<button type="button" class="ex-mv${m.k === line.ply ? ' on' : ''}" data-ply="${m.k}">${esc(m.san)}</button>`).join(' ');
-    const best = ev?.lines?.[0]?.pv?.length ? lineSan(fen, ev.lines[0].pv, 5).join(' ') : '';
+    const rows = ev ? lineRows(fen, ev.lines, 8) : [];
     els.tools.querySelector('.ex-line').innerHTML = `<button type="button" class="ex-mv ex-start${line.ply === 0 ? ' on' : ''}" data-ply="0">Start</button> ${moves}`;
     els.tools.querySelector('.ex-best').innerHTML = ev?.over === 'mate' ? 'Checkmate.'
       : ev?.over === 'draw' ? 'Draw.'
-      : ev ? `Best line: <b>${esc(best) || '…'}</b> <span class="meta">(${esc(scoreText(ev, turn))})</span>`
-      : 'Stockfish is checking this position…';
+      : ev ? `<span class="meta">${shownLines === 1 ? 'Best line' : `Top ${rows.length} engine lines`}</span><ol class="ex-lines">${rows.map((r, i) =>
+        `<li><button type="button" class="ex-pv" data-pv="${esc(r.first)}" title="Play ${esc(r.sans[0])}"><b class="ex-score">${esc(r.score)}</b> ${esc(r.sans.join(' '))}</button></li>`).join('')}</ol>`
+      : `Stockfish is checking this position${shownLines > 1 ? ` (top ${shownLines} lines)` : ''}…`;
+    els.tools.querySelectorAll('[data-lines]').forEach((b) => {
+      const on = +b.dataset.lines === shownLines;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
     els.tools.querySelectorAll('[data-nav]').forEach((b) => {
       const k = b.dataset.nav;
       if (k === 'first' || k === 'prev') b.disabled = line.ply === 0;
@@ -140,6 +168,14 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
   els.tools.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
     if (nav) return go(nav.dataset.nav);
+    const n = e.target.closest('[data-lines]');
+    if (n) {
+      shownLines = clampLines(n.dataset.lines);
+      try { localStorage.setItem(LINES_KEY, shownLines); } catch { /* private mode */ }
+      return render();
+    }
+    const pv = e.target.closest('[data-pv]');
+    if (pv && line?.play(pv.dataset.pv)) return render();
     const mv = e.target.closest('[data-ply]');
     if (mv) go(+mv.dataset.ply);
   });
@@ -198,7 +234,8 @@ export function mountExplorer({ boardEl, board, prefix, getEngine, isShown }) {
     <button type="button" data-nav="flip" class="ghost">Flip board</button>
   </div>
   <p class="ex-line"></p>
-  <p class="ex-best"></p>
+  <div class="ex-nlines" role="group" aria-label="Engine lines"><span class="meta">Engine lines</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-lines="${n}" aria-label="Show ${n} engine line${n > 1 ? 's' : ''}">${n}</button>`).join('')}</div>
+  <div class="ex-best"></div>
 </div>`);
   return createExplorer({ board, getEngine, isShown, els: { wrap, bar: col.querySelector('.ex-bar'), tools: col.querySelector('.ex-tools') } });
 }

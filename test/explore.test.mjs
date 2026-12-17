@@ -135,3 +135,46 @@ test('numbered moves give each move its ply', () => {
   const l = new Line(START, ITALIAN);
   assert.deepEqual(l.numbered().map((m) => m.k), [1, 2, 3, 4, 5]);
 });
+
+import { lineRows, clampLines, MAX_LINES } from '../js/explore.js';
+
+test('up to five engine lines', () => {
+  assert.equal(MAX_LINES, 5);
+  assert.equal(clampLines(3), 3);
+  assert.equal(clampLines(9), 5);
+  assert.equal(clampLines(0), 1);
+  assert.equal(clampLines('4'), 4);
+  assert.equal(clampLines('junk'), 1);
+});
+
+test('engine lines become rows with a score, the moves and the first move', () => {
+  const rows = lineRows(START, [
+    { multipv: 1, cp: 35, pv: ['e2e4', 'e7e5', 'g1f3'] },
+    { multipv: 2, cp: 20, pv: ['d2d4', 'd7d5'] },
+  ]);
+  assert.deepEqual(rows, [
+    { score: '+0.3', sans: ['e4', 'e5', 'Nf3'], first: 'e2e4' },
+    { score: '+0.2', sans: ['d4', 'd5'], first: 'd2d4' },
+  ]);
+});
+
+test('scores are from White\'s side when Black is to move', () => {
+  const [row] = lineRows(BLACK_TO_MOVE, [{ multipv: 1, cp: 150, pv: ['g8f6'] }]);
+  assert.equal(row.score, '-1.5');
+  assert.deepEqual(row.sans, ['Nf6']);
+});
+
+test('a mate line shows as M and a number', () => {
+  const [row] = lineRows(START, [{ multipv: 1, mate: 3, pv: ['e2e4'] }]);
+  assert.equal(row.score, 'M3');
+});
+
+test('rows are cut to the given number of moves', () => {
+  const [row] = lineRows(START, [{ multipv: 1, cp: 0, pv: ITALIAN }], 2);
+  assert.deepEqual(row.sans, ['e4', 'e5']);
+});
+
+test('lines without moves are left out', () => {
+  assert.deepEqual(lineRows(START, [{ multipv: 1, cp: 0, pv: [] }, null]), []);
+  assert.deepEqual(lineRows(START), []);
+});

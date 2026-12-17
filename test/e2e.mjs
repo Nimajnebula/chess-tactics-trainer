@@ -69,7 +69,22 @@ try {
   check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Ke7', 'back steps to the previous move');
   await page.waitForFunction(() => /^[+-]?(\d|M)/.test(document.querySelector('#p-ex-bar b')?.textContent || ''), null, { timeout: 30000 });
   check(true, 'Stockfish evaluates the position: ' + await page.textContent('#p-ex-bar b'));
-  check(/Best line: .*Nd5#/.test(await page.textContent('#p-ex-tools .ex-best')), 'it shows the best line: ' + await page.textContent('#p-ex-tools .ex-best'));
+  check(/Best line/.test(await page.textContent('#p-ex-tools .ex-best')) && await page.locator('#p-ex-tools .ex-lines li').count() === 1 && /M1\s+Nd5#/.test(await page.textContent('#p-ex-tools .ex-lines li')), 'it shows the best line, with its score: ' + await page.textContent('#p-ex-tools .ex-best'));
+  check(await page.getAttribute('#p-ex-tools [data-lines="1"]', 'aria-pressed') === 'true', 'one engine line is the default');
+  // Up to five engine lines.
+  await page.click('#p-ex-tools [data-lines="3"]');
+  await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 3, null, { timeout: 30000 });
+  const three = await page.locator('#p-ex-tools .ex-lines li').allTextContents();
+  check(/Top 3 engine lines/.test(await page.textContent('#p-ex-tools .ex-best')) && /Nd5#/.test(three[0]), 'picking 3 shows the top three engine lines, best first: ' + three.map((t) => t.trim()).join(' / '));
+  check(await page.evaluate(() => localStorage.getItem('tactics-trainer.engineLines')) === '3', 'the choice is remembered');
+  await page.click('#p-ex-tools [data-lines="5"]');
+  await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 5, null, { timeout: 30000 });
+  check(true, 'picking 5 shows five lines');
+  const second = (await page.locator('#p-ex-tools .ex-lines .ex-pv').nth(1).textContent()).trim().split(/\s+/)[1];
+  await page.locator('#p-ex-tools .ex-lines .ex-pv').nth(1).click();
+  check(await page.textContent('#p-ex-tools .ex-mv.on') === second, 'clicking a line plays its first move: ' + second);
+  await page.click('#p-ex-tools [data-nav="prev"]');
+  await page.click('#p-ex-tools [data-lines="1"]');
   await page.click('#p-ex-tools [data-nav="first"]');
   check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Start' && await page.isDisabled('#p-ex-tools [data-nav="prev"]'), 'first goes to the puzzle position and back is disabled there');
   await page.keyboard.press('ArrowRight');
