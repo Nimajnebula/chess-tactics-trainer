@@ -9,6 +9,7 @@ import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { isSolved } from './library.js';
+import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
@@ -48,7 +49,13 @@ export function initReview({ onChange } = {}) {
 }
 
 // Called by the router whenever the Analysis page opens.
+let titlesAsked = false;
 export function showReview() {
+  // Load Chess.com's titled-player lists once (saved for a week), then redraw with the badges.
+  if (!titlesAsked) {
+    titlesAsked = true;
+    refreshTitled().then(() => { if ($('view-analysis').hidden) return; if (picking) renderPick(); else render(); }).catch(() => {});
+  }
   $('rv-pick').hidden = !picking;
   $('rv-main').hidden = picking;
   if (picking) renderPick();
@@ -98,7 +105,7 @@ function gameRow(g, attr, action = 'Analyze') {
   const res = RESULT[g.result] || RESULT[resultOf(g)] || '';
   return `<li><button type="button" class="rv-game" ${attr}>
     <span class="turn ${g.userColor}"></span>
-    <span class="rv-g-main"><b>vs ${esc(g.opponent || 'opponent')}</b><small>${[res, g.timeClass, g.site, fmtDate(g.date)].filter(Boolean).map(esc).join(' · ')}</small></span>
+    <span class="rv-g-main"><b>${versus(g, esc)}</b><small>${[res, g.timeClass, g.site, fmtDate(g.date)].filter(Boolean).map(esc).join(' · ')}</small></span>
     <span class="rv-g-go">${action}</span>
   </button></li>`;
 }
@@ -143,7 +150,9 @@ async function pickSubmit(e) {
   $('rv-load').disabled = true;
   try {
     const fetchGames = src === 'lichess' ? lichessGames : chessComGames;
-    recent = await fetchGames(user, { max: 12 });
+    // Chess.com games don't carry titles: look opponents up in its titled-player lists (at most 4s).
+    const titled = src === 'chesscom' ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
+    recent = await fetchGames(user, { max: 12, ...(titled ? { titled } : {}) });
     msg.textContent = recent.length ? 'Pick a game to analyze.' : 'No standard chess games were found for that username.';
     $('rv-recent').innerHTML = recentHtml();
   } catch (err) {
@@ -181,6 +190,8 @@ export async function openGame(game, saved = null) {
   regrade();
   showReview();
   if (!game.accuracies) lookUpSiteAccuracy(rv);
+  // Chess.com's titled-player lists (refreshed weekly), so title badges can show.
+  if (/chess\.com/i.test(`${game.site} ${game.url} ${headers.Site}`)) refreshTitled().then(() => { if (rv?.game === game || rv?.game.id === game.id) render(); }).catch(() => {});
   if (cached) { finishReview(); return; }
   abort = new AbortController();
   const mine = rv;
@@ -409,6 +420,8 @@ function renderPanel(cur) {
   const total = rv.fens.length;
   const white = { name: rv.headers.White || 'White', s: sideSummary(graded, 'w') };
   const black = { name: rv.headers.Black || 'Black', s: sideSummary(graded, 'b') };
+  // A player's name as HTML, with a title badge (GM, IM, NM...) when they have one.
+  const named = (p, c) => `${titleBadge(playerTitle(game, rv.headers, c))}${esc(p.name)}`;
   // Accuracy: Chess.com's or Lichess's own number when the game has one, else Lichess's formula
   // on our analysis. Average centipawn loss (Lichess's method) for every game.
   const cps = lichessCps(rv.evals, rv.fens);
@@ -418,13 +431,11 @@ function renderPanel(cur) {
   const SOURCE = { chesscom: 'Chess.com accuracy', lichess: 'Lichess accuracy', formula: 'accuracy (Lichess formula)' };
   const acc = (p, c) => {
     const a = shownAccuracy(formula[c], game.accuracies, c);
-    const acpl = Number.isFinite(game.acpl?.[c]) ? game.acpl[c] : ourAcpl[c];
     const extra = [
-      acpl != null ? `<span class="rv-acpl">ACPL ${acpl}</span>` : '',
       a.source === 'formula' && p.s.accuracy != null ? `<span>Chess.com-style estimate ${p.s.accuracy.toFixed(1)}</span>` : '',
       a.source !== 'formula' && a.lichess != null ? `<span>Lichess formula ${a.lichess.toFixed(1)}</span>` : '',
     ].filter(Boolean).join(' · ');
-    return `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}" data-source="${a.source}"><span><i class="turn ${c}"></i>${esc(p.name)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${a.value == null ? '–' : a.value.toFixed(1)}</b><small>${SOURCE[a.source]}</small>${extra ? `<small class="rv-acc-more">${extra}</small>` : ''}</div>`;
+    return `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}" data-source="${a.source}"><span><i class="turn ${c}"></i>${named(p, c)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${a.value == null ? '–' : a.value.toFixed(1)}</b><small>${SOURCE[a.source]}</small>${extra ? `<small class="rv-acc-more">${extra}</small>` : ''}</div>`;
   };
   const status = rv.running
     ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
@@ -479,9 +490,14 @@ function renderPanel(cur) {
     if (graded[i]?.color === 'b') i--; // a game starting with Black to move
   }
 
-  // Grade counts for both sides.
+  // Under the player names: centipawn loss (Lichess's own number when the game has one, else
+  // Lichess's method), then how many moves of each kind each player made.
+  const cpl = (c) => (Number.isFinite(game.acpl?.[c]) ? game.acpl[c] : ourAcpl[c]);
+  const cplFrom = game.acpl?.site === 'Lichess' && Number.isFinite(game.acpl.w) ? 'Average centipawn loss, from Lichess' : 'Average centipawn loss per move (Lichess\'s method)';
   const shown = GRADE_ORDER.filter((k) => k !== 'forced' && (white.s.counts[k] || black.s.counts[k]));
-  const table = shown.length ? `<table class="rv-counts"><thead><tr><th></th><th>${esc(white.name)}</th><th>${esc(black.name)}</th></tr></thead><tbody>${
+  const hasCpl = cpl('w') != null || cpl('b') != null;
+  const table = shown.length || hasCpl ? `<table class="rv-counts"><thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead><tbody>${
+    hasCpl ? `<tr class="rv-cpl" title="${cplFrom}"><th>Centipawn Loss</th><td>${cpl('w') ?? '–'}</td><td>${cpl('b') ?? '–'}</td></tr>` : ''}${
     shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}</tbody></table>` : '';
 
   const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h3>Puzzles from this game</h3><ul>${rv.puzzles.map((p) => {
@@ -495,7 +511,7 @@ function renderPanel(cur) {
   $('rv-panel').innerHTML = `<div class="card rv-card">
       <div class="card-top"><span class="meta">${[game.site, game.timeClass, fmtDate(game.date)].filter(Boolean).map(esc).join(' · ')}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</span>
         <button type="button" class="link" data-act="pick">Analyze another game</button></div>
-      <h2 class="rv-title">${esc(white.name)} vs ${esc(black.name)}${res ? ` <span class="meta">${esc(res)}</span>` : ''}</h2>
+      <h2 class="rv-title">${named(white, 'w')} vs ${named(black, 'b')}${res ? ` <span class="meta">${esc(res)}</span>` : ''}</h2>
       ${status}
       <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
       ${graphSvg()}

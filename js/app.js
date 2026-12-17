@@ -16,7 +16,9 @@ import { initReview, showReview } from './review-view.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
 import { weekKey, weekLabel, interest, classicOfWeek, sharedOfWeek, fromShared, asTrainPuzzle, toShare } from './weekly.js';
 import { sharedConfig, fetchLastWeek, share } from './shared.js';
-import { refreshTitled, versus } from './titles.js';
+import { refreshTitled, versus, opponentTitle } from './titles.js';
+// "GM Hikaru" as plain text, for labels and logs.
+const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
@@ -105,7 +107,7 @@ function renderUpNext() {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
-    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${p.opponent || 'opponent'}`}, move ${p.moveNo}`)}">
+    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${oppText(p)}`}, move ${p.moveNo}`)}">
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
       <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
@@ -626,7 +628,7 @@ $('import-form').addEventListener('submit', async (e) => {
         store.addGame(g.id, puzzles, gameRecord(g, summary));
         found += puzzles.length;
         const kinds = Object.keys(CAT).map((k) => [k, puzzles.filter((p) => p.category === k).length]).filter(([, n]) => n);
-        log(`${fmtDate(g.date)} vs ${g.opponent || 'opponent'}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
+        log(`${fmtDate(g.date)} vs ${oppText(g)}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
         progress();
       },
       onError: (g, err) => {

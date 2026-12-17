@@ -72,3 +72,33 @@ test('refreshTitled: uses the saved copy while fresh, fetches when stale', async
   assert.equal(loadTitled(st, TITLED_MAX_AGE + 20).map.get('newgm'), 'GM');
   setKnownTitled(new Map());
 });
+
+/* ---------- Either player's title, for the Analysis page ---------- */
+import { playerTitle } from '../js/titles.js';
+const lists = new Map([['hikaru', 'GM'], ['margim26', 'NM']]);
+test('a title tag in the PGN is used for either player', () => {
+  assert.equal(playerTitle({ site: 'Lichess' }, { White: 'a', Black: 'b', WhiteTitle: 'IM' }, 'w', lists), 'IM');
+  assert.equal(playerTitle({ site: 'Lichess' }, { White: 'a', Black: 'b', BlackTitle: 'wgm' }, 'b', lists), 'WGM');
+});
+test('the opponent\'s saved title is used for the opponent only', () => {
+  const game = { site: 'Lichess', userColor: 'w', opponentTitle: 'FM' };
+  assert.equal(playerTitle(game, { White: 'me', Black: 'them' }, 'b', lists), 'FM');
+  assert.equal(playerTitle(game, { White: 'me', Black: 'them' }, 'w', lists), '');
+});
+test('Chess.com players are looked up in the titled lists, by any case', () => {
+  const game = { site: 'Chess.com', userColor: 'b' };
+  assert.equal(playerTitle(game, { White: 'Hikaru', Black: 'Margim26' }, 'w', lists), 'GM');
+  assert.equal(playerTitle(game, { White: 'Hikaru', Black: 'MARGIM26' }, 'b', lists), 'NM', 'the user\'s own title shows too');
+});
+test('a pasted Chess.com PGN is recognized by its Site tag or link', () => {
+  assert.equal(playerTitle({ site: 'PGN' }, { White: 'Hikaru', Black: 'x', Site: 'Chess.com' }, 'w', lists), 'GM');
+  assert.equal(playerTitle({ site: 'PGN', url: 'https://www.chess.com/game/live/1' }, { White: 'Hikaru', Black: 'x' }, 'w', lists), 'GM');
+});
+test('no title for Lichess or PGN names that only match Chess.com\'s lists', () => {
+  assert.equal(playerTitle({ site: 'Lichess' }, { White: 'Hikaru', Black: 'x' }, 'w', lists), '');
+  assert.equal(playerTitle({ site: 'PGN' }, { White: 'Hikaru', Black: 'x' }, 'w', lists), '');
+});
+test('unknown titles and BOT are left out', () => {
+  assert.equal(playerTitle({ site: 'Lichess' }, { White: 'a', WhiteTitle: 'BOT' }, 'w', lists), '');
+  assert.equal(playerTitle(null, {}, 'w', lists), '');
+});
