@@ -878,6 +878,8 @@ abbr.ttl-lm { background: #5a6b2f; }
 .rv-acc .turn { width: 12px; height: 12px; }
 .rv-acc b { font: 700 26px/1.2 var(--head-font); }
 .rv-acc small { color: var(--muted); font-size: 12px; }
+.rv-acc .rv-acc-more { font-size: 11.5px; }
+.rv-acpl { font-weight: 600; color: var(--ink); }
 .rv-acc.me { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 60%, transparent); }
 .rv-graph { width: 100%; height: 76px; border-radius: 10px; cursor: pointer; display: block; }
 .rv-g-bg { fill: #2b2b2b; }

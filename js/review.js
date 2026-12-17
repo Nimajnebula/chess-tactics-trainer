@@ -93,11 +93,95 @@ export function gameAccuracy(scores, cfg = ACCURACY) {
   return Math.round(v * 10) / 10;
 }
 
-// The accuracy to show for one side: Chess.com's own number when the game has one (it is
-// exact, where ours is an estimate), otherwise ours. Returns { value, source, ours }.
-export function shownAccuracy(ours, chessCom) {
-  if (Number.isFinite(chessCom)) return { value: Math.round(chessCom * 10) / 10, source: 'chesscom', ours };
-  return { value: ours, source: 'ours', ours };
+// The accuracy to show for one side. In order: Chess.com's own number or Lichess's own number
+// when the game came with one (exact), otherwise Lichess's open formula on our analysis.
+// site: { w, b, site } from the game download, or nothing. Returns { value, source, lichess }.
+export function shownAccuracy(lichessFormula, site, color) {
+  const v = site?.[color];
+  if (Number.isFinite(v)) return { value: Math.round(v * 10) / 10, source: site.site === 'Lichess' ? 'lichess' : 'chesscom', lichess: lichessFormula };
+  return { value: lichessFormula, source: 'formula', lichess: lichessFormula };
+}
+
+/* ---------- Lichess's formulas (lila: AccuracyPercent.scala and AccuracyCP.scala) ---------- */
+export const LICHESS_CEILING = 1000;
+
+// White's score in centipawns for each position, capped at ±1000 the way Lichess does, with a
+// mate counted as the cap. null where a position isn't checked yet.
+export function lichessCps(evals, fens) {
+  return fens.map((f, k) => {
+    const ev = evals[k];
+    if (!ev) return null;
+    const turn = f.split(' ')[1];
+    let cp;
+    if (ev.over === 'mate') cp = -LICHESS_CEILING; // the side to move is mated
+    else if (ev.over === 'draw') cp = 0;
+    else {
+      const l = ev.lines?.[0];
+      if (!l) return null;
+      cp = l.mate != null ? (l.mate > 0 ? LICHESS_CEILING : -LICHESS_CEILING) : Math.max(-LICHESS_CEILING, Math.min(LICHESS_CEILING, l.cp));
+    }
+    return turn === 'w' ? cp : -cp;
+  });
+}
+
+const lichessWin = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+
+// Lichess's move accuracy from White-side winning chances before and after (for the mover).
+export function lichessMoveAccuracy(before, after) {
+  if (after >= before) return 100;
+  const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411;
+  return Math.max(0, Math.min(100, raw + 1)); // + 1: Lichess's bonus for imperfect analysis
+}
+
+const std = (a) => {
+  const m = a.reduce((s, x) => s + x, 0) / a.length;
+  return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length);
+};
+
+// Lichess's game accuracy for both sides: the average of a volatility-weighted mean and a
+// harmonic mean of the move accuracies. cps: from lichessCps. Returns { w, b } (null if unknown).
+export function lichessAccuracy(cps, startColor = 'w') {
+  const wp = cps.map((c) => (c == null ? null : lichessWin(c)));
+  const n = wp.length;
+  if (n < 2) return { w: null, b: null };
+  const size = Math.max(2, Math.min(8, Math.floor((n - 1) / 10)));
+  const windows = [];
+  for (let j = 0; j < Math.min(size, n) - 2; j++) windows.push(wp.slice(0, size));
+  if (n <= size) windows.push(wp.slice());
+  else for (let j = 0; j + size <= n; j++) windows.push(wp.slice(j, j + size));
+  const weights = windows.map((w) => (w.some((x) => x == null) ? null : Math.max(0.5, Math.min(12, std(w)))));
+  const per = { w: [], b: [] };
+  for (let i = 0; i + 1 < n; i++) {
+    const color = (i % 2 === 0) === (startColor === 'w') ? 'w' : 'b';
+    const p = wp[i], q = wp[i + 1], wt = weights[i];
+    if (p == null || q == null || wt == null) continue;
+    per[color].push([color === 'w' ? lichessMoveAccuracy(p, q) : lichessMoveAccuracy(q, p), wt]);
+  }
+  const game = (list) => {
+    if (!list.length) return null;
+    const wsum = list.reduce((s, [, w]) => s + w, 0);
+    const weighted = list.reduce((s, [a, w]) => s + a * w, 0) / wsum;
+    const harmonic = list.length / list.reduce((s, [a]) => s + 1 / Math.max(1, a), 0);
+    return Math.round(((weighted + harmonic) / 2) * 10) / 10;
+  };
+  return { w: game(per.w), b: game(per.b) };
+}
+
+// Lichess's average centipawn loss for both sides: the mean of each move's loss in capped
+// centipawns (never below 0), rounded. Returns { w, b } (null if unknown).
+export function lichessAcpl(cps, startColor = 'w') {
+  const out = {};
+  for (const color of ['w', 'b']) {
+    const first = color === startColor ? 0 : 1;
+    const diffs = [];
+    for (let i = first; i + 1 < cps.length; i += 2) {
+      const a = cps[i], b = cps[i + 1];
+      if (a == null || b == null) continue;
+      diffs.push(Math.max(0, (b - a) * (color === 'w' ? -1 : 1)));
+    }
+    out[color] = diffs.length ? Math.round(diffs.reduce((s, x) => s + x, 0) / diffs.length) : null;
+  }
+  return out;
 }
 
 // How many plies are "book": from Chess.com's opening link (its last move is the end of the

@@ -50,8 +50,8 @@ try {
   const accs = await page.locator('.rv-acc b').allTextContents();
   check(accs.length === 2 && accs.every((a) => /^\d+(\.\d)?$/.test(a)), 'both players get an accuracy: ' + accs.join(', '));
   const shown = await page.locator('.rv-acc').allTextContents();
-  check(/71\.0/.test(shown[0]) && /Chess\.com accuracy/.test(shown[0]) && /our estimate \d/.test(shown[0]) && /64\.4/.test(shown[1]),
-    'Chess.com\'s own accuracy is shown, labeled, with our estimate beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
+  check(/71\.0/.test(shown[0]) && /Chess\.com accuracy/.test(shown[0]) && /Lichess formula \d/.test(shown[0]) && /ACPL \d+/.test(shown[0]) && /64\.4/.test(shown[1]),
+    'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula and ACPL beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
   check(await page.locator('.rv-graph path.rv-g-area').count() === 1, 'the evaluation graph is drawn');
   check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
@@ -117,7 +117,9 @@ try {
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
-  check(await page.locator('.rv-acc[data-source="ours"]').count() === 2 && /our estimate/.test(await page.textContent('.rv-acc')), 'a pasted game without Chess.com\'s accuracy shows our estimate, labeled');
+  const pasted = await page.textContent('.rv-acc');
+  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Lichess formula/.test(pasted) && /ACPL \d+/.test(pasted) && /Chess\.com-style estimate \d/.test(pasted),
+    'a pasted game shows Lichess\'s formula, ACPL and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
   check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
   await page.click('.rv-mv[data-ply="2"]');
   check(/Book move/.test(await page.textContent('.rv-grade')), 'a book move says so');

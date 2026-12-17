@@ -13,7 +13,7 @@ const ccGame = (over = {}) => ({ url, uuid: 'u1', rules: 'chess', time_class: 'b
   white: { username: 'shkaba1', result: 'timeout' }, black: { username: 'nimajnebula125', result: 'win' }, ...over });
 
 test('accuraciesOf reads Chess.com\'s numbers', () => {
-  assert.deepEqual(accuraciesOf({ accuracies: { white: 85.56, black: 81.17 } }), { accuracies: { w: 85.56, b: 81.17 } });
+  assert.deepEqual(accuraciesOf({ accuracies: { white: 85.56, black: 81.17 } }), { accuracies: { w: 85.56, b: 81.17, site: 'Chess.com' } });
 });
 test('accuraciesOf gives nothing for a game not reviewed on Chess.com', () => {
   assert.deepEqual(accuraciesOf({}), {});
@@ -28,14 +28,14 @@ test('import keeps Chess.com\'s accuracy when the game has one', async () => {
   const games = await chessComGames('nimajnebula125');
   const a = games.find((g) => g.url === url);
   const b = games.find((g) => g.url !== url);
-  assert.deepEqual(a.accuracies, { w: 85.56, b: 81.17 });
+  assert.deepEqual(a.accuracies, { w: 85.56, b: 81.17, site: 'Chess.com' });
   assert.equal(b.accuracies, undefined);
 });
 test('a game is looked up again in its month for an accuracy added later', async () => {
   let asked = null;
   globalThis.fetch = async (u) => { asked = String(u); return json({ games: [ccGame({ accuracies: { white: 85.56, black: 81.17 } })] }); };
   const acc = await chessComAccuracies({ url, pgn, userColor: 'b' });
-  assert.deepEqual(acc, { w: 85.56, b: 81.17 });
+  assert.deepEqual(acc, { w: 85.56, b: 81.17, site: 'Chess.com' });
   assert.equal(asked, 'https://api.chess.com/pub/player/nimajnebula125/games/2026/12');
 });
 test('the lookup falls back to the game date for the month', async () => {
@@ -56,10 +56,10 @@ test('a reviewed-later game still not reviewed gives null', async () => {
   assert.equal(await chessComAccuracies({ url, pgn, userColor: 'w' }), null);
 });
 test('Chess.com\'s accuracy is shown when there is one, rounded to a tenth', () => {
-  assert.deepEqual(shownAccuracy(77.7, 81.17), { value: 81.2, source: 'chesscom', ours: 77.7 });
-  assert.deepEqual(shownAccuracy(null, 90), { value: 90, source: 'chesscom', ours: null });
+  assert.deepEqual(shownAccuracy(77.7, { w: 85.56, b: 81.17, site: 'Chess.com' }, 'b'), { value: 81.2, source: 'chesscom', lichess: 77.7 });
+  assert.deepEqual(shownAccuracy(null, { w: 90, b: 80, site: 'Chess.com' }, 'w'), { value: 90, source: 'chesscom', lichess: null });
 });
-test('our estimate is shown otherwise', () => {
-  assert.deepEqual(shownAccuracy(77.7, undefined), { value: 77.7, source: 'ours', ours: 77.7 });
-  assert.deepEqual(shownAccuracy(null, null), { value: null, source: 'ours', ours: null });
+test('Lichess\'s formula is shown otherwise', () => {
+  assert.deepEqual(shownAccuracy(77.7, undefined, 'w'), { value: 77.7, source: 'formula', lichess: 77.7 });
+  assert.deepEqual(shownAccuracy(null, null, 'b'), { value: null, source: 'formula', lichess: null });
 });

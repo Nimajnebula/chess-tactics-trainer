@@ -149,6 +149,8 @@ function lichessGame(g, user) {
     opening: g.opening ? { eco: g.opening.eco || '', name: g.opening.name || '', ...(g.opening.ply ? { ply: g.opening.ply } : {}) } : null,
     // Lichess's own analysis, if the game was analyzed there: one score per move, from White's side.
     ...(Array.isArray(g.analysis) && g.analysis.length ? { evals: g.analysis.map((a) => ({ eval: a.eval, mate: a.mate })) } : {}),
+    // Lichess's own accuracy and average centipawn loss, when the game has its server analysis.
+    ...lichessStats(g),
   };
 }
 
@@ -156,7 +158,7 @@ function lichessGame(g, user) {
 // since: only games started after this time (ms).
 export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames, since = null } = {}) {
   const user = lower(username);
-  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true' });
+  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true', accuracy: 'true' });
   q.set('max', String(Math.min(max, MAX_GAMES)));
   if (since) q.set('since', String(Math.floor(since)));
   const perf = LICHESS_PERF[timeClass];
@@ -228,7 +230,26 @@ function hash(s) {
 // { accuracies: { w, b } } to spread into a game, or nothing.
 export function accuraciesOf(g) {
   const a = g?.accuracies;
-  return Number.isFinite(a?.white) && Number.isFinite(a?.black) ? { accuracies: { w: a.white, b: a.black } } : {};
+  return Number.isFinite(a?.white) && Number.isFinite(a?.black) ? { accuracies: { w: a.white, b: a.black, site: 'Chess.com' } } : {};
+}
+
+// Lichess's own numbers from a game export (players.white.analysis): { accuracies, acpl }.
+export function lichessStats(g) {
+  const w = g?.players?.white?.analysis, b = g?.players?.black?.analysis;
+  const out = {};
+  if (Number.isFinite(w?.accuracy) && Number.isFinite(b?.accuracy)) out.accuracies = { w: w.accuracy, b: b.accuracy, site: 'Lichess' };
+  if (Number.isFinite(w?.acpl) && Number.isFinite(b?.acpl)) out.acpl = { w: w.acpl, b: b.acpl, site: 'Lichess' };
+  return out;
+}
+
+// Look a Lichess game up again, for its accuracy once it has been analyzed on Lichess.
+// Returns { accuracies, acpl } (either may be missing) or null.
+export async function lichessGameStats(game, { signal } = {}) {
+  const id = game?.id?.startsWith('lichess:') ? game.id.slice(8) : (game?.url?.match(/lichess\.org\/(\w{8})/) || [])[1];
+  if (!id) return null;
+  const res = await getJson(`https://lichess.org/game/export/${id}?evals=true&accuracy=true&moves=false&clocks=false`, { signal, headers: { Accept: 'application/json' } });
+  const st = lichessStats(await res.json());
+  return st.accuracies || st.acpl ? st : null;
 }
 
 // Look a Chess.com game up again for its accuracy (it appears once the game has been reviewed
