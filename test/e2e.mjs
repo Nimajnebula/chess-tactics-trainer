@@ -21,8 +21,8 @@ try {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
-    // Chess.com's titled-player lists: the opponent, Rival, is a Grandmaster.
-    if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : [] }, headers: { 'access-control-allow-origin': '*' } });
+    // Chess.com's titled-player lists: the opponent, Rival, is a Grandmaster; TestUser an IM.
+    if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : url.endsWith('/IM') ? ['TestUser'] : [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: [archive] }
       : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', time_control: '180+2', end_time: 1765900000,
           white: { username: 'TestUser', result: 'resigned', rating: 1432 }, black: { username: 'Rival', result: 'win', rating: 2611 } }] };
@@ -46,6 +46,9 @@ try {
   await page.screenshot({ path: '/tmp/e2e-puzzle.png' });
   const playersBefore = await page.textContent('#puzzle-card .pz-players');
   check(/TestUser/.test(playersBefore) && /Rival/.test(playersBefore), 'the puzzle names both players: ' + playersBefore.trim());
+  check(await page.locator('#puzzle-card .pz-players .pl.you abbr.ttl-im').count() === 1, 'your own side shows your IM title');
+  check(/Chess\.com/.test(await page.textContent('#puzzle-card .card-top')) && !/Lichess/.test(await page.textContent('#puzzle-card .card-top')), 'the card says the game is from Chess.com');
+  check(/TestUser/.test(await page.textContent('#t-title')), 'the greeting uses the imported player\'s name: ' + await page.textContent('#t-title'));
   check(!/1432|2611/.test(playersBefore) && await page.locator('#puzzle-card .pz-players .elo').count() === 0, 'ratings stay hidden until the puzzle is over');
 
   // Wrong move first, then the right one (Bxf7+ starts the Legal's mate line).

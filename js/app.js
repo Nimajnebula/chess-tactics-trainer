@@ -17,15 +17,16 @@ import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate } from './lounge.js';
-import { dayKey, dayLabel, interest, yourBest, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchRecent, share, fetchAllShared } from './shared.js';
+import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared } from './shared.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
-import { playersHtml, needsDetails } from './players.js';
+import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
+import { displayName } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -144,7 +145,7 @@ function renderUpNext() {
   box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
     <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${CAT[p.category]}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${oppText(p)}`}, move ${p.moveNo}`)}">
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
-      <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${p.site ? ` · ${esc(p.site)}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
+      <span class="next-meta"><span><b>${p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
 }
 
@@ -205,15 +206,15 @@ function renderHomeLinks() {
 
 /* ---------- Move of the day ---------- */
 // Everyone sees the same pick: the most interesting position players shared from their own
-// imported games (never the built-in master games), new each day. Before anything is shared,
-// or without the shared database, it is the best position from your own games, and with
-// no games of your own there is nothing to show.
+// imported games (never the built-in master games), new each day at 7:00 AM Eastern. Only flashy or hard-to-spot
+// moves are featured (standout() in daily.js); on a day with none, the card says so instead.
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
-const DAILY_KEY = 'tactics-trainer.daily';
+const DAILY_KEY = 'tactics-trainer.daily.v2';
 const shareCfg = sharedConfig();
-let daily = null; // { day, puzzle, count } once today's shared pick is in
-try { localStorage.removeItem('tactics-trainer.weekly'); } catch {} // the old weekly pick
+let daily = null; // { day, puzzle, count } once today's pick is in
+// Earlier picks, saved before only standout moves were featured.
+try { ['tactics-trainer.weekly', 'tactics-trainer.daily'].forEach((k) => localStorage.removeItem(k)); } catch {}
 
 function dailyPick() {
   const now = Date.now();
@@ -225,51 +226,67 @@ function dailyPick() {
     if (saved?.day === day && saved.puzzle) daily = saved;
     else if (shareCfg) loadShared(day, now);
   }
-  if (daily) return { ...daily, from: 'shared' };
-  const own = yourBest(store.all(), now);
-  return own ? { day, puzzle: own, from: 'yours' } : { day, puzzle: null };
+  return daily || { day, puzzle: null };
 }
 
 let loading = null;
 function loadShared(day, now) {
   if (loading === day) return;
   loading = day;
-  fetchRecent(shareCfg, now).then((rows) => {
+  fetchDailyPool(shareCfg, now).then((rows) => {
     const p = sharedOfDay(rows, now);
     if (!p || dayKey() !== day) return;
-    daily = { day, puzzle: asTrainPuzzle(p, now), count: rows.filter((r) => fromShared(r)).length };
+    const count = rows.filter((r) => { const x = fromShared(r); return x && standout(x); }).length;
+    daily = { day, puzzle: asTrainPuzzle(p, now), count };
     try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch {}
     renderDaily();
   }).catch((e) => console.warn(e));
 }
 
 let shown = null; // the puzzle on the card right now
+// With Home open at 7:00 AM Eastern, the card moves on to the new day's pick by itself.
+let rollover = null;
+function scheduleRollover() {
+  clearTimeout(rollover);
+  const wait = Math.min(nextDayStart() - Date.now() + 2000, 2 ** 31 - 1);
+  rollover = setTimeout(() => { if (!$('view-home').hidden) renderDaily(); else scheduleRollover(); }, wait);
+}
 function renderDaily() {
   const box = $('potw');
   if (!box) return;
-  const { puzzle: p, from, count } = dailyPick();
+  scheduleRollover();
+  const { puzzle: p, count } = dailyPick();
   shown = p;
-  box.hidden = !p;
-  if (!p) { box.innerHTML = ''; return; }
-  const mine = store.get(p.id);
-  const { reasons } = interest(p);
-  const source = from === 'shared'
-    ? `From a player's ${p.timeClass ? `${esc(p.timeClass)} ` : ''}game · picked from ${count ? `${count} position${count === 1 ? '' : 's'}` : 'positions'} players shared in the last two weeks`
-    : `From your own games, ${versus(p, esc)}, move ${p.moveNo}`;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
+  const shareBox = shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+          Put my best moves in the running for Move of the day <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : '';
+  // No standout move to show: the card only appears when you can put your own moves forward.
+  box.hidden = !p && !shareBox;
+  if (!p) {
+    box.innerHTML = shareBox ? `<div class="potw-card potw-empty"><div class="potw-body">
+        <p class="eyebrow">Move of the day</p>
+        <h2>No standout move today</h2>
+        <p class="meta">Move of the day only features sacrifices, forced mates, underpromotions and winning quiet moves, forks and combinations from players' own games.</p>
+        ${shareBox}
+      </div></div>` : '';
+    return;
+  }
+  const mine = store.get(p.id);
+  const kind = standout(p);
+  const tags = [...new Set([kind, ...interest(p).reasons].filter((r) => r && r !== 'Famous game'))];
+  const source = `From a player's ${p.timeClass ? `${esc(p.timeClass)} ` : ''}game · picked from ${count ? `${count} standout move${count === 1 ? '' : 's'}` : 'standout moves'} players have shared`;
   box.innerHTML = `<div class="potw-card">
       <button type="button" class="potw-board" data-solve aria-label="Solve the move of the day">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}</button>
       <div class="potw-body">
         <p class="eyebrow">Move of the day · ${esc(dayLabel())}</p>
         <h2><span class="turn ${p.userColor}"></span>${p.userColor === 'w' ? 'White' : 'Black'} to play${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
         <p class="meta">${source}</p>
-        ${reasons.length ? `<div class="tags">${reasons.filter((r) => r !== 'Famous game').map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
+        ${tags.length ? `<div class="tags">${tags.map((r) => `<span class="tag">${esc(r)}</span>`).join('')}</div>` : ''}
         <div class="row">
           <button type="button" class="primary" data-solve>${mine?.solved ? 'Solve it again' : 'Solve it'}</button>
           ${mine?.solved ? '<span class="potw-done">Solved</span>' : mine?.attempts ? '<span class="meta">Not solved yet</span>' : ''}
         </div>
-        ${shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
-          Put my best moves in the running for Move of the day <span class="meta">(just the position and the answer: no usernames, opponents or game links)</span></label>` : ''}
+        ${shareBox}
       </div>
     </div>`;
 }
@@ -507,7 +524,7 @@ function renderCard() {
         ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
-    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : [esc(p.site || ''), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <div class="card-top"><span class="chip ${p.category}">${CAT[p.category]}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
@@ -524,7 +541,9 @@ function renderCard() {
   </div>`;
 }
 
-const me = () => store.lastImport()?.user || '';
+// The player's own name: linked Chess.com account, else linked Lichess, else whoever played the
+// first games imported (never simply the last import, which may be another player's games).
+const me = () => displayName(store.accounts(), store.games(), store.analysedAt);
 
 // Puzzles saved before ratings and time controls were kept: once the puzzle is over, look the
 // game up again on its site, save what it gives, and show it. Each puzzle is tried once a visit.
@@ -533,7 +552,7 @@ function fillDetails(p) {
   const game = store.game(p.gameId);
   if (detailsTried.has(p.id) || !needsDetails(p, game)) return;
   detailsTried.add(p.id);
-  const linked = store.accounts()[p.site === 'Lichess' ? 'lichess' : 'chesscom']?.user;
+  const linked = store.accounts()[siteOf(p) === 'Lichess' ? 'lichess' : 'chesscom']?.user;
   lookupGameDetails(p, { user: p.user || game?.user || linked || me() }).then((d) => {
     if (!d) return;
     if (store.get(p.id)) store.updatePuzzle(p.id, d);
@@ -876,7 +895,7 @@ function renderLibrary() {
     return;
   }
   const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : versus(p, esc));
-  const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : `${fmtDate(p.date)} · ${esc(p.site || '')}`);
+  const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : [fmtDate(p.date), esc(siteOf(p))].filter(Boolean).join(' · '));
   // Never the answer: what you played and what it cost, or whose move to find.
   const move = (p) => (p.category === 'master'
     ? `<span class="mvline">Find ${esc(p.player || 'the')}'s move</span> <span class="meta">${p.famous ? 'a famous one' : 'the only good one'}</span>`
@@ -998,9 +1017,10 @@ document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles.
 startAccount();
-// Titles for Chess.com opponents of games imported before titles were shown: refresh the lists
+// Titles for Chess.com players (opponents, and the player whose games they are, which older
+// imports didn't save): refresh the lists
 // (once a week) and draw the current view again with the badges.
-if (store.all().some((p) => p.site === 'Chess.com' && !p.opponentTitle)) refreshTitled().then(() => {
+if (store.all().some((p) => p.site === 'Chess.com')) refreshTitled().then(() => {
   if (!$('view-library').hidden) renderLibrary();
   if (!$('view-openings').hidden) renderOpenings();
   if (!$('view-train').hidden && cur) { renderCard(); renderUpNext(); }

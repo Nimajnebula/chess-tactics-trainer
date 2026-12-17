@@ -1,7 +1,7 @@
 // Talks to the shared puzzle table (Supabase's REST API). Nothing here runs unless
 // js/config.js has a project URL and key, and nothing is sent unless the player opts in.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { toShared, recentWindow } from './daily.js';
+import { toShared, poolEnd } from './daily.js';
 
 const TABLE = 'shared_puzzles';
 const FIELDS = 'fen,solution,category,themes,move_no,side,last_move,mate,best_win,played_win,time_class,created_at';
@@ -16,16 +16,15 @@ function headers(cfg, extra = {}) {
   return h;
 }
 
-// The REST address for the shared positions still in the running for the move of the day.
-// Only positions from players' own games: master games are left out.
-export function recentUrl(cfg, t = Date.now(), limit = 1000) {
-  const { from, to } = recentWindow(t);
-  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.asc', limit: String(limit) });
-  return `${cfg.url}/rest/v1/${TABLE}?${q}&category=neq.master&created_at=gte.${new Date(from).toISOString()}&created_at=lt.${new Date(to).toISOString()}`;
+// The REST address for the move of the day's pool: every position any player has shared
+// from their own games before today (master games are left out), newest first.
+export function dailyUrl(cfg, t = Date.now(), limit = 5000) {
+  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
+  return `${cfg.url}/rest/v1/${TABLE}?${q}&category=neq.master&created_at=lt.${new Date(poolEnd(t)).toISOString()}`;
 }
 
-export async function fetchRecent(cfg, t = Date.now(), fetchFn = fetch) {
-  const res = await fetchFn(recentUrl(cfg, t), { headers: headers(cfg) });
+export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
+  const res = await fetchFn(dailyUrl(cfg, t), { headers: headers(cfg) });
   if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];

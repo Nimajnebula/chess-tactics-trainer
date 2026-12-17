@@ -1592,8 +1592,7 @@ input[type=search]:focus { border-color: var(--accent); }
 .sv-runlog i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
 .sv-runlog i.no { background: light-dark(#c0392b, #ef7a6d); }
 
-/* ==============================================================
-   Chess book theme (Ben's pick, Dec 2026): a newspaper masthead with the
+/* =======================================================   Chess book theme (Ben's pick, Dec 2026): a newspaper masthead with the
    pages in small caps under the title, serif headlines, flat diagram
    boards in a double ink frame, oxblood red for the main action, square
    corners and hairline rules instead of shadows. Comes last, so it wins.
@@ -1840,3 +1839,5 @@ td.nm small { display: block; font: 12.5px/1.4 Inter, sans-serif; color: var(--m
 /* Your play: the Chess.com / Lichess switch under the tabs */
 .site-seg { margin: 2px 0 14px; }
 .site-seg small { margin-left: 4px; font-weight: 500; opacity: .7; }
+/* Move of the day with no standout move to show: just the text and the share option */
+.potw-card.potw-empty, .panel .potw-card.potw-empty { grid-template-columns: minmax(0, 1fr); }

@@ -3,6 +3,8 @@
 import { cleanTitle } from './titles.js';
 
 const lower = (s) => (s || '').trim().toLowerCase();
+// { [key]: title } when the title is a known one, else nothing (so games stay small).
+const titleField = (key, t) => (cleanTitle(t) ? { [key]: cleanTitle(t) } : {});
 
 async function getJson(url, init) {
   const res = await fetch(url, init);
@@ -65,6 +67,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
           user: (isWhite ? g.white?.username : g.black?.username) || username,
           opponent: isWhite ? g.black?.username : g.white?.username,
           opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
+          ...titleField('userTitle', titled.get(lower(isWhite ? g.white?.username : g.black?.username))),
           ...ratings((isWhite ? g.white : g.black)?.rating, (isWhite ? g.black : g.white)?.rating),
           result: mine,
           how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
@@ -147,6 +150,7 @@ function lichessGame(g, user) {
     user: (isWhite ? g.players?.white : g.players?.black)?.user?.name || user,
     opponent: opp?.user?.name || (opp?.aiLevel ? `Stockfish level ${opp.aiLevel}` : 'Anonymous'),
     opponentTitle: cleanTitle(opp?.user?.title),
+    ...titleField('userTitle', (isWhite ? g.players?.white : g.players?.black)?.user?.title),
     ...ratings((isWhite ? g.players?.white : g.players?.black)?.rating, opp?.rating),
     result: g.winner ? (g.winner === (isWhite ? 'white' : 'black') ? 'win' : 'loss') : ['created', 'started', 'aborted', 'noStart', 'unknownFinish'].includes(g.status) ? null : 'draw',
     how: g.status, // mate, resign, outoftime, draw, ...
@@ -213,7 +217,7 @@ export function pgnGames(text, username) {
     const isWhite = !user || lower(tag('White')) === user;
     return {
       id: `pgn:${hash(pgn)}`,
-      site: tag('Site').includes('lichess') ? 'Lichess' : tag('Site').includes('chess.com') ? 'Chess.com' : 'PGN',
+      site: /lichess/i.test(tag('Site')) ? 'Lichess' : /chess\.com/i.test(tag('Site')) ? 'Chess.com' : 'PGN',
       url: /^https?:/.test(tag('Link') || tag('Site')) ? tag('Link') || tag('Site') : null,
       pgn,
       date: Date.parse(tag('UTCDate').replace(/\./g, '-') || tag('Date').replace(/\./g, '-')) || null,
@@ -223,6 +227,7 @@ export function pgnGames(text, username) {
       ...(tag(isWhite ? 'White' : 'Black') ? { user: tag(isWhite ? 'White' : 'Black') } : {}),
       opponent: isWhite ? tag('Black') : tag('White'),
       opponentTitle: cleanTitle(isWhite ? tag('BlackTitle') : tag('WhiteTitle')),
+      ...titleField('userTitle', isWhite ? tag('WhiteTitle') : tag('BlackTitle')),
       ...pgnRatings(pgn, isWhite ? 'w' : 'b'),
       how: tag('Termination'),
     };

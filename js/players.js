@@ -1,7 +1,7 @@
 // Both players of a puzzle, for the line under the card's top row: White's and Black's names,
 // with their ratings shown only once the puzzle is over (solved or shown), so a rating gap
 // can't hint at who is winning.
-import { titleBadge, opponentTitle, cleanTitle } from './titles.js';
+import { titleBadge, opponentTitle, userTitle, cleanTitle } from './titles.js';
 
 const num = (v) => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : null);
 const tag = (pgn, k) => (String(pgn || '').match(new RegExp(`\\[${k} "([^"]*)"\\]`)) || [])[1] || '';
@@ -27,7 +27,7 @@ export function puzzlePlayers(p, { game = null, me = '' } = {}) {
     ];
   }
   const mine = p.userColor === 'b' ? 'b' : 'w';
-  const you = { color: mine, name: p.user || game?.user || me || 'You', elo: num(p.myRating ?? game?.myRating), title: '', you: true };
+  const you = { color: mine, name: p.user || game?.user || me || 'You', elo: num(p.myRating ?? game?.myRating), title: userTitle(p, game), you: true };
   const them = { color: mine === 'w' ? 'b' : 'w', name: p.opponent || 'Opponent', elo: num(p.oppRating ?? game?.oppRating), title: opponentTitle(p), you: false };
   return mine === 'w' ? [you, them] : [them, you];
 }
@@ -55,6 +55,18 @@ export function formatTimeControl(tc) {
 export function timeControlLabel(p, game = null) {
   const speed = SPEEDS[String(p?.timeClass || game?.timeClass || '').toLowerCase()] || '';
   return [speed, formatTimeControl(p?.timeControl || game?.timeControl)].filter(Boolean).join(' · ');
+}
+
+// The site a puzzle's or game's game was played on, for its label: read from the game's own link
+// or id first (the one thing that can't be wrong), then the saved label. "Lichess", "Chess.com",
+// or the saved label as it is (PGN, a shared puzzle...).
+export function siteOf(p) {
+  const where = `${p?.gameUrl || p?.url || ''} ${String(p?.gameId || p?.id || '').replace(/^master:/, '')}`;
+  if (/lichess\.org|(^|\s)lichess:/i.test(where)) return 'Lichess';
+  if (/chess\.com|(^|\s)chesscom:/i.test(where)) return 'Chess.com';
+  if (/^lichess$/i.test(p?.site || '')) return 'Lichess';
+  if (/^chess\.com$/i.test(p?.site || '')) return 'Chess.com';
+  return p?.site || '';
 }
 
 // Whether a puzzle from your own games is missing details that its site can give again.

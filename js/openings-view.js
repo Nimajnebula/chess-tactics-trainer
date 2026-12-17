@@ -22,7 +22,7 @@ export function gameRatings(g) {
 export function gameRecord(g, summary) {
   return {
     site: g.site, url: g.url, date: g.date, timeClass: g.timeClass, ...(g.timeControl ? { timeControl: g.timeControl } : {}), userColor: g.userColor, ...(g.user ? { user: g.user } : {}), opponent: g.opponent, ...(g.opponentTitle ? { opponentTitle: g.opponentTitle } : {}),
-    ...gameRatings(g), result: userResult(g), how: g.how || '', opening: openingInfo(g), ...summary,
+    ...(g.userTitle ? { userTitle: g.userTitle } : {}), ...gameRatings(g), result: userResult(g), how: g.how || '', opening: openingInfo(g), ...summary,
   };
 }
 
