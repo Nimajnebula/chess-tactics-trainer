@@ -139,9 +139,11 @@ try {
   await deskPage.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await deskPage.goto(URL_ + '#train');
   await deskPage.waitForSelector('#view-train .board-wrap');
-  const desk = await deskPage.evaluate(() => ({ pad: getComputedStyle(document.querySelector('#view-train .walnut')).paddingTop,
-    h1: getComputedStyle(document.querySelector('#view-train .head h1')).position }));
-  check(desk.pad === '10px' && desk.h1 !== 'absolute', `desktop keeps its board frame and the Train title (${desk.pad}, ${desk.h1})`);
+  const desk = await deskPage.evaluate(() => { const w = getComputedStyle(document.querySelector('#view-train .walnut'));
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return { border: w.borderTopWidth, outline: w.outlineStyle, tabs: r('#view-train .subnav'), seg: r('#f-src') }; });
+  check(desk.border === '2px' && desk.outline === 'solid', `desktop keeps the double frame round the board (${desk.border}, ${desk.outline})`);
+  check(Math.abs((desk.tabs.top + desk.tabs.bottom) / 2 - (desk.seg.top + desk.seg.bottom) / 2) < 12, 'desktop: the Puzzles tabs and the filters share one row');
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {

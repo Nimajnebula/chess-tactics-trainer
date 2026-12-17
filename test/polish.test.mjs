@@ -17,10 +17,14 @@ test('every brace in the stylesheet is matched, so no rule is silently dropped',
   assert.equal(depth, 0);
 });
 
-test('the header is felt green with a brass mark for the current page', () => {
-  assert.match(css, /--felt: #0e2c21/);
-  assert.match(css, /\.side \{ background: linear-gradient\(180deg, var\(--felt-hi\), var\(--felt\)\)/);
-  assert.match(css, /nav a\.on \{[^}]*var\(--brass-hi\)/);
+test('the Chess book theme comes last: paper, ink, oxblood and serif headlines', () => {
+  const book = css.slice(css.lastIndexOf('Chess book theme'));
+  assert.ok(css.lastIndexOf('Chess book theme') > css.lastIndexOf('Phone polish'));
+  assert.match(book, /--bg: light-dark\(#f6f2e9, #15120e\);/);
+  assert.match(book, /--red: light-dark\(#9b2f23, #e27a66\);/);
+  assert.match(book, /--head-font: Newsreader, Georgia/);
+  assert.match(book, /--dark-sq: #8a9873;/);
+  assert.match(html, /family=Newsreader/);
 });
 
 test('the stat cards are one strip with dividers', () => {
@@ -28,16 +32,17 @@ test('the stat cards are one strip with dividers', () => {
   assert.match(css, /\.stat \+ \.stat \{ border-left: 1px solid var\(--line\); \}/);
 });
 
-test('the board sits in the walnut frame with no extra card around it', () => {
+test('the board is a flat diagram in a double ink frame, with no extra card around it', () => {
   assert.match(css, /\.board-wrap \{ padding: 0; background: none; border: 0;/);
+  assert.match(css.slice(css.lastIndexOf('Chess book theme')), /\.walnut \{ padding: 0; border-radius: 0; background: var\(--card\); border: 2px solid var\(--ink\); outline: 1px solid var\(--ink\);/);
 });
 
-test('phones get a More button and a sheet with the six other pages', () => {
+test('phones get a More button and a sheet with the five other pages', () => {
   assert.match(html, /<button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet">/);
   const sheet = html.slice(html.indexOf('id="more-sheet"'), html.indexOf('</div>', html.indexOf('id="more-sheet"')));
-  assert.deepEqual([...sheet.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]), ['openings', 'masters', 'endgames', 'import', 'account', 'how']);
-  for (const v of ['openings', 'masters', 'endgames', 'import', 'account', 'how']) assert.match(html, new RegExp(`href="#${v}" data-view="${v}" class="nav-extra"`));
-  for (const v of ['train', 'library', 'analysis', 'weaknesses']) assert.doesNotMatch(html, new RegExp(`data-view="${v}" class="nav-extra"`));
+  assert.deepEqual([...sheet.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]), ['masters', 'endgames', 'import', 'account', 'how']);
+  for (const v of ['masters', 'endgames', 'import', 'account', 'how']) assert.match(html, new RegExp(`href="#${v}" data-view="${v}" class="nav-extra"`));
+  for (const v of ['puzzles', 'you', 'analysis']) assert.doesNotMatch(html, new RegExp(`data-view="${v}" class="nav-extra"`));
 });
 
 test('the More sheet closes on a page change, a click outside and Escape', () => {
@@ -68,7 +73,7 @@ test('Home is the first page and the default route', () => {
 test('Train, Collection, Tactics scorecard and Survival share one Puzzles section', () => {
   assert.match(html, /<a href="#train" data-view="puzzles">/);
   assert.doesNotMatch(html, /data-view="train"|data-view="library"/);
-  const subs = [...html.matchAll(/<div class="subnav"[^>]*>(.*?)<\/div>/g)];
+  const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Puzzles">(.*?)<\/div>/g)];
   assert.equal(subs.length, 4);
   for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['train', 'library', 'scorecard', 'survival']);
   assert.match(app, /const PUZZLE_VIEWS = \['train', 'library', 'scorecard', 'survival'\];/);
@@ -87,17 +92,19 @@ test('Strengths & weaknesses links to the scorecard instead of holding it', () =
 });
 
 // Cleaner pass (v3), from the Figma mockup.
-test('the top bar groups Import, How it works and Account on the right, after the main pages', () => {
+test('the masthead lists the main pages, then Import, How it works and Account for the top corner', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]),
-    ['home', 'puzzles', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'how', 'account']);
-  assert.match(css, /nav a\[data-view=import\] \{ margin-left: auto;/);
-  assert.match(css, /nav a\[data-view=how\], nav a\[data-view=account\] \{ width: 34px; height: 34px;/);
+    ['home', 'puzzles', 'you', 'analysis', 'masters', 'endgames', 'import', 'how', 'account']);
+  const book = css.slice(css.lastIndexOf('Chess book theme'));
+  assert.match(book, /nav a\[data-view=import\], nav a\[data-view=how\], nav a\[data-view=account\] \{ position: absolute; top: 10px;/);
+  assert.match(book, /<p class="mast-date" id="mast-date">|\.mast-date \{ display: block;/);
 });
 
-test('the page you are on is underlined in brass, and the Puzzles tabs are underlined too', () => {
-  assert.match(css, /nav a\.on::after \{ background: var\(--brass\); \}/);
-  assert.match(css, /\.subnav a\.on \{ background: none; color: var\(--ink\); box-shadow: inset 0 -2px 0 var\(--gold\); \}/);
+test('the page you are on is underlined in oxblood, and the section tabs in ink', () => {
+  const book = css.slice(css.lastIndexOf('Chess book theme'));
+  assert.match(book, /nav a\.on::after \{ background: var\(--red\); \}/);
+  assert.match(book, /\.subnav a\.on \{ color: var\(--ink\); box-shadow: inset 0 -2px 0 var\(--ink\); \}/);
 });
 
 test('Up next sits under the puzzle card, inside the Train panel', () => {
@@ -107,12 +114,12 @@ test('Up next sits under the puzzle card, inside the Train panel', () => {
 });
 
 test('every page header has an eyebrow or the Puzzles tabs above its title', () => {
-  for (const v of ['home', 'import', 'account', 'masters', 'endgames', 'analysis', 'openings', 'weaknesses', 'how']) {
+  for (const v of ['home', 'import', 'account', 'masters', 'endgames', 'analysis', 'how']) {
     const start = html.indexOf(`id="view-${v}"`);
     const head = html.slice(start, html.indexOf('<h1', start));
     assert.match(head, /class="eyebrow"/, v);
   }
-  for (const v of ['train', 'library', 'scorecard', 'survival']) {
+  for (const v of ['train', 'library', 'scorecard', 'survival', 'profile', 'weaknesses', 'openings']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }

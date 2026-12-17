@@ -1,0 +1,153 @@
+// Browser test for the Profile page and the Chess book look: seeds 30 saved games, checks the
+// player card (headline numbers, wedge chart, style matches), the Your play tabs, and the phone layout.
+// Run: node test/e2e-profile.mjs   (needs playwright and Chrome; starts python's http.server on :8779)
+// SHOTS=dir also saves desktop and phone screenshots there.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8779', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const URL_ = 'http://127.0.0.1:8779/';
+const SHOTS = process.env.SHOTS;
+
+const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
+const ENDGAME = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 40';
+const now = Date.now();
+const games = {};
+const puzzles = {};
+const OPENINGS = ['Italian Game: Giuoco Piano', 'Sicilian Defense: Najdorf Variation', 'Queen\'s Gambit Declined'];
+for (let i = 0; i < 30; i++) {
+  // 9 draws in 30 (30%): a drawing style. Most games reach an endgame cleanly.
+  const result = i % 10 < 3 ? 'draw' : i % 10 < 7 ? 'win' : 'loss';
+  games[`g${i}`] = { id: `g${i}`, site: i % 3 ? 'chesscom' : 'lichess', userColor: i % 2 ? 'b' : 'w', result, how: i === 9 ? 'timeout' : '', timeClass: i % 3 ? 'blitz' : 'rapid',
+    date: now - (30 - i) * 86400000, at15: 55, endgameAt: 60, curve: [[5, 50], [20, i % 4 ? 80 : 20], [40, 60]], opponent: 'Rival', myRating: (i % 3 ? 1400 : 1580) + i,
+    opening: { name: OPENINGS[i % 3] }, found: i % 2 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
+}
+for (const g of ['g0', 'g1', 'g2']) {
+  puzzles[`${g}#20`] = { id: `${g}#20`, gameId: g, category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2',
+    bestWin: 90, playedWin: 50, userColor: 'w', themes: ['check', 'fork'], opponent: 'Rival', site: 'chesscom', date: now, solved: g === 'g0' ? 1 : 0 };
+}
+puzzles['g3#40'] = { id: 'g3#40', gameId: 'g3', category: 'blunder', moveNo: 40, ply: 78, fen: ENDGAME, lastMove: null, solution: ['d1d8'], bestSan: 'Rd8#', playedSan: 'h3',
+  bestWin: 99, playedWin: 40, userColor: 'w', themes: ['mate'], opponent: 'Rival', site: 'chesscom', date: now };
+const saved = JSON.stringify({ puzzles, analysed: Object.fromEntries(Object.keys(games).map((k) => [k, now])), games, lastImport: { user: 'Nimajnebula', site: 'chesscom' } });
+
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  if (!SHOTS) await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+
+  // Empty: the page says where the profile comes from.
+  await page.goto(URL_ + '#profile');
+  await page.waitForSelector('#pf-body .empty');
+  check(/Import your games/.test(await page.textContent('#pf-body')), 'with no games, Profile points to Import');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'Profile sits in the Your play section');
+
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
+  await page.reload();
+  await page.waitForSelector('.pf-chart');
+  check(await page.textContent('#pf-name') === 'Nimajnebula', 'the card carries your username');
+  check(await page.locator('.pf-chart path.pf-w').count() === 8, 'eight wedges, one per skill area');
+  check(/^\d+$/.test((await page.textContent('.pf-chart .pf-ov')).trim()), 'the overall rating sits in the middle: ' + await page.textContent('.pf-chart .pf-ov'));
+  const head = await page.textContent('.pf-head');
+  check(/12-9-9/.test(head) && /Wins-Losses-Draws/.test(head), 'headline record: ' + head.replace(/\s+/g, ' '));
+  check(/30\s*Games/.test(head), 'headline game count');
+  check(/1\s*Puzzles solved/.test(head), 'headline puzzles solved');
+  check(/Best opening/.test(head), 'headline best opening');
+  check(/1\d{3} Lichess rapid/.test(await page.textContent('.pf-id')) && /1\d{3} Chess.com blitz/.test(await page.textContent('.pf-id')), 'latest rating on each site: ' + await page.textContent('.pf-id'));
+  check(await page.locator('.pf-bar').count() === 8, 'eight area bars');
+  const match = await page.$$eval('.pf-match tbody tr', (rows) => rows.map((r) => r.querySelector('.nm').firstChild.textContent));
+  check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
+  check(match.length >= 1 && match.length <= 3, 'at most three style matches');
+  check(await page.locator('.pf-learn tbody tr').count() >= 2, 'players to learn from');
+  check(await page.isVisible('.pf-start h2'), 'Start here names the lowest area');
+  const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
+  check(tabs.join() === 'Profile*,Strengths & weaknesses,Openings', 'Your play tabs: ' + tabs.join());
+
+  // The Chess book look.
+  const look = await page.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    h1: getComputedStyle(document.getElementById('pf-name')).fontFamily,
+    brand: document.querySelector('.brand').getBoundingClientRect(),
+    nav: document.querySelector('nav a[data-view="home"]').getBoundingClientRect(),
+    date: document.getElementById('mast-date').textContent,
+  }));
+  check(look.bg === 'rgb(246, 242, 233)', 'paper background (' + look.bg + ')');
+  check(/Newsreader/.test(look.h1), 'serif headline font');
+  check(look.nav.top > look.brand.bottom, 'the pages sit under the title, like a masthead');
+  check(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/.test(look.date), 'date line in the masthead: ' + look.date);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/profile-desktop.png`, fullPage: true });
+
+  // Chess.com or Lichess: the switch narrows the card to one account, and the choice holds on the other tabs.
+  check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
+  await page.click('#view-profile .site-seg button[data-site="lichess"]');
+  await page.waitForFunction(() => /10\s*Games/.test(document.querySelector('.pf-head')?.textContent || ''));
+  const li = await page.textContent('.pf-id');
+  check(/Lichess rapid/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
+  check(await page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'the switch marks Lichess');
+  await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
+  await page.waitForSelector('.wk-tiles');
+  check(/Games analyzed\s*10/.test(await page.textContent('.wk-tiles')) && await page.$eval('#view-weaknesses .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'Strengths & weaknesses keeps the Lichess choice');
+  await page.click('#view-weaknesses .site-seg button[data-site="all"]');
+  await page.waitForFunction(() => /Games analyzed\s*30/.test(document.querySelector('.wk-tiles')?.textContent || ''));
+  check(true, 'All games brings back all 30');
+  await page.click('#view-weaknesses .subnav a[data-sub="profile"]');
+  await page.waitForSelector('.pf-chart');
+
+  // Strengths & weaknesses and Openings share the tabs; the menu still marks Your play.
+  await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
+  await page.waitForSelector('.wk');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'Strengths & weaknesses is a tab of Your play');
+  await page.click('#view-weaknesses .subnav a[data-sub="openings"]');
+  await page.waitForSelector('#view-openings:not([hidden])');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Openings is a tab of Your play');
+
+  if (SHOTS) {
+    for (const v of ['home', 'train']) {
+      await page.goto(URL_ + '#' + v);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${SHOTS}/${v}-desktop.png` });
+    }
+  }
+
+  // Phone: the card stacks, fits the screen, and the chart comes before Start here.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
+  const p2 = await phone.newPage();
+  p2.on('pageerror', (e) => errors.push(e.message));
+  if (!SHOTS) await p2.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await p2.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  await p2.goto(URL_ + '#profile');
+  await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
+  await p2.reload();
+  await p2.waitForSelector('.pf-chart');
+  check(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll on Profile');
+  const order = await p2.evaluate(() => ['.pf-head', '.pf-radial', '.pf-start'].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  check(order[0] < order[1] && order[1] < order[2], 'phone: numbers, then the chart, then Start here');
+  check(await p2.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'phone: the tab bar marks Your play');
+  if (SHOTS) {
+    await p2.screenshot({ path: `${SHOTS}/profile-phone-1.png` });
+    await p2.evaluate(() => scrollTo(0, document.querySelector('.pf-radial').getBoundingClientRect().top + scrollY - 20));
+    await p2.screenshot({ path: `${SHOTS}/profile-phone-2.png` });
+    await p2.evaluate(() => scrollTo(0, document.querySelector('.pf-lower').getBoundingClientRect().top + scrollY - 20));
+    await p2.screenshot({ path: `${SHOTS}/profile-phone-3.png` });
+    for (const v of ['home', 'train']) {
+      await p2.goto(URL_ + '#' + v);
+      await p2.waitForTimeout(1500);
+      await p2.screenshot({ path: `${SHOTS}/${v}-phone.png` });
+    }
+  }
+  check(!errors.length, 'no page errors: ' + errors.join(' | '));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(ok ? '\nAll Profile checks passed.' : '\nSome Profile checks FAILED.');
+process.exit(ok ? 0 : 1);

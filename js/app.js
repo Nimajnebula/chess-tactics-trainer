@@ -10,11 +10,13 @@ import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
+import { renderProfile } from './profile-view.js';
+import { siteView, setSiteView, siteSwitchHtml } from './sites.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml } from './lounge.js';
+import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate } from './lounge.js';
 import { dayKey, dayLabel, interest, yourBest, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchRecent, share, fetchAllShared } from './shared.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
@@ -41,7 +43,8 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 const PUZZLE_VIEWS = ['train', 'library', 'scorecard', 'survival'];
-const VIEWS = ['home', 'train', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'how', 'account'];
+const YOU_VIEWS = ['profile', 'weaknesses', 'openings'];
+const VIEWS = ['home', 'train', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'profile', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -51,11 +54,12 @@ function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   const v = VIEWS.includes(name) ? name : 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
-  // Train, the collection and the scorecard are one section: Puzzles.
-  const section = PUZZLE_VIEWS.includes(v) ? 'puzzles' : v;
+  // Train, the collection and the scorecard are one section: Puzzles. Profile, Strengths &
+  // weaknesses and Openings are another: Your play.
+  const section = PUZZLE_VIEWS.includes(v) ? 'puzzles' : YOU_VIEWS.includes(v) ? 'you' : v;
   document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === section));
   // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
-  $('nav-more')?.classList.toggle('on', ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v));
+  $('nav-more')?.classList.toggle('on', ['masters', 'endgames', 'import', 'account', 'how'].includes(v));
   moreMenu(false);
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
@@ -65,6 +69,8 @@ function route() {
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
+  if (v === 'profile') renderProfile();
+  if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
   if (v === 'home') { renderHome(); renderDaily(); shareBest(); }
@@ -74,6 +80,19 @@ function route() {
   badges();
 }
 addEventListener('hashchange', route);
+
+// Your play: a switch between all your games, Chess.com only and Lichess only, shown when
+// your games come from both. One choice for the three pages; picking one draws the page again.
+function siteSwitches() {
+  const html = siteSwitchHtml(store.games(), siteView());
+  document.querySelectorAll('.site-seg').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.site-seg button[data-site]');
+  if (!b) return;
+  setSiteView(b.dataset.site);
+  route();
+});
 
 // Phones: the More button opens a sheet with the pages that do not fit in the bottom bar.
 function moreMenu(open) {
@@ -106,6 +125,7 @@ function hero() {
   const now = Date.now();
   const s = stats(store.all(), store.reviewDays(), now);
   $('t-eyebrow').textContent = eyebrow(now);
+  if ($('mast-date')) $('mast-date').textContent = mastDate(now);
   // The greeting is the heading; what is waiting goes on the line under it.
   const [hi, ...rest] = headline(s, me(), now).split(/(?<=\.) /);
   $('t-title').textContent = hi;
