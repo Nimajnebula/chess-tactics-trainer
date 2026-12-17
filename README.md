@@ -125,7 +125,7 @@ The Home page shows a move of the day that every player sees. It comes only from
 - **Underpromotion**: promoting to a rook, bishop or knight.
 - **Quiet move, fork or combination**: only when it turns the game into a win (at least 70% winning chances) and is at least 30 points better than what was played, so the player missed it. A quiet move has no check, capture or promotion. A fork has to be played out over several moves, and a combination can't start with a capture.
 
-A plain capture, a simple check or a one-move tactic is never featured. Each day (midnight UTC) the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared today join the running tomorrow.
+A plain capture, a simple check or a one-move tactic is never featured. Each day at 7:00 AM Eastern Time (New York, daylight saving time included) every player gets the same new pick: the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared after 7:00 AM join the running the next day.
 
 Players tick "Put my best moves in the running for Move of the day" to share; standout moves are sent first. Only the position and the answer are shared: no usernames, opponents, dates or game links. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
 
