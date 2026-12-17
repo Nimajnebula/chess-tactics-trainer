@@ -28,7 +28,7 @@ try {
     if (url.includes('/pub/titled/')) return route.fulfill({ json: { players: url.endsWith('/GM') ? ['Rival'] : [] }, headers: { 'access-control-allow-origin': '*' } });
     const body = url.endsWith('/archives') ? { archives: [archive] }
       : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000, accuracies: { white: 71.04, black: 64.38 },
-          white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] };
+          white: { username: 'TestUser', result: 'resigned', rating: 1500 }, black: { username: 'Rival', result: 'win', rating: 1620 } }] };
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
@@ -61,7 +61,9 @@ try {
   const firstRow = page.locator('.rv-counts tbody tr').first();
   const cells = await firstRow.locator('th, td').allTextContents();
   check(cells[0] === 'Centipawn Loss' && /^\d+$/.test(cells[1]) && /^\d+$/.test(cells[2]), 'Centipawn Loss is the first row under the player names: ' + cells.join(' | '));
-  check(await page.locator('.rv-counts tbody tr').nth(1).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
+  const perfCells = await page.locator('.rv-counts tbody tr').nth(1).locator('th, td').allTextContents();
+  check(perfCells.join(' | ') === 'Performance rating | 1120 | 2000', 'Performance rating comes next, Lichess\'s way (1620 - 500 for the loss, 1500 + 500 for the win): ' + perfCells.join(' | '));
+  check(await page.locator('.rv-counts tbody tr').nth(2).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
   check(await page.locator('.rv-acc').count() === 2 && !/Centipawn/.test(await page.locator('.rv-accs').textContent()), 'the accuracy tiles no longer hold the centipawn loss');
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
   check(await page.locator('.rv-graph path.rv-g-area').count() === 1, 'the evaluation graph is drawn');
