@@ -49,7 +49,8 @@ try {
   // 3. A shared database.
   const MATE = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
   const masterRow = { fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16', solution: ['b3b8', 'd7b8', 'd1d8'], category: 'master', themes: [], move_no: 16, side: 'w', last_move: null, mate: 2, best_win: 100, played_win: 100, time_class: null, created_at: new Date(now - 3 * 86400000).toISOString() };
-  const shared = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(now - 7 * 86400000).toISOString() };
+  const shared = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(now - 7 * 86400000).toISOString(),
+    white: 'AliceW', black: 'BobB', white_elo: 1812, black_elo: 1755, white_title: 'FM', black_title: null, time_control: '180+2', site: 'Lichess' };
   const posted = [];
   let asked = '';
   let rows = [masterRow];
@@ -80,7 +81,7 @@ try {
 
   // A standout move from a player's imported game was shared: everyone gets it.
   rows = [masterRow, dull, capture, shared, { ...shared, fen: 'broken' }];
-  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v2'));
+  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v3'));
   await page.reload();
   await page.waitForFunction(() => /players have shared/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
@@ -89,7 +90,7 @@ try {
   const today = dayLabel();
   check(t2.includes(`Move of the day · ${today}`), 'dated today');
   check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
-  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v2')));
+  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v3')));
   const todayKey = dayKey();
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
@@ -97,20 +98,28 @@ try {
   await page.click('#potw [data-solve].primary');
   await page.waitForSelector('#puzzle-card .card');
   check(/Move of the day: find the strongest move/.test(await page.textContent('#puzzle-card')), 'shared pick plays as a puzzle');
+  const chip = (await page.textContent('#puzzle-card .card-top .chip')).trim();
+  check(chip === 'Move of the day', 'the chip says Move of the day, not Master game: ' + chip);
+  const playersLine = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  check(/AliceW/.test(playersLine) && /BobB/.test(playersLine) && /FM/.test(playersLine), 'the players are named: ' + playersLine);
+  check(!/1812|1755/.test(playersLine), 'their ratings stay hidden until it is solved');
   for (const [from, to] of [['b5', 'c7'], ['c7', 'a8']]) {
     await page.click(`[data-sq="${from}"]`); await page.click(`[data-sq="${to}"]`);
     await page.waitForTimeout(700);
   }
   check(/Solved/.test(await page.textContent('#puzzle-card')), 'solving it works: ' + (await page.textContent('#puzzle-card .status')));
+  const after = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  check(/1812/.test(after) && /1755/.test(after) && /3\+2/.test(after), 'solved: the ratings and time control show: ' + after);
   await page.goto(URL0 + '#home');
   await page.waitForSelector('#potw .potw-card');
   check(/Solved/.test(await page.textContent('#potw')), 'the home card says solved');
 
-  // 3. Opting in shares the best puzzle, with no names or links.
+  // 3. Opting in shares the best puzzle, with the players' names but no game link.
   await page.check('#potw-share');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.shared-ids') || '[]').length === 1);
   check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle');
-  check(!JSON.stringify(posted).includes('SecretRival') && !JSON.stringify(posted).includes('lichess.org'), 'no opponent or game link is sent');
+  check(JSON.stringify(posted).includes('SecretRival'), 'the players\' names are sent with it');
+  check(!JSON.stringify(posted).includes('lichess.org'), 'no game link is sent');
   await page.reload();
   await page.waitForSelector('#potw-share');
   await page.waitForTimeout(500);
@@ -143,7 +152,7 @@ try {
     await p2.clock.runFor(2 * 60 * 1000 + 3000); // past 7:00 AM in New York, page still open
     await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .eyebrow')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
     const b = (await p2.textContent('#potw .eyebrow')).trim();
-    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v2'))?.day)];
+    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v3'))?.day)];
     await ctx.close();
   }
   const [tokyo, la] = [seen['Asia/Tokyo'], seen['America/Los_Angeles']];
