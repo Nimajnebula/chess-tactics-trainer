@@ -1,5 +1,6 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
+import { bySite, siteView } from './sites.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
@@ -31,7 +32,7 @@ let showAll = false; // the full list stays folded until asked for
 
 export function renderOpenings(onPractice) {
   if (onPractice) practice = onPractice;
-  const games = store.games();
+  const games = bySite(store.games(), siteView());
   const opts = { color: $('o-color').value, level: $('o-level').value, timeClass: $('o-tc').value };
   const stats = openingStats(games, store.all(), opts);
   if (!stats.length) {
