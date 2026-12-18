@@ -2,12 +2,14 @@
 // player's progress through them. No review schedule: just which moments were found.
 import { Chess } from './vendor/chess.js';
 import { classicPgn } from './masters.js';
+import { sameMove } from './analyzer.js';
+
+export { sameMove };
 
 // Analysis depth for added games. Anything that isn't a sensible number (such as "auto") means the default.
 export const depthOf = (v, fallback = 14) => (v !== '' && v != null && Number.isFinite(+v) && +v >= 6 && +v <= 24 ? +v : fallback);
 
 export const moveTag = (m) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '...'}${m.san}`;
-export const sameMove = (a, b) => a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
 
 // game: a CLASSICS entry or an added game ({ pgn, keys, ... }).
 export function buildStudy(game) {

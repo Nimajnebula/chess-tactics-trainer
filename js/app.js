@@ -1,7 +1,7 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
-import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
+import { analyzeGameFull, winPct, uciToMove, sameMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES, lookupGameDetails } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
@@ -537,13 +537,28 @@ function renderCard() {
     ${explain}
     ${done ? siteLinks(p) : ''}
     <div class="row acts">
-      ${done ? '<button type="button" id="p-next" class="primary">Next puzzle</button><button type="button" id="p-retry">Try again</button>'
-             : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
+      ${done ? '<button type="button" id="p-next" class="primary" aria-keyshortcuts="N" title="Shortcut: N">Next puzzle</button><button type="button" id="p-retry" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
+             : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
   </div>`;
 }
+
+// Keyboard on Train, as on Lichess: H shows a hint, N (or Enter) the next puzzle once this one is
+// over, R tries it again. Never while typing in a field or with a modifier key held.
+document.addEventListener('keydown', (e) => {
+  if ($('view-train').hidden || !cur || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target.closest?.('input, select, textarea, [contenteditable], .promo')) return;
+  const key = e.key.toLowerCase();
+  // Enter on a button, link or square already does that thing.
+  if (key === 'enter' && e.target.closest?.('button, a, [data-sq]')) return;
+  const id = { h: 'p-hint', n: 'p-next', enter: 'p-next', r: 'p-retry' }[key];
+  const btn = id && document.getElementById(id);
+  if (!btn) return;
+  e.preventDefault();
+  btn.click();
+});
 
 // The player's own name: linked Chess.com account, else linked Lichess, else whoever played the
 // first games imported (never simply the last import, which may be another player's games).
@@ -600,7 +615,7 @@ async function userMove(uci) {
   if (!cur || cur.done) return;
   const { p } = cur;
   const expected = p.solution[cur.step];
-  if (uci.slice(0, 4) === expected.slice(0, 4)) return advance(expected);
+  if (sameMove(uci, expected)) return advance(expected);
 
   // A different move: maybe it mates, or (on the first move) is just as good.
   const probe = new Chess(cur.chess.fen());
