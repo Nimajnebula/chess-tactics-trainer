@@ -340,11 +340,13 @@ try {
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      if (w > 860) check(nav.length === 10 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.bottom <= 80),
-        `${w}px ${v}: top menu lists all 10 pages in one row`);
+      // Desktop: a masthead. Six pages in one row under the title; Import, How it works and Account in the top corner.
+      const main = nav.slice(0, 6), corner = nav.slice(6);
+      if (w > 860) check(nav.length === 9 && onScreen && new Set(main.map((n) => n.top)).size === 1 && main.every((n) => n.top >= 60 && n.bottom <= 140)
+        && corner.every((n) => n.bottom <= 50 && n.left > w / 2), `${w}px ${v}: masthead lists the 6 pages in one row, with the 3 utility links in the corner`);
       else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
         `${w}px ${v}: bottom bar holds the 4 main pages and More`);
-      const extra = ['openings', 'masters', 'endgames', 'import', 'account', 'how'].includes(v);
+      const extra = ['masters', 'endgames', 'import', 'account', 'how'].includes(v);
       check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
       check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
@@ -356,7 +358,7 @@ try {
   check(await page.isHidden('#more-sheet'), 'phone: the More sheet starts closed');
   await page.click('#nav-more');
   const sheet = await page.$$eval('#more-sheet a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { v: a.dataset.view, ok: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 40 }; }));
-  check(sheet.map((x) => x.v).join() === 'openings,masters,endgames,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Openings, Masters, Endgames, Import, Account and How it works, all on screen');
+  check(sheet.map((x) => x.v).join() === 'masters,endgames,import,account,how' && sheet.every((x) => x.ok), 'phone: More lists Masters, Endgames, Import, Account and How it works, all on screen');
   check(await page.getAttribute('#nav-more', 'aria-expanded') === 'true', 'phone: More says it is open');
   await page.click('#more-sheet a[data-view="masters"]');
   await page.waitForSelector('.mcard');
@@ -434,7 +436,7 @@ try {
   await page.goto('http://127.0.0.1:8765/#how');
   await page.waitForSelector('#how-body h2');
   const howH = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(howH < 1700, `How it works fits in two columns (${howH}px)`);
+  check(howH < 1800, `How it works fits in two columns (${howH}px)`);
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForSelector('#puzzle-card .title');
   await page.setViewportSize({ width: 1400, height: 860 });
@@ -455,10 +457,11 @@ try {
     hint: document.getElementById('p-hint') ? getComputedStyle(document.getElementById('p-hint')).backgroundColor : '',
     walnut: getComputedStyle(document.querySelector('.walnut')).backgroundImage,
   }));
-  check(lounge.bg === 'rgb(247, 243, 234)', 'ivory page background (' + lounge.bg + ')');
-  check(/Sora/.test(lounge.h1), 'headings use Sora');
-  check(lounge.hint === 'rgb(232, 163, 23)', 'Show hint is the gold button (' + lounge.hint + ')');
-  check(/gradient/.test(lounge.walnut), 'board sits in a walnut frame');
+  // The Chess book look: paper, serif headlines, oxblood for the main action, a flat framed diagram.
+  check(lounge.bg === 'rgb(246, 242, 233)', 'paper page background (' + lounge.bg + ')');
+  check(/Newsreader/.test(lounge.h1), 'headings use Newsreader');
+  check(lounge.hint === 'rgb(155, 47, 35)', 'Show hint is the oxblood button (' + lounge.hint + ')');
+  check(lounge.walnut === 'none', 'board is a flat diagram, no wood gradient');
   for (const w of [1000, 1120, 1240]) {
     await page.setViewportSize({ width: w, height: 800 });
     await page.goto('http://127.0.0.1:8765/#train');

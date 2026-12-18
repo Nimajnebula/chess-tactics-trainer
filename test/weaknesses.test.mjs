@@ -270,9 +270,10 @@ test('with the real engine: a blunder into a knight fork is found and named', as
   }
 });
 
-test('the page is in the navigation and has its own section', () => {
+test('the page is in the Your play section and has its own section', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /href="#weaknesses" data-view="weaknesses"/);
+  assert.match(html, /<a href="#profile" data-view="you">/);
+  assert.match(html, /<a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">/);
   assert.match(html, /id="view-weaknesses"/);
   assert.match(html, /id="wk-body"/);
   assert.match(html, /id="f-set"/);

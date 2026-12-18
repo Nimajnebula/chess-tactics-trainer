@@ -6,19 +6,19 @@
 <title>Tactics from your games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=efb076b6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="css/app.css?v=58e8b0bc">
 </head>
 <body>
 <div class="app">
 <header class="side">
-  <a class="brand" href="#home"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>Tactics Trainer</span></a>
+  <p class="mast-date" id="mast-date"></p>
+  <a class="brand" href="#home"><img src="img/pieces/bN.svg" alt="" width="26" height="26"><span>The Tactics <em>Trainer</em></span></a>
   <nav aria-label="Main">
-    <a href="#home" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">Home</span><span class="short" aria-hidden="true">Home</span></a>
+    <a href="#home" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">Today</span><span class="short" aria-hidden="true">Today</span></a>
     <a href="#train" data-view="puzzles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
+    <a href="#profile" data-view="you"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="lbl">Your play</span><span class="short" aria-hidden="true">You</span></a>
     <a href="#analysis" data-view="analysis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/></svg><span class="lbl">Analysis</span><span class="short" aria-hidden="true">Analyze</span></a>
-    <a href="#openings" data-view="openings" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Openings</span><span class="short" aria-hidden="true">Openings</span></a>
-    <a href="#weaknesses" data-view="weaknesses"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="lbl">Strengths &amp; weaknesses</span><span class="short" aria-hidden="true">You</span></a>
     <a href="#masters" data-view="masters" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg><span class="lbl">Masters</span><span class="short" aria-hidden="true">Masters</span></a>
     <a href="#endgames" data-view="endgames" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M9 17h6l1 4H8zM10 17l-1-7h6l-1 7M12 4v4M10 6h4"/></svg><span class="lbl">Endgames</span><span class="short" aria-hidden="true">Endgames</span></a>
     <a href="#import" data-view="import" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import games</span><span class="short" aria-hidden="true">Import</span></a>
@@ -27,7 +27,6 @@
     <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
   </nav>
   <div class="more-sheet" id="more-sheet" hidden>
-    <a href="#openings" data-view="openings">Openings<small>How you do in the openings you play</small></a>
     <a href="#masters" data-view="masters">Masters<small>Find the moves in famous games</small></a>
     <a href="#endgames" data-view="endgames">Endgames<small>Play out endgames and famous mates against the computer</small></a>
     <a href="#import" data-view="import">Import games<small>Turn your games into puzzles</small></a>
@@ -368,7 +367,8 @@
   <section id="view-openings" class="view" hidden>
     <header class="head hero">
       <div>
-        <p class="eyebrow">Your repertoire</p>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a></div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Your openings</h1>
         <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
         <div class="filters op-filters">
@@ -389,7 +389,8 @@
   <section id="view-weaknesses" class="view" hidden>
     <header class="head hero">
       <div>
-        <p class="eyebrow">Your game</p>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Strengths &amp; weaknesses</h1>
         <div class="filters">
           <label><span class="sr">Playing as</span><select id="w-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
@@ -402,6 +403,18 @@
       <div class="stats wk-tiles" id="w-stats" aria-label="Your games at a glance"></div>
     </header>
     <div id="wk-body"></div>
+  </section>
+
+  <section id="view-profile" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile" class="on" aria-current="page">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
+        <p class="eyebrow">Your chess profile</p>
+        <h1 id="pf-name">Your chess profile</h1>
+      </div>
+    </header>
+    <div id="pf-body"></div>
   </section>
 
   <section id="view-how" class="view" hidden>
@@ -420,7 +433,7 @@
   "./js/account-view.js": "./js/account-view.js?v=96c4b5ca",
   "./js/accounts.js": "./js/accounts.js?v=c6aed0aa",
   "./js/analyzer.js": "./js/analyzer.js?v=70d8f153",
-  "./js/app.js": "./js/app.js?v=6cb230d9",
+  "./js/app.js": "./js/app.js?v=ed395305",
   "./js/batch.js": "./js/batch.js?v=1db2c714",
   "./js/board.js": "./js/board.js?v=cd20241a",
   "./js/cloud.js": "./js/cloud.js?v=c988653d",
@@ -434,19 +447,22 @@
   "./js/how.js": "./js/how.js?v=c64c0da3",
   "./js/importers.js": "./js/importers.js?v=1c345f22",
   "./js/library.js": "./js/library.js?v=96c541ba",
-  "./js/lounge.js": "./js/lounge.js?v=45edff16",
+  "./js/lounge.js": "./js/lounge.js?v=cdc341ec",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
   "./js/masters-view.js": "./js/masters-view.js?v=17e70e55",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=d9f7f600",
-  "./js/openings-view.js": "./js/openings-view.js?v=51a75c68",
+  "./js/openings-view.js": "./js/openings-view.js?v=9e13fd32",
   "./js/openings.js": "./js/openings.js?v=8fe1ecab",
   "./js/players.js": "./js/players.js?v=eeaeebf5",
+  "./js/profile-view.js": "./js/profile-view.js?v=7070edcb",
+  "./js/profile.js": "./js/profile.js?v=6b12275e",
   "./js/review-view.js": "./js/review-view.js?v=3f674a8d",
   "./js/review.js": "./js/review.js?v=7799b136",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=3259f0ec",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
   "./js/shared.js": "./js/shared.js?v=044807ec",
+  "./js/sites.js": "./js/sites.js?v=5b32c5e2",
   "./js/skills.js": "./js/skills.js?v=2e472bab",
   "./js/store.js": "./js/store.js?v=66ea69ef",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
@@ -456,11 +472,11 @@
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
-  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=65caf347",
+  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=fb43307c",
   "./js/weaknesses.js": "./js/weaknesses.js?v=3e48fe6f"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=6cb230d9"></script>
+<script type="module" src="js/app.js?v=ed395305"></script>
 </body>
 </html>

@@ -60,7 +60,7 @@ try {
   check(await page.locator('#wk-body table.score').count() === 0 && await page.isVisible('#wk-body .tactics-link a[href="#scorecard"]'), 'the scorecard has its own page, linked from here');
   check(/Most costly/.test(await page.textContent('#wk-body .tactics-link')), 'the link card names the most costly tactic: ' + (await page.textContent('#wk-body .tactics-link')).replace(/\s+/g, ' '));
   // Lounge layout: hero with stats, two columns, badge cards with tips, phase bars, scorecard.
-  check(/Strengths & weaknesses/.test(await page.textContent('#view-weaknesses h1')) && /Your game/i.test(await page.textContent('#view-weaknesses .eyebrow')), 'hero title and eyebrow');
+  check(/Strengths & weaknesses/.test(await page.textContent('#view-weaknesses h1')) && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'hero title under the Your play tabs');
   check(await page.locator('#view-weaknesses header #w-stats .stat').count() === 4, 'stat cards sit in the hero');
   check(/What's working/.test(await page.textContent('.sw-col.good h2')) && /What to fix/.test(await page.textContent('.sw-col.bad h2')), 'two columns: working and to fix');
   check(await page.locator('.sw-col.good .wk.core').count() >= 1 && await page.locator('.sw-col.bad .wk.core').count() >= 1, 'core cards in each column');
@@ -84,8 +84,9 @@ try {
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
   // Compact: one report card, slim rows, tips folded until you open a row.
   const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
-  // Taller than before: the Start here plan and the skill profile sit above the report.
-  check(wkH < 1500, `the page is short (${wkH}px at 1200x900)`);
+  // Taller than before: the Start here plan and the skill profile sit above the report, and the
+  // masthead puts the pages on their own row under the title.
+  check(wkH < 1600, `the page is short (${wkH}px at 1200x900)`);
   const rowHs = await page.$$eval('.wk.core > summary', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   check(rowHs.length > 0 && rowHs.every((h) => h <= 80), 'each finding is a slim row: ' + rowHs.join(','));
   check(await page.locator('.wk[open]').count() === 0 && !(await page.isVisible('.wk.core .tip')), 'tips stay folded at first');
