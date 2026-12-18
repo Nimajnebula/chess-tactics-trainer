@@ -17,6 +17,7 @@
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
   node test/e2e-profile.mjs     # Profile player card, the Chess.com / Lichess switch, the Chess book look
   node test/e2e-board.mjs       # board: promotion choice, dragging, Train keyboard shortcuts
+  node test/e2e-rating.mjs      # your puzzle rating: Train, Home and the Profile chart
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.

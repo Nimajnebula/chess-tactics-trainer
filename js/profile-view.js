@@ -9,6 +9,7 @@ import { scorecard } from './scorecard.js';
 import { skillProfile, area } from './skills.js';
 import { loadMotifs } from './weaknesses-view.js';
 import { BEST_KEY } from './survival-view.js';
+import { ratingSectionHtml, wireRatingChart } from './rating-view.js';
 import { overallOf, wedges, BANDS, bandOf, styleOf, headline, latestRatings, learnFrom, styleMatches } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -68,7 +69,8 @@ export function renderProfile() {
     return;
   }
   if (!games.length) {
-    body.innerHTML = `<p class="empty">Your profile is built from your own games. <a href="#import">Import your games</a> and this page rates eight areas of your play, from tactics to the clock.</p>`;
+    body.innerHTML = `<p class="empty">Your profile is built from your own games. <a href="#import">Import your games</a> and this page rates eight areas of your play, from tactics to the clock.</p>${store.puzzleRating() ? ratingSectionHtml(store.puzzleRating()) : ''}`;
+    wireRatingChart(body);
     return;
   }
   const style = styleOf(prof);
@@ -108,6 +110,7 @@ export function renderProfile() {
         <div class="row">${lowArea.drill ? `<a class="btn primary" href="${esc(lowArea.drill.href)}">Practice with ${esc(lowArea.drill.label)}</a>` : ''}<a class="btn" href="#weaknesses">See the full report</a></div>
       </section>` : `<p class="meta pf-start">Import a few more games and every area gets a rating.</p>`}
     </div>
+    ${ratingSectionHtml(store.puzzleRating())}
     <div class="pf-lower">
       <section><h3 class="pf-h">The eight areas</h3><div class="pf-bars">${bars}</div>
         <p class="meta">Each area is rated from your games out of 100: under 40 needs work, 70 or more is strong. The overall rating is their average.</p></section>
@@ -122,4 +125,5 @@ export function renderProfile() {
         ${learn.map((x) => `<tr class="${x.why}"><td class="nm">${esc(x.model)}<small>${esc(x.model.split(' ').at(-1))} ${esc(x.known)}</small></td><td>${x.why === 'strength' ? 'Shares your strength' : 'For your weakest area'}: ${esc(short(x.name))}</td><td class="num">${x.rating}</td></tr>`).join('')}
         </tbody></table></section>` : ''}
     </div>`;
+  wireRatingChart(body);
 }
