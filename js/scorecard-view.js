@@ -1,6 +1,7 @@
 // The Tactics scorecard page (under Puzzles): every named tactic found, missed and allowed,
 // the ones to work on first, and buttons that practice exactly those puzzles.
 import * as store from './store.js';
+import { yourPlay } from './your-play.js';
 import { coreWeaknesses, RULES } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { focusFor, loadMotifs, saveMotifs } from './weaknesses-view.js';
@@ -17,8 +18,8 @@ const meter = (r) => `<span class="sc-meter${r.rate == null ? ' none' : r.rate >
 
 export function renderScorecard(onPractice) {
   if (onPractice) practice = onPractice;
-  const games = store.games();
-  const all = store.all();
+  // Only your own games and their puzzles: another player's imported games don't count.
+  const { games, puzzles: all } = yourPlay('all');
   const filters = { color: $('sc-color').value, timeClass: $('sc-tc').value };
   loadMotifs();
   const r = coreWeaknesses(games, all, filters);

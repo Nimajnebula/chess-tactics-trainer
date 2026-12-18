@@ -21,7 +21,7 @@ const OPENINGS = ['Italian Game: Giuoco Piano', 'Sicilian Defense: Najdorf Varia
 for (let i = 0; i < 30; i++) {
   // 9 draws in 30 (30%): a drawing style. Most games reach an endgame cleanly.
   const result = i % 10 < 3 ? 'draw' : i % 10 < 7 ? 'win' : 'loss';
-  games[`g${i}`] = { id: `g${i}`, site: i % 3 ? 'chesscom' : 'lichess', userColor: i % 2 ? 'b' : 'w', result, how: i === 9 ? 'timeout' : '', timeClass: i % 3 ? 'blitz' : 'rapid',
+  games[`g${i}`] = { id: `g${i}`, site: i % 3 ? 'Chess.com' : 'Lichess', user: i % 3 ? 'Nimajnebula' : 'nimaj_li', userColor: i % 2 ? 'b' : 'w', result, how: i === 9 ? 'timeout' : '', timeClass: i % 3 ? 'blitz' : 'rapid',
     date: now - (30 - i) * 86400000, at15: 55, endgameAt: 60, curve: [[5, 50], [20, i % 4 ? 80 : 20], [40, 60]], opponent: 'Rival', myRating: (i % 3 ? 1400 : 1580) + i,
     opening: { name: OPENINGS[i % 3] }, found: i % 2 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
 }
@@ -31,7 +31,17 @@ for (const g of ['g0', 'g1', 'g2']) {
 }
 puzzles['g3#40'] = { id: 'g3#40', gameId: 'g3', category: 'blunder', moveNo: 40, ply: 78, fen: ENDGAME, lastMove: null, solution: ['d1d8'], bestSan: 'Rd8#', playedSan: 'h3',
   bestWin: 99, playedWin: 40, userColor: 'w', themes: ['mate'], opponent: 'Rival', site: 'chesscom', date: now };
-const saved = JSON.stringify({ puzzles, analysed: Object.fromEntries(Object.keys(games).map((k) => [k, now])), games, lastImport: { user: 'Nimajnebula', site: 'chesscom' } });
+// Imported afterwards: 12 of your brother's games (all wins, with a solved puzzle). They make
+// puzzles, but they are not your play: the card must not count them or take his name.
+const analysed = Object.fromEntries(Object.keys(games).map((k) => [k, now]));
+for (let i = 0; i < 12; i++) {
+  games[`b${i}`] = { id: `b${i}`, site: 'Chess.com', user: 'LittleBrother', userColor: 'w', result: 'win', how: '', timeClass: 'bullet', date: now - i * 3600000,
+    at15: 50, endgameAt: 0, curve: [], opponent: 'Someone', myRating: 900, opening: { name: 'Bongcloud Attack' }, found: [], chancesMissed: 0 };
+  analysed[`b${i}`] = now + 60000;
+}
+puzzles['b0#10'] = { id: 'b0#10', gameId: 'b0', category: 'missed_win', moveNo: 10, ply: 18, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2',
+  bestWin: 90, playedWin: 50, userColor: 'w', themes: ['check', 'fork'], opponent: 'Someone', site: 'Chess.com', date: now, solved: 1 };
+const saved = JSON.stringify({ puzzles, analysed, games, lastImport: { user: 'LittleBrother', site: 'chesscom' } });
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
@@ -54,12 +64,13 @@ try {
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await page.reload();
   await page.waitForSelector('.pf-chart');
-  check(await page.textContent('#pf-name') === 'Nimajnebula', 'the card carries your username');
+  check(await page.textContent('#pf-name') === 'Nimajnebula', 'the card carries your username, not the last player imported: ' + await page.textContent('#pf-name'));
   check(await page.locator('.pf-chart path.pf-w').count() === 8, 'eight wedges, one per skill area');
   check(/^\d+$/.test((await page.textContent('.pf-chart .pf-ov')).trim()), 'the overall rating sits in the middle: ' + await page.textContent('.pf-chart .pf-ov'));
   const head = await page.textContent('.pf-head');
   check(/12-9-9/.test(head) && /Wins-Losses-Draws/.test(head), 'headline record: ' + head.replace(/\s+/g, ' '));
-  check(/30\s*Games/.test(head), 'headline game count');
+  check(/30\s*Games/.test(head), 'headline game count: your 30 games, not your brother\'s 12');
+  check(!/900|bullet/i.test(await page.textContent('.pf-id')), 'his rating and time control are not on your card');
   check(/1\s*Puzzles solved/.test(head), 'headline puzzles solved');
   check(/Best opening/.test(head), 'headline best opening');
   check(/1\d{3} Lichess rapid/.test(await page.textContent('.pf-id')) && /1\d{3} Chess.com blitz/.test(await page.textContent('.pf-id')), 'latest rating on each site: ' + await page.textContent('.pf-id'));

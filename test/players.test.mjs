@@ -51,9 +51,10 @@ test('puzzlePlayers: the opponent title from the game is kept', () => {
 test('puzzlePlayers: an old puzzle of the week still shows no names', () => {
   assert.deepEqual(puzzlePlayers({ ...master, weekly: '2026-W50' }), []);
 });
-test('puzzlePlayers: move of the day shows no names', () => {
-  assert.deepEqual(puzzlePlayers({ ...master, daily: true }), []);
-  assert.equal(playersHtml({ ...master, daily: true }, { esc, done: true }), '');
+test('puzzlePlayers: a move of the day shared without names says White and Black, never the master game\'s names', () => {
+  assert.deepEqual(puzzlePlayers({ ...master, daily: true }).map((x) => x.name), ['White', 'Black']);
+  const html = playersHtml({ ...master, daily: true }, { esc, done: true });
+  assert.doesNotMatch(html, /Carlsen|Nakamura|2830/);
 });
 test('playersHtml: names before the puzzle is over, no ratings', () => {
   const html = playersHtml(mine, { esc, done: false });

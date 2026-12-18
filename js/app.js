@@ -18,7 +18,7 @@ import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchDailyPool, share, fetchAllShared } from './shared.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames } from './shared.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
@@ -26,7 +26,7 @@ import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
-import { displayName } from './accounts.js';
+import { displayName, ownGames } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -87,7 +87,7 @@ addEventListener('hashchange', route);
 // Your play: a switch between all your games, Chess.com only and Lichess only, shown when
 // your games come from both. One choice for the three pages; picking one draws the page again.
 function siteSwitches() {
-  const html = siteSwitchHtml(store.games(), siteView());
+  const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), siteView());
   document.querySelectorAll('.site-seg').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
 }
 document.addEventListener('click', (e) => {
@@ -212,11 +212,12 @@ function renderHomeLinks() {
 // moves are featured (standout() in daily.js); on a day with none, the card says so instead.
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
-const DAILY_KEY = 'tactics-trainer.daily.v3'; // v3: with the players' names
+const NAMED_IDS = 'tactics-trainer.named-ids'; // shared puzzles whose names were added later
+const DAILY_KEY = 'tactics-trainer.daily.v4'; // v4: names from your own copy of the position too
 const shareCfg = sharedConfig();
 let daily = null; // { day, puzzle, count } once today's pick is in
 // Earlier picks, saved before only standout moves were featured.
-try { ['tactics-trainer.weekly', 'tactics-trainer.daily', 'tactics-trainer.daily.v2'].forEach((k) => localStorage.removeItem(k)); } catch {}
+try { ['tactics-trainer.weekly', 'tactics-trainer.daily', 'tactics-trainer.daily.v2', 'tactics-trainer.daily.v3'].forEach((k) => localStorage.removeItem(k)); } catch {}
 
 function dailyPick() {
   const now = Date.now();
@@ -231,6 +232,20 @@ function dailyPick() {
   return daily || { day, puzzle: null };
 }
 
+// One of your own puzzles on this position, with the details its game record adds (older
+// puzzles didn't keep your name, rating or time control): the move of the day names its
+// players from it when the shared row has no names.
+function ownCopy(fen) {
+  const own = store.all().find((x) => x.fen === fen && x.category !== 'master');
+  if (!own) return null;
+  const game = store.game(own.gameId) || {};
+  return { ...own, user: own.user || game.user || me(), myRating: own.myRating ?? game.myRating, oppRating: own.oppRating ?? game.oppRating,
+    userTitle: own.userTitle || game.userTitle, opponentTitle: own.opponentTitle || game.opponentTitle, timeControl: own.timeControl || game.timeControl };
+}
+
+// The fields of the move of the day that name its players.
+const dailyNames = (p) => ({ players: p.players, white: p.white, black: p.black, player: p.player, ...(p.timeControl ? { timeControl: p.timeControl } : {}) });
+
 let loading = null;
 function loadShared(day, now) {
   if (loading === day) return;
@@ -239,7 +254,7 @@ function loadShared(day, now) {
     const p = sharedOfDay(rows, now);
     if (!p || dayKey() !== day) return;
     const count = rows.filter((r) => { const x = fromShared(r); return x && standout(x); }).length;
-    daily = { day, puzzle: asTrainPuzzle(p, now, store.all().find((x) => x.fen === p.fen && x.category !== 'master')), count };
+    daily = { day, puzzle: asTrainPuzzle(p, now, ownCopy(p.fen)), count };
     try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch {}
     renderDaily();
   }).catch((e) => console.warn(e));
@@ -295,7 +310,10 @@ function renderDaily() {
 
 $('potw')?.addEventListener('click', (e) => {
   if (!e.target.closest('[data-solve]') || !shown) return;
-  const p = store.get(shown.id) || store.addPuzzle(shown);
+  let p = store.get(shown.id);
+  // Solved before the players' names were known: give the saved copy the names.
+  if (p && !p.players && shown.players) { store.updatePuzzle(p.id, dailyNames(shown)); p = store.get(p.id); }
+  p = p || store.addPuzzle(shown);
   if (practicing) endPractice();
   setSource('mine', { go: false });
   location.hash = '#train';
@@ -370,12 +388,19 @@ async function shareBest() {
   let ids;
   try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
   const list = toShare(store.all(), ids);
-  if (!list.length) return;
   sharing = true;
   try {
-    await share(shareCfg, list);
+    if (list.length) await share(shareCfg, list);
     list.forEach((p) => ids.add(p.id));
     localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
+    // Puzzles shared before names were kept: add the players' names to them.
+    let named;
+    try { named = new Set(JSON.parse(localStorage.getItem(NAMED_IDS)) || []); } catch { named = new Set(); }
+    const old = store.all().filter((p) => ids.has(p.id) && !named.has(p.id) && !list.includes(p)).slice(0, 20);
+    const done = await addNames(shareCfg, old.map((p) => ownCopy(p.fen) || p));
+    old.slice(0, done).forEach((p) => named.add(p.id));
+    list.forEach((p) => named.add(p.id));
+    localStorage.setItem(NAMED_IDS, JSON.stringify([...named]));
   } catch (e) { console.warn(e); } finally { sharing = false; }
 }
 

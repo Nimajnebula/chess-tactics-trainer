@@ -23,7 +23,9 @@ export function puzzlePlayers(p, { game = null, me = '' } = {}) {
   // Shared puzzles (move of the day, other players'): the names they were shared with, if any.
   if (p.daily || p.weekly || p.community) {
     const pl = p.players;
-    if (!pl?.w?.name && !pl?.b?.name) return [];
+    // The move of the day always shows its players line: White and Black when the row was
+    // shared before names were kept (and isn't one of your own positions).
+    if (!pl?.w?.name && !pl?.b?.name) return p.daily ? [{ color: 'w', name: 'White', elo: null, title: '', you: false }, { color: 'b', name: 'Black', elo: null, title: '', you: false }] : [];
     const side = (c) => ({ color: c, name: pl[c]?.name || (c === 'w' ? 'White' : 'Black'), elo: num(pl[c]?.elo), title: cleanTitle(pl[c]?.title), you: false });
     return [side('w'), side('b')];
   }
