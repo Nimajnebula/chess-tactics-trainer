@@ -3,7 +3,7 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { uciToMove, winPct } from './analyzer.js';
+import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { titleFor } from './lounge.js';
 import { LIVES, classicPuzzles, survivalPool, pickNext, newRun, scoreRun, topRating, better, targetRating, fromLabel } from './survival.js';
 
@@ -132,7 +132,7 @@ async function userMove(uci) {
   if (!cur || cur.done || !run || run.over) return;
   const { p } = cur;
   const expected = p.solution[cur.step];
-  if (uci.slice(0, 4) === expected.slice(0, 4)) return advance(expected);
+  if (sameMove(uci, expected)) return advance(expected);
   const probe = new Chess(cur.chess.fen());
   const mv = probe.move(uciToMove(uci));
   if (probe.isCheckmate()) { play(uci, { [uci.slice(2, 4)]: 'good' }); return solved(`${mv.san} is checkmate.`); }

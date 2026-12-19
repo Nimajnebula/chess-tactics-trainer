@@ -1,7 +1,7 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine, getEngines } from './engine.js';
-import { analyzeGameFull, winPct, uciToMove, DEFAULTS } from './analyzer.js';
+import { analyzeGameFull, winPct, uciToMove, sameMove, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES, lookupGameDetails } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
@@ -16,10 +16,11 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate } from './lounge.js';
+import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames } from './shared.js';
-import { communityPuzzles, recordCommunity } from './survival.js';
+import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
+import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
@@ -122,6 +123,7 @@ const ICONS = {
   streak: '<path d="M12 21c4 0 7-2.7 7-6.6 0-3.6-2.6-5.6-4.2-8.4-.5 2-1.6 3.2-2.8 3.6C12.3 6.8 10.6 4.6 9 3c.2 3.4-4 6.3-4 11.4C5 18.3 8 21 12 21z"/>',
   solved: '<path d="M5 12l5 5 9-10"/>',
   total: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  rating: '<path d="M3 18l5-6 4 3 8-9"/><path d="M15 6h5v5"/>',
 };
 function hero() {
   if (!$('t-stats')) return;
@@ -135,7 +137,7 @@ function hero() {
   $('t-sub').textContent = rest.join(' ') || 'Puzzles from your own games, a report on your play, and famous games to learn from.';
   const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
   $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
-    + card('solved', s.solved, 'Solved') + card('total', s.total, 'Puzzles');
+    + card('solved', s.solved, 'Solved') + card('rating', store.puzzleRating() ? ratingLabel(store.puzzleRating()) : '–', '<em class="lx">Puzzle rating</em><em class="sx">Rating</em>');
 }
 
 // The next few puzzles, as small boards you can jump to.
@@ -471,7 +473,7 @@ function nextPuzzle(id) {
     renderUpNext();
     return;
   }
-  cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '' };
+  cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   renderCard();
   renderUpNext();
@@ -562,13 +564,48 @@ function renderCard() {
     ${explain}
     ${done ? siteLinks(p) : ''}
     <div class="row acts">
-      ${done ? '<button type="button" id="p-next" class="primary">Next puzzle</button><button type="button" id="p-retry">Try again</button>'
-             : '<button type="button" id="p-hint" class="primary">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
+      ${done ? '<button type="button" id="p-next" class="primary" aria-keyshortcuts="N" title="Shortcut: N">Next puzzle</button><button type="button" id="p-retry" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
+             : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
+    ${ratingLine()}
   </div>`;
 }
+
+// Under the puzzle: your puzzle rating, whether this try counts, and once it is over what it
+// changed and how hard the puzzle was.
+function ratingLine() {
+  const { p, done, rated, change } = cur;
+  const mine = store.puzzleRating();
+  const now = mine ? ratingLabel(mine) : '1500?';
+  let what;
+  if (change) {
+    const cls = change.diff > 0 ? 'up' : change.diff < 0 ? 'down' : '';
+    what = `<b>${now}</b> <span class="pr-diff ${cls}">${diffLabel(change.diff)}</span>`;
+  } else what = `<b>${now}</b>`;
+  const note = change ? `This puzzle is rated ${puzzleDifficulty(p)}.`
+    : !p.community && !store.get(p.id) ? 'Not rated: only your puzzles and other players\' puzzles count.'
+    : rated ? 'Your first try counts: solve it without a hint.'
+    : done ? `Not rated: you had played it before. This puzzle is rated ${puzzleDifficulty(p)}.`
+    : 'Not rated: you have played it before.';
+  return `<p class="pr-line"><a href="#profile">Puzzle rating</a> ${what} <span class="meta">${note}</span></p>`;
+}
+
+// Keyboard on Train, as on Lichess: H shows a hint, N (or Enter) the next puzzle once this one is
+// over, R tries it again. Never while typing in a field or with a modifier key held.
+document.addEventListener('keydown', (e) => {
+  if ($('view-train').hidden || !cur || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target.closest?.('input, select, textarea, [contenteditable], .promo')) return;
+  const key = e.key.toLowerCase();
+  // Enter on a button, link or square already does that thing.
+  if (key === 'enter' && e.target.closest?.('button, a, [data-sq]')) return;
+  const id = { h: 'p-hint', n: 'p-next', enter: 'p-next', r: 'p-retry' }[key];
+  const btn = id && document.getElementById(id);
+  if (!btn) return;
+  e.preventDefault();
+  btn.click();
+});
 
 // The player's own name: linked Chess.com account, else linked Lichess, else whoever played the
 // first games imported (never simply the last import, which may be another player's games).
@@ -606,6 +643,18 @@ function lineSan(p) {
 }
 
 // Your own puzzles go into the review schedule; other players' are only marked solved here.
+// Your puzzle rating (js/rating.js): only the first try at one of your puzzles or another
+// player's counts. A puzzle's rating is how hard it is: the one it was shared with, or worked out.
+const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating : difficulty(p));
+const isRated = (p) => (p.community || !!store.get(p.id)) && firstTry(p);
+function ratePuzzleTry(solved) {
+  if (!cur?.rated) return;
+  const res = ratePuzzle(store.puzzleRating(), puzzleDifficulty(cur.p), solved, localDay(Date.now()));
+  store.setPuzzleRating(res.rating);
+  cur.rated = false;
+  cur.change = res;
+}
+
 function recordPuzzle(p, correct) {
   if (!p.community) return store.record(p.id, correct);
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
@@ -625,7 +674,7 @@ async function userMove(uci) {
   if (!cur || cur.done) return;
   const { p } = cur;
   const expected = p.solution[cur.step];
-  if (uci.slice(0, 4) === expected.slice(0, 4)) return advance(expected);
+  if (sameMove(uci, expected)) return advance(expected);
 
   // A different move: maybe it mates, or (on the first move) is just as good.
   const probe = new Chess(cur.chess.fen());
@@ -663,6 +712,7 @@ function advance(uci) {
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
+  ratePuzzleTry(correct && cur.clean);
   recordPuzzle(cur.p, correct && cur.clean);
   badges();
   if (cur.p.id === shown?.id) renderDaily();
@@ -678,6 +728,7 @@ function showSolution() {
   const run = () => {
     if (cur.step >= cur.p.solution.length) {
       cur.done = true;
+      ratePuzzleTry(false);
       recordPuzzle(cur.p, false);
       badges();
       setMsg("Here is the solution. You'll see this one again soon.", 'no');
@@ -702,7 +753,11 @@ $('puzzle-card').addEventListener('click', (e) => {
     board.set({ marks: { [from]: 'hint' } });
     setMsg('Hint: move the highlighted piece.');
   } else if (id === 'p-show') showSolution();
-  else if (id === 'p-skip' || id === 'p-next') nextPuzzle();
+  else if (id === 'p-skip' || id === 'p-next') {
+    // Skipping after a wrong move or a hint counts as a miss, so it can't dodge a rating loss.
+    if (id === 'p-skip' && !cur.done && !cur.clean) { ratePuzzleTry(false); recordPuzzle(cur.p, false); }
+    nextPuzzle();
+  }
   else if (id === 'p-retry') nextPuzzle(cur.p.id);
   else if (id === 'p-pgn') {
     const btn = e.target;

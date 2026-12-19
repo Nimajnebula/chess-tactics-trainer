@@ -3,7 +3,7 @@
 // accuracy score, and the user's missed wins and blunders become puzzles.
 // Everything here except reviewGame is pure, so it can be tested without an engine.
 import { Chess } from './vendor/chess.js';
-import { winPct, uciToMove, puzzleFor, DEFAULTS } from './analyzer.js';
+import { winPct, uciToMove, puzzleFor, sameMove, DEFAULTS } from './analyzer.js';
 
 // Grades, best first. `mark` is the short sign shown next to a move.
 export const GRADES = {
@@ -426,7 +426,7 @@ export function findReview(id, depth, storage = globalThis.localStorage) {
 
 // Pure check of a solver's move in a puzzle: 'right', 'done' (last move found) or 'wrong'.
 export function puzzleStep(solution, step, uci) {
-  if (uci.slice(0, 4) !== solution[step]?.slice(0, 4)) return 'wrong';
+  if (!sameMove(uci, solution[step])) return 'wrong';
   return step + 1 >= solution.length ? 'done' : 'right';
 }
 
