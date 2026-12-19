@@ -3,6 +3,8 @@
 // to start, each area as a bar, and the players to learn from.
 import * as store from './store.js';
 import { bySite, siteView, SITE_VIEWS } from './sites.js';
+import { displayName } from './accounts.js';
+import { yourPlay } from './your-play.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { scorecard } from './scorecard.js';
@@ -46,24 +48,24 @@ const short = (name) => name.replace(/\s*\(.*\)$/, '').replace('Tactical vision'
 // Everything the page shows, worked out from your saved games and puzzles.
 export function profileData() {
   const site = siteView();
-  const games = bySite(store.games(), site);
-  const ids = new Set(games.map((g) => g.id));
-  const all = site === 'all' ? store.all() : store.all().filter((p) => ids.has(p.gameId));
+  // Only your own games and their puzzles: another player's imported games don't count.
+  const { mine, games, puzzles: all } = yourPlay(site);
   loadMotifs();
   const r = coreWeaknesses(games, all, {});
   const st = coreStrengths(games, all, {}, undefined, r);
   const sc = scorecard(r.patterns, st.tactics);
   const prof = skillProfile(games, all, {}, sc.totals);
-  return { games, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
+  return { games, mine, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
 }
 
 export function renderProfile() {
   const body = $('pf-body');
   if (!body) return;
-  const { games, prof, head, ratings } = profileData();
-  const user = store.lastImport()?.user || Object.values(store.accounts()).find((a) => a?.user)?.user || '';
+  const { games, mine, prof, head, ratings } = profileData();
+  // Your name: your linked Chess.com account, else Lichess (never just the last import).
+  const user = displayName(store.accounts(), store.games(), store.analysedAt);
   $('pf-name').textContent = user || 'Your chess profile';
-  if (!games.length && store.games().length) {
+  if (!games.length && mine.length) {
     const name = SITE_VIEWS.find(([k]) => k === siteView())?.[1] || '';
     body.innerHTML = `<p class="empty">No ${esc(name)} games yet. <a href="#import">Import some</a>, or switch to another account above.</p>`;
     return;

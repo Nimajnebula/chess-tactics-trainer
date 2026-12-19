@@ -130,3 +130,28 @@ export function displayName(accounts = {}, games = [], firstSeen = () => 0) {
   }
   return '';
 }
+
+// Your own games, for the Your play pages (Profile, Strengths & weaknesses, Openings): games
+// you import from another player (a brother's, a streamer's) still make puzzles, but they
+// don't count as your play. On each site, your games are the ones played by your linked
+// account, or with nothing linked, by whoever played the first games imported from that site.
+// Games that don't say who played them (older saves, PGN) are kept. games: saved game records.
+export function ownGames(games = [], accounts = {}, firstSeen = () => 0) {
+  const lower = (s) => String(s || '').trim().toLowerCase();
+  const who = {};
+  for (const [site, key] of [['Chess.com', 'chesscom'], ['Lichess', 'lichess']]) {
+    if (accounts?.[key]?.user) { who[site] = lower(accounts[key].user); continue; }
+    let best = null;
+    for (const g of games) {
+      if (g?.site !== site || !g.user || String(g.id || '').startsWith('master:')) continue;
+      const t = +firstSeen(g.id) || Infinity;
+      if (!best || t < best.t) best = { user: lower(g.user), t };
+    }
+    if (best) who[site] = best.user;
+  }
+  return games.filter((g) => {
+    if (!g || String(g.id || '').startsWith('master:')) return false;
+    if (!who[g.site] || !g.user) return true;
+    return lower(g.user) === who[g.site];
+  });
+}

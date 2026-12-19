@@ -51,7 +51,7 @@ test('Profile, Strengths & weaknesses and Openings each have the switch and read
   assert.equal([...html.matchAll(/<div class="seg site-seg" role="group" aria-label="Which account" hidden><\/div>/g)].length, 3);
   for (const f of ['weaknesses-view', 'openings-view', 'profile-view']) {
     const js = readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8');
-    assert.match(js, /bySite\(store\.games\(\), (siteView\(\)|site)\)/, f);
+    assert.match(js, /yourPlay\((siteView\(\)|site)\)/, `${f} reads the choice and counts only your own games`);
   }
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(YOU_VIEWS\.includes\(v\)\) siteSwitches\(\);/);

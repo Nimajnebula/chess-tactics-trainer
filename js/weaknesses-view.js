@@ -8,7 +8,8 @@ import { statBadge, phaseTip } from './lounge.js';
 import { scorecard, rateText } from './scorecard.js';
 import { skillProfile, trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
 import { isSolved } from './library.js';
-import { bySite, siteView } from './sites.js';
+import { siteView } from './sites.js';
+import { yourPlay } from './your-play.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,9 +40,9 @@ export function saveMotifs(puzzles) {
 
 export function renderWeaknesses(onPractice) {
   if (onPractice) practice = onPractice;
-  const games = bySite(store.games(), siteView());
+  // Only your own games and their puzzles: another player's imported games don't count.
+  const { games, puzzles: all } = yourPlay(siteView());
   const filters = { color: $('w-color').value, timeClass: $('w-tc').value };
-  const all = store.all();
   loadMotifs();
   const r = coreWeaknesses(games, all, filters);
   const st = coreStrengths(games, all, filters, undefined, r);

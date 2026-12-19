@@ -231,18 +231,51 @@ export function fromShared(row) {
     lastMove, mate, themes: themesFor(row.fen, { pv: row.solution, mate }),
     bestSan: sans[0], bestWin: num(row.best_win, 0, 100), playedWin: num(row.played_win, 0, 100),
     timeClass: typeof row.time_class === 'string' ? row.time_class.slice(0, 20) : null,
-    timeControl: cleanTc(row.time_control),
+    timeControl: cleanTc(row.time_control) || cleanTc(readTags(row.themes).tc?.[0]),
     players: playersFromRow(row),
-    ...(cleanSite(row.site) ? { from: cleanSite(row.site) } : {}),
+    ...(cleanSite(row.site) || cleanSite(readTags(row.themes).site?.[0]) ? { from: cleanSite(row.site) || cleanSite(readTags(row.themes).site?.[0]) } : {}),
     sharedAt: row.created_at || null,
   };
 }
 
-// The players a shared row names, checked like everything else in it, or null.
+// The players a shared row names, checked like everything else in it, or null. They come
+// from the name columns, else from the tags in its themes (see playerTags()).
 function playersFromRow(row) {
-  const side = (c) => ({ name: cleanName(row[c]), elo: cleanElo(row[`${c}_elo`]), title: cleanTitle(row[`${c}_title`]) });
+  const tags = readTags(row.themes);
+  const side = (c) => {
+    const t = tags[c === 'white' ? 'w' : 'b'] || [];
+    return { name: cleanName(row[c]) || cleanName(t[0]), elo: cleanElo(row[`${c}_elo`]) ?? cleanElo(t[1]), title: cleanTitle(row[`${c}_title`]) || cleanTitle(t[2]) };
+  };
   const w = side('white'), b = side('black');
   return w.name || b.name ? { w, b } : null;
+}
+
+// A table made before the name columns only takes the old ones. Its themes column takes any
+// short strings, and themes are always worked out again on reading (fromShared), so the
+// players ride along there as tags: "@w|Name|1850|IM", "@b|Name|1790|", "@tc|180+2", "@site|Lichess".
+export function playerTags(shared) {
+  const tag = (k, ...v) => `@${k}|${v.map((x) => x ?? '').join('|')}`;
+  const out = [];
+  if (shared.white) out.push(tag('w', shared.white, shared.white_elo, shared.white_title));
+  if (shared.black) out.push(tag('b', shared.black, shared.black_elo, shared.black_title));
+  if (shared.time_control) out.push(tag('tc', shared.time_control));
+  if (shared.site) out.push(tag('site', shared.site));
+  return out;
+}
+// The old columns of a shared row, with the players moved into its themes as tags.
+export function withPlayerTags(shared) {
+  const tags = playerTags(shared);
+  const base = Object.fromEntries(BASE_COLUMNS.map((k) => [k, shared[k]]));
+  return { ...base, themes: [...(shared.themes || []).slice(0, 8 - tags.length), ...tags] };
+}
+function readTags(themes) {
+  const out = {};
+  for (const t of Array.isArray(themes) ? themes : []) {
+    if (typeof t !== 'string' || !t.startsWith('@') || t.length > 80) continue;
+    const [k, ...v] = t.slice(1).split('|');
+    if (['w', 'b', 'tc', 'site'].includes(k) && !out[k]) out[k] = v;
+  }
+  return out;
 }
 
 // The move of the day from shared positions: only flashy or hard-to-spot moves (see
@@ -250,10 +283,14 @@ function playersFromRow(row) {
 // has shown; once every one has been shown, a new round starts. The days are replayed from the
 // first day anything was shared, so the history is the same for everyone and never changes:
 // a position shared today joins from tomorrow on.
+// Positions shared with the players' names win over unnamed ones of about the same interest,
+// so the move of the day can say who played it. (Only rows shared since names were kept have
+// them, and a day's pool is fixed before it starts, so earlier days never change.)
+export const NAMED_BONUS = 25;
 export function sharedOfDay(rows, t = Date.now()) {
   const today = dayStart(t);
   const puzzles = rows.map(fromShared).filter((p) => p && standout(p))
-    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0, score: interest(p).score }))
+    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0, score: interest(p).score + (p.players ? NAMED_BONUS : 0) }))
     .filter((x) => x.at < today)
     .sort((a, b) => a.at - b.at || (a.p.fen < b.p.fen ? -1 : 1));
   if (!puzzles.length) return null;

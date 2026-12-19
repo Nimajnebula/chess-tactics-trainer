@@ -166,3 +166,138 @@ test('database: a server error is not retried', async () => {
   await assert.rejects(share(cfg, [mine], async () => { calls++; return { ok: false, status: 500 }; }), /500/);
   assert.equal(calls, 1);
 });
+
+/* ---------- Names for a table made before the name columns ---------- */
+import { playerTags, withPlayerTags, sharedOfDay, NAMED_BONUS, interest } from '../js/daily.js';
+import { addNames } from '../js/shared.js';
+import { ownGames } from '../js/accounts.js';
+import { bySite, sitesIn, siteKey, siteSwitchHtml } from '../js/sites.js';
+
+test('tags: the players ride in the themes column as tags', () => {
+  assert.deepEqual(playerTags(toShared(mine)), ['@w|Ben|1900|IM', '@b|Rival|2400|GM', '@tc|180+2', '@site|Lichess']);
+});
+test('tags: the old columns only, with the tags in themes', () => {
+  const r = withPlayerTags(toShared(mine));
+  assert.deepEqual(Object.keys(r).sort(), [...BASE_COLUMNS].sort());
+  assert.ok(r.themes.length <= 8);
+  assert.ok(r.themes.includes('@w|Ben|1900|IM'));
+});
+test('tags: many themes make room for the tags (at most 8 in all)', () => {
+  const r = withPlayerTags(toShared({ ...mine, themes: Array.from({ length: 8 }, (_, i) => `t${i}`) }));
+  assert.equal(r.themes.length, 8);
+  assert.equal(r.themes.filter((t) => t.startsWith('@')).length, 4);
+});
+test('tags: read back as the players, time control and site', () => {
+  const p = fromShared({ ...withPlayerTags(toShared(mine)), created_at: '2026-12-10T10:00:00Z' });
+  assert.deepEqual(p.players, { w: { name: 'Ben', elo: 1900, title: 'IM' }, b: { name: 'Rival', elo: 2400, title: 'GM' } });
+  assert.equal(p.timeControl, '180+2');
+  assert.equal(p.from, 'Lichess');
+});
+test('tags: never shown as themes', () => {
+  const p = fromShared({ ...withPlayerTags(toShared(mine)), created_at: '2026-12-10T10:00:00Z' });
+  assert.ok(p.themes.every((t) => !t.startsWith('@')));
+});
+test('tags: a bad name in a tag is dropped', () => {
+  const p = fromShared({ ...row(), white: null, black: null, themes: ['@w|<script>|1900|'] });
+  assert.equal(p.players, null);
+});
+test('tags: the name columns win over tags', () => {
+  const p = fromShared(row({ themes: ['@w|Other|1500|'] }));
+  assert.equal(p.players.w.name, 'Ben');
+});
+test('tags: a table without the name columns gets the names as tags', async () => {
+  const bodies = [];
+  await share(cfg, [mine], async (u, o) => { bodies.push(JSON.parse(o.body)); return bodies.length === 1 ? { ok: false, status: 400 } : { ok: true }; });
+  assert.ok(bodies[1][0].themes.includes('@b|Rival|2400|GM'));
+  assert.equal(bodies[1][0].white, undefined);
+});
+
+/* ---------- Names added to puzzles shared before ---------- */
+test('add names: only rows with no names, only the name columns', async () => {
+  const calls = [];
+  const n = await addNames(cfg, [mine], async (u, o) => { calls.push({ u, o }); return { ok: true }; });
+  assert.equal(n, 1);
+  const u = new URL(calls[0].u);
+  assert.equal(calls[0].o.method, 'PATCH');
+  assert.equal(u.searchParams.get('fen'), `eq.${FORK}`);
+  assert.equal(u.searchParams.get('white'), 'is.null');
+  assert.equal(u.searchParams.get('black'), 'is.null');
+  assert.deepEqual(Object.keys(JSON.parse(calls[0].o.body)).sort(), ['black', 'black_elo', 'black_title', 'site', 'time_control', 'white', 'white_elo', 'white_title']);
+});
+test('add names: a table that does not allow it yet stops after one try', async () => {
+  let calls = 0;
+  const n = await addNames(cfg, [mine, { ...mine, fen: '8/8/8/8/8/8/8/K6k w - - 0 1' }], async () => { calls++; return { ok: false, status: 401 }; });
+  assert.deepEqual([n, calls], [0, 1]);
+});
+test('add names: puzzles with no names are skipped', async () => {
+  let calls = 0;
+  await addNames(cfg, [{ ...mine, user: undefined, opponent: undefined }], async () => { calls++; return { ok: true }; });
+  assert.equal(calls, 0);
+});
+
+/* ---------- The pick favors named positions ---------- */
+const FORK_B = 'q3kb1r/8/8/1N6/8/8/P7/1RB1K2R w - - 0 20';
+const T = Date.UTC(2026, 11, 17, 15);
+const rowAt = (p, o = {}) => ({ ...toShared(p), created_at: '2026-12-16T15:00:00Z', ...o }); // in the running from today only
+const strong = { ...mine, user: undefined, opponent: undefined };
+const weaker = { ...mine, fen: FORK_B, bestWin: 80, playedWin: 40 };
+test('pick: the bonus is smaller than a big gap in interest', () => assert.ok(NAMED_BONUS > 0 && NAMED_BONUS < 40));
+test('pick: without names the more interesting move wins', () => {
+  const a = fromShared(rowAt(strong)), b = fromShared(rowAt({ ...weaker, user: undefined, opponent: undefined }));
+  assert.ok(interest(a).score > interest(b).score);
+  assert.equal(sharedOfDay([rowAt(strong), rowAt({ ...weaker, user: undefined, opponent: undefined })], T).fen, FORK);
+});
+test('pick: a named move of about the same interest wins over an unnamed one', () => {
+  assert.equal(sharedOfDay([rowAt(strong), rowAt(weaker)], T).fen, FORK_B);
+});
+
+/* ---------- Your play counts only your own games ---------- */
+const gm = (id, site, user) => ({ id, site, user });
+const seen = (m) => (id) => m[id] || 0;
+test('own games: a brother\'s games are left out when your account is linked', () => {
+  const games = [gm('chesscom:1', 'Chess.com', 'Ben'), gm('chesscom:2', 'Chess.com', 'Brother'), gm('chesscom:3', 'Chess.com', 'ben')];
+  assert.deepEqual(ownGames(games, { chesscom: { user: 'Ben' } }).map((g) => g.id), ['chesscom:1', 'chesscom:3']);
+});
+test('own games: imported last, a brother\'s games still don\'t become yours', () => {
+  const games = [gm('chesscom:1', 'Chess.com', 'Ben'), gm('chesscom:2', 'Chess.com', 'Brother')];
+  assert.deepEqual(ownGames(games, {}, seen({ 'chesscom:1': 10, 'chesscom:2': 20 })).map((g) => g.id), ['chesscom:1']);
+});
+test('own games: each site has its own account', () => {
+  const games = [gm('chesscom:1', 'Chess.com', 'BenCC'), gm('lichess:a', 'Lichess', 'BenLi'), gm('lichess:b', 'Lichess', 'Brother')];
+  assert.deepEqual(ownGames(games, { chesscom: { user: 'BenCC' }, lichess: { user: 'BenLi' } }).map((g) => g.id), ['chesscom:1', 'lichess:a']);
+});
+test('own games: Lichess games count when only Chess.com is linked (first imported player)', () => {
+  const games = [gm('chesscom:1', 'Chess.com', 'BenCC'), gm('lichess:a', 'Lichess', 'BenLi')];
+  assert.equal(ownGames(games, { chesscom: { user: 'BenCC' } }).length, 2);
+});
+test('own games: games that don\'t say who played are kept', () => {
+  assert.equal(ownGames([gm('chesscom:1', 'Chess.com', ''), gm('pgn:1', 'PGN', 'Someone')], { chesscom: { user: 'Ben' } }).length, 2);
+});
+test('own games: Masters page games never count', () => {
+  assert.equal(ownGames([gm('master:chesscom:1', 'Chess.com', 'Hikaru')]).length, 0);
+});
+
+/* ---------- The Chess.com / Lichess switch ---------- */
+const saved = [gm('chesscom:1', 'Chess.com', 'Ben'), gm('lichess:a', 'Lichess', 'Ben'), gm('chesscom:2', 'Chess.com', 'Ben')];
+test('switch: saved games ("Chess.com", "Lichess") are sorted into their accounts', () => {
+  assert.deepEqual(bySite(saved, 'chesscom').map((g) => g.id), ['chesscom:1', 'chesscom:2']);
+  assert.deepEqual(bySite(saved, 'lichess').map((g) => g.id), ['lichess:a']);
+});
+test('switch: shows when your games come from both sites', () => {
+  assert.deepEqual(sitesIn(saved), ['chesscom', 'lichess']);
+  assert.match(siteSwitchHtml(saved), /Chess\.com <small>2<\/small>/);
+  assert.match(siteSwitchHtml(saved), /Lichess <small>1<\/small>/);
+});
+test('switch: siteKey reads both spellings', () => {
+  assert.deepEqual([siteKey({ site: 'Chess.com' }), siteKey({ site: 'chesscom' }), siteKey({ site: 'Lichess' }), siteKey({ site: 'PGN' })], ['chesscom', 'chesscom', 'lichess', 'pgn']);
+});
+test('switch: a brother\'s Lichess games alone don\'t make a switch', () => {
+  const games = ownGames([gm('chesscom:1', 'Chess.com', 'Ben'), gm('lichess:a', 'Lichess', 'Brother')], { chesscom: { user: 'Ben' }, lichess: { user: 'BenLi' } });
+  assert.equal(siteSwitchHtml(games), '');
+});
+
+/* ---------- Move of the day without names ---------- */
+test('move of the day: shared without names, the card still has a White and Black line', () => {
+  const p = asTrainPuzzle(fromShared(row({ white: null, black: null })), T);
+  assert.deepEqual(puzzlePlayers(p).map((x) => x.name), ['White', 'Black']);
+});

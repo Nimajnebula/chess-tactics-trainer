@@ -1,7 +1,7 @@
 // Talks to the shared puzzle table (Supabase's REST API). Nothing here runs unless
 // js/config.js has a project URL and key, and nothing is sent unless the player opts in.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { toShared, poolEnd, BASE_COLUMNS } from './daily.js';
+import { toShared, poolEnd, withPlayerTags } from './daily.js';
 
 const TABLE = 'shared_puzzles';
 // Every column ("*"): the players' names and ratings came later, and a database set up
@@ -34,7 +34,7 @@ export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
 
 // Adds puzzles to the shared table; a position already there is skipped. A database that
 // doesn't have the players' columns yet (supabase/setup.sql not run again) refuses the whole
-// row, so the puzzles are sent again without them.
+// row, so the puzzles are sent again in the old columns, with the players as theme tags.
 export async function share(cfg, puzzles, fetchFn = fetch) {
   if (!puzzles.length) return 0;
   const send = (rows) => fetchFn(`${cfg.url}/rest/v1/${TABLE}?on_conflict=fen`, {
@@ -45,7 +45,7 @@ export async function share(cfg, puzzles, fetchFn = fetch) {
   const rows = puzzles.map(toShared);
   let res = await send(rows);
   if (!res.ok && (res.status === 400 || res.status === 401 || res.status === 403)) {
-    res = await send(rows.map((r) => Object.fromEntries(BASE_COLUMNS.map((k) => [k, r[k]]))));
+    res = await send(rows.map(withPlayerTags));
   }
   if (!res.ok) throw new Error(`Sharing: HTTP ${res.status}`);
   return puzzles.length;
@@ -63,4 +63,25 @@ export async function fetchAllShared(cfg, fetchFn = fetch) {
   if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];
+}
+
+// Puzzles shared before names were kept: fill in the players' names on their rows, only where
+// the row has none (the table allows nothing else; see supabase/setup.sql). Returns how many
+// requests went through; a table that doesn't allow it yet just refuses.
+export async function addNames(cfg, puzzles, fetchFn = fetch) {
+  let n = 0;
+  for (const p of puzzles) {
+    const s = toShared(p);
+    if (!s.white && !s.black) continue;
+    const body = Object.fromEntries(['white', 'black', 'white_elo', 'black_elo', 'white_title', 'black_title', 'time_control', 'site'].map((k) => [k, s[k]]));
+    const q = new URLSearchParams({ fen: `eq.${p.fen}`, white: 'is.null', black: 'is.null' });
+    const res = await fetchFn(`${cfg.url}/rest/v1/${TABLE}?${q}`, {
+      method: 'PATCH',
+      headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) break; // not allowed yet: try again another visit
+    n++;
+  }
+  return n;
 }

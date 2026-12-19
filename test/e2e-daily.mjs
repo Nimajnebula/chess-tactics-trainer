@@ -81,7 +81,7 @@ try {
 
   // A standout move from a player's imported game was shared: everyone gets it.
   rows = [masterRow, dull, capture, shared, { ...shared, fen: 'broken' }];
-  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v3'));
+  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v4'));
   await page.reload();
   await page.waitForFunction(() => /players have shared/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
@@ -90,7 +90,7 @@ try {
   const today = dayLabel();
   check(t2.includes(`Move of the day · ${today}`), 'dated today');
   check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
-  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v3')));
+  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v4')));
   const todayKey = dayKey();
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
@@ -126,6 +126,27 @@ try {
   check(posted.length === 1, 'nothing is sent twice');
   check(await page.isChecked('#potw-share'), 'the choice is remembered');
 
+  // 3b. A move of the day shared before names were kept, solved before as well: your own copy
+  // of the position names the players, and the saved puzzle picks the names up.
+  rows = [{ ...shared, white: null, black: null, white_elo: null, black_elo: null, white_title: null, time_control: null, site: null }];
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    const d = s.puzzles[`daily:${k}`];
+    for (const f of ['players', 'white', 'black', 'player']) delete d[f];
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+    localStorage.removeItem('tactics-trainer.daily.v4');
+  }, todayKey);
+  await page.reload();
+  await page.waitForSelector('#potw [data-solve].primary');
+  await page.click('#potw [data-solve].primary');
+  await page.waitForSelector('#puzzle-card .pz-players');
+  const ownNames = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  check(/SecretRival/.test(ownNames), 'an unnamed share of your own position takes the names from your puzzle: ' + ownNames);
+  const savedNames = await page.evaluate((k) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[`daily:${k}`].players, todayKey);
+  check(savedNames?.b?.name === 'SecretRival', 'the saved move of the day keeps the names');
+  await page.goto(URL0 + '#home');
+  await page.waitForSelector('#potw .potw-card');
+
   // 4. Phone width: the card fits.
   await page.setViewportSize({ width: 390, height: 844 });
   const w = await page.$eval('.potw-card', (e) => e.getBoundingClientRect().right);
@@ -152,7 +173,7 @@ try {
     await p2.clock.runFor(2 * 60 * 1000 + 3000); // past 7:00 AM in New York, page still open
     await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .eyebrow')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
     const b = (await p2.textContent('#potw .eyebrow')).trim();
-    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v3'))?.day)];
+    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v4'))?.day)];
     await ctx.close();
   }
   const [tokyo, la] = [seen['Asia/Tokyo'], seen['America/Los_Angeles']];
