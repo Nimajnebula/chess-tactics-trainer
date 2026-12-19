@@ -45,3 +45,11 @@ grant select on public.shared_puzzles to anon, authenticated;
 grant insert (fen, solution, category, themes, move_no, side, last_move, mate, best_win, played_win, time_class,
               white, black, white_elo, black_elo, white_title, black_title, time_control, site)
   on public.shared_puzzles to anon, authenticated;
+
+-- Puzzles shared before names were kept: a player's browser may fill in the players' names on
+-- a row that has none, and change nothing else (no other column, and never a named row).
+drop policy if exists "anyone can name an unnamed puzzle" on public.shared_puzzles;
+create policy "anyone can name an unnamed puzzle" on public.shared_puzzles for update to anon, authenticated
+  using (white is null and black is null) with check (true);
+grant update (white, black, white_elo, black_elo, white_title, black_title, time_control, site)
+  on public.shared_puzzles to anon, authenticated;
