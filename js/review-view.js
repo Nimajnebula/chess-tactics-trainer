@@ -15,8 +15,9 @@ import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
-  userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
+  userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, curveArea, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
+import { setWin, showWinBar, startWin, foundWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -48,6 +49,7 @@ export function initReview({ onChange } = {}) {
   });
   $('rv-pick').addEventListener('toggle', (e) => { if (e.target.id === 'rv-other') otherOpen = e.target.open; }, true);
   $('rv-panel').addEventListener('click', panelClick);
+  $('rv-say').addEventListener('click', panelClick);
   $('rv-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
     if (b) nav(b.dataset.nav);
@@ -69,8 +71,7 @@ export function showReview() {
   }
   $('rv-pick').hidden = !picking;
   $('rv-main').hidden = picking;
-  if (picking) renderPick();
-  else render();
+  if (picking) { showWinBar(null); renderPick(); } else { render(); showWinBar('analysis'); }
 }
 
 /* ---------- Picking a game ---------- */
@@ -206,12 +207,25 @@ const openingName = (g) => g.opening?.name || decodeURIComponent((g.opening?.url
 const HOW = { checkmated: 'by checkmate', mate: 'by checkmate', resigned: 'by resignation', resign: 'by resignation', timeout: 'on time', outoftime: 'on time', abandoned: 'by abandonment', stalemate: 'by stalemate', repetition: 'by repetition', agreed: 'by agreement', insufficient: 'with too few pieces to win', '50move': 'by the 50-move rule', timevsinsufficient: 'on time, with too few pieces to win' };
 const resultText = (g) => { const r = RESULT[resultOf(g)]; return r ? `${r}${HOW[g.how] ? ` ${HOW[g.how]}` : ''}` : 'Not finished'; };
 
+// An analyzed game as black and white: the white side is your winning chance, move by move.
+function curveHtml(g, cls) {
+  const saved = findReview(g.id, 0);
+  if (!saved) return '';
+  try {
+    const { fens } = gameMoves(g.pgn);
+    const d = curveArea(saved.evals || [], fens, g.userColor || 'w');
+    return d ? `<svg class="rv-curve ${cls}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/><line x1="0" y1="50" x2="100" y2="50"/></svg>` : '';
+  } catch { return ''; }
+}
+
 function lastHtml(g) {
   const e = endOf(g);
   const n = e ? Math.ceil(e.moves.length / 2) : 0;
   const name = openingName(g);
   const sheet = e ? sheetHtml(e.moves) : '';
-  return `<article class="rv-last ${resultOf(g) || ''}">
+  const curve = curveHtml(g, 'big');
+  return `<article class="rv-last ${resultOf(g) || ''}${curve ? ' has-curve' : ''}">
+    ${curve ? `<div class="rv-hero">${curve}<p>Your winning chance, move by move</p></div>` : ''}
     <button type="button" class="rv-last-board" data-recent="0" tabindex="-1" aria-hidden="true">${endBoard(g)}</button>
     <div class="rv-last-body">
       <h3>${resultText(g)} against ${versusName(g)}</h3>
@@ -238,7 +252,7 @@ const versusName = (g) => versus(g, esc).replace(/^vs\s+/, '');
 
 function cardHtml(g, i) {
   return `<li><button type="button" class="rv-card-btn ${resultOf(g) || ''}" data-recent="${i}">
-    ${endBoard(g)}
+    ${endBoard(g)}${curveHtml(g, 'strip')}
     <span class="rv-c-res">${resultText(g)}</span>
     <b>${versus(g, esc)}</b>
     <small>${esc([speed(g), when(g)].filter(Boolean).join(', '))}${analyzed(g) ? '<em>Analyzed</em>' : ''}</small>
@@ -327,6 +341,7 @@ export async function openGame(game, saved = null) {
     explore: null, solving: null, running: !cached,
   };
   picking = false;
+  setWin('analysis', null);
   regrade();
   showReview();
   // The game list can be long: open the review at the top, with the board in view.
@@ -569,6 +584,7 @@ function render() {
   $('rv-bar-score').textContent = cur.ev ? scoreText(cur.ev, turn) : '…';
   bar.setAttribute('aria-label', cur.ev ? `Evaluation ${scoreText(cur.ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
   bar.classList.toggle('bdown', w < 50);
+  pageBar(w, cur.ev);
   // Arrows: the best move here (green) and, on a graded game move, the move played (red).
   let arrows = '';
   if (!rv.solving && rv.showBest && cur.ev?.lines?.[0]) arrows += arrowSvg(cur.ev.lines[0].pv[0], 'best');
@@ -579,6 +595,16 @@ function render() {
     if (k === 'next' || k === 'last') b.disabled = rv.ply >= rv.moves.length && !rv.explore && !rv.solving;
   });
   renderPanel(cur);
+}
+
+// The page behind the board shows the same chance from your side (White's in a game that isn't
+// yours). While a puzzle is being solved it only shows what the move in the game left you.
+function pageBar(white, known) {
+  const { solving: s, game } = rv;
+  const side = game.userColor || 'w';
+  const who = game.userColor ? 'your' : 'White\'s';
+  if (s && !known) return setWin('analysis', s.done || s.step ? foundWin(s.p) : startWin(s.p), who);
+  if (known) setWin('analysis', winFor(side, white), who); // still thinking: the bar stays where it was
 }
 
 function arrowSvg(uci, kind) {
@@ -694,14 +720,13 @@ function renderPanel(cur) {
     : !rv.running && !rv.error ? `<p class="meta rv-none">No puzzles from your moves in this game. (Moves before move ${DEFAULTS.skipMoves} count as the opening and don't become puzzles.)</p>` : '';
 
   const res = rv.headers.Result && rv.headers.Result !== '*' ? rv.headers.Result.replace('1/2-1/2', '½-½') : '';
+  $('rv-say').innerHTML = `${status}${focus}`;
   $('rv-panel').innerHTML = `<div class="card rv-card">
       <div class="card-top"><span class="meta">${[game.site, game.timeClass, fmtDate(game.date)].filter(Boolean).map(esc).join(' · ')}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</span>
         <button type="button" class="link" data-act="pick">Analyze another game</button></div>
       <h2 class="rv-title">${named(white, 'w')} vs ${named(black, 'b')}${res ? ` <span class="meta">${esc(res)}</span>` : ''}</h2>
-      ${status}
       <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
       ${graphSvg()}
-      ${focus}
       <div class="rv-list" role="list" aria-label="Moves">${list}</div>
       <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
       ${table}

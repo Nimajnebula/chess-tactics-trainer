@@ -139,6 +139,3 @@ export function phaseTip(ph) {
     }[top],
   };
 }
-
-// The date line in the masthead: "Thursday, December 17, 2026".
-export const mastDate = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });

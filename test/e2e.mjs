@@ -340,10 +340,10 @@ try {
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      // Desktop: a masthead. Six pages in one row under the title; Import, How it works and Account in the top corner.
+      // Desktop: one row. Six pages next to the title; Import, How it works and Account on the right.
       const main = nav.slice(0, 6), corner = nav.slice(6);
-      if (w > 860) check(nav.length === 9 && onScreen && new Set(main.map((n) => n.top)).size === 1 && main.every((n) => n.top >= 60 && n.bottom <= 140)
-        && corner.every((n) => n.bottom <= 50 && n.left > w / 2), `${w}px ${v}: masthead lists the 6 pages in one row, with the 3 utility links in the corner`);
+      if (w > 860) check(nav.length === 9 && onScreen && new Set(main.map((n) => n.top)).size === 1 && main.every((n) => n.top >= 0 && n.bottom <= 80 && n.left < w / 1.5)
+        && corner.every((n) => n.bottom <= 80 && n.left > w / 1.5), `${w}px ${v}: the header lists the 6 pages in one row, with the 3 utility links on the right`);
       else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
         `${w}px ${v}: bottom bar holds the 4 main pages and More`);
       const extra = ['masters', 'endgames', 'import', 'account', 'how'].includes(v);
@@ -391,13 +391,13 @@ try {
     await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), before);
     await page.reload();
   }
-  const stripe = await (async () => {
+  const kind = await (async () => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
     await page.waitForSelector('#puzzle-card .card');
-    return page.$eval('#puzzle-card .card', (c) => getComputedStyle(c).borderTopWidth);
+    return page.evaluate(() => ({ chip: document.querySelector('#puzzle-card .chip').textContent, frame: getComputedStyle(document.querySelector('#puzzle-card .card')).borderTopWidth }));
   })();
-  check(parseFloat(stripe) >= 3, 'puzzle card keeps its coloured stripe (' + stripe + ')');
+  check(/win|Blunder|positional/i.test(kind.chip) && kind.frame === '0px', 'the puzzle says its kind in words, straight on the bar with no card frame: ' + kind.chip);
 
   // Members' lounge Train page: greeting, stat cards, what happened, up next.
   await page.setViewportSize({ width: 1400, height: 860 });
@@ -457,10 +457,10 @@ try {
     hint: document.getElementById('p-hint') ? getComputedStyle(document.getElementById('p-hint')).backgroundColor : '',
     walnut: getComputedStyle(document.querySelector('.walnut')).backgroundImage,
   }));
-  // The Chess book look: paper, serif headlines, oxblood for the main action, a flat framed diagram.
-  check(lounge.bg === 'rgb(246, 242, 233)', 'paper page background (' + lounge.bg + ')');
-  check(/Newsreader/.test(lounge.h1), 'headings use Newsreader');
-  check(lounge.hint === 'rgb(155, 47, 35)', 'Show hint is the oxblood button (' + lounge.hint + ')');
+  // The Winning side look: black and white, wide headlines, yellow for the main action, bare boards.
+  check(lounge.bg === 'rgb(255, 255, 255)', 'white page background (' + lounge.bg + ')');
+  check(/Zalando Sans Expanded/.test(lounge.h1), 'headings use Zalando Sans Expanded');
+  check(lounge.hint === 'rgb(255, 216, 74)', 'Show hint is the yellow button (' + lounge.hint + ')');
   check(lounge.walnut === 'none', 'board is a flat diagram, no wood gradient');
   for (const w of [1000, 1120, 1240]) {
     await page.setViewportSize({ width: w, height: 800 });

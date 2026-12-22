@@ -80,7 +80,7 @@ export function renderProfile() {
   }).filter(Boolean);
   const low = prof.weakest;
   const lowArea = low ? area(low.key) : null;
-  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => `<div class="pf-bar ${bandOf(a.rating)}" data-area="${a.key}">
+  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => `<div class="pf-bar ${bandOf(a.rating)}" data-area="${a.key}" style="--score:${a.rating ?? 0}%">
       <span class="pf-bn">${esc(short(a.name))}</span><span class="pf-bt" aria-hidden="true"><i style="width:${a.rating ?? 0}%"></i></span>
       <b>${a.rating ?? '–'}</b><em>${a.early ? 'Early estimate' : a.level ? LEVEL[a.level] : 'Too few games'}</em><small>${esc(a.line)}${a.early ? ' Few games so far, so this is an early estimate.' : ''}</small></div>`).join('');
   const learn = learnFrom(prof);
@@ -113,10 +113,10 @@ export function renderProfile() {
         <div class="row">${lowArea.drill ? `<a class="btn primary" href="${esc(lowArea.drill.href)}">Practice with ${esc(lowArea.drill.label)}</a>` : ''}<a class="btn" href="#weaknesses">See the full report</a></div>
       </section>` : `<p class="meta pf-start">Import a few more games and every area gets a rating.</p>`}
     </div>
+    <section class="pf-stairs"><h2>The eight areas</h2><p class="pf-mid" aria-hidden="true">50 is typical</p><div class="pf-bars">${bars}</div>
+      <p class="meta">${esc(scaleText(prof))} The overall rating is their average.</p></section>
     ${ratingSectionHtml(store.puzzleRating())}
     <div class="pf-lower">
-      <section><h3 class="pf-h">The eight areas</h3><div class="pf-bars">${bars}</div>
-        <p class="meta">${esc(scaleText(prof))} The overall rating is their average.</p></section>
       <section><h3 class="pf-h">Modern players with a style like yours</h3>
         ${matches.length ? `<table class="pf-match"><thead><tr><th>Player</th><th>Style</th><th class="num">Match</th></tr></thead><tbody>
         ${matches.map((m) => `<tr data-trait="${m.trait}"><td class="nm">${esc(m.player)}<small>${esc(m.short)} ${esc(m.known)}</small></td><td>${esc(m.why)}</td><td class="num"><span class="grade">${m.grade}</span></td></tr>`).join('')}

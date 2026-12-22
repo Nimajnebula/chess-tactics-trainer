@@ -226,6 +226,7 @@ function renderSetup() {
       box.querySelector('.setup-next').replaceWith(fresh.querySelector('.setup-next'));
     } else {
       box.innerHTML = `${stepsHtml()}<div class="setup"><div class="setup-main">${step === 'sign-in' ? signInHtml() : step === 'link' ? linkHtml() : importHtml()}</div>
+        <div class="setup-king" aria-hidden="true"><img src="img/pieces/bK.svg" alt=""><img src="img/pieces/wK.svg" alt=""></div>
         <div class="setup-side">${step === 'import' ? importAside() : diagramHtml()}</div></div>`;
       const sites = box.querySelector('.acct-sites');
       if (sites) { sites.addEventListener('submit', onLink); sites.addEventListener('click', unlinkClick); }

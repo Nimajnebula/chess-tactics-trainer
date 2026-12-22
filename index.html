@@ -7,14 +7,14 @@
 <script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="css/app.css?v=eeb99339">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@700;900&family=Zalando+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/app.css?v=2d7df6a6">
 </head>
 <body>
+<div class="winbar" aria-hidden="true"><i></i></div>
 <div class="app">
 <header class="side">
-  <p class="mast-date" id="mast-date"></p>
-  <a class="brand" href="#home"><img src="img/pieces/bN.svg" alt="" width="26" height="26"><span>The Tactics <em>Trainer</em></span></a>
+  <a class="brand" href="#home"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>The Tactics <em>Trainer</em></span></a>
   <nav aria-label="Main">
     <a href="#home" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">Today</span><span class="short" aria-hidden="true">Today</span></a>
     <a href="#train" data-view="puzzles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
@@ -77,7 +77,10 @@
     <div class="train">
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="panel">
-        <div id="puzzle-card"></div>
+        <div class="say-side">
+          <div id="puzzle-card"></div>
+        </div>
+        <p class="win-now" data-win="train" hidden><b></b><span></span></p>
         <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
         <section class="upnext" id="up-next" aria-label="Up next" hidden></section>
       </aside>
@@ -224,6 +227,10 @@
     </header>
     <div id="rv-pick"></div>
     <div id="rv-main" class="train rv" hidden>
+      <div class="say-side">
+        <p class="win-now" data-win="analysis" hidden><b></b><span></span></p>
+        <div class="rv-say" id="rv-say"></div>
+      </div>
       <div class="rv-left">
         <div class="board-wrap rv-boardwrap">
           <div class="rv-bar" id="rv-bar" role="img"><i id="rv-bar-fill"></i><b id="rv-bar-score"></b></div>
@@ -472,10 +479,10 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=0f1cba32",
+  "./js/account-view.js": "./js/account-view.js?v=d83bdf66",
   "./js/accounts.js": "./js/accounts.js?v=fb27eefc",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=382fae79",
+  "./js/app.js": "./js/app.js?v=361e9cac",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=e4445405",
@@ -485,12 +492,12 @@
   "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
-  "./js/explore.js": "./js/explore.js?v=04f17926",
+  "./js/explore.js": "./js/explore.js?v=b5ffd84b",
   "./js/export.js": "./js/export.js?v=52372d92",
   "./js/how.js": "./js/how.js?v=0021d0cf",
   "./js/importers.js": "./js/importers.js?v=e3dfda23",
   "./js/library.js": "./js/library.js?v=6999656a",
-  "./js/lounge.js": "./js/lounge.js?v=70f3b85c",
+  "./js/lounge.js": "./js/lounge.js?v=30af5c50",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
   "./js/masters-view.js": "./js/masters-view.js?v=17e70e55",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
@@ -499,12 +506,12 @@
   "./js/openings-view.js": "./js/openings-view.js?v=a0312365",
   "./js/openings.js": "./js/openings.js?v=93a8cba6",
   "./js/players.js": "./js/players.js?v=0351552c",
-  "./js/profile-view.js": "./js/profile-view.js?v=aeaf37b1",
+  "./js/profile-view.js": "./js/profile-view.js?v=bf425cfc",
   "./js/profile.js": "./js/profile.js?v=04fe4c0b",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=f8c71e18",
-  "./js/review.js": "./js/review.js?v=30e1acfc",
+  "./js/review-view.js": "./js/review-view.js?v=61e354b2",
+  "./js/review.js": "./js/review.js?v=60d997ed",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
   "./js/shared.js": "./js/shared.js?v=b9172538",
@@ -524,10 +531,11 @@
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
   "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=a5a9ab66",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
+  "./js/winbar.js": "./js/winbar.js?v=cd2ca606",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=382fae79"></script>
+<script type="module" src="js/app.js?v=361e9cac"></script>
 </body>
 </html>
