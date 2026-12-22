@@ -1792,7 +1792,7 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 .pf-bt { position: relative; height: 8px; background: var(--soft); }
 .pf-bt i { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
 .pf-bar.weak .pf-bt i { background: var(--red); }
-.pf-bt::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: 40%; border-left: 1px dashed var(--muted); }
+.pf-bt::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: 50%; border-left: 1px dashed var(--muted); }
 .pf-bar b { font: 600 18px var(--head-font); text-align: right; }
 .pf-bar em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
 .pf-bar.strong em { color: var(--good); } .pf-bar.weak em { color: var(--red); }
