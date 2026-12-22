@@ -2,7 +2,7 @@
 -- SQL editor: the site's public key can add and read these rows but never delete them.
 -- The Masters games are files on the site, not rows here, so they are not touched.
 --
--- Step 1: look first. Rows don't record who sent them, only the two players in the game, so
+-- Step 1: look first. The rows show the two players in the game, not who sent them, so
 -- check that these are all games you imported.
 select white, black, site, count(*) as puzzles, min(created_at) as first, max(created_at) as last
 from public.shared_puzzles

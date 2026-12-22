@@ -250,6 +250,15 @@ export function resetLocal() {
   save();
 }
 
+// After deleting the account: forget everything the site saved in this browser (puzzles, games,
+// analyzed games, Masters and Endgames progress). Only light or dark stays.
+export function eraseBrowser() {
+  state = { puzzles: {}, analysed: {}, games: {}, lastImport: null };
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('tactics-trainer') && k !== 'tactics-trainer.theme') localStorage.removeItem(k);
+  } catch {}
+}
+
 /* ---------- Cloud sync: what to upload, and taking in what other devices uploaded ---------- */
 // The signed-in account this browser syncs with: { user, cursor: { p, g } } (null when signed out).
 export const cloud = () => state.cloud || null;

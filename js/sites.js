@@ -47,3 +47,20 @@ export function siteSwitchHtml(games, accounts) {
   return SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) =>
     `<button type="button" data-site="${k}" aria-pressed="${k === cur}">${label} <small>${bySite(games, k).length}</small></button>`).join('');
 }
+
+// The Analysis page lists your latest games straight from the sites, so its switch goes by the
+// usernames it knows ({ chesscom, lichess }), not by saved games. Same rules, same saved pick:
+// All games needs both accounts linked, and with one name there is nothing to pick.
+export function nameChoices(names, accounts) {
+  const sites = Object.keys(names).filter((k) => names[k]);
+  if (sites.length < 2) return sites;
+  return linkedSites(accounts).length > 1 ? ['all', ...sites] : sites;
+}
+export function nameView(names, accounts) {
+  const choices = nameChoices(names, accounts);
+  if (choices.length < 2) return choices[0] || null;
+  let pick = null;
+  try { pick = localStorage.getItem(KEY); } catch {}
+  if (choices.includes(pick)) return pick;
+  return linkedSites(accounts).join() === 'lichess' ? 'lichess' : 'chesscom';
+}

@@ -36,20 +36,28 @@ try {
   const basics = basicPuzzles().map((p) => p.id).sort().join();
 
   await page.goto(URL_ + '#library');
-  await page.click('.backup summary');
+  await page.click('.lib-moved a');
   await page.click('#b-clear');
   check((await saved()).p.length === 3 && /again/.test(await page.textContent('#b-clear')), 'the first click only asks');
   await page.click('#b-clear');
   let s = await saved();
   check(s.p.join() === basics && s.g === 0, 'the second clears the puzzles and games and adds the five basic ones');
   check(s.n === 0 && s.days === 1, 'the puzzle rating starts again and the streak stays');
+  await page.goto(URL_ + '#library');
   check(await page.locator('#lib-list .pcard').count() === 5, 'the collection shows five boards');
   check(!/undefined|NaN|null/.test(await page.textContent('#view-library')), 'with nothing missing on their cards');
   await page.screenshot({ path: '/tmp/e2e-start-over.png', fullPage: true });
+  await page.goto(URL_ + '#settings');
   await page.click('#b-undo');
   s = await saved();
   check(s.p.length === 3 && s.p[0].startsWith('chesscom:') && s.g === 3 && s.r === 1620, 'Undo brings the old puzzles, games and rating back, without the basics');
   check(await page.isHidden('#b-undo'), 'and goes away');
+  await page.click('#b-clear'); await page.click('#b-clear');
+  // The backup: a copy brings the cleared collection back in.
+  await page.click('#b-box summary');
+  await page.fill('#b-text', JSON.stringify(state));
+  await page.click('#b-restore');
+  check((await saved()).p.length === 3 && /restored/.test(await page.textContent('#b-msg')), 'a backup restores from Settings');
   await page.click('#b-clear'); await page.click('#b-clear');
   await page.reload();
   check((await saved()).p.join() === basics, 'still cleared after a reload');
@@ -87,8 +95,7 @@ try {
   await old.goto(URL_ + '#home');
   const oldSolved = async () => (await old.textContent('#t-stats .stat.solved b')).trim();
   check(await oldSolved() === '3', 'an open tab shows 3 solved');
-  await page.goto(URL_ + '#library'); await page.reload();
-  await page.click('.backup summary');
+  await page.goto(URL_ + '#settings'); await page.reload();
   await page.click('#b-clear'); await page.click('#b-clear');
   await old.waitForFunction(() => document.querySelector('#t-stats .stat.solved b').textContent.trim() === '0');
   check(true, 'clearing in another tab takes its count to 0');

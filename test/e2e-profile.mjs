@@ -108,7 +108,7 @@ try {
   check(await page.locator('.pf-learn tbody tr').count() >= 2, 'players to learn from');
   check(await page.isVisible('.pf-start h2'), 'Start here names the lowest area');
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Profile*,Strengths & weaknesses,Openings', 'Your play tabs: ' + tabs.join());
+  check(tabs.join() === 'Profile*,Strengths & weaknesses,Openings,Settings', 'Your play tabs: ' + tabs.join());
 
   // The Chess book look.
   const look = await page.evaluate(() => ({

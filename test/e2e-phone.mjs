@@ -44,7 +44,7 @@ try {
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 90000 });
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account', 'how']) {
+  for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -93,8 +93,7 @@ try {
   await page.waitForSelector('.rv-pick');
   const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.rv-pick')).gridTemplateColumns.split(' ').length);
   check(cols === 1, 'the Analysis picker is one column on a phone');
-  await page.fill('#rv-user', 'TestUser');
-  await page.click('#rv-load');
+  // The import above already said who you are: your games are listed without typing a name.
   await page.waitForSelector('[data-recent="0"]');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.click('[data-recent="0"]');

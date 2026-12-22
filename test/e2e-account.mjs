@@ -1,4 +1,4 @@
-// Browser test for the Account page: linking a Chess.com account (its new game becomes a
+// Browser test for the first visit (account, link, import) and the account parts of Settings: linking a Chess.com account (its new game becomes a
 // puzzle), creating an account and signing in on a second device against a pretend Supabase
 // project (test/fake-supabase.mjs), and signing out.
 // Run: node test/e2e-account.mjs   (needs playwright and Chrome; starts python's http.server on :8769)
@@ -49,9 +49,16 @@ try {
   /* ---------- Device 1: link Chess.com ---------- */
   const one = await newDevice(browser);
   const page = one.page;
-  await page.goto(URL0 + '#account');
+  await page.goto(URL0);
+  await page.waitForSelector('#c-form');
+  check(page.url().endsWith('#account') && await page.isVisible('#c-up'), 'a first visit opens on creating an account');
+  await page.click('.setup-skip a');
+  await page.waitForSelector('.setup .acct-sites form');
+  check(await page.evaluate(() => document.activeElement?.tagName) === 'H1', 'a new step moves the focus to its heading');
+  check(await page.isDisabled('.setup-next button'), 'without an account it goes on to linking, and Continue waits for a username');
+  await page.goto(URL0 + '#settings');
   await page.waitForSelector('#acct-sites form[data-site="chesscom"]');
-  check(await page.isVisible('#acct-cloud #c-form'), 'the sign-in form shows');
+  check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete'), 'signed out, Settings offers an account and no Delete account');
   check(/Account/.test(await page.textContent('nav a[data-view="account"]')), 'the menu has an Account page');
 
   await page.fill('#acct-sites form[data-site="lichess"] input', 'ab cd');
@@ -65,8 +72,8 @@ try {
 
   await page.fill('#acct-sites form[data-site="chesscom"] input', 'https://www.chess.com/member/TestUser');
   await page.click('#acct-sites form[data-site="chesscom"] button');
-  await page.waitForSelector('.acct-site.linked[data-site="chesscom"]');
-  check((await page.textContent('.acct-site.linked[data-site="chesscom"] b')).trim() === 'testuser', 'a profile link links the Chess.com account');
+  await page.waitForSelector('#acct-sites .linked[data-site="chesscom"]');
+  check((await page.textContent('#acct-sites .linked[data-site="chesscom"] b')).trim() === 'testuser', 'a profile link links the Chess.com account');
   await page.waitForFunction(() => /1 new game analyzed/.test(document.getElementById('acct-status')?.textContent || ''), null, { timeout: 90000 });
   check(true, 'the new game was checked: ' + (await page.textContent('#acct-status')).trim());
   const n = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
@@ -75,13 +82,20 @@ try {
   await page.screenshot({ path: '/tmp/e2e-account-linked.png' });
 
   /* ---------- Create an account: the puzzles go up ---------- */
+  await page.click('#acct-cloud a[href="#account/create"]');
   await page.fill('#c-email-in', 'ben@example.com');
   await page.fill('#c-pass', '123');
   await page.click('#c-up');
   await page.waitForFunction(() => /6 characters/.test(document.getElementById('c-msg')?.textContent || ''));
   check(true, 'a short password is refused');
   await page.fill('#c-pass', 'secret1');
+  check(await page.inputValue('#c-email-in') === 'ben@example.com', 'the email stays typed');
   await page.click('#c-up');
+  await page.waitForFunction(() => location.hash === '#home');
+  check(true, 'with an account already linked, creating one goes to the site');
+  await page.goto(URL0 + '#account');
+  await page.waitForFunction(() => location.hash === '#settings');
+  check(true, 'from then on the account button opens Settings');
   await page.waitForSelector('#c-email');
   check((await page.textContent('#c-email')) === 'ben@example.com', 'signed in after creating the account');
   await page.waitForFunction(() => /Last saved (just now|1 minute ago)/.test(document.getElementById('acct-cloud').textContent));
@@ -96,13 +110,18 @@ try {
   await two.page.goto(URL0 + '#account');
   await two.page.waitForSelector('#c-form');
   await two.page.fill('#c-email-in', 'ben@example.com');
+  await two.page.click('[data-mode="in"]');
+  check(await two.page.inputValue('#c-email-in') === 'ben@example.com' && await two.page.getAttribute('#c-pass', 'autocomplete') === 'current-password', 'switching to Sign in keeps the email');
+  await two.page.fill('#c-email-in', 'ben@example.com');
   await two.page.fill('#c-pass', 'wrong12');
   await two.page.click('#c-in');
   await two.page.waitForFunction(() => /do not match/.test(document.getElementById('c-msg')?.textContent || ''));
   check(true, 'a wrong password is refused');
   await two.page.fill('#c-pass', 'secret1');
   await two.page.click('#c-in');
-  await two.page.waitForSelector('.acct-site.linked[data-site="chesscom"]');
+  await two.page.waitForFunction(() => location.hash === '#home');
+  await two.page.goto(URL0 + '#settings');
+  await two.page.waitForSelector('#acct-sites .linked[data-site="chesscom"]');
   check(true, 'the linked Chess.com account came along');
   const n2 = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(n2 === n, `the puzzles came along (${n2})`);
@@ -121,7 +140,7 @@ try {
 
   /* ---------- Sign out ---------- */
   await two.page.click('#c-signout');
-  await two.page.waitForSelector('#c-form');
+  await two.page.waitForSelector('#acct-cloud a[href="#account/sign-in"]');
   check(/Signed out/.test(await two.page.textContent('#acct-cloud')), 'signed out');
   const left = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(left === 0, 'signing out leaves no puzzles in that browser');
@@ -130,7 +149,7 @@ try {
 
   // Reopening device 1 later: still signed in, nothing new to check yet.
   await page.reload();
-  await page.goto(URL0 + '#account');
+  await page.goto(URL0 + '#settings');
   await page.waitForSelector('#c-email');
   check(true, 'still signed in after reopening the site');
 
@@ -139,6 +158,58 @@ try {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   check(wide <= 390, `no sideways scrolling on a phone (${wide}px)`);
   await page.screenshot({ path: '/tmp/e2e-account-phone.png', fullPage: true });
+
+  /* ---------- Delete the account ---------- */
+  await page.click('[data-theme-pick="dark"]');
+  // A puzzle shared while signed in goes up under the account; one another player shared is not theirs.
+  sb.shared.push({ id: 900, fen: 'another player', owner: null, created_at: new Date().toISOString() });
+  await page.evaluate(() => {
+    localStorage.setItem('tactics-trainer.share', '1');
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    for (const p of Object.values(s.puzzles)) p.added = Date.now();
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.goto(URL0 + '#home'); await page.reload();
+  for (let i = 0; i < 50 && sb.shared.length < 2; i++) await page.waitForTimeout(100);
+  check(sb.shared.length > 1 && sb.shared.slice(1).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
+  await page.goto(URL0 + '#settings');
+  await page.click('#del-open');
+  check(/1 saved game/.test(await page.textContent('#del-what')), 'the dialog says what goes: ' + await page.textContent('#del-what'));
+  await page.click('#del-go');
+  check(/Type delete/.test(await page.textContent('#del-error')) && sb.users.size === 1, 'nothing is deleted without typing delete');
+  await page.fill('#del-word', 'Delete');
+  sb.noDelete = true;
+  await page.click('#del-go');
+  await page.waitForFunction(() => /not turned on/.test(document.getElementById('del-error').textContent));
+  check(sb.users.size === 1 && await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length) === n, 'a database without the delete function: nothing is lost, here or there');
+  sb.noDelete = false;
+  await Promise.all([page.waitForEvent('load'), page.click('#del-go')]);
+  await page.waitForSelector('#c-form');
+  check(sb.users.size === 0 && Object.values(sb.tables).every((t) => !t.length), 'the account and every row in it are gone');
+  check(sb.shared.length === 1 && sb.shared[0].id === 900, 'and the puzzles it shared, but nobody else\'s');
+  check(await page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'tactics-trainer.theme' && (localStorage.getItem(k) || '').length > 200).length === 0 && !localStorage.getItem('tactics-trainer.session')), 'and gone from this browser');
+  check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
+
+  /* ---------- The whole first visit, on a phone ---------- */
+  check(await page.$$eval('nav a:not(.nav-extra)', (as) => as.every((a) => a.querySelector('.lbl').getClientRects().length)), 'the phone tab bar has names for screen readers');
+  await page.fill('#c-email-in', 'new@example.com');
+  await page.fill('#c-pass', 'secret2');
+  await page.click('#c-up');
+  await page.waitForSelector('.setup form[data-site="chesscom"]');
+  await page.fill('.setup form[data-site="chesscom"] input', 'TestUser');
+  await page.click('.setup form[data-site="chesscom"] button');
+  await page.waitForSelector('.setup .linked');
+  await page.click('.setup-next a.primary');
+  await page.waitForSelector('#setup-go');
+  await page.check('[name="first-games"][value="10"]', { force: true });
+  check(/Import 10 games/.test(await page.textContent('#setup-go')), 'the import button says how many games');
+  await page.click('#setup-go');
+  await page.waitForFunction(() => /puzzles? from your own games/.test(document.querySelector('.setup h1')?.textContent || ''), null, { timeout: 90000 });
+  check(await page.locator('.setup-found .mini').count() >= 1, 'the first import shows the puzzles it found');
+  check(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and fits a phone');
+  await page.click('.setup-next a.primary');
+  await page.waitForSelector('#p-hint');
+  check(true, 'and the first one opens on the Train page');
 
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));
 } catch (err) {
