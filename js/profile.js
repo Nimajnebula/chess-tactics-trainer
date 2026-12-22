@@ -81,10 +81,13 @@ export function bestOpening(games, min = 3) {
 }
 
 // Your latest rating on each site, by time control: [{ site, timeClass, rating }].
+// A game that doesn't say who played it may be another player's, so its rating is only used
+// for a site where no game names its player.
 export function latestRatings(games) {
   const by = new Map();
+  const named = new Set(games.filter((g) => g.user).map((g) => g.site));
   for (const g of games) {
-    if (!Number.isFinite(g.myRating) || !g.site) continue;
+    if (!Number.isFinite(g.myRating) || !g.site || (!g.user && named.has(g.site))) continue;
     const k = g.site;
     const prev = by.get(k);
     if (!prev || (g.date || 0) > (prev.date || 0)) by.set(k, { site: g.site, timeClass: g.timeClass || '', rating: g.myRating, date: g.date || 0 });
