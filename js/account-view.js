@@ -7,6 +7,7 @@ import { SITES, cleanUsername, linkedSites, dueSites, syncAccounts, summaryText,
 import { lookupPlayer, chessComGames, lichessGames } from './importers.js';
 import { getEngines } from './engine.js';
 import { analyzeGameFull } from './analyzer.js';
+import { playable } from './library.js';
 import { Pace, analyzeMany, cfgFor, engineCount, modeOf } from './batch.js';
 import { gameRecord } from './openings-view.js';
 import { refreshTitled } from './titles.js';
@@ -299,7 +300,7 @@ export async function runSync({ force = false, loud = false } = {}) {
           onResult: (g, res) => {
             analysed++;
             store.addGame(g.id, res.puzzles, gameRecord(g, res.summary));
-            puzzles += res.puzzles.length;
+            puzzles += playable(res.puzzles).length;
             saves.flush();
             hooks.onPuzzles();
             progress();

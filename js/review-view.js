@@ -5,10 +5,10 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { uciToMove, winPct, DEFAULTS } from './analyzer.js';
+import { uciToMove, winPct, confirmPuzzle, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
-import { isSolved } from './library.js';
+import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
@@ -241,10 +241,25 @@ function regrade() {
 }
 
 // Analysis done: turn the user's mistakes into puzzles (kept with the rest of the collection).
-function finishReview() {
+// Each new one gets a second, longer look first.
+async function finishReview() {
+  const mine = rv;
   regrade();
-  rv.puzzles = reviewPuzzles(rv.game, rv.moves, rv.evals, DEFAULTS).map((p) => store.addPuzzle(p));
-  if (rv.puzzles.length) onPuzzles();
+  mine.checking = true;
+  render();
+  const kept = [];
+  for (const p of reviewPuzzles(mine.game, mine.moves, mine.evals, DEFAULTS)) {
+    let sure = store.get(p.id);
+    if (!sure) {
+      try { sure = await confirmPuzzle(p, mine.game, mine.moves, await getEngine()); } catch (e) { console.warn(e); }
+      if (rv !== mine) return;
+      if (sure) sure = store.addPuzzle(sure);
+    }
+    if (sure) kept.push(sure);
+  }
+  mine.checking = false;
+  mine.puzzles = playable(kept);
+  if (mine.puzzles.length) onPuzzles();
   render();
 }
 
@@ -535,6 +550,7 @@ function renderPanel(cur) {
     return `<li><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span>Move ${p.moveNo}: you played ${esc(p.playedSan)}</span>
       ${st && isSolved(st) ? '<span class="rv-done">Solved</span>' : `<button type="button" class="primary" data-solve="${esc(p.id)}">Solve</button>`}</li>`;
   }).join('')}</ul><p class="meta">Solved puzzles leave the Train queue. You can still find them on the Puzzles page.</p></div>`
+    : rv.checking ? '<p class="meta rv-none">Double-checking the puzzles from this game…</p>'
     : !rv.running && !rv.error ? `<p class="meta rv-none">No puzzles from your moves in this game. (Moves before move ${DEFAULTS.skipMoves} count as the opening and don't become puzzles.)</p>` : '';
 
   const res = rv.headers.Result && rv.headers.Result !== '*' ? rv.headers.Result.replace('1/2-1/2', '½-½') : '';

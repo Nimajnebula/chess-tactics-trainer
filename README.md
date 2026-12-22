@@ -183,6 +183,8 @@ With many games, every setting steps down to lighter checks to stay inside its l
 
 For each of your moves (from move 5 on), Stockfish evaluates the position before the move with its two best lines and the position after your move. Evaluations become winning chances with the same curve Lichess uses, and the drop between the best move and your move decides the category. Thresholds live in `DEFAULTS` in `js/analyzer.js`.
 
+Every puzzle found then gets a **second, longer look** (`confirmPuzzle`, 100,000 to 400,000 positions per search depending on the setting): the position before the move, after the move played, and where the solution ends. A light first check can miss the opponent's answer to the "best" move; if the solution doesn't hold up, the puzzle is dropped. And a puzzle is **only shown if solving it leaves you with at least 35% winning chances** (`solvedAtLeast`, about 1.7 pawns down or better). Mistakes in positions worse than that stay saved, because the reports on your play count them, but they never appear as puzzles (`isPlayable`).
+
 Missed-win puzzles follow the engine's line while it stays forcing (checks, captures, promotions, or a forced mate), so some ask for several moves. If you find a different move that is just as good, the app checks it with Stockfish and accepts it.
 
 ## Tests

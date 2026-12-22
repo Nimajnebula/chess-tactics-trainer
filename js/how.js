@@ -17,7 +17,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
     <li><b>A quick screen.</b> Stockfish takes a short look at every position (up to ${cfg.screenNodes.toLocaleString('en')} positions searched). A move gets the full check if your winning chances fell by ${cfg.screenDrop} points or more, or if Stockfish wanted a check, capture or promotion there and you were not already losing. The <i>Deep</i> setting skips the screen and checks every move fully.</li>
     <li><b>The full check.</b> Stockfish searches the position before your move to a depth set by the Analysis choice (Quick 10, Standard 14, Deep 18; Auto picks 8 to 14 so the import finishes in about five minutes), finds its two best moves, and also scores the position after the move you played.</li>
     <li><b>Nothing to learn?</b> If you played Stockfish's first choice, or its second choice and that was within 8 points of the best, the move is skipped.</li>
-    <li><b>Sorting.</b> What is left is compared with the rules below. The first rule that fits names the puzzle; a move that fits none is not a puzzle.</li>
+    <li><b>Sorting.</b> What is left is compared with the rules below. The first rule that fits names the puzzle; a move that fits none is not a puzzle. A second, longer search then drops puzzles whose answer doesn't hold up or still leaves you below <b>${cfg.solvedAtLeast}%</b> winning chances.</li>
   </ol>
 </section>
 

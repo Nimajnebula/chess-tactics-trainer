@@ -1,4 +1,6 @@
 // Puzzles page: which puzzles the list shows, and one page of them at a time.
+import { isPlayable } from './analyzer.js';
+
 export const PAGE_SIZE = 15; // three rows of five board cards
 export const KINDS = ['missed_win', 'blunder', 'positional'];
 
@@ -7,6 +9,10 @@ const text = (p) => [p.opponent, p.white, p.black, p.player, p.event, p.site, p.
 
 // A puzzle you have solved at least once. It moves to the Solved tab and leaves Train.
 export const isSolved = (p) => (p.solved || 0) > 0;
+
+// The puzzles to show: ones whose answer still leaves you losing badly are kept out of every
+// list and count (they stay saved for the reports).
+export const playable = (list) => list.filter((p) => isPlayable(p));
 
 // cat: 'all' (still to solve), a puzzle kind (still to solve) or 'solved'; q: words to look for.
 export function filterPuzzles(list, { cat = 'all', q = '' } = {}) {
