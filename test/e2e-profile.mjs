@@ -23,7 +23,9 @@ for (let i = 0; i < 30; i++) {
   const result = i % 10 < 3 ? 'draw' : i % 10 < 7 ? 'win' : 'loss';
   games[`g${i}`] = { id: `g${i}`, site: i % 3 ? 'Chess.com' : 'Lichess', user: i % 3 ? 'Nimajnebula' : 'nimaj_li', userColor: i % 2 ? 'b' : 'w', result, how: i === 9 ? 'timeout' : '', timeClass: i % 3 ? 'blitz' : 'rapid',
     date: now - (30 - i) * 86400000, at15: 55, endgameAt: 60, curve: [[5, 50], [20, i % 4 ? 80 : 20], [40, 60]], opponent: 'Rival', myRating: (i % 3 ? 1400 : 1580) + i,
-    opening: { name: OPENINGS[i % 3] }, found: i % 2 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
+    opening: { name: OPENINGS[i % 3] }, found: i % 2 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0,
+    // g0 was analyzed before the skill records: it only counts in part.
+    ...(i ? { sk: { v: 1, nodes: 6000, op: 55, tac: [1.6, 2], safe: [2, 25], pos: [60, 18], end: [result === 'win' ? 1 : result === 'draw' ? 0.5 : 0, 0.5], clk: 0.05, ...(i % 4 ? { conv: result === 'win' ? 1 : result === 'draw' ? 0.5 : 0 } : { def: result === 'win' ? 1 : result === 'draw' ? 0.5 : 0 }) } } : {}) };
 }
 for (const g of ['g0', 'g1', 'g2']) {
   puzzles[`${g}#20`] = { id: `${g}#20`, gameId: g, category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2',
@@ -95,6 +97,11 @@ try {
   check(/Best opening/.test(head), 'headline best opening');
   check(/1\d{3} Lichess rapid/.test(await page.textContent('.pf-id')) && /1\d{3} Chess.com blitz/.test(await page.textContent('.pf-id')), 'latest rating on each site: ' + await page.textContent('.pf-id'));
   check(await page.locator('.pf-bar').count() === 8, 'eight area bars');
+  const areas = await page.$$eval('.pf-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent, e.querySelector('small').textContent]));
+  check(areas.every(([, r]) => r >= 1 && r <= 99), 'every area is rated: ' + areas.map(([k, r]) => `${k} ${r}`).join(', '));
+  check(areas.filter(([, , t]) => /typical/.test(t)).length === 6, 'each says what is typical for players of your rating');
+  check(/50 is typical/.test(await page.textContent('.pf-lower')), 'the scale is explained');
+  check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
   const match = await page.$$eval('.pf-match tbody tr', (rows) => rows.map((r) => r.querySelector('.nm').firstChild.textContent));
   check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
   check(match.length >= 1 && match.length <= 3, 'at most three style matches');

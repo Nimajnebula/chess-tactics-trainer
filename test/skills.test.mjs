@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { coreWeaknesses, trendOf, inView, RULES } from '../js/weaknesses.js';
-import { AREAS, area, areaOf, rate, levelOf, skillProfile, trendText, trainingPlan, moveChecklist, focusFinding } from '../js/skills.js';
+import { AREAS, area, areaOf, levelOf, skillsOf, scaleText, EARLY, skillProfile, trendText, trainingPlan, moveChecklist, focusFinding } from '../js/skills.js';
 
 const FORK_FEN = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const MIDDLE = 'r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 25';
@@ -93,25 +93,26 @@ test('inView: filters by color and time control, drops master puzzles', () => {
 });
 
 /* ---------- Ratings ---------- */
-test('rate: weak line is 40, strong line is 70, ends at 0 and 100', () => {
-  const a = { weak: 0.5, strong: 0.8 };
-  assert.equal(rate(0, a), 0);
-  assert.equal(rate(0.5, a), 40);
-  assert.equal(rate(0.8, a), 70);
-  assert.equal(rate(1, a), 100);
-  assert.equal(rate(0.65, a), 55);
-  assert.equal(rate(1.5, a), 100);
-  assert.equal(rate(-1, a), 0);
-});
+// n games with the same skill record, for a 1400 Chess.com blitz player with White.
+const skGames = (n, sk, over = () => ({})) => games(n, (i) => ({ site: 'Chess.com', myRating: 1400, oppRating: 1400, sk: { v: 1, ...(typeof sk === 'function' ? sk(i) : sk) }, ...over(i) }));
+const areaIn = (gs, key, f) => skillProfile(gs, [], f).areas.find((a) => a.key === key);
 
-test('rate: higher share never gives a lower rating', () => {
+test('ratings: better numbers never give a lower rating, in every area', () => {
+  const steps = {
+    tactics: [0, 0.3, 0.6, 0.8, 1].map((x) => ({ tac: [x * 2, 2] })),
+    safety: [20, 10, 5, 2, 0].map((x) => ({ safe: [x, 25] })),
+    opening: [10, 35, 50, 65, 90].map((x) => ({ op: x })),
+    positional: [200, 120, 80, 40, 0].map((x) => ({ pos: [x, 20] })),
+    endgame: [0, 0.5, 1].map((x) => ({ end: [x, 0.5] })),
+    converting: [0, 0.5, 1].map((x) => ({ conv: x })),
+    defense: [0, 0.5, 1].map((x) => ({ def: x })),
+    time: [-0.5, -0.2, 0, 0.2, 0.5].map((x) => ({ clk: x })),
+  };
   for (const a of AREAS) {
-    let last = -1;
-    for (let s = 0; s <= 1.0001; s += 0.05) {
-      const r = rate(s, a);
-      assert.ok(r >= last, `${a.key} at ${s}`);
-      last = r;
-    }
+    const rs = steps[a.key].map((sk) => areaIn(skGames(40, sk), a.key).rating);
+    for (let i = 1; i < rs.length; i++) assert.ok(rs[i] >= rs[i - 1], `${a.key}: ${rs}`);
+    assert.ok(rs[0] < 40 && rs.at(-1) > 60, `${a.key} uses the scale: ${rs}`);
+    assert.ok(rs.every((r) => r >= 1 && r <= 99), a.key);
   }
 });
 
@@ -123,11 +124,11 @@ test('levels', () => {
   assert.equal(levelOf(null), null);
 });
 
-test('areas: eight, each with a model player, a check and sensible lines', () => {
+test('areas: eight, each with a model player, a check and a smallest sample', () => {
   assert.equal(AREAS.length, 8);
   for (const a of AREAS) {
     assert.ok(a.model && a.known && a.check && a.name, a.key);
-    assert.ok(a.weak < a.strong && a.strong < 1, a.key);
+    assert.ok(a.min >= 3, a.key);
   }
 });
 
@@ -146,68 +147,85 @@ test('areaOf: every finding maps to an area', () => {
 });
 
 /* ---------- The profile ---------- */
-test('profile: tactics from found and missed', () => {
-  const p = skillProfile(games(10), [], {}, { found: 6, missed: 4 });
-  const t = p.areas.find((a) => a.key === 'tactics');
-  assert.equal(t.rating, rate(0.6, area('tactics')));
-  assert.equal(t.line, 'You played 6 of the 10 tactics you had.');
+test('profile: tactics from what you kept when the opponent slipped', () => {
+  const t = areaIn(skGames(10, { tac: [1.2, 2] }), 'tactics');
+  assert.match(t.line, /^When your opponent slipped, you kept 60% of what they gave you \(typical: \d+%\), over 20 chances\.$/);
+  assert.equal(t.sample, 10);
+  assert.ok(t.rating > 0);
 });
 
-test('profile: too few chances leaves an area unrated', () => {
-  const p = skillProfile(games(10), [], {}, { found: 1, missed: 1 });
-  const t = p.areas.find((a) => a.key === 'tactics');
+test('profile: too few games with chances leaves an area unrated', () => {
+  const t = areaIn(skGames(10, (i) => (i < 2 ? { tac: [1, 1] } : {})), 'tactics');
   assert.equal(t.rating, null);
   assert.equal(t.level, null);
 });
 
-test('profile: safety counts games with no blunder', () => {
-  const p = skillProfile(games(10), [blunder('g0'), blunder('g1'), { ...blunder('g1'), id: 'x' }]);
-  const s = p.areas.find((a) => a.key === 'safety');
-  assert.equal(s.line, '8 games of 10 with no blunder.');
-  assert.equal(s.rating, rate(0.8, area('safety')));
+test('profile: safety is serious slips per move', () => {
+  const s = areaIn(skGames(10, { safe: [2, 20] }), 'safety');
+  assert.match(s.line, /^10\.0 of every 100 moves were serious slips \(typical: \d+\.\d\)\.$/);
+  assert.ok(s.rating > 50, 'fewer slips than typical');
 });
 
-test('profile: openings need a fine position at move 15 and no early blunder', () => {
-  const gs = games(10, (i) => ({ at15: i < 2 ? 30 : 55 }));
-  const early = { ...blunder('g5'), moveNo: 10, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
-  const o = skillProfile(gs, [early]).areas.find((a) => a.key === 'opening');
-  assert.match(o.line, /in 7 of 10 games/);
+test('profile: openings from your winning chances after move 15', () => {
+  assert.match(areaIn(skGames(10, (i) => ({ op: i % 2 ? 40 : 60 })), 'opening').line, /after move 15 average 50% \(typical: \d+%\)/);
 });
 
 test('profile: endgames only from games that reached one', () => {
-  const gs = games(10, (i) => (i < 4 ? { endgameAt: 60 } : {}));
-  const slip = { ...blunder('g0'), moveNo: 40, fen: ENDGAME };
-  const e = skillProfile(gs, [slip]).areas.find((a) => a.key === 'endgame');
+  const e = areaIn(skGames(10, (i) => (i < 4 ? { end: [i < 3 ? 1 : 0, 0.5] } : {})), 'endgame');
   assert.equal(e.sample, 4);
-  assert.match(e.line, /3 of the 4 games/);
+  assert.match(e.line, /^You scored 75% in 4 endgames that were worth 50% to you when they began\.$/);
 });
 
-test('profile: converting and defense from the winning-chances curve', () => {
+test('profile: converting and defense from the winning-chances curve of older games', () => {
   const gs = games(10, (i) => ({
     curve: i < 4 ? [[20, 80]] : i < 8 ? [[20, 20]] : [[20, 50]],
     result: i < 3 ? 'win' : i < 4 ? 'draw' : i < 5 ? 'draw' : i < 8 ? 'loss' : 'draw',
   }));
   const p = skillProfile(gs, []);
-  const c = p.areas.find((a) => a.key === 'converting');
-  const d = p.areas.find((a) => a.key === 'defense');
-  assert.equal(c.line, 'Won 3 of the 4 games where you were winning.');
-  assert.equal(d.line, 'Saved 1 of the 4 games where you were losing.');
+  assert.match(p.areas.find((a) => a.key === 'converting').line, /^You scored 88% in the 4 games where you were winning/);
+  assert.match(p.areas.find((a) => a.key === 'defense').line, /^You scored 13% in the 4 games where you were losing/);
+  assert.equal(p.older, 10);
 });
 
-test('profile: clock from losses on time', () => {
-  const gs = games(10, (i) => (i < 2 ? { result: 'loss', how: 'timeout' } : {}));
-  const t = skillProfile(gs, []).areas.find((a) => a.key === 'time');
-  assert.equal(t.rating, rate(0.8, area('time')));
+test('profile: older games still rate the opening, but not areas they have no record of', () => {
+  const p = skillProfile(games(10), []);
+  assert.notEqual(p.vector.opening, null);
+  for (const k of ['tactics', 'safety', 'positional', 'endgame', 'time']) assert.equal(p.vector[k], null, k);
+  assert.deepEqual(skillsOf({ at15: 40, result: 'win', curve: [[9, 85]] }), { op: 40, conv: 1 });
+});
+
+test('profile: clock from the lead over your opponents and flags in games you could save', () => {
+  const t = areaIn(skGames(20, (i) => ({ clk: -0.2, ...(i < 5 ? { flag: 0.6 } : {}) })), 'time');
+  assert.equal(t.line, 'You are 20% of your starting time behind your opponents on average, and lost on time in 5 of 20 games with chances left on the board.');
+  assert.match(areaIn(skGames(20, { clk: 0 }), 'time').line, /level with your opponents on the clock, and never lost on time in 20 games/);
   assert.equal(t.level, 'weak');
+  assert.ok(t.rating < areaIn(skGames(20, { clk: -0.2 }), 'time').rating, 'losing on time costs extra');
+});
+
+test('profile: no move times, no clock rating', () => {
+  const t = areaIn(skGames(20, { op: 50 }), 'time');
+  assert.equal(t.rating, null);
+  assert.match(t.line, /move times/);
 });
 
 test('profile: a vector with every area, plus the weakest and strongest', () => {
-  const gs = games(10, (i) => (i < 3 ? { result: 'loss', how: 'timeout' } : {}));
-  const p = skillProfile(gs, [], {}, { found: 9, missed: 1 });
+  const p = skillProfile(skGames(30, { clk: -0.4, tac: [2, 2], safe: [3, 20], pos: [70, 20], op: 50 }), []);
   assert.deepEqual(Object.keys(p.vector), AREAS.map((a) => a.key));
   assert.equal(p.weakest.key, 'time');
-  assert.ok(['tactics', 'safety', 'positional'].includes(p.strongest.key));
+  assert.equal(p.strongest.key, 'tactics');
   assert.equal(p.rated, p.areas.filter((a) => a.rating != null).length);
+});
+
+test('profile: the scale text says who you are compared with', () => {
+  assert.match(scaleText(skillProfile(skGames(5, { op: 50 }), [])), /players of your own rating/);
+  assert.match(scaleText(skillProfile(games(5), [])), /typical club players, because these games carry no ratings/);
+});
+
+test('profile: a few games are marked as an early estimate and stay near 50', () => {
+  const few = areaIn(skGames(4, { conv: 1 }), 'converting'), many = areaIn(skGames(200, { conv: 1 }), 'converting');
+  assert.ok(few.early && few.trust < EARLY);
+  assert.ok(few.rating > 50 && few.rating < 65, String(few.rating));
+  assert.ok(!many.early && many.rating > 90, String(many.rating));
 });
 
 test('profile: no games, nothing rated', () => {

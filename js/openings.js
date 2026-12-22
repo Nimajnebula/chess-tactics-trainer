@@ -26,7 +26,7 @@ export function pgnTag(pgn, key) {
   return ((pgn || '').match(new RegExp(`\\[${key} "([^"]*)"\\]`)) || [])[1] || '';
 }
 
-const lostOnTime = (how) => /time|outoftime|timeout/i.test(how || '');
+export const lostOnTime = (how) => /time|outoftime|timeout/i.test(how || '');
 
 /* ---------- Opening names ---------- */
 

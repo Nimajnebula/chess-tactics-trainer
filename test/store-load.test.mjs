@@ -13,7 +13,7 @@ async function startWith(saved) {
 }
 
 test('a saved collection is there when the page starts', async () => {
-  const { store } = await startWith({ puzzles: { a: P('a'), b: P('b') }, analysed: { g: 1 }, games: { g: { id: 'g', found: [] } }, lastImport: 5 });
+  const { store } = await startWith({ puzzles: { a: P('a'), b: P('b') }, analysed: { g: 1 }, games: { g: { id: 'g', found: [], sk: { v: 1 } } }, lastImport: 5 });
   assert.deepEqual(store.all().map((p) => p.id), ['a', 'b']);
   assert.ok(store.isAnalysed('g'));
   assert.ok(store.hasGame('g'));

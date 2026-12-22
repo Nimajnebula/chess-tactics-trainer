@@ -1,61 +1,63 @@
 // Your skill profile: the areas a chess coach looks at when sizing up a player (tactics,
 // safety, openings, positional play, endgames, converting, defense, the clock), each rated
-// from your own games, plus a short training plan for your biggest weakness.
+// from your own games against players of your strength, plus a short training plan for your
+// biggest weakness.
 // The ratings form one vector (profile.vector), the same for every player, so a later
 // "Your Chess Profile" can compare it with the profiles of titled players. Pure, no DOM.
-import { inView, phaseOf } from './weaknesses.js';
+import { inView } from './weaknesses.js';
 import { AT_MOVE } from './openings.js';
+import { SKILL_RULES } from './skill-stats.js';
+import { AREA_VALUES, placeOf, scoreArea } from './skill-score.js';
 
-const MISTAKES = new Set(['missed_win', 'blunder']);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// Each area: how it is measured (a share, 0 to 1), the share coaches would call weak and
-// strong, the fewest games it needs, a strong player known for it, a habit, and a page to drill it.
+// Each area: the fewest games it needs, a strong player known for it, a habit, and a page to
+// drill it. How it is measured is in js/skill-stats.js.
 export const AREAS = [
   {
-    key: 'tactics', name: 'Tactical vision', weak: 0.45, strong: 0.7, min: 4,
+    key: 'tactics', name: 'Tactical vision', min: 5,
     model: 'Mikhail Tal', known: 'was famous for sharp attacks and combinations',
     check: 'Checks, captures and threats: look at all of yours before you choose a move.',
     drill: { href: '#survival', label: 'Puzzle survival' },
   },
   {
-    key: 'safety', name: 'Safety (blunder check)', weak: 0.45, strong: 0.7, min: 5,
+    key: 'safety', name: 'Safety (blunder check)', min: 5,
     model: 'Tigran Petrosian', known: 'was famous for prophylaxis: stopping the opponent\'s ideas before they got going',
     check: 'Before you move: what does their last move threaten, and what does my move leave loose?',
     drill: { href: '#train', label: 'your puzzles' },
   },
   {
-    key: 'opening', name: 'Openings', weak: 0.6, strong: 0.8, min: 5,
+    key: 'opening', name: 'Openings', min: 5,
     model: 'Garry Kasparov', known: 'was famous for deep opening preparation',
     check: 'In the opening: develop, castle, and ask why your opponent\'s move is not a mistake.',
     drill: { href: '#openings', label: 'your openings' },
   },
   {
-    key: 'positional', name: 'Positional play', weak: 0.75, strong: 0.9, min: 5,
+    key: 'positional', name: 'Positional play', min: 5,
     model: 'Anatoly Karpov', known: 'was famous for quietly improving his pieces and squeezing his opponents',
     check: 'In quiet positions: which of my pieces is worst, and where would it be better?',
     drill: { href: '#masters', label: 'master games' },
   },
   {
-    key: 'endgame', name: 'Endgames', weak: 0.5, strong: 0.75, min: 3,
+    key: 'endgame', name: 'Endgames', min: 3,
     model: 'José Raúl Capablanca', known: 'was famous for clean endgame technique; his book Chess Fundamentals starts with endings',
     check: 'Once the queens are off: bring the king forward and push your passed pawns.',
     drill: { href: '#endgames', label: 'Endgames' },
   },
   {
-    key: 'converting', name: 'Converting', weak: 0.6, strong: 0.8, min: 3,
+    key: 'converting', name: 'Converting', min: 3,
     model: 'Magnus Carlsen', known: 'is famous for grinding small edges into wins',
     check: 'When winning: trade pieces, stop their counterplay, and check their checks first.',
     drill: { href: '#endgames', label: 'Endgames' },
   },
   {
-    key: 'defense', name: 'Defense', weak: 0.15, strong: 0.35, min: 3,
+    key: 'defense', name: 'Defense', min: 3,
     model: 'Emanuel Lasker', known: 'was famous for tough defense and for setting problems in bad positions',
     check: 'When worse: don\'t give up material for nothing; make every move a problem for them.',
     drill: { href: '#train', label: 'your puzzles' },
   },
   {
-    key: 'time', name: 'Clock management', weak: 0.85, strong: 0.95, min: 5,
+    key: 'time', name: 'Clock management', min: 5,
     model: 'Hikaru Nakamura', known: 'is one of the best blitz players ever, known for fast, practical play',
     check: 'Play the obvious moves quickly and keep time in hand for the critical moment.',
     drill: null,
@@ -71,65 +73,83 @@ export function areaOf(findingKey = '') {
   return { opening: 'opening', color: 'opening', positional: 'positional', endgame: 'endgame', convert: 'converting', clock: 'time', timeClass: 'time' }[findingKey] || null;
 }
 
-// A share on the area's own scale turned into a rating out of 100: its "weak" line is 40 and its
-// "strong" line is 70, with 0 and 100 at the ends, so every area reads the same way, whatever it measures.
-export function rate(share, a) {
-  const s = Math.max(0, Math.min(1, share));
-  const r = s < a.weak ? (40 * s) / a.weak
-    : s < a.strong ? 40 + (30 * (s - a.weak)) / (a.strong - a.weak)
-    : 70 + (30 * (s - a.strong)) / (1 - a.strong);
-  return Math.round(r);
-}
 export const levelOf = (rating) => (rating == null ? null : rating >= 70 ? 'strong' : rating < 40 ? 'weak' : 'solid');
 
-// games, puzzles: the saved records. filters: the page's color and time control. found: the tactics
-// you played when they were there (coreStrengths().tactics: [{ found }]); missed: how many you didn't.
-export function skillProfile(games, puzzles, filters = {}, { found = 0, missed = 0 } = {}) {
-  const { gs, ps } = inView(games, puzzles, filters);
-  const n = gs.length;
-  const byGame = new Map(gs.map((g) => [g.id, []]));
-  for (const p of ps) byGame.get(p.gameId).push(p);
-  const mistakesIn = (g) => (byGame.get(g.id) || []).filter((p) => MISTAKES.has(p.category));
-  const m = {}; // key -> [good, out of, line]
+// What a saved game says about each skill (js/skill-stats.js). Games analyzed before those
+// records existed still tell how the opening went, and whether won and lost positions were kept.
+export function skillsOf(g) {
+  if (g.sk) return g.sk;
+  const points = { win: 1, draw: 0.5, loss: 0 }[g.result];
+  const curve = g.curve || [];
+  return {
+    ...(g.at15 != null ? { op: g.at15 } : {}),
+    ...(points != null && curve.some(([, w]) => w >= SKILL_RULES.winning) ? { conv: points } : {}),
+    ...(points != null && curve.some(([, w]) => w <= SKILL_RULES.losing) ? { def: points } : {}),
+  };
+}
 
-  m.tactics = [found, found + missed, `You played ${found} of the ${found + missed} tactics you had.`];
+const pc = (x) => `${Math.round(100 * x)}%`;
+const d1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+// Each area's measurement in words: s is skillScore's answer, k the number of games behind it.
+const LINES = {
+  tactics: (s) => `When your opponent slipped, you kept ${pc(s.you)} of what they gave you (typical: ${pc(s.peers)}), over ${plural(s.n, 'chance')}.`,
+  safety: (s) => `${d1(100 * s.you)} of every 100 moves were serious slips (typical: ${d1(100 * s.peers)}).`,
+  opening: (s) => `Your winning chances after move ${AT_MOVE} average ${Math.round(s.you)}% (typical: ${Math.round(s.peers)}%).`,
+  positional: (s) => `In balanced positions, a move costs you ${d1(s.you)} points of winning chances on average (typical: ${d1(s.peers)}).`,
+  converting: (s, k) => `You scored ${pc(s.you)} in the ${plural(k, 'game')} where you were winning (typical: ${pc(s.peers)}).`,
+  defense: (s, k) => `You scored ${pc(s.you)} in the ${plural(k, 'game')} where you were losing (typical: ${pc(s.peers)}).`,
+};
+function endgameLine(sks) {
+  const avg = (i) => pc(sks.reduce((t, x) => t + x.end[i], 0) / sks.length);
+  return `You scored ${avg(0)} in ${plural(sks.length, 'endgame')} that were worth ${avg(1)} to you when they began.`;
+}
+function clockLine(sks) {
+  const lead = Math.round((100 * sks.reduce((t, x) => t + x.clk, 0)) / sks.length);
+  const flags = sks.filter((x) => x.flag >= 0.2).length;
+  const where = lead === 0 ? 'You keep level with your opponents on the clock' : `You are ${Math.abs(lead)}% of your starting time ${lead > 0 ? 'ahead of' : 'behind'} your opponents on average`;
+  return `${where}, and ${flags ? `lost on time in ${flags} of ${plural(sks.length, 'game')}` : `never lost on time in ${plural(sks.length, 'game')}`} with chances left on the board.`;
+}
+const WHOLE = { endgame: endgameLine, time: clockLine }; // lines written from the games themselves
+const NO_DATA = {
+  time: 'Needs games with move times (Chess.com and Lichess games have them).',
+  converting: 'Needs more games where you were winning.',
+  defense: 'Needs more games where you were losing.',
+  endgame: 'Needs more games that reached an endgame.',
+};
 
-  const blundered = gs.filter((g) => (byGame.get(g.id) || []).some((p) => p.category === 'blunder'));
-  m.safety = [n - blundered.length, n, `${plural(n - blundered.length, 'game')} of ${n} with no blunder.`];
+// How to read the ratings, in one or two sentences.
+export const scaleText = (prof) => `Each area is compared with ${prof?.guessed ? 'typical club players, because these games carry no ratings' : 'players of your own rating, in games at the same speed'}: 50 is typical, 70 means better than about 70% of them. Under 40 needs work. With few games a rating stays close to 50.`;
 
-  const with15 = gs.filter((g) => g.at15 != null);
-  const earlyBlunder = (g) => mistakesIn(g).some((p) => p.category === 'blunder' && phaseOf(p) === 'opening');
-  const okOut = with15.filter((g) => g.at15 > 40 && !earlyBlunder(g));
-  m.opening = [okOut.length, with15.length, `Fine or better at move ${AT_MOVE}, with no early blunder, in ${okOut.length} of ${plural(with15.length, 'game')}.`];
+export const EARLY = 0.3; // below this trust, a rating is still mostly the starting 50: an early estimate
 
-  const quiet = new Set(ps.filter((p) => p.category === 'positional').map((p) => p.gameId));
-  m.positional = [n - quiet.size, n, `Missed the key quiet move in ${plural(quiet.size, 'game')} of ${n}.`];
+// The rating to assume for games that carry none: your middle rating in the games that do, or
+// a typical club player's when none does (guessed: true).
+function assumedRating(gs) {
+  const known = gs.map((g) => placeOf(g)?.rating).filter((r) => r != null).sort((a, b) => a - b);
+  return known.length ? { rating: known[known.length >> 1], guessed: false } : { rating: 1600, guessed: true };
+}
 
-  const endGames = gs.filter((g) => g.endgameAt != null);
-  const cleanEnd = endGames.filter((g) => !mistakesIn(g).some((p) => phaseOf(p) === 'endgame'));
-  m.endgame = [cleanEnd.length, endGames.length, `No big mistake in ${cleanEnd.length} of the ${plural(endGames.length, 'game')} that reached an endgame.`];
-
-  const reached = gs.filter((g) => (g.curve || []).some(([, w]) => w >= 75) || (byGame.get(g.id) || []).some((p) => p.bestWin >= 75));
-  const won = reached.filter((g) => g.result === 'win').length;
-  m.converting = [won, reached.length, `Won ${won} of the ${plural(reached.length, 'game')} where you were winning.`];
-
-  const trouble = gs.filter((g) => (g.curve || []).some(([, w]) => w <= 25));
-  const saved = trouble.filter((g) => g.result !== 'loss').length;
-  m.defense = [saved, trouble.length, `Saved ${saved} of the ${plural(trouble.length, 'game')} where you were losing.`];
-
-  const onTime = gs.filter((g) => g.result === 'loss' && /time|outoftime|timeout/i.test(g.how || '')).length;
-  m.time = [n - onTime, n, `Lost on time in ${plural(onTime, 'game')} of ${n}.`];
-
+// games, puzzles: the saved records. filters: the page's color and time control. Each area is
+// rated against players of your own strength (js/skill-score.js): 50 is typical, 70 is better
+// than about 70% of them.
+export function skillProfile(games, puzzles, filters = {}) {
+  const { gs } = inView(games, puzzles, filters);
+  const { rating: fallback, guessed } = assumedRating(gs);
+  const seen = gs.map((g) => ({ sk: skillsOf(g), at: { ...placeOf(g, fallback), nodes: g.sk?.nodes } }));
   const areas = AREAS.map((a) => {
-    const [good, of, line] = m[a.key];
-    const rating = of >= a.min ? rate(good / of, a) : null;
-    return { key: a.key, name: a.name, rating, level: levelOf(rating), sample: of, line, model: a.model, known: a.known };
+    const used = seen.map(({ sk, at }) => ({ v: AREA_VALUES[a.key].value(sk), at, sk })).filter((o) => o.v);
+    const s = used.length >= a.min ? scoreArea(a.key, used) : null;
+    const rating = s ? s.score : null;
+    const line = !s ? NO_DATA[a.key] || 'Needs a few more analyzed games.' : WHOLE[a.key] ? WHOLE[a.key](used.map((o) => o.sk)) : LINES[a.key](s, used.length);
+    return { key: a.key, name: a.name, rating, level: levelOf(rating), early: !!s && s.trust < EARLY, trust: s ? s.trust : 0, sample: used.length, line, model: a.model, known: a.known };
   });
   const rated = areas.filter((a) => a.rating != null);
   return {
-    n,
+    n: gs.length,
     areas,
     rated: rated.length,
+    older: gs.filter((g) => !g.sk).length, // games analyzed before the skill records: they only count in part
+    guessed, // no game says how strong you are, so the ratings compare you with a typical club player
     // Weakest and strongest rated areas, for "start here" and for the profile later on.
     weakest: [...rated].sort((a, b) => a.rating - b.rating)[0] || null,
     strongest: [...rated].sort((a, b) => b.rating - a.rating)[0] || null,

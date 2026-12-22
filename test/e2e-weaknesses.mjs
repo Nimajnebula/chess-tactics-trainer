@@ -15,7 +15,8 @@ const games = {};
 const puzzles = {};
 for (let i = 0; i < 10; i++) {
   games[`g${i}`] = { id: `g${i}`, userColor: i < 5 ? 'w' : 'b', result: i < 3 ? 'loss' : 'win', how: i < 2 ? 'timeout' : '', timeClass: 'blitz', date: now - (10 - i) * 86400000, at15: 50, curve: [[5, 50], [20, 55]], opponent: 'Rival',
-    found: i >= 3 && i < 9 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0 };
+    found: i >= 3 && i < 9 ? [{ ply: 30, moveNo: 16, san: 'Nxc7+', motifs: ['knight fork'], win: 90 }] : [], chancesMissed: 0,
+    sk: { v: 1, nodes: 6000, op: 50, tac: [1, 2], safe: [3, 25], pos: [60, 18] } };
 }
 for (const g of ['g0', 'g1', 'g2', 'g3']) {
   puzzles[`${g}#20`] = { id: `${g}#20`, gameId: g, category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 90, playedWin: 50, userColor: 'w', themes: ['check', 'fork'], opponent: 'Rival', box: 0, due: now + 5 * 86400000, attempts: 0, solved: 0 };
@@ -115,6 +116,7 @@ try {
   const ratings = await page.$$eval('.profile .sk:not(.none) summary b', (els) => els.map((e) => +e.textContent));
   check(ratings.length >= 4 && ratings.every((r) => r >= 0 && r <= 100), 'rated areas out of 100: ' + ratings.join(','));
   check(await page.locator('.profile .sk.none').count() >= 1 && /Too few/.test(await page.textContent('.profile .sk.none')), 'areas without enough games say so');
+  check(/typical: \d+%/.test(await page.textContent('.profile .sk[data-area="tactics"] p')), 'an area says what is typical for your rating');
   await page.click('.profile .sk[data-area="tactics"] summary');
   check(/Model: Mikhail Tal/.test(await page.textContent('.profile .sk[data-area="tactics"]')), 'an area opens to how it is measured and a model player');
   await page.click('.plan .pl-practice button');
