@@ -20,6 +20,7 @@ export function pgnElos(pgn) {
 // me: the user's own name, when the puzzle doesn't carry it.
 export function puzzlePlayers(p, { game = null, me = '' } = {}) {
   if (!p) return [];
+  if (p.category === 'basic') return []; // a made-up position: nobody played it
   // Shared puzzles (move of the day, other players'): the names they were shared with, if any.
   if (p.daily || p.weekly || p.community) {
     const pl = p.players;

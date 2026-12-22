@@ -303,7 +303,7 @@ test('config trims the trailing slash', () => assert.equal(cfg.url, 'https://abc
 test('dailyUrl asks for everything shared before today', () => {
   const u = dailyUrl(cfg, T);
   assert.ok(u.startsWith('https://abc.supabase.co/rest/v1/shared_puzzles?'));
-  assert.ok(!u.includes('created_at=gte'));
+  assert.ok(u.includes('created_at=gte.2026-12-22T05:00:00.000Z'), 'nothing from before the clear-out');
   assert.ok(u.includes('created_at=lt.2026-12-17T12:00:00.000Z'));
 });
 test('dailyUrl leaves out master games', () => assert.ok(dailyUrl(cfg, T).includes('category=neq.master')));

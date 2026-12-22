@@ -61,6 +61,7 @@ export function titleFor(p) {
   if (p.category === 'missed_win') return `${side} to play and win`;
   if (p.category === 'blunder') return `${side} to play: find a better move`;
   if (p.category === 'positional') return `${side} to play: find the quiet move`;
+  if (p.category === 'basic') return `${side} to play${p.mate ? ` and mate in ${p.mate}` : ' and win the queen'}`;
   return `${p.player || side} to play`;
 }
 

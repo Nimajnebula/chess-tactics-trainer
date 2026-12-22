@@ -1,5 +1,6 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
+import { isOwn } from './basics.js';
 import { yourPlay } from './your-play.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
@@ -38,7 +39,7 @@ export function renderOpenings(onPractice) {
   const stats = openingStats(games, puzzles, opts);
   if (!stats.length) {
     $('op-high').innerHTML = '';
-    const older = !games.length && store.all().length;
+    const older = !games.length && store.all().some(isOwn);
     $('op-list').innerHTML = `<p class="empty">${games.length
       ? 'No games match these filters.'
       : older

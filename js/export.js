@@ -4,7 +4,7 @@ import { uciToMove } from './analyzer.js';
 
 export const LICHESS_STUDY_MAX = 64; // chapters a Lichess study can hold
 
-const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game' };
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle' };
 const TASK = {
   missed_win: 'You had a winning move here. Find it.',
   blunder: 'Your move here threw away the position. Find a better one.',
@@ -33,6 +33,7 @@ const num = (chess, force) => {
 export function puzzleTitle(p) {
   const move = `move ${p.moveNo}`;
   if (p.category === 'master') return `${p.white || 'White'} vs ${p.black || 'Black'}, ${move}`;
+  if (p.category === 'basic') return `${CAT.basic}: ${p.name}`;
   return `${CAT[p.category] || 'Puzzle'} vs ${p.opponent || 'opponent'}, ${move}`;
 }
 
@@ -40,7 +41,8 @@ export function puzzleTitle(p) {
 // the move played in the game, when it differs, is a side line. `me` names the user
 // when the puzzle doesn't say who played it.
 export function puzzleToPgn(p, { me } = {}) {
-  const master = p.category === 'master';
+  const basic = p.category === 'basic';
+  const master = p.category === 'master' || basic; // no "you" and no move you played
   const you = p.user || me || 'Me';
   const white = master ? p.white || 'White' : p.userColor === 'w' ? you : p.opponent || 'Opponent';
   const black = master ? p.black || 'Black' : p.userColor === 'b' ? you : p.opponent || 'Opponent';
@@ -61,7 +63,7 @@ export function puzzleToPgn(p, { me } = {}) {
   if (p.themes?.length) tags.push(tag('Themes', p.themes.join(', ')));
 
   const who = master ? p.player || (p.userColor === 'w' ? 'White' : 'Black') : 'You';
-  const intro = master ? `${CAT.master}: find what ${who} found.` : `${CAT[p.category] || 'Puzzle'}. ${TASK[p.category] || 'Find the best move.'}`;
+  const intro = basic ? `${CAT.basic}. Find the best move.` : master ? `${CAT.master}: find what ${who} found.` : `${CAT[p.category] || 'Puzzle'}. ${TASK[p.category] || 'Find the best move.'}`;
   const chess = new Chess(p.fen);
   const parts = [comment(intro)];
   let forceNum = true;
@@ -111,7 +113,7 @@ export function puzzlesToPgn(list, opts) {
 // Which puzzles to export, matching the Train page's filter names.
 export function selectPuzzles(list, which = 'mine') {
   return list
-    .filter((p) => which === 'all' || p.category === which || (which === 'mine' && p.category !== 'master'))
+    .filter((p) => which === 'all' || p.category === which || (which === 'mine' && p.category !== 'master' && p.category !== 'basic'))
     .sort((a, b) => (a.date || 0) - (b.date || 0) || String(a.id).localeCompare(String(b.id)));
 }
 

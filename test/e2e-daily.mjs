@@ -15,8 +15,10 @@ const URL0 = 'http://127.0.0.1:8768/';
 
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const now = Date.now();
-const own = { id: 'g0#38', gameId: 'g0', category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7', 'e8d8', 'c7a8'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 95, playedWin: 30, userColor: 'w', themes: ['check', 'fork'], opponent: 'SecretRival', gameUrl: 'https://lichess.org/xyz', box: 0, due: now + 86400000, attempts: 0, solved: 0 };
-const saved = JSON.stringify({ puzzles: { [own.id]: own }, analysed: { g0: now }, games: {}, lastImport: null });
+const own = { id: 'g0#38', gameId: 'g0', category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7', 'e8d8', 'c7a8'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 95, playedWin: 30, userColor: 'w', themes: ['check', 'fork'], opponent: 'SecretRival', gameUrl: 'https://lichess.org/xyz', box: 0, due: now + 86400000, added: now + 86400000, attempts: 0, solved: 0 };
+// Just as good, but from before the shared puzzles were cleared: it must not be shared again.
+const before = { ...own, id: 'g0#40', ply: 40, fen: 'q3kb1r/7p/8/1N6/8/8/8/1RB1K2R w - - 0 20', added: Date.UTC(2026, 11, 20) };
+const saved = JSON.stringify({ puzzles: { [own.id]: own, [before.id]: before }, analysed: { g0: now }, games: {}, lastImport: null });
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
@@ -77,11 +79,11 @@ try {
   check(!!(await page.$('#potw-share')), 'the share option is still there');
   check(!/SecretRival/.test(t1), 'your own games are not featured');
   check(/category=neq\.master/.test(asked), 'asks the database for players\' games only');
-  check(!/created_at=gte\./.test(asked) && /created_at=lt\./.test(asked), 'asks for everything shared before today');
+  check(/created_at=gte\.2026-12-22T05/.test(asked) && /created_at=lt\./.test(asked), 'asks for everything shared since the clear-out and before today');
 
   // A standout move from a player's imported game was shared: everyone gets it.
   rows = [masterRow, dull, capture, shared, { ...shared, fen: 'broken' }];
-  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v4'));
+  await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v5'));
   await page.reload();
   await page.waitForFunction(() => /players have shared/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
@@ -90,7 +92,7 @@ try {
   const today = dayLabel();
   check(t2.includes(`Move of the day · ${today}`), 'dated today');
   check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
-  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v4')));
+  const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v5')));
   const todayKey = dayKey();
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
@@ -117,7 +119,7 @@ try {
   // 3. Opting in shares the best puzzle, with the players' names but no game link.
   await page.check('#potw-share');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.shared-ids') || '[]').length === 1);
-  check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle');
+  check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle, and none from before the clear-out');
   check(JSON.stringify(posted).includes('SecretRival'), 'the players\' names are sent with it');
   check(!JSON.stringify(posted).includes('lichess.org'), 'no game link is sent');
   await page.reload();
@@ -134,7 +136,7 @@ try {
     const d = s.puzzles[`daily:${k}`];
     for (const f of ['players', 'white', 'black', 'player']) delete d[f];
     localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
-    localStorage.removeItem('tactics-trainer.daily.v4');
+    localStorage.removeItem('tactics-trainer.daily.v5');
   }, todayKey);
   await page.reload();
   await page.waitForSelector('#potw [data-solve].primary');
@@ -173,7 +175,7 @@ try {
     await p2.clock.runFor(2 * 60 * 1000 + 3000); // past 7:00 AM in New York, page still open
     await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .eyebrow')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
     const b = (await p2.textContent('#potw .eyebrow')).trim();
-    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v4'))?.day)];
+    seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v5'))?.day)];
     await ctx.close();
   }
   const [tokyo, la] = [seen['Asia/Tokyo'], seen['America/Los_Angeles']];

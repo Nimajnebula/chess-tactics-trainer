@@ -319,15 +319,21 @@
           <p class="meta">Every puzzle card also has links that open its position on either site.</p>
         </details>
         <details class="backup">
-          <summary><span>Back up or move</span><span class="meta">Copy or restore everything</span></summary>
+          <summary><span>Back up or start over</span><span class="meta">Copy, restore or clear everything</span></summary>
           <p>Puzzles are saved in this browser only. Copy the backup text to keep it or to move it to another browser, then paste it here to restore.</p>
           <textarea id="b-text" rows="4" spellcheck="false"></textarea>
           <div class="row">
             <button type="button" id="b-copy">Copy backup</button>
             <button type="button" id="b-restore">Restore from text</button>
-            <button type="button" id="b-clear" class="danger">Delete all puzzles</button>
           </div>
           <p id="b-msg" aria-live="polite"></p>
+          <h3>Start over</h3>
+          <p>This clears every puzzle and game you imported, including from your account and your other devices if you are signed in, and adds five basic puzzles. Your reports start fresh with the next games you import. Your puzzle rating, day streak, linked accounts and the Masters page stay as they are.</p>
+          <div class="row">
+            <button type="button" id="b-clear" class="danger">Clear all puzzles</button>
+            <button type="button" id="b-undo" hidden>Undo</button>
+          </div>
+          <p id="s-msg" aria-live="polite"></p>
         </details>
       </div>
     </div>
@@ -431,56 +437,57 @@
 {
  "imports": {
   "./js/account-view.js": "./js/account-view.js?v=3107d6c6",
-  "./js/accounts.js": "./js/accounts.js?v=86e27ba6",
+  "./js/accounts.js": "./js/accounts.js?v=34a9e9dc",
   "./js/analyzer.js": "./js/analyzer.js?v=811f9843",
-  "./js/app.js": "./js/app.js?v=66d33bf8",
+  "./js/app.js": "./js/app.js?v=c4dde361",
+  "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=1db2c714",
   "./js/board.js": "./js/board.js?v=e4445405",
   "./js/cloud.js": "./js/cloud.js?v=c988653d",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
-  "./js/daily.js": "./js/daily.js?v=cc63bebf",
+  "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=04f17926",
-  "./js/export.js": "./js/export.js?v=f5e61a98",
+  "./js/export.js": "./js/export.js?v=52372d92",
   "./js/how.js": "./js/how.js?v=de3ef6be",
   "./js/importers.js": "./js/importers.js?v=b676eab4",
-  "./js/library.js": "./js/library.js?v=96c541ba",
-  "./js/lounge.js": "./js/lounge.js?v=cdc341ec",
+  "./js/library.js": "./js/library.js?v=0f249a6e",
+  "./js/lounge.js": "./js/lounge.js?v=70f3b85c",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
   "./js/masters-view.js": "./js/masters-view.js?v=17e70e55",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=d9f7f600",
   "./js/names.js": "./js/names.js?v=aa3192b6",
-  "./js/openings-view.js": "./js/openings-view.js?v=740681b6",
+  "./js/openings-view.js": "./js/openings-view.js?v=7004d24f",
   "./js/openings.js": "./js/openings.js?v=8fe1ecab",
-  "./js/players.js": "./js/players.js?v=96169305",
+  "./js/players.js": "./js/players.js?v=0351552c",
   "./js/profile-view.js": "./js/profile-view.js?v=0b59a3b1",
-  "./js/profile.js": "./js/profile.js?v=06b20c16",
+  "./js/profile.js": "./js/profile.js?v=9e81dcab",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
   "./js/review-view.js": "./js/review-view.js?v=3f674a8d",
   "./js/review.js": "./js/review.js?v=30e1acfc",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
-  "./js/shared.js": "./js/shared.js?v=2d42d7e9",
+  "./js/shared.js": "./js/shared.js?v=da7a222a",
   "./js/sites.js": "./js/sites.js?v=264f2c4c",
   "./js/skills.js": "./js/skills.js?v=2e472bab",
-  "./js/store.js": "./js/store.js?v=197a0584",
+  "./js/store.js": "./js/store.js?v=89bf81d2",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=8673ec6c",
-  "./js/survival.js": "./js/survival.js?v=9d213fa1",
+  "./js/survival.js": "./js/survival.js?v=a2205cb3",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
-  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=c1473656",
+  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=9c90ec9a",
   "./js/weaknesses.js": "./js/weaknesses.js?v=3e48fe6f",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=66d33bf8"></script>
+<script type="module" src="js/app.js?v=c4dde361"></script>
 </body>
 </html>
