@@ -413,7 +413,7 @@ async function shareBest() {
 const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
 // Once a puzzle is over, the board turns into an analysis board on that position.
 const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden });
-const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor });
+const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
 let practicing = null; // { title, ids: Set } from the Weaknesses page
@@ -482,6 +482,9 @@ function nextPuzzle(id) {
   renderUpNext();
 }
 
+// " Be6 forces mate in 4." The move is named, because you may have solved the puzzle with another one.
+const matesIn = (p, san) => (p.mate > 0 ? ` ${esc(san)} forces mate in ${p.mate}.` : '');
+
 // Text for a puzzle from a master game: [prompt, meta line, explanation].
 function masterText(p) {
   if (p.daily || p.weekly) {
@@ -489,7 +492,7 @@ function masterText(p) {
     return {
       prompt: `${what}: find the strongest move.`,
       meta: `${what} · ${p.sharedBy || 'shared by a player'} · move ${p.moveNo}`,
-      lines: [`The move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`],
+      lines: [`The puzzle's move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`],
     };
   }
   const who = p.player || sideName(p.userColor);
@@ -500,7 +503,7 @@ function masterText(p) {
   const meta = `${esc([p.event, when].filter(Boolean).join(' ') || 'Master game')} · move ${p.moveNo}`;
   const lines = [`${esc(who)} played <b>${esc(moveLabel(p, p.playedSan))}</b>.`];
   if (p.altSan && p.altWin != null && p.playedWin - p.altWin >= 5) {
-    lines.push(`${p.mate > 0 ? `It forces mate in ${p.mate}.` : `It kept ${p.playedWin}% winning chances.`} The next-best move, ${esc(p.altSan)}, would have left ${p.altWin}%.`);
+    lines.push(`${p.mate > 0 ? matesIn(p, p.playedSan).trim() : `It kept ${p.playedWin}% winning chances.`} The next-best move, ${esc(p.altSan)}, would have left ${p.altWin}%.`);
   }
   return { prompt, meta, lines };
 }
@@ -515,7 +518,7 @@ const COMMUNITY_PROMPT = {
 };
 function communityText(p) {
   const name = p.players?.[p.userColor]?.name;
-  const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${p.mate > 0 ? ` It forces mate in ${p.mate}.` : ''}`];
+  const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`];
   if (p.bestWin != null && p.playedWin != null) lines.push(`${name ? `${esc(name)}'s` : 'The player\'s'} move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
   return {
     prompt: COMMUNITY_PROMPT[p.category] ? esc(COMMUNITY_PROMPT[p.category](name || 'A player')) : 'Find the strongest move.',
@@ -534,7 +537,7 @@ function basicText(p) {
 }
 
 function renderCard() {
-  const { p, done, msg, cls } = cur;
+  const { p, done, msg, cls, alt } = cur;
   // Practicing one tactic from Strengths & weaknesses: say which tactic this puzzle is about.
   const focus = practicing?.ids.has(p.id) ? practicing.focus : null;
   const master = p.community ? communityText(p) : isBasic(p) ? basicText(p) : p.category === 'master' ? masterText(p) : null;
@@ -542,8 +545,10 @@ function renderCard() {
   const userMoves = Math.ceil(p.solution.length / 2);
   const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
   let explain = '';
+  // Solved with another good move: the board shows that move, the text below the puzzle's own.
+  const yours = alt ? [`Your move, <b>${esc(moveLabel(p, alt))}</b>, works too.`] : [];
   if (done && master) {
-    const lines = [...master.lines];
+    const lines = [...yours, ...master.lines];
     if (p.solution.length > 1) lines.push(`${p.famous ? 'In the game' : 'Full line'}: ${esc(lineSan(p))}.`);
     const bar = (label, v, cls) => `<div class="wc ${cls}"><span>${label}</span><div><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
     const bars = p.altSan && p.altWin != null
@@ -551,7 +556,7 @@ function renderCard() {
         <p class="meta">${esc(p.player || 'The player')}'s winning chances: the move played, then the next-best move</p>` : '';
     explain = `<div class="explain"><p>${lines.join(' ')}</p>${bars}</div>`;
   } else if (done) {
-    const lines = [`In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
+    const lines = [...yours, `In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
     if ((p.category === 'blunder' || focus?.side === 'allowed') && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
     if (p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
     const bar = (label, v, cls) => `<div class="wc ${cls}"><span>${label}</span><div><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
@@ -579,7 +584,7 @@ function renderCard() {
       ${done ? '<button type="button" id="p-next" class="primary" aria-keyshortcuts="N" title="Shortcut: N">Next puzzle</button><button type="button" id="p-retry" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
              : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
-    ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
     ${ratingLine()}
   </div>`;
@@ -701,7 +706,10 @@ async function userMove(uci) {
       const { lines } = await eng.analyse(probe.fen(), { depth: 12 });
       const yours = lines[0] ? 100 - winPct(lines[0]) : 50;
       const goodEnough = yours >= p.bestWin - 5 && (p.category !== 'missed_win' || yours >= DEFAULTS.missedWin.bestAtLeast);
-      if (goodEnough) return finish(true, `${mv.san} works too. Solved!`, uci);
+      if (goodEnough) {
+        cur.alt = mv.san;
+        return finish(true, `${mv.san} works too. Solved!`, uci);
+      }
     } catch (e) { console.warn(e); }
   }
   cur.clean = false;

@@ -68,6 +68,47 @@ export class Line {
   }
 }
 
+// Which position the evaluation bar is about, in words: "After 61. Kd7: White mates in 6 more
+// moves." Mates are counted from the position on the board, not from the start of the puzzle.
+export function nowText(line, ev) {
+  const fen = line.fen();
+  const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w';
+  let where = 'Start position';
+  if (line.ply) {
+    const [, side, , , , no] = line.fens[line.ply - 1].split(' ');
+    where = `After ${no}${side === 'b' ? '...' : '.'} ${line.moves[line.ply - 1].san}`;
+  }
+  if (!ev) return `${where}: checking…`;
+  if (ev.over) return `${where}: ${ev.over === 'mate' ? 'checkmate' : 'draw'}.`;
+  const mate = ev.lines?.[0]?.mate;
+  if (!mate) return `${where}: evaluation ${scoreText(ev, turn)}.`;
+  const n = Math.abs(mate);
+  const who = (mate > 0) === (turn === 'w') ? 'White' : 'Black';
+  return `${where}: ${who} mates in ${n}${line.ply ? ' more' : ''} move${n === 1 ? '' : 's'}.`;
+}
+
+// A puzzle's forced mate, position by position: fen -> { mate, pv }, scored for the side to move.
+// Empty unless the solution is the whole mate.
+export function knownMates(fen, solution = [], mate = 0) {
+  const known = new Map();
+  if (!(mate > 0) || solution.length !== 2 * mate - 1) return known;
+  const l = new Line(fen, solution);
+  if (l.length !== solution.length || !new Chess(l.fen()).isCheckmate()) return known;
+  solution.forEach((_, k) => {
+    const left = mate - Math.ceil(k / 2);
+    known.set(l.fens[k], { mate: k % 2 ? -left : left, pv: solution.slice(k) });
+  });
+  return known;
+}
+
+// The board's quick search can miss the fastest mate and call a mate in 4 a mate in 5. Where the
+// puzzle already has a faster one, that line goes first.
+export function withKnownMate(lines, known) {
+  const top = lines[0];
+  if (!known || (top?.mate && top.mate > 0 === known.mate > 0 && Math.abs(top.mate) <= Math.abs(known.mate))) return lines;
+  return [known, ...lines.filter((l) => l.pv?.[0] !== known.pv[0])].slice(0, Math.max(1, lines.length));
+}
+
 // How many engine lines to show (1 to 5), kept between visits.
 const LINES_KEY = 'tactics-trainer.engineLines';
 export const MAX_LINES = 5;
@@ -91,6 +132,7 @@ export function lineRows(fen, lines = [], n = 8) {
 export function createExplorer({ board, els, getEngine, depth = 16, isShown = () => true }) {
   let line = null;
   let orient = 'w';
+  let known = new Map(); // the puzzle's own mate, see knownMates
   const evals = new Map(); // `${lines}|${fen}` -> { win, lines, over }
   let shownLines = savedLines();
   const key = (fen) => `${shownLines}|${fen}`;
@@ -112,7 +154,8 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     evals.set(`?${k}`, true);
     try {
       const eng = await getEngine();
-      const { lines } = await eng.analyse(fen, { depth, multipv: shownLines });
+      const found = await eng.analyse(fen, { depth, multipv: shownLines });
+      const lines = withKnownMate(found.lines, known.get(fen));
       evals.set(k, { win: lines[0] ? winPct(lines[0]) : 50, lines });
     } catch (e) {
       console.warn(e);
@@ -137,6 +180,7 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     fill().style.height = `${w}%`;
     score().textContent = ev ? scoreText(ev, turn) : '…';
     bar.setAttribute('aria-label', ev ? `Evaluation ${scoreText(ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
+    els.tools.querySelector('.ex-now').textContent = nowText(line, ev);
     const moves = line.numbered().map((m) => `${m.num ? `<span class="ex-no">${m.num}</span>` : ''}<button type="button" class="ex-mv${m.k === line.ply ? ' on' : ''}" data-ply="${m.k}">${esc(m.san)}</button>`).join(' ');
     const rows = ev ? lineRows(fen, ev.lines, 8) : [];
     els.tools.querySelector('.ex-line').innerHTML = `<button type="button" class="ex-mv ex-start${line.ply === 0 ? ' on' : ''}" data-ply="0">Start</button> ${moves}`;
@@ -189,7 +233,8 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     get active() { return !!line; },
     get line() { return line; },
     // Open on `fen` with the moves played from it; the cursor starts at the end.
-    open(fen, moves = [], { orientation = 'w' } = {}) {
+    open(fen, moves = [], { orientation = 'w', solution, mate } = {}) {
+      known = knownMates(fen, solution, mate);
       line = new Line(fen, moves);
       orient = orientation;
       els.wrap.classList.add('exploring');
@@ -226,6 +271,7 @@ export function mountExplorer({ boardEl, board, prefix, getEngine, isShown }) {
   col.append(wrap);
   col.insertAdjacentHTML('beforeend', `<div class="ex-tools" id="${prefix}-tools" hidden>
   <p class="ex-title"><b>Analysis board</b> <span class="meta">Step through the line, or play any move to try your own.</span></p>
+  <p class="ex-now" aria-live="polite"></p>
   <div class="row rv-nav">
     <button type="button" data-nav="first" aria-label="Start of the line">⏮</button>
     <button type="button" data-nav="prev" aria-label="Previous move">◀</button>
