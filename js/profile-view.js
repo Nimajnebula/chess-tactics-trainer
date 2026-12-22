@@ -92,7 +92,7 @@ export function renderProfile() {
           <p class="meta">${rateLine || 'Ratings show once your games carry them.'}</p>
           <p class="meta">Rated from ${games.length} game${games.length === 1 ? '' : 's'}${prof.rated < prof.areas.length ? ` · ${prof.rated} of ${prof.areas.length} areas have enough games so far` : ''}</p>
           ${prof.older ? `<p class="meta pf-older">${prof.older === 1 ? '1 game was' : `${prof.older} games were`} analyzed before these ratings got more precise, so ${prof.older === 1 ? 'it counts' : 'they count'} only in part. <a href="#import">Import again</a> (keep "Skip games already analyzed" on) to count them fully.</p>` : ''}
-          ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account">Link your account</a>.</p>` : ''}
+          ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account/link">Link your account</a>.</p>` : ''}
         </div>
       </div>
       <div class="pf-head" aria-label="Headline numbers">

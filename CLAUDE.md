@@ -9,7 +9,7 @@
   node test/e2e-daily.mjs       # Move of the day, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
   node test/e2e-analysis.mjs    # Analysis page: grade a game, solve its puzzle
-  node test/e2e-account.mjs     # Account page: linked accounts, sign-in and sync (mocked Supabase)
+  node test/e2e-account.mjs     # first visit (account, link, import), sign-in and sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events

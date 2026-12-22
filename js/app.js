@@ -27,7 +27,8 @@ import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
-import { initAccount, renderAccount, startAccount, stopSync } from './account-view.js';
+import { initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor } from './account-view.js';
+import { THEMES, theme, setTheme } from './theme.js';
 import { displayName, ownGames } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
@@ -49,12 +50,16 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 const PUZZLE_VIEWS = ['train', 'library', 'scorecard', 'survival'];
-const YOU_VIEWS = ['profile', 'weaknesses', 'openings'];
-const VIEWS = ['home', 'train', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'profile', 'how', 'account'];
+const YOU_VIEWS = ['profile', 'weaknesses', 'openings', 'settings'];
+const VIEWS = ['home', 'train', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'profile', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
 function route() {
+  // A first visit starts with an account. #account on its own (the menu) leads to Settings once
+  // there is an account or a linked username to manage.
+  if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
+  if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
   lastHash = location.hash;
   const [name, arg] = location.hash.slice(1).split('/');
@@ -63,9 +68,9 @@ function route() {
   // Train, the collection and the scorecard are one section: Puzzles. Profile, Strengths &
   // weaknesses and Openings are another: Your play.
   const section = PUZZLE_VIEWS.includes(v) ? 'puzzles' : YOU_VIEWS.includes(v) ? 'you' : v;
-  document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === section));
+  document.querySelectorAll('nav a, .more-sheet a').forEach((a) => a.classList.toggle('on', a.dataset.view === section || (v === 'settings' && a.dataset.view === 'account')));
   // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
-  $('nav-more')?.classList.toggle('on', ['masters', 'endgames', 'import', 'account', 'how'].includes(v));
+  $('nav-more')?.classList.toggle('on', ['masters', 'endgames', 'import', 'account', 'settings', 'how'].includes(v));
   moreMenu(false);
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
@@ -80,7 +85,8 @@ function route() {
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
   if (v === 'home') { renderHome(); renderDaily(); shareBest(); }
-  if (v === 'account') renderAccount();
+  if (v === 'account') showSetup(arg);
+  if (v === 'settings') { renderAccount(); renderTheme(); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
   badges();
@@ -91,13 +97,24 @@ addEventListener('hashchange', route);
 // All games when both accounts are linked. One choice for the three pages; picking one draws the page again.
 function siteSwitches() {
   const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), store.accounts());
-  document.querySelectorAll('.site-seg').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
+  document.querySelectorAll('.site-seg:not(#rv-site)').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.site-seg button[data-site]');
   if (!b) return;
   setSiteView(b.dataset.site);
   route();
+});
+
+// Settings: light, dark, or whatever the device uses.
+function renderTheme() {
+  $('theme-seg').innerHTML = THEMES.map(([k, label]) => `<button type="button" data-theme-pick="${k}" aria-pressed="${k === theme()}">${label}</button>`).join('');
+}
+$('theme-seg').addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;
+  if (!pick) return;
+  setTheme(pick);
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === pick)));
 });
 
 // Phones: the More button opens a sheet with the pages that do not fit in the bottom bar.
@@ -170,7 +187,7 @@ function renderHome() {
       <p class="eyebrow">${done ? 'All solved' : 'Get started'}</p>
       <h2>${done ? `You've solved all ${mine.length} of your puzzles.` : 'Turn your own games into puzzles.'}</h2>
       <p class="meta">${done ? 'Import more games for fresh ones, or play the masters while you wait.' : 'Link Chess.com or Lichess, or import your recent games. Stockfish checks them here in your browser and every missed win and blunder becomes a puzzle.'}</p>
-      <div class="row"><a class="btn primary" href="#account">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a>${done ? '' : BASICS_BTN}</div>
+      <div class="row"><a class="btn primary" href="#account/link">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a>${done ? '' : BASICS_BTN}</div>
     </div>`;
   } else {
     const kinds = ['missed_win', 'blunder', 'positional'].filter((c) => k[c]?.n).map((c) => `<span class="ht-kind ${c}"><b>${k[c].n}</b> ${CAT[c].replace('Critical positional move', 'Positional').replace(/^(Missed win|Blunder)$/, '$1s')}</span>`).join('');
@@ -471,7 +488,7 @@ function nextPuzzle(id) {
         ? 'No puzzles of this kind left to solve. Pick another kind above, see the solved ones on the <a href="#library">Puzzles page</a>, or import more games.'
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a class="btn primary" href="#import">Import games</a>
-      <a class="btn" href="#account">Link my accounts</a>
+      <a class="btn" href="#account/link">Link my accounts</a>
       <a class="btn" href="#masters">Master games</a>${total ? '' : BASICS_BTN}</div></div>`;
     renderUpNext();
     return;
@@ -1085,7 +1102,7 @@ $('lib-list').addEventListener('click', (e) => {
 $('b-copy').addEventListener('click', async () => {
   $('b-text').value = store.exportJson();
   try { await navigator.clipboard.writeText($('b-text').value); $('b-msg').textContent = 'Backup copied.'; }
-  catch { $('b-text').select(); $('b-msg').textContent = 'Backup is in the box above. Copy it from there.'; }
+  catch { $('b-box').open = true; $('b-text').select(); $('b-msg').textContent = 'Your browser blocked copying. The backup is in the box above: copy it from there.'; }
 });
 $('b-restore').addEventListener('click', () => {
   try { store.importJson($('b-text').value); $('b-msg').textContent = 'Puzzles restored.'; renderLibrary(); cur = null; }

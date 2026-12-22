@@ -73,8 +73,9 @@ export function agoText(t, now = Date.now()) {
 // `analyze(queue)` takes games from it (the caller runs the engines) and resolves when the
 // queue is empty and closed. Games `hasGame` already knows are skipped.
 // fetchers: { chesscom(user, opts), lichess(user, opts) } with the importers' options.
+// `first` takes that many of the newest games, however recently the account was checked.
 // Returns { checked: [site], errors: [{ site, message }], fresh, skipped }.
-export async function syncAccounts({ accounts, now = Date.now(), force = false, fetchers, hasGame = () => false, analyze, signal }) {
+export async function syncAccounts({ accounts, now = Date.now(), force = false, first = 0, fetchers, hasGame = () => false, analyze, signal }) {
   const sites = dueSites(accounts, now, force);
   const out = { checked: [], errors: [], fresh: 0, skipped: 0 };
   if (!sites.length) return out;
@@ -88,7 +89,7 @@ export async function syncAccounts({ accounts, now = Date.now(), force = false, 
   const downloads = Promise.all(sites.map(async (site) => {
     const a = accounts[site];
     try {
-      await fetchers[site](a.user, { max: maxFor(a), since: sinceFor(a), signal, onGames: accept });
+      await fetchers[site](a.user, { max: first || maxFor(a), since: first ? null : sinceFor(a), signal, onGames: accept });
       out.checked.push(site);
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -124,6 +125,11 @@ function firstPlayer(games, site, firstSeen) {
   }
   return best?.name || '';
 }
+
+// Your username on one site: the linked account, else whoever played the first games imported
+// from it. '' when nothing is known.
+export const playerOn = (site, accounts = {}, games = [], firstSeen = () => 0) =>
+  accounts?.[site]?.user || firstPlayer(games, SITES[site].name, firstSeen);
 
 // The name to greet the player by: their linked Chess.com username, else their linked Lichess
 // one. With no account linked, whoever played the first games imported (Chess.com games

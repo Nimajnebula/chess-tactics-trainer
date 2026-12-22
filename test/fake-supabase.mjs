@@ -54,6 +54,17 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       return reply(204);
     }
 
+    // The delete_my_account() function: the player who calls it, and all their rows (the cascade).
+    if (u.pathname === '/rest/v1/rpc/delete_my_account') {
+      if (api.noDelete) return reply(404, { code: 'PGRST202', message: 'Could not find the function public.delete_my_account in the schema cache' });
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      for (const [email, user] of users) if (user.id === uid) users.delete(email);
+      for (const t of Object.values(tables)) t.splice(0, t.length, ...t.filter((r) => r.user_id !== uid));
+      for (const map of [tokens, refresh]) for (const [k, id] of map) if (id === uid) map.delete(k);
+      return reply(204);
+    }
+
     const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/);
     if (m) {
       const table = tables[m[1]];
@@ -83,7 +94,8 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
     return reply(404, { message: 'not found' });
   }
 
-  return {
+  const api = {
+    noDelete: false,
     users, tables, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.
@@ -94,6 +106,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       return route.fulfill({ status: res.status, headers: { ...cors, 'content-type': 'application/json' }, body: await res.text() });
     },
   };
+  return api;
 }
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };

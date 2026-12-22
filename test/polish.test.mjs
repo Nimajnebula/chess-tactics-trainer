@@ -113,16 +113,22 @@ test('Up next sits under the puzzle card, inside the Train panel', () => {
   assert.equal(html.match(/id="up-next"/g).length, 1);
 });
 
-test('every page header has an eyebrow or the Puzzles tabs above its title', () => {
-  for (const v of ['home', 'import', 'account', 'masters', 'endgames', 'analysis', 'how']) {
+test('every page header has an eyebrow or its section tabs above its title', () => {
+  for (const v of ['home', 'import', 'masters', 'endgames', 'how']) {
     const start = html.indexOf(`id="view-${v}"`);
     const head = html.slice(start, html.indexOf('<h1', start));
     assert.match(head, /class="eyebrow"/, v);
   }
-  for (const v of ['train', 'library', 'scorecard', 'survival', 'profile', 'weaknesses', 'openings']) {
+  for (const v of ['train', 'library', 'scorecard', 'survival', 'profile', 'weaknesses', 'openings', 'settings']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
+});
+
+test('the first visit shows its steps, and Analysis its title, without a label repeating it', () => {
+  const start = html.indexOf('id="view-analysis"');
+  assert.doesNotMatch(html.slice(start, html.indexOf('<h1', start)), /class="eyebrow"/);
+  assert.match(readFileSync(new URL('../js/account-view.js', import.meta.url), 'utf8'), /<ol class="setup-steps" aria-label="Setting up">/);
 });
 
 test('Home greets you in the heading and says what is waiting underneath', () => {

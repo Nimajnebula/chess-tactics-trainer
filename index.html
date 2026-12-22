@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tactics from your games</title>
+<script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="css/app.css?v=b867b61f">
+<link rel="stylesheet" href="css/app.css?v=fdbb306d">
 </head>
 <body>
 <div class="app">
@@ -30,7 +31,7 @@
     <a href="#masters" data-view="masters">Masters<small>Find the moves in famous games</small></a>
     <a href="#endgames" data-view="endgames">Endgames<small>Play out endgames and famous mates against the computer</small></a>
     <a href="#import" data-view="import">Import games<small>Turn your games into puzzles</small></a>
-    <a href="#account" data-view="account">Account<small>Sign in and link your chess accounts</small></a>
+    <a href="#account" data-view="account">Account and settings<small>Sign in, linked accounts, light or dark</small></a>
     <a href="#how" data-view="how">How it works<small>How puzzles are chosen</small></a>
   </div>
 </header>
@@ -129,32 +130,7 @@
   </section>
 
   <section id="view-account" class="view" hidden>
-    <header class="head">
-      <div><p class="eyebrow">Account</p><h1>Sign in and link your chess accounts</h1>
-        <p class="lede">Link Chess.com, Lichess or both. Each visit, your new games are checked by Stockfish and turned into puzzles. It only needs your public username, never a password.</p></div>
-    </header>
-    <div class="import">
-      <div class="form acct">
-        <section id="acct-cloud" class="signin" aria-label="Sign in" hidden></section>
-        <h2 class="acct-h">Linked chess accounts</h2>
-        <div id="acct-sites"></div>
-        <label class="check"><input type="checkbox" id="acct-auto" checked> Check for new games each time I open the site</label>
-        <div class="row">
-          <button type="button" id="acct-check" class="primary" disabled>Check for new games now</button>
-          <button type="button" id="acct-stop" hidden>Stop</button>
-        </div>
-        <div id="acct-status" aria-live="polite"></div>
-      </div>
-      <aside class="how">
-        <h2>How it works</h2>
-        <ol>
-          <li><b>Link once</b><span>The first check turns your newest 25 games into puzzles.</span></li>
-          <li><b>Play as usual</b><span>Each visit checks for games you played since the last one (up to 50 at a time).</span></li>
-          <li><b>Train</b><span>New puzzles join the Train page. Solved ones wait for review and stay out of the way.</span></li>
-        </ol>
-        <p id="acct-where">Signed out, your linked accounts and puzzles are saved in this browser only. Signed in, they are saved to your account too, and only you can see them. For older games or a deeper analysis, use <a href="#import">Import games</a>.</p>
-      </aside>
-    </div>
+    <div id="setup-body"></div>
   </section>
 
   <section id="view-masters" class="view" hidden>
@@ -242,9 +218,8 @@
   <section id="view-analysis" class="view" hidden>
     <header class="head hero">
       <div>
-        <p class="eyebrow">Analysis</p>
         <h1>Analyze a game</h1>
-        <p class="lede">Free Stockfish analysis of any of your games, right in your browser: an evaluation bar, every move graded, the best move drawn on the board, and your accuracy. Your missed wins and blunders become puzzles you can solve on the spot.</p>
+        <p class="lede">Stockfish grades every move, shows the better one on the board, and turns your mistakes into puzzles you can solve on the spot.</p>
       </div>
     </header>
     <div id="rv-pick"></div>
@@ -318,23 +293,7 @@
           </div>
           <p class="meta">Every puzzle card also has links that open its position on either site.</p>
         </details>
-        <details class="backup">
-          <summary><span>Back up or start over</span><span class="meta">Copy, restore or clear everything</span></summary>
-          <p>Puzzles are saved in this browser only. Copy the backup text to keep it or to move it to another browser, then paste it here to restore.</p>
-          <textarea id="b-text" rows="4" spellcheck="false"></textarea>
-          <div class="row">
-            <button type="button" id="b-copy">Copy backup</button>
-            <button type="button" id="b-restore">Restore from text</button>
-          </div>
-          <p id="b-msg" aria-live="polite"></p>
-          <h3>Start over</h3>
-          <p>This clears every puzzle and game you imported, including from your account and your other devices if you are signed in, and adds five basic puzzles. Your reports start fresh with the next games you import. Your puzzle rating, day streak, linked accounts and the Masters page stay as they are.</p>
-          <div class="row">
-            <button type="button" id="b-clear" class="danger">Clear all puzzles</button>
-            <button type="button" id="b-undo" hidden>Undo</button>
-          </div>
-          <p id="s-msg" aria-live="polite"></p>
-        </details>
+        <p class="lib-moved">To back up your puzzles or start over, go to <a href="#settings">Settings</a>.</p>
       </div>
     </div>
   </section>
@@ -373,7 +332,7 @@
   <section id="view-openings" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a><a href="#settings" data-sub="settings">Settings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Your openings</h1>
         <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
@@ -395,7 +354,7 @@
   <section id="view-weaknesses" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#settings" data-sub="settings">Settings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Strengths &amp; weaknesses</h1>
         <div class="filters">
@@ -414,13 +373,90 @@
   <section id="view-profile" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile" class="on" aria-current="page">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile" class="on" aria-current="page">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#settings" data-sub="settings">Settings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <p class="eyebrow">Your chess profile</p>
         <h1 id="pf-name">Your chess profile</h1>
       </div>
     </header>
     <div id="pf-body"></div>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <header class="head">
+      <div>
+        <div class="subnav" role="navigation" aria-label="Your play"><a href="#profile" data-sub="profile">Profile</a><a href="#weaknesses" data-sub="weaknesses">Strengths &amp; weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#settings" data-sub="settings" class="on" aria-current="page">Settings</a></div>
+        <h1>Settings</h1>
+      </div>
+    </header>
+    <div class="settings">
+      <section aria-labelledby="set-look">
+        <h2 id="set-look">Appearance</h2>
+        <div><div class="seg" id="theme-seg" role="group" aria-labelledby="set-look"></div>
+          <p class="meta">Applies to this browser.</p></div>
+      </section>
+      <section id="set-account" aria-labelledby="set-account-h">
+        <h2 id="set-account-h">Your account</h2>
+        <div id="acct-cloud"></div>
+      </section>
+      <section aria-labelledby="set-sites">
+        <h2 id="set-sites">Chess accounts</h2>
+        <div><div id="acct-sites" class="acct-sites"></div>
+          <p class="meta">Your games are public on both sites, so only your username is needed, never a password.</p></div>
+      </section>
+      <section aria-labelledby="set-import">
+        <h2 id="set-import">New games</h2>
+        <div>
+          <label class="switch"><input type="checkbox" role="switch" id="acct-auto" checked><span><b>Import new games automatically</b><small>Each time you open the site, games you played since the last visit become puzzles, up to 50 at a time.</small></span></label>
+          <div class="row">
+            <button type="button" id="acct-check" disabled>Check for new games now</button>
+            <button type="button" id="acct-stop" hidden>Stop</button>
+          </div>
+          <div id="acct-status" aria-live="polite"></div>
+        </div>
+      </section>
+      <section aria-labelledby="set-backup">
+        <h2 id="set-backup">Back up your puzzles</h2>
+        <div>
+          <p>A backup is a piece of text that holds everything you have saved here. Keep it somewhere safe, or paste it into another browser to move your puzzles there.</p>
+          <div class="row"><button type="button" id="b-copy">Copy backup</button></div>
+          <details id="b-box"><summary>Restore from a backup</summary>
+            <label>Backup text <textarea id="b-text" rows="4" spellcheck="false"></textarea></label>
+            <p class="meta">Restoring replaces the puzzles and games saved here now.</p>
+            <div class="row"><button type="button" id="b-restore">Restore from text</button></div>
+          </details>
+          <p id="b-msg" class="meta" aria-live="polite"></p>
+        </div>
+      </section>
+      <section aria-labelledby="set-clear">
+        <h2 id="set-clear">Start over</h2>
+        <div>
+          <p>Clears every puzzle and game you imported, on your other devices too if you are signed in, and adds five basic puzzles. Your puzzle rating, day streak, linked accounts and the Masters page stay as they are.</p>
+          <div class="row">
+            <button type="button" id="b-clear" class="danger">Clear all puzzles</button>
+            <button type="button" id="b-undo" hidden>Undo</button>
+          </div>
+          <p id="s-msg" class="meta" aria-live="polite"></p>
+        </div>
+      </section>
+      <section id="set-delete" aria-labelledby="set-delete-h" hidden>
+        <h2 id="set-delete-h">Delete account</h2>
+        <div>
+          <p>Erases your account and everything saved in it, for good. Your games on Chess.com and Lichess are not touched.</p>
+          <div class="row"><button type="button" id="del-open" class="danger">Delete my account</button></div>
+        </div>
+      </section>
+    </div>
+    <dialog id="del-dialog" aria-labelledby="del-h">
+      <form id="del-form" novalidate>
+        <h2 id="del-h">Delete your account?</h2>
+        <p id="del-what"></p>
+        <p>This cannot be undone. If you might want your puzzles later, cancel and copy a backup first. Puzzles you chose to share for Move of the day stay in the shared collection.</p>
+        <label>Type <b>delete</b> to confirm <input type="text" id="del-word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="del-error"></label>
+        <p class="err" id="del-error" role="alert"></p>
+        <div class="row"><button type="submit" id="del-go" class="danger">Delete my account</button><button type="button" id="del-cancel">Cancel</button></div>
+      </form>
+    </dialog>
   </section>
 
   <section id="view-how" class="view" hidden>
@@ -436,14 +472,14 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=e8aedc6a",
-  "./js/accounts.js": "./js/accounts.js?v=34a9e9dc",
+  "./js/account-view.js": "./js/account-view.js?v=e56b06a9",
+  "./js/accounts.js": "./js/accounts.js?v=fb27eefc",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=bc5216b5",
+  "./js/app.js": "./js/app.js?v=0cba9310",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=e4445405",
-  "./js/cloud.js": "./js/cloud.js?v=c988653d",
+  "./js/cloud.js": "./js/cloud.js?v=a141a2ee",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
@@ -463,25 +499,26 @@
   "./js/openings-view.js": "./js/openings-view.js?v=a0312365",
   "./js/openings.js": "./js/openings.js?v=93a8cba6",
   "./js/players.js": "./js/players.js?v=0351552c",
-  "./js/profile-view.js": "./js/profile-view.js?v=9f0d20e2",
+  "./js/profile-view.js": "./js/profile-view.js?v=68353539",
   "./js/profile.js": "./js/profile.js?v=9e81dcab",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=72244f22",
+  "./js/review-view.js": "./js/review-view.js?v=4b3fa16e",
   "./js/review.js": "./js/review.js?v=30e1acfc",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
   "./js/shared.js": "./js/shared.js?v=da7a222a",
-  "./js/sites.js": "./js/sites.js?v=264f2c4c",
+  "./js/sites.js": "./js/sites.js?v=b9d7b372",
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=4be32218",
-  "./js/store.js": "./js/store.js?v=175ebec7",
+  "./js/store.js": "./js/store.js?v=b5928cc5",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=8673ec6c",
   "./js/survival.js": "./js/survival.js?v=0a960fc1",
+  "./js/theme.js": "./js/theme.js?v=52f7005c",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
@@ -491,6 +528,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=bc5216b5"></script>
+<script type="module" src="js/app.js?v=0cba9310"></script>
 </body>
 </html>

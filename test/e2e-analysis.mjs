@@ -41,10 +41,10 @@ try {
   await page.selectOption('#rv-depth', 'quick');
   await page.click('#rv-load');
   await page.waitForSelector('[data-recent="0"]');
-  check(/vs (GM )?Rival/.test(await page.textContent('[data-recent="0"]')), 'recent games are listed: ' + (await page.textContent('[data-recent="0"]')).replace(/\s+/g, ' ').trim());
-  check(/Lost/.test(await page.textContent('[data-recent="0"]')), 'the row shows the result');
-  check(await page.getAttribute('[data-recent="0"] abbr.ttl-gm', 'title') === 'Grandmaster', 'the game list shows the opponent\'s GM title');
-  await page.click('[data-recent="0"]');
+  check(/against (GM )?Rival/.test(await page.textContent('.rv-last')), 'recent games are listed: ' + (await page.textContent('.rv-last h3')).replace(/\s+/g, ' ').trim());
+  check(/Lost by resignation/.test(await page.textContent('.rv-last h3')), 'the last game shows the result');
+  check(await page.getAttribute('.rv-last abbr.ttl-gm', 'title') === 'Grandmaster', 'the game list shows the opponent\'s GM title');
+  await page.click('.rv-last .primary');
   await page.waitForSelector('#rv-main:not([hidden])');
   check(await page.locator('#rv-board .sq').count() === 64, 'the analysis board is drawn');
   await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
@@ -123,8 +123,8 @@ try {
 
   // Reopening the game is instant: the review was kept.
   await page.click('[data-act="pick"]');
-  await page.waitForSelector('[data-saved]');
-  await page.click('[data-saved]');
+  check(/Open the analysis/.test(await page.textContent('.rv-last .primary')), 'the list says the game was analyzed');
+  await page.click('.rv-last .primary');
   check(await page.locator('.rv-progress').count() === 0 && await page.locator('.rv-mv').count() === 14, 'a game analyzed before opens without waiting');
 
   // Paste a PGN with Black as the user.
@@ -149,16 +149,49 @@ try {
   check(overflow <= 0, 'no sideways scrolling on a phone');
   await page.screenshot({ path: '/tmp/e2e-analysis-phone.png', fullPage: true });
 
-  // A linked Lichess account (from the Account page) fills in the picker.
+  // Linked accounts: the page knows whose games to list.
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await fresh.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await fresh.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  let lichessDown = false;
+  const li = [1, 2, 3].map((i) => JSON.stringify({ id: `li${i}`, variant: 'standard', speed: 'rapid', createdAt: 1765800000000 - i * 1e7, status: 'mate', winner: 'white',
+    players: { white: { user: { name: 'LinkedLi' }, rating: 1500 }, black: { user: { name: `Foe${i}` }, rating: 1500 } }, pgn: `[White "LinkedLi"]\n[Black "Foe${i}"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 1-0` })).join('\n');
+  await fresh.route('https://lichess.org/**', (r) => (lichessDown ? r.abort() : r.fulfill({ body: li, contentType: 'application/x-ndjson', headers: { 'access-control-allow-origin': '*' } })));
+  await fresh.route('https://api.chess.com/**', (route) => {
+    const url = route.request().url();
+    route.fulfill({ json: url.includes('/titled/') ? { players: [] } : url.endsWith('/archives') ? { archives: [archive] }
+      : { games: [{ url: 'https://www.chess.com/game/live/1', uuid: 'u1', pgn, rules: 'chess', time_class: 'blitz', end_time: 1765900000, white: { username: 'TestUser', result: 'resigned' }, black: { username: 'Rival', result: 'win' } }] },
+      headers: { 'access-control-allow-origin': '*' } });
+  });
   await fresh.goto('http://127.0.0.1:8768/#train');
   await fresh.evaluate(() => localStorage.setItem('tactics-trainer.v1', JSON.stringify({ puzzles: {}, analysed: {}, games: {}, autoCheck: false, accounts: { lichess: { user: 'LinkedLi', linkedAt: 1 } } })));
   await fresh.goto('http://127.0.0.1:8768/#analysis');
   await fresh.reload();
-  await fresh.waitForSelector('#rv-user');
-  check(await fresh.isChecked('input[name=rv-src][value=lichess]') && await fresh.inputValue('#rv-user') === 'LinkedLi', 'a linked Lichess account is picked and filled in');
+  await fresh.waitForSelector('.rv-last');
+  check(/against Foe1/.test(await fresh.textContent('.rv-last h3')) && await fresh.locator('.rv-cards li').count() === 2, 'a linked Lichess account lists its games by itself: ' + await fresh.textContent('.rv-last h3'));
+  check(await fresh.locator('#rv-site').count() === 0 && await fresh.isHidden('#rv-user'), 'with one account there is no switch, and no username to type');
+  check(await fresh.locator('.rv-sheet tbody tr').count() === 2 && /Nf3/.test(await fresh.textContent('.rv-sheet')), 'the last game shows its last moves');
+  await fresh.click('.rv-other summary');
+  check(await fresh.isVisible('#rv-user'), 'another player can still be looked up');
+
+  // Both linked: the same switch as Your play, opening on Chess.com.
+  await fresh.evaluate(() => { const s = JSON.parse(localStorage.getItem('tactics-trainer.v1')); s.accounts.chesscom = { user: 'TestUser', linkedAt: 1 }; localStorage.setItem('tactics-trainer.v1', JSON.stringify(s)); });
+  await fresh.reload();
+  await fresh.waitForSelector('.rv-last');
+  const pressed = () => fresh.getAttribute('#rv-site [aria-pressed="true"]', 'data-site');
+  check(await pressed() === 'chesscom' && /against (GM )?Rival/.test(await fresh.textContent('.rv-last h3')), 'with both linked it opens on Chess.com');
+  await fresh.click('#rv-site [data-site="all"]');
+  await fresh.waitForFunction(() => document.querySelectorAll('.rv-cards li').length === 3);
+  check(true, 'All games mixes both accounts');
+  await fresh.click('#rv-site [data-site="lichess"]');
+  await fresh.waitForFunction(() => /Foe1/.test(document.querySelector('.rv-last h3').textContent));
+  await fresh.goto('http://127.0.0.1:8768/#home');
+  await fresh.goto('http://127.0.0.1:8768/#analysis');
+  check(await pressed() === 'lichess', 'the pick is remembered');
+  lichessDown = true;
+  await fresh.reload();
+  await fresh.waitForSelector('#rv-recent .err');
+  check(/Lichess/.test(await fresh.textContent('#rv-recent .err')), 'a site that does not answer says so: ' + await fresh.textContent('#rv-recent .err'));
   await fresh.close();
 
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

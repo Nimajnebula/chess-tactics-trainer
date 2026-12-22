@@ -349,7 +349,7 @@ try {
       const extra = ['masters', 'endgames', 'import', 'account', 'how'].includes(v);
       check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
-      check(await page.locator(`#view-${v} > .head h1`).count() === 1, `${w}px ${v}: page header in place`);
+      check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }

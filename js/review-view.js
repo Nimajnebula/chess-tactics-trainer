@@ -8,6 +8,9 @@ import { getEngine } from './engine.js';
 import { uciToMove, winPct, confirmPuzzle, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
+import { SITES, playerOn, agoText } from './accounts.js';
+import { SITE_VIEWS, nameChoices, nameView } from './sites.js';
+import { miniBoardHtml } from './lounge.js';
 import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
@@ -25,7 +28,11 @@ let board = null;
 let onPuzzles = () => {};
 let rv = null; // the open review
 let picking = true;
-let recent = []; // games listed in the picker
+let recent = []; // games listed in the picker: yours, or another player's from the form
+let other = null; // another player's name while their games are listed
+const latest = {}; // site -> { user, games, error, at, loading }: your latest games
+const FETCH = 13; // games asked for from each site: your last one large, then full rows
+const STALE = 5 * 60000; // ask again after this long
 let abort = null;
 
 const names = () => [store.lastImport()?.user, ...Object.values(store.accounts()).map((a) => a?.user)].filter(Boolean);
@@ -35,7 +42,11 @@ export function initReview({ onChange } = {}) {
   board = new Board($('rv-board'), { onMove: (uci) => boardMove(uci) });
   $('rv-pick').addEventListener('click', pickClick);
   $('rv-pick').addEventListener('submit', pickSubmit);
-  $('rv-pick').addEventListener('change', (e) => { if (e.target.name === 'rv-src') renderPick(); });
+  $('rv-pick').addEventListener('change', (e) => {
+    if (e.target.name === 'rv-src') renderPick();
+    if (e.target.id === 'rv-depth') { depthPick = e.target.value; renderMine(); }
+  });
+  $('rv-pick').addEventListener('toggle', (e) => { if (e.target.id === 'rv-other') otherOpen = e.target.open; }, true);
   $('rv-panel').addEventListener('click', panelClick);
   $('rv-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
@@ -64,49 +75,182 @@ export function showReview() {
 
 /* ---------- Picking a game ---------- */
 let src = null;
-function renderPick() {
-  const last = store.lastImport();
-  const linked = store.accounts();
-  const firstLinked = linked.chesscom?.user ? 'chesscom' : linked.lichess?.user ? 'lichess' : null;
-  const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || firstLinked || (last?.site === 'lichess' ? 'lichess' : last?.site === 'pgn' ? 'pgn' : 'chesscom');
-  const saved = loadReviews();
-  // Your linked account on that site first, then the name you last imported with.
-  const typed = chosen === src && $('rv-user') ? $('rv-user').value : null;
-  const user = typed ?? (linked[chosen]?.user || (last?.site === chosen ? last.user : '') || '');
-  src = chosen;
-  $('rv-pick').innerHTML = `<div class="rv-pick">
-    <form class="form" id="rv-form">
-      <fieldset class="sites">
-        <legend>Which game?</legend>
-        <label><input type="radio" name="rv-src" value="chesscom" ${chosen === 'chesscom' ? 'checked' : ''}> Chess.com</label>
-        <label><input type="radio" name="rv-src" value="lichess" ${chosen === 'lichess' ? 'checked' : ''}> Lichess</label>
-        <label><input type="radio" name="rv-src" value="pgn" ${chosen === 'pgn' ? 'checked' : ''}> Paste PGN</label>
-      </fieldset>
-      ${chosen === 'pgn'
-        ? `<label>PGN of one game <textarea id="rv-pgn" rows="8" spellcheck="false"></textarea></label>
-           <label>Your name in the PGN (optional) <input id="rv-me" autocomplete="off" spellcheck="false" value="${esc(last?.user || '')}"></label>`
-        : `<label>Username <input id="rv-user" autocomplete="off" spellcheck="false" placeholder="Your username" value="${esc(user)}"></label>`}
-      <div class="row">
-        <label>Analysis <select id="rv-depth">
-          <option value="quick">Quick</option><option value="standard" selected>Standard</option><option value="deep">Deep (slower)</option>
-        </select></label>
-        <button type="submit" class="primary" id="rv-load">${chosen === 'pgn' ? 'Analyze this game' : 'Show my recent games'}</button>
-      </div>
-      <p class="meta" id="rv-msg" aria-live="polite"></p>
-    </form>
-    <div class="rv-lists">
-      <div id="rv-recent">${recentHtml()}</div>
-      ${saved.length ? `<div class="rv-saved"><h2>Analyzed before</h2><ul class="rv-games">${saved.map((r) => gameRow(r.game, `data-saved="${esc(r.id)}"`, 'Open')).join('')}</ul></div>` : ''}
-    </div>
-  </div>`;
+let depthPick = 'standard';
+let otherOpen = false;
+const DEPTH_NAMES = [['quick', 'Quick'], ['standard', 'Standard'], ['deep', 'Deep, slower']];
+
+// Your usernames: linked accounts, else whoever played the first games you imported.
+const myNames = () => Object.fromEntries(Object.keys(SITES).map((site) => [site, playerOn(site, store.accounts(), store.games(), store.analysedAt)]));
+
+// Your latest games on one site, asked for once and kept for a few minutes.
+async function loadMine(site, user, { force = false } = {}) {
+  const had = latest[site];
+  if (had?.user === user && (had.loading || (!force && Date.now() - had.at < STALE))) return;
+  const entry = { user, games: had?.user === user ? had.games : [], error: '', at: Date.now(), loading: true };
+  latest[site] = entry;
+  try {
+    entry.games = await download(site, user);
+  } catch (err) {
+    entry.error = err instanceof TypeError ? `Could not reach ${SITES[site].name}. Check your connection.` : `${SITES[site].name}: ${err.message}`;
+    entry.at = 0; // try again next time the page opens
+  }
+  entry.loading = false;
+  if (latest[site] === entry && picking && !$('view-analysis').hidden) renderMine();
 }
 
-function gameRow(g, attr, action = 'Analyze') {
-  const res = RESULT[g.result] || RESULT[resultOf(g)] || '';
+async function download(site, user) {
+  const fetchGames = site === 'lichess' ? lichessGames : chessComGames;
+  // Chess.com games don't carry titles: look opponents up in its titled-player lists (at most 4s).
+  const titled = site === 'chesscom' ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
+  return fetchGames(user, { max: FETCH, ...(titled ? { titled } : {}) });
+}
+
+const depthHtml = () => `<label>Analysis <select id="rv-depth">${DEPTH_NAMES.map(([k, label]) => `<option value="${k}"${k === depthPick ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
+
+// For someone new, beside the form: what an analysis gives you.
+const introHtml = `<aside class="how rv-intro">
+    <h2>What you'll get</h2>
+    <ol>
+      <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
+      <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
+      <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
+      <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on the Train page.</span></li>
+    </ol>
+  </aside>`;
+
+function renderPick() {
+  const names = myNames();
+  const view = nameView(names, store.accounts());
+  if (view && !other) for (const site of Object.keys(SITES)) if (names[site] && (view === 'all' || view === site)) loadMine(site, names[site]);
+  const typed = Object.fromEntries(['rv-user', 'rv-me', 'rv-pgn'].map((id) => [id, $(id)?.value]));
+  const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || (view === 'lichess' ? 'lichess' : 'chesscom');
+  const changed = chosen !== src;
+  src = chosen;
+  $('rv-pick').innerHTML = `<div id="rv-recent"></div>
+    ${view ? '' : `<p class="rv-link">To see your own games here each time, <a href="#account/link">link Chess.com or Lichess</a>.</p>`}
+    <div class="rv-pick${view ? ' known' : ''}"><details class="rv-other" id="rv-other"${!view || otherOpen ? ' open' : ''}>
+      <summary>${view ? 'Analyze another player\'s game or a PGN' : 'Find a game'}</summary>
+      <form class="form" id="rv-form">
+        <fieldset class="sites">
+          <legend>Where is the game?</legend>
+          <label><input type="radio" name="rv-src" value="chesscom" ${chosen === 'chesscom' ? 'checked' : ''}> Chess.com</label>
+          <label><input type="radio" name="rv-src" value="lichess" ${chosen === 'lichess' ? 'checked' : ''}> Lichess</label>
+          <label><input type="radio" name="rv-src" value="pgn" ${chosen === 'pgn' ? 'checked' : ''}> Paste PGN</label>
+        </fieldset>
+        ${chosen === 'pgn'
+          ? `<label>PGN of one game <textarea id="rv-pgn" rows="8" spellcheck="false">${esc(typed['rv-pgn'] || '')}</textarea></label>
+             <label>Your name in the PGN (optional) <input id="rv-me" autocomplete="off" spellcheck="false" value="${esc(typed['rv-me'] ?? names.chesscom ?? '')}"></label>`
+          : `<label>Username <input id="rv-user" autocomplete="off" spellcheck="false" placeholder="Any player's username" value="${esc((!changed && typed['rv-user']) || '')}"></label>`}
+        <div class="row">${view ? '' : depthHtml()}<button type="submit"${view ? '' : ' class="primary"'} id="rv-load">${chosen === 'pgn' ? 'Analyze this game' : 'Show recent games'}</button></div>
+        <p class="meta" id="rv-msg" aria-live="polite"></p>
+      </form>
+    </details>
+    ${view || loadReviews().length ? '' : introHtml}</div>
+    <div id="rv-saved"></div>`;
+  renderMine();
+}
+
+// The list of games: a switch for your accounts, your last game large, the rest as boards.
+function renderMine() {
+  const names = myNames();
+  const accounts = store.accounts();
+  const choices = nameChoices(names, accounts);
+  const view = nameView(names, accounts);
+  const box = $('rv-recent');
+  if (!box) return;
+  const sites = Object.keys(SITES).filter((s) => names[s] && (view === 'all' || view === s));
+  const state = sites.map((s) => latest[s]).filter(Boolean);
+  if (!other) recent = state.flatMap((m) => m.games).sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, FETCH);
+  const loading = !other && state.some((m) => m.loading);
+  const errors = other ? [] : state.map((m) => m.error).filter(Boolean);
+  const focus = box.contains(document.activeElement) ? document.activeElement : null;
+  const back = focus && ['data-site', 'data-recent', 'id'].map((a) => focus.getAttribute(a) && `[${a}="${CSS.escape(focus.getAttribute(a))}"]`).find(Boolean);
+  if (!view && !other) box.innerHTML = '';
+  else {
+    const who = other ? `${esc(other)}'s recent games` : 'Your recent games';
+    const seg = !other && choices.length > 1 ? `<div class="seg site-seg" id="rv-site" role="group" aria-label="Which account">${SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) => `<button type="button" data-site="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>` : '';
+    const [last, ...rest] = recent;
+    box.innerHTML = `<div class="rv-bar-top"><h2>${who}</h2>${seg}
+        <div class="rv-tools">${view ? depthHtml() : ''}
+          ${other ? '<button type="button" data-mine>Close</button>' : `<button type="button" data-refresh${loading ? ' disabled' : ''}>${loading ? 'Loading…' : 'Refresh'}</button>`}</div></div>
+      ${errors.map((e) => `<p class="err" role="alert">${esc(e)}</p>`).join('')}
+      ${last ? `${lastHtml(last)}${rest.length ? `<ul class="rv-cards">${rest.map((g, i) => cardHtml(g, i + 1)).join('')}</ul>` : ''}`
+        : loading ? `<div class="rv-wait" role="status"><div class="mini mwait"></div><p>Getting your latest games from ${sites.map((s) => SITES[s].name).join(' and ')}…</p></div>`
+        : errors.length ? '' : `<p class="empty">No standard chess games found for ${sites.map((s) => `${esc(names[s])} on ${SITES[s].name}`).join(' or ')} yet. Play one and it shows up here.</p>`}`;
+    if (back) box.querySelector(back)?.focus();
+  }
+  // Games analyzed before that are not already on screen.
+  const shown = new Set(recent.map((g) => g.id));
+  const saved = loadReviews().filter((r) => !shown.has(r.id));
+  if ($('rv-saved')) $('rv-saved').innerHTML = `${saved.length ? `<h2>Analyzed before</h2><ul class="rv-games">${saved.map((r) => gameRow(r.game, `data-saved="${esc(r.id)}"`)).join('')}</ul>` : ''}`;
+}
+
+// The final position of a game, worked out once.
+const ends = new Map();
+function endOf(g) {
+  if (!ends.has(g.id)) {
+    try {
+      const { moves, fens } = gameMoves(g.pgn);
+      ends.set(g.id, { fen: fens.at(-1), last: moves.at(-1)?.lan || null, moves });
+    } catch { ends.set(g.id, null); }
+  }
+  return ends.get(g.id);
+}
+const endBoard = (g) => { const e = endOf(g); return e ? miniBoardHtml(e.fen, g.userColor, e.last) : '<div class="mini mwait"></div>'; };
+// Analyzed at least as deeply as picked now: it opens without running again.
+const analyzed = (g) => !!findReview(g.id, depthChoice());
+const speed = (g) => (g.timeClass ? g.timeClass[0].toUpperCase() + g.timeClass.slice(1) : '');
+const when = (g) => (g.date ? agoText(g.date) : '');
+const openingName = (g) => g.opening?.name || decodeURIComponent((g.opening?.url || '').split('/').at(-1) || '').replace(/-?\d+\..*$/, '').replace(/-/g, ' ').trim();
+// How it ended, in words: "by checkmate", "on time". Chess.com and Lichess name these differently.
+const HOW = { checkmated: 'by checkmate', mate: 'by checkmate', resigned: 'by resignation', resign: 'by resignation', timeout: 'on time', outoftime: 'on time', abandoned: 'by abandonment', stalemate: 'by stalemate', repetition: 'by repetition', agreed: 'by agreement', insufficient: 'with too few pieces to win', '50move': 'by the 50-move rule', timevsinsufficient: 'on time, with too few pieces to win' };
+const resultText = (g) => { const r = RESULT[resultOf(g)]; return r ? `${r}${HOW[g.how] ? ` ${HOW[g.how]}` : ''}` : 'Not finished'; };
+
+function lastHtml(g) {
+  const e = endOf(g);
+  const n = e ? Math.ceil(e.moves.length / 2) : 0;
+  const name = openingName(g);
+  const sheet = e ? sheetHtml(e.moves) : '';
+  return `<article class="rv-last ${resultOf(g) || ''}">
+    <button type="button" class="rv-last-board" data-recent="0" tabindex="-1" aria-hidden="true">${endBoard(g)}</button>
+    <div class="rv-last-body">
+      <h3>${resultText(g)} against ${versusName(g)}</h3>
+      <dl><div><dt>Played</dt><dd>${esc(when(g) || 'Unknown')}</dd></div><div><dt>Speed</dt><dd>${esc(speed(g) || 'Unknown')}</dd></div><div><dt>Length</dt><dd>${n} move${n === 1 ? '' : 's'}</dd></div><div><dt>Site</dt><dd>${esc(g.site)}</dd></div></dl>
+      ${name ? `<p class="rv-open">${esc(name)}</p>` : ''}
+      <button type="button" class="primary" data-recent="0">${analyzed(g) ? 'Open the analysis' : 'Analyze this game'}</button>
+    </div>
+    ${sheet}
+  </article>`;
+}
+
+// The last moves of a game as on a score sheet: number, White, Black.
+function sheetHtml(moves) {
+  const rows = [];
+  for (const m of moves) {
+    const no = +m.before.split(' ')[5];
+    if (m.color === 'w' || !rows.length) rows.push({ no, w: m.color === 'w' ? m.san : '…', b: '' });
+    if (m.color === 'b') rows.at(-1).b = m.san;
+  }
+  return `<table class="rv-sheet"><caption class="sr">The last moves</caption><thead><tr><th><span class="sr">Move</span></th><th>White</th><th>Black</th></tr></thead>
+    <tbody>${rows.slice(-8).map((r) => `<tr><th>${r.no}</th><td>${esc(r.w)}</td><td>${esc(r.b)}</td></tr>`).join('')}</tbody></table>`;
+}
+const versusName = (g) => versus(g, esc).replace(/^vs\s+/, '');
+
+function cardHtml(g, i) {
+  return `<li><button type="button" class="rv-card-btn ${resultOf(g) || ''}" data-recent="${i}">
+    ${endBoard(g)}
+    <span class="rv-c-res">${resultText(g)}</span>
+    <b>${versus(g, esc)}</b>
+    <small>${esc([speed(g), when(g)].filter(Boolean).join(', '))}${analyzed(g) ? '<em>Analyzed</em>' : ''}</small>
+  </button></li>`;
+}
+
+function gameRow(g, attr) {
+  const res = RESULT[resultOf(g)] || '';
   return `<li><button type="button" class="rv-game" ${attr}>
     <span class="turn ${g.userColor}"></span>
-    <span class="rv-g-main"><b>${versus(g, esc)}</b><small>${[res, g.timeClass, g.site, fmtDate(g.date)].filter(Boolean).map(esc).join(' · ')}</small></span>
-    <span class="rv-g-go">${action}</span>
+    <span class="rv-g-main"><b>${versus(g, esc)}</b><small>${[res, speed(g), g.site, fmtDate(g.date)].filter(Boolean).map(esc).join(', ')}</small></span>
+    <span class="rv-g-go">Open</span>
   </button></li>`;
 }
 
@@ -117,19 +261,6 @@ function resultOf(g) {
   if (tag === '1-0') return g.userColor === 'w' ? 'win' : 'loss';
   if (tag === '0-1') return g.userColor === 'b' ? 'win' : 'loss';
   return g.result ? 'loss' : null;
-}
-
-function recentHtml() {
-  if (!recent.length) return loadReviews().length ? '' : `<aside class="how rv-intro">
-    <h2>What you'll get</h2>
-    <ol>
-      <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
-      <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
-      <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
-      <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on the Train page.</span></li>
-    </ol>
-  </aside>`;
-  return `<h2>Your recent games</h2><ul class="rv-games">${recent.map((g, i) => gameRow(g, `data-recent="${i}"`)).join('')}</ul>`;
 }
 
 async function pickSubmit(e) {
@@ -146,15 +277,17 @@ async function pickSubmit(e) {
   }
   const user = $('rv-user').value.trim();
   if (!user) { $('rv-user').focus(); return; }
-  msg.textContent = 'Downloading your recent games…';
+  msg.textContent = 'Downloading the latest games…';
   $('rv-load').disabled = true;
   try {
-    const fetchGames = src === 'lichess' ? lichessGames : chessComGames;
-    // Chess.com games don't carry titles: look opponents up in its titled-player lists (at most 4s).
-    const titled = src === 'chesscom' ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
-    recent = await fetchGames(user, { max: 12, ...(titled ? { titled } : {}) });
-    msg.textContent = recent.length ? 'Pick a game to analyze.' : 'No standard chess games were found for that username.';
-    $('rv-recent').innerHTML = recentHtml();
+    const games = await download(src, user);
+    msg.textContent = games.length ? '' : 'No standard chess games were found for that username.';
+    if (games.length) {
+      other = user;
+      recent = games;
+      renderMine();
+      $('rv-recent').scrollIntoView({ block: 'start' });
+    }
   } catch (err) {
     msg.textContent = err instanceof TypeError ? 'Could not reach the site. Check your connection.' : err.message;
   } finally {
@@ -165,6 +298,13 @@ async function pickSubmit(e) {
 function pickClick(e) {
   const r = e.target.closest('[data-recent]');
   const s = e.target.closest('[data-saved]');
+  if (e.target.closest('[data-mine]')) { other = null; recent = []; renderPick(); return; }
+  if (e.target.closest('[data-refresh]')) {
+    const names = myNames(), view = nameView(names, store.accounts());
+    for (const site of Object.keys(SITES)) if (names[site] && (view === 'all' || view === site)) loadMine(site, names[site], { force: true });
+    renderMine();
+    return;
+  }
   if (r) openGame(recent[+r.dataset.recent]);
   if (s) {
     const saved = loadReviews().find((x) => x.id === s.dataset.saved);
@@ -173,7 +313,7 @@ function pickClick(e) {
 }
 
 /* ---------- One game ---------- */
-function depthChoice() { return DEPTHS[$('rv-depth')?.value] || DEPTHS.standard; }
+function depthChoice() { return DEPTHS[depthPick] || DEPTHS.standard; }
 
 export async function openGame(game, saved = null) {
   abort?.abort();

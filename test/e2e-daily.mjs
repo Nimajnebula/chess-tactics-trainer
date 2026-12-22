@@ -34,7 +34,7 @@ try {
   // 1. No database and no games of your own: no card at all (it never shows master games).
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
-  await page.goto(URL0);
+  await page.goto(URL0 + '#home');
   await page.waitForSelector('#home-train h2');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'with no imported games there is no move of the day');

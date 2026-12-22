@@ -103,6 +103,20 @@ export class Cloud {
     if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
   }
 
+  // Deletes the account for good. The database function (supabase/accounts.sql) removes the
+  // sign-in, and every row the player saved goes with it. Only then is the session forgotten.
+  async deleteAccount() {
+    try {
+      await this.rest('rpc/delete_my_account', { method: 'POST', body: {} });
+    } catch (err) {
+      if (err.signedOut) throw new Error('Your sign-in ran out, so nothing was deleted. Sign in again and retry.');
+      if (err.status === 404) throw new Error('Deleting accounts is not turned on for this site yet, so nothing was deleted.');
+      if (err.status) throw new Error(`Nothing was deleted: the account service answered with an error (${err.status}). Try again later.`);
+      throw err;
+    }
+    this.session = null;
+  }
+
   // A fresh access token, renewing the session when it is about to run out.
   // A refused renewal (the account was deleted, or signed out everywhere) signs this browser out.
   async token({ force = false } = {}) {
