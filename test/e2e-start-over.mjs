@@ -24,7 +24,7 @@ const state = { puzzles, games, analysed: {}, lastImport: null, days: ['2026-12-
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tactics-trainer.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
+  await ctx.addInitScript((s) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('tactics-trainer.v1', s); localStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
   await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await ctx.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await ctx.route('https://api.chess.com/**', (r) => r.fulfill({ status: 404, body: '' }));
@@ -73,6 +73,22 @@ try {
   }
   check(/All solved/.test(await page.textContent('#puzzle-card')), 'then all are solved');
   check((await saved()).r === 1620, 'they did not change the puzzle rating');
+
+  // A second tab left open from before a clear must not bring the puzzles and solves back.
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, puzzles: Object.fromEntries(Object.entries(puzzles).map(([id, p]) => [id, { ...p, solved: 1 }])) }));
+  const old = await ctx.newPage();
+  old.on('pageerror', (e) => errors.push(e.message));
+  await old.goto(URL_ + '#home');
+  const oldSolved = async () => (await old.textContent('#t-stats .stat.solved b')).trim();
+  check(await oldSolved() === '3', 'an open tab shows 3 solved');
+  await page.goto(URL_ + '#library'); await page.reload();
+  await page.click('.backup summary');
+  await page.click('#b-clear'); await page.click('#b-clear');
+  await old.waitForFunction(() => document.querySelector('#t-stats .stat.solved b').textContent.trim() === '0');
+  check(true, 'clearing in another tab takes its count to 0');
+  await old.evaluate(async () => { (await import('./js/store.js')).setAutoCheck(true); });
+  check((await saved()).p.join() === basics, 'and when it saves something, the cleared puzzles stay gone');
+  await old.close();
 
   // A new visitor: nothing saved, and a button for the basics.
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.v1'));

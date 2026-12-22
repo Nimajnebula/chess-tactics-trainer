@@ -111,6 +111,32 @@ test('importing the same game again after clearing makes its puzzles again', () 
   assert.equal(store.all().length, 1);
 });
 
+/* ---------- Two tabs ---------- */
+test('a tab takes over a clear made in another tab, and does not save its old puzzles back', () => {
+  store.addGame('g1', [own('a')], { found: [] });
+  let told = 0;
+  store.onOtherTab(() => told++);
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {}, clearedAt: Date.now() })), true);
+  assert.equal(told, 1);
+  store.setAutoCheck(true); // any change saves everything
+  assert.deepEqual(JSON.parse(mem.get('tactics-trainer.v1')).puzzles, {});
+  store.onOtherTab(null);
+});
+test('damaged text from another tab is ignored', () => {
+  store.addGame('g1', [own('a')], { found: [] });
+  for (const t of ['', 'x', 'null', '{}', '{"puzzles":[]}']) assert.equal(store.takeOver(t), false);
+  assert.equal(store.all().length, 1);
+});
+test('during an import, another tab\'s small changes wait, but a clear counts', () => {
+  const saves = store.holdSaves();
+  store.addGame('g1', [own('a')], { found: [] });
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {} })), false);
+  assert.equal(store.all().length, 1);
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {}, clearedAt: Date.now() + 1 })), true);
+  assert.equal(store.all().length, 0);
+  saves.release();
+});
+
 /* ---------- With an account ---------- */
 const { Cloud, syncOnce } = await import('../js/cloud.js');
 const sb = fakeSupabase();

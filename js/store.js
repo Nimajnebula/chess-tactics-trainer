@@ -67,6 +67,31 @@ export function holdSaves() {
   };
 }
 
+/* ---------- The site open in two tabs ----------
+   Each tab keeps its own copy of everything and saves all of it, so a tab left open from before
+   the puzzles were cleared would save them, and how often you solved them, right back. A tab
+   therefore takes over what another tab saved as soon as it is saved. */
+let otherTab = null;
+// fn() runs after this tab took over changes made in another one.
+export function onOtherTab(fn) { otherTab = fn; }
+// text: what the other tab saved. Returns true if it was taken over.
+export function takeOver(text) {
+  let s;
+  try { s = JSON.parse(text); } catch { return false; }
+  if (!isObj(s) || !isObj(s.puzzles)) return false;
+  // With unsaved results of an import here, only a clear is worth dropping them for.
+  if (held && dirty && !((+s.clearedAt || 0) > (+state.clearedAt || 0))) return false;
+  state = cleanState(s);
+  dirty = false;
+  otherTab?.();
+  return true;
+}
+if (typeof window !== 'undefined') {
+  addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) takeOver(e.newValue); });
+  // Back to a page the browser had put to sleep: it may have missed changes.
+  addEventListener('pageshow', (e) => { if (e.persisted) takeOver(localStorage.getItem(KEY)); });
+}
+
 /* ---------- Changes waiting to go to the cloud (js/cloud.js) ----------
    Every change to a puzzle, a game or the profile (linked accounts, settings, review days) is
    stamped with the time it was made and listed in state.dirty until it has been uploaded.
@@ -201,6 +226,7 @@ export function clearAll() {
   const gone = { p: Object.keys(state.puzzles), g: Object.keys(state.games) };
   const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
+  state.clearedAt = Date.now();
   const linked = Object.entries(accounts()).filter(([, a]) => a?.checkedAt);
   if (linked.length) {
     const from = Date.now();

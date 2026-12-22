@@ -1154,6 +1154,13 @@ safely('Account', () => initAccount({
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
 }));
+// Another tab changed the puzzles (cleared them, say): draw the open page again from what it saved.
+store.onOtherTab(() => {
+  if (cur && !getPuzzle(cur.p.id)) cur = null;
+  if (['home', 'library', 'scorecard', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
+  badges();
+  if (!cur && !$('view-train').hidden) nextPuzzle();
+});
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
 safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity }));
