@@ -90,7 +90,9 @@ function touch(kind, id) {
 export const all = () => Object.values(state.puzzles);
 export const get = (id) => state.puzzles[id];
 export const isAnalysed = (gameId) => !!state.analysed[gameId];
-export const analysedAt = (gameId) => state.analysed[gameId] || 0;
+// When a game was first analyzed. Kept with the game (`first`), so analyzing it again or syncing
+// it from another device doesn't make it look newer than it is.
+export const analysedAt = (gameId) => state.games[gameId]?.first || state.analysed[gameId] || 0;
 export const lastImport = () => state.lastImport;
 export function setLastImport(v) { state.lastImport = v; save(); }
 
@@ -107,6 +109,7 @@ export function updateGame(gameId, fields) {
   if (!g) return false;
   const changed = Object.entries(fields).filter(([k, v]) => v != null && g[k] !== v);
   if (!changed.length) return false;
+  if (!g.first && analysedAt(gameId)) g.first = analysedAt(gameId);
   for (const [k, v] of changed) g[k] = v;
   touch('g', gameId);
   save();
@@ -126,8 +129,9 @@ export function updatePuzzle(id, fields) {
 }
 
 export function addGame(gameId, puzzles, summary) {
+  const first = analysedAt(gameId) || Date.now();
   state.analysed[gameId] = Date.now();
-  if (summary) { state.games[gameId] = { id: gameId, ...summary }; touch('g', gameId); }
+  if (summary) { state.games[gameId] = { id: gameId, ...summary, first }; touch('g', gameId); }
   for (const p of puzzles) {
     if (!state.puzzles[p.id]) { state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() }; touch('p', p.id); }
   }

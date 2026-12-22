@@ -235,11 +235,11 @@ function dailyPick() {
 // One of your own puzzles on this position, with the details its game record adds (older
 // puzzles didn't keep your name, rating or time control): the move of the day names its
 // players from it when the shared row has no names.
-function ownCopy(fen) {
+function ownCopy(fen, name = me()) {
   const own = store.all().find((x) => x.fen === fen && x.category !== 'master');
   if (!own) return null;
   const game = store.game(own.gameId) || {};
-  return { ...own, user: own.user || game.user || me(), myRating: own.myRating ?? game.myRating, oppRating: own.oppRating ?? game.oppRating,
+  return { ...own, user: own.user || game.user || name, myRating: own.myRating ?? game.myRating, oppRating: own.oppRating ?? game.oppRating,
     userTitle: own.userTitle || game.userTitle, opponentTitle: own.opponentTitle || game.opponentTitle, timeControl: own.timeControl || game.timeControl };
 }
 
@@ -396,8 +396,9 @@ async function shareBest() {
     // Puzzles shared before names were kept: add the players' names to them.
     let named;
     try { named = new Set(JSON.parse(localStorage.getItem(NAMED_IDS)) || []); } catch { named = new Set(); }
-    const old = store.all().filter((p) => ids.has(p.id) && !named.has(p.id) && !list.includes(p)).slice(0, 20);
-    const done = await addNames(shareCfg, old.map((p) => ownCopy(p.fen) || p));
+    // Only when the game says who played it: guessing could share another player's rating as yours.
+    const old = store.all().filter((p) => ids.has(p.id) && !named.has(p.id) && !list.includes(p) && (p.user || store.game(p.gameId)?.user)).slice(0, 20);
+    const done = await addNames(shareCfg, old.map((p) => ownCopy(p.fen, '') || p));
     old.slice(0, done).forEach((p) => named.add(p.id));
     list.forEach((p) => named.add(p.id));
     localStorage.setItem(NAMED_IDS, JSON.stringify([...named]));
@@ -1023,6 +1024,8 @@ $('b-clear').addEventListener('click', () => {
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
+  // Old games just learned who played them: the open Your play page counts again.
+  onNames: () => { if ([...YOU_VIEWS, 'scorecard'].some((v) => !$(`view-${v}`).hidden)) route(); },
   // New puzzles from a background check: update the counts, and fill an empty Train page.
   // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
   onPuzzles: ({ reset = false, synced = false } = {}) => {
