@@ -108,15 +108,15 @@ async function download(site, user) {
 const depthHtml = () => `<label>Analysis <select id="rv-depth">${DEPTH_NAMES.map(([k, label]) => `<option value="${k}"${k === depthPick ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 
 // For someone new, beside the form: what an analysis gives you.
-const introHtml = `<aside class="how rv-intro">
-    <h2>What you'll get</h2>
+const introHtml = `<section class="how rv-intro" aria-labelledby="rv-intro-h">
+    <h2 id="rv-intro-h">What you'll get</h2>
     <ol>
       <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
       <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
       <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
       <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on the Train page.</span></li>
     </ol>
-  </aside>`;
+  </section>`;
 
 function renderPick() {
   const names = myNames();

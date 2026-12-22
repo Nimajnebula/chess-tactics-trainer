@@ -899,7 +899,7 @@ table.lib .acts button { border-radius: 99px; }
 /* Opponent title badge: GM, IM, FM, CM, NM and the women's titles */
 abbr.ttl { display: inline-block; text-decoration: none; cursor: help; margin-right: 1px; padding: 0 5px; border-radius: 5px; background: #b8323a; color: #fff; font: 700 10.5px/17px Inter, sans-serif; letter-spacing: .02em; vertical-align: 1px; }
 abbr.ttl-wgm, abbr.ttl-wim, abbr.ttl-wfm, abbr.ttl-wcm, abbr.ttl-wnm { background: #9b3d8f; }
-abbr.ttl-nm, abbr.ttl-cm { background: #c06a12; }
+abbr.ttl-nm, abbr.ttl-cm { background: #a85a0c; }
 abbr.ttl-lm { background: #5a6b2f; }
 
 /* ---------- Analysis board ---------- */
@@ -2062,3 +2062,14 @@ button.danger:not(.primary):not(.ghost):not(.link):not(.pill):not(.tab):hover { 
 .rv-pick.known { grid-template-columns: minmax(0, 1fr); }
 .rv-pick:not(.known) .rv-other { border-top: 0; }
 .rv-pick:not(.known) .rv-other > summary { padding-top: 0; min-height: 40px; font: 600 24px/1.2 var(--head-font); }
+
+/* Accessibility: field borders you can see (3:1), names on the phone tab bar for screen readers,
+   and taller switches on touch screens. */
+input:not([type]), input[type=text], input[type=email], input[type=password], input[type=search], select, textarea { border-color: light-dark(#8f8575, #857a6a); }
+.setup-count span { border-color: light-dark(#8f8575, #857a6a); }
+#setup-body h1:focus { outline: none; }
+@media (max-width: 860px) {
+  nav .lbl { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .seg button { min-height: 40px; }
+}
+@media (max-width: 600px) { #view-analysis:has(.rv-last) .head .lede { display: none; } }

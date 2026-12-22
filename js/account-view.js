@@ -107,8 +107,11 @@ export function showSetup(name) {
   else step = STEPS.includes(name) ? name : 'sign-in';
   if (step === 'sign-in' && (!cloud.enabled || cloud.user)) step = 'link';
   if (step === 'import' && check.state !== 'running') check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
+  // Moving between steps: keyboards and screen readers start at the new heading.
+  const moved = !!$('setup-body').dataset.drawn;
   $('setup-body').dataset.drawn = '';
   renderAccount();
+  if (moved) heading().focus({ preventScroll: true });
 }
 
 function setupClick(e) {
@@ -203,6 +206,8 @@ const importAside = () => (check.found.length ? `<div class="setup-found" aria-h
       <dt>Your mistakes become puzzles</dt><dd>Wins you missed, blunders, and quiet moves that decided the game.</dd>
     </dl>`);
 
+const heading = () => { const h = $('setup-body').querySelector('h1'); h.tabIndex = -1; return h; };
+
 function renderSetup() {
   const box = $('setup-body');
   if (!box) return;
@@ -221,12 +226,13 @@ function renderSetup() {
       box.querySelector('.setup-next').replaceWith(fresh.querySelector('.setup-next'));
     } else {
       box.innerHTML = `${stepsHtml()}<div class="setup"><div class="setup-main">${step === 'sign-in' ? signInHtml() : step === 'link' ? linkHtml() : importHtml()}</div>
-        <aside class="setup-side">${step === 'import' ? importAside() : diagramHtml()}</aside></div>`;
+        <div class="setup-side">${step === 'import' ? importAside() : diagramHtml()}</div></div>`;
       const sites = box.querySelector('.acct-sites');
       if (sites) { sites.addEventListener('submit', onLink); sites.addEventListener('click', unlinkClick); }
     }
     box.dataset.drawn = key;
-    if (focus) $(focus)?.focus();
+    // The button just used may be gone (a new step, the import starting): go on from the heading.
+    if (focus) ($(focus) || heading()).focus();
     else if (pick) box.querySelector('[name=first-games]:checked')?.focus();
   }
   if (step === 'sign-in') {

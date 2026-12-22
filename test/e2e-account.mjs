@@ -54,6 +54,7 @@ try {
   check(page.url().endsWith('#account') && await page.isVisible('#c-up'), 'a first visit opens on creating an account');
   await page.click('.setup-skip a');
   await page.waitForSelector('.setup .acct-sites form');
+  check(await page.evaluate(() => document.activeElement?.tagName) === 'H1', 'a new step moves the focus to its heading');
   check(await page.isDisabled('.setup-next button'), 'without an account it goes on to linking, and Continue waits for a username');
   await page.goto(URL0 + '#settings');
   await page.waitForSelector('#acct-sites form[data-site="chesscom"]');
@@ -177,6 +178,7 @@ try {
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
 
   /* ---------- The whole first visit, on a phone ---------- */
+  check(await page.$$eval('nav a:not(.nav-extra)', (as) => as.every((a) => a.querySelector('.lbl').getClientRects().length)), 'the phone tab bar has names for screen readers');
   await page.fill('#c-email-in', 'new@example.com');
   await page.fill('#c-pass', 'secret2');
   await page.click('#c-up');

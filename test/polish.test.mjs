@@ -54,7 +54,7 @@ test('the More sheet closes on a page change, a click outside and Escape', () =>
 
 test('the Analysis page explains what you get before you pick a game', () => {
   const js = readFileSync(new URL('../js/review-view.js', import.meta.url), 'utf8');
-  assert.match(js, /<aside class="how rv-intro">/);
+  assert.match(js, /<section class="how rv-intro"/);
   assert.match(js, /Every move graded/);
 });
 
