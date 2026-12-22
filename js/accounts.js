@@ -45,6 +45,12 @@ export function cleanUsername(site, raw) {
 
 export const linkedSites = (accounts) => Object.keys(SITES).filter((s) => accounts?.[s]?.user);
 
+// Where an import takes games from: your linked account, or both when All games is picked on the
+// Chess.com / Lichess switch. Empty with nothing linked. view: 'all', 'chesscom' or 'lichess'.
+export const importSources = (accounts, view = 'all') => linkedSites(accounts)
+  .filter((s) => view === 'all' || s === view)
+  .map((s) => ({ site: s, user: accounts[s].user }));
+
 // The sites to check now: never checked, or not checked in the last MIN_GAP (any time if forced).
 export function dueSites(accounts, now = Date.now(), force = false) {
   return linkedSites(accounts).filter((s) => {

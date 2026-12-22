@@ -17,7 +17,7 @@ import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, curveArea, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
-import { setWin, showWinBar, startWin, foundWin, winFor } from './winbar.js';
+import { setWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -598,12 +598,12 @@ function render() {
 }
 
 // The page behind the board shows the same chance from your side (White's in a game that isn't
-// yours). While a puzzle is being solved it only shows what the move in the game left you.
+// yours).
 function pageBar(white, known) {
   const { solving: s, game } = rv;
   const side = game.userColor || 'w';
   const who = game.userColor ? 'your' : 'White\'s';
-  if (s && !known) return setWin('analysis', s.done || s.step ? foundWin(s.p) : startWin(s.p), who);
+  if (s && !known) return setWin('analysis', puzzleWin(s.p), who);
   if (known) setWin('analysis', winFor(side, white), who); // still thinking: the bar stays where it was
 }
 

@@ -15,16 +15,10 @@ export const winFor = (color, whiteWin) => {
   return w == null ? null : color === 'b' ? 100 - w : w;
 };
 
-// What the bar shows before you play: only what the move in the game left you, never what is
-// still on the board, because that would give the answer away. In a master game the move played
-// is the answer, and the basic puzzles have no game behind them, so those start even and unmarked.
-export function startWin(p) {
-  if (!p || p.category === 'master' || p.category === 'basic') return null;
-  return clampWin(p.playedWin);
-}
-
-// What the bar shows once the puzzle's own move is found: at the end of the line, or on the way.
-export function foundWin(p, { mate = false } = {}) {
+// What the bar shows for the position on the board: the chance the best move gives you. It is
+// the same before you play, on the way, and once you have found it. null when the puzzle came
+// without a number, and Stockfish has to be asked.
+export function puzzleWin(p, { mate = false } = {}) {
   if (mate || p?.mate > 0) return 100;
   return clampWin(p?.bestWin);
 }

@@ -107,10 +107,11 @@ test('the page you are on and the section tabs are underlined in the color of th
   assert.match(look, /\.subnav a\.on \{ font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; \}/);
 });
 
-test('Up next sits under the puzzle card, inside the Train panel', () => {
+test('Train is the puzzle, the board and the evaluation: no strip of other puzzles', () => {
   const panel = html.slice(html.indexOf('<aside class="panel">'), html.indexOf('</aside>'));
-  assert.match(panel, /id="up-next"/);
-  assert.equal(html.match(/id="up-next"/g).length, 1);
+  assert.match(panel, /id="puzzle-card"/);
+  assert.match(panel, /class="win-now sr" data-win="train"/);
+  assert.doesNotMatch(html + css, /\bup-?next/);
 });
 
 test('every page header has an eyebrow or its section tabs above its title', () => {

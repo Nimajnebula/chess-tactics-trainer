@@ -36,7 +36,9 @@ try {
   await page.goto(URL_ + '#train');
   await page.waitForSelector('#puzzle-card .card[data-id]');
   check(await page.getAttribute('#puzzle-card .card', 'data-id') === good.id, 'Train shows the good puzzle');
-  check(await page.isHidden('#up-next'), 'and nothing is up next');
+  await page.click('#p-skip');
+  await page.waitForTimeout(300);
+  check(await page.getAttribute('#puzzle-card .card', 'data-id') === good.id, 'and Skip never brings up the losing one');
   check((await page.textContent('#n-all')).trim() === '1', 'the menu counts one puzzle');
   await page.goto(URL_ + '#library');
   await page.waitForSelector('#lib-list .pcard');
