@@ -1154,6 +1154,7 @@ safely('Account', () => initAccount({
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
 }));
+store.fixOldClear();
 // Another tab changed the puzzles (cleared them, say): draw the open page again from what it saved.
 store.onOtherTab(() => {
   if (cur && !getPuzzle(cur.p.id)) cur = null;

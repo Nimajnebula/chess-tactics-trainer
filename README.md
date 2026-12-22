@@ -12,7 +12,7 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup box on the Puzzles page to move them to another browser.
 
-**Start over** (under *Back up or start over* on the Collection page) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). Puzzle rating, day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles never count toward reports, your rating or Survival, and are never shared.
+**Start over** (under *Back up or start over* on the Collection page) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). The puzzle rating starts again too. Day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles count as solved, but never toward reports, your rating or Survival, and are never shared.
 
 ## Pages
 

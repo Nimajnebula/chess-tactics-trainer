@@ -1,6 +1,6 @@
 // Puzzles and review schedule, kept in this browser's localStorage.
 import { dayKey } from './lounge.js';
-import { cleanRating, newerRating } from './rating.js';
+import { START, cleanRating, newerRating } from './rating.js';
 
 const KEY = 'tactics-trainer.v1';
 const DAY = 86400000;
@@ -208,7 +208,13 @@ export function markChecked(site, checkedAt = Date.now()) {
 }
 // Your puzzle rating (js/rating.js): { r, rd, vol, n, wins, hist, mt }, or null before the first
 // rated puzzle. It travels with the profile when signed in.
-export const puzzleRating = () => (state.rating ? cleanRating(state.rating) : null);
+export const puzzleRating = () => (state.rating?.n ? cleanRating(state.rating) : null);
+// Back to the start. Kept as a change with its own time, so the account's older rating can't return.
+function resetRating() {
+  if (!state.rating) return;
+  state.rating = { ...START, n: 0, wins: 0, hist: [], mt: Math.max(Date.now(), (+state.rating.mt || 0) + 1) };
+  touch('profile');
+}
 export function setPuzzleRating(r) { state.rating = r; touch('profile'); save(); }
 
 // Whether to check linked accounts for new games each time the site opens (on unless turned off).
@@ -218,8 +224,8 @@ export function setAutoCheck(on) { state.autoCheck = !!on; touch('profile'); sav
 export function remove(id) { delete state.puzzles[id]; touch('p', id); save(); }
 
 // Clearing puzzles also clears the saved games behind them (the reports count both together, and
-// importing the same games again starts clean). The linked accounts, settings, puzzle rating and
-// review days stay. Automatic checks only look at games played from now on: otherwise the next
+// importing the same games again starts clean), and the puzzle rating earned on them. The linked
+// accounts, settings and review days stay. Automatic checks only look at games played from now on: otherwise the next
 // visit would bring back the last day's games. When signed in, the deletions are
 // uploaded too, so the puzzles leave the account (and the player's other devices) as well.
 export function clearAll() {
@@ -227,6 +233,7 @@ export function clearAll() {
   const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
   state.clearedAt = Date.now();
+  resetRating();
   const linked = Object.entries(accounts()).filter(([, a]) => a?.checkedAt);
   if (linked.length) {
     const from = Date.now();
@@ -338,6 +345,7 @@ export function importJson(text) {
   const signedIn = state.cloud;
   delete s.dirty; delete s.cloud;
   state = { ...s, ...(signedIn ? { cloud: signedIn } : {}) };
+  if (state.rating) state.rating = { ...state.rating, mt: Date.now() };
   if (signedIn) {
     for (const id of Object.keys(state.puzzles)) touch('p', id);
     for (const id of Object.keys(state.games)) touch('g', id);
@@ -354,3 +362,20 @@ export function counts(now = Date.now()) {
 
 // Days (YYYY-MM-DD) with at least one review.
 export const reviewDays = () => state.days || [];
+
+// The first version of the clear (December 22, 2026) left the puzzle rating counting puzzles that
+// were gone. Once, for a collection cleared that way (it left `from` on the linked accounts, or the
+// basic puzzles) whose rating counts more tries than there are puzzles tried: start it again.
+export function fixOldClear() {
+  if (state.clearedAt || !state.rating?.n) return false;
+  const cleared = Object.values(accounts()).some((a) => a?.from) || all().some((p) => p.category === 'basic');
+  if (!cleared) return false;
+  let others = {};
+  try { others = JSON.parse(localStorage.getItem('tactics-trainer.community')) || {}; } catch {}
+  const tried = [...all().filter((p) => p.category !== 'basic'), ...Object.values(others)].filter((p) => p?.attempts > 0).length;
+  if (state.rating.n <= tried) return false;
+  resetRating();
+  state.clearedAt = Date.now();
+  save();
+  return true;
+}
