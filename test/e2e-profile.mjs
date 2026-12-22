@@ -41,7 +41,9 @@ for (let i = 0; i < 12; i++) {
 }
 puzzles['b0#10'] = { id: 'b0#10', gameId: 'b0', category: 'missed_win', moveNo: 10, ply: 18, fen: FORK, lastMove: null, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2',
   bestWin: 90, playedWin: 50, userColor: 'w', themes: ['check', 'fork'], opponent: 'Someone', site: 'Chess.com', date: now, solved: 1 };
-const saved = JSON.stringify({ puzzles, analysed, games, lastImport: { user: 'LittleBrother', site: 'chesscom' } });
+const state = { puzzles, analysed, games, autoCheck: false, lastImport: { user: 'LittleBrother', site: 'chesscom' } };
+const accounts = { chesscom: { user: 'Nimajnebula', linkedAt: now, checkedAt: now }, lichess: { user: 'nimaj_li', linkedAt: now, checkedAt: now } };
+const saved = JSON.stringify({ ...state, accounts });
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
@@ -62,8 +64,26 @@ try {
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'Profile sits in the Your play section');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
+  const picked = () => page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site);
+  const offered = () => page.$$eval('#view-profile .site-seg button', (bs) => bs.map((b) => b.dataset.site).join());
+
+  // The switch opens on Chess.com, and offers All games only with both accounts linked.
+  for (const [who, acc, want, sites, n] of [
+    ['no account linked', {}, 'chesscom', 'chesscom,lichess', 20],
+    ['only Lichess linked', { lichess: accounts.lichess }, 'lichess', 'chesscom,lichess', 10],
+    ['both accounts linked', accounts, 'chesscom', 'all,chesscom,lichess', 20],
+  ]) {
+    await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, accounts: acc }));
+    await page.reload();
+    await page.waitForSelector('.pf-chart');
+    check(await picked() === want && await offered() === sites && new RegExp(`(^|\\D)${n}\\s*Games`).test(await page.textContent('.pf-head')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
+  }
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/switch.png`, clip: { x: 0, y: 0, width: 1440, height: 620 } });
+  await page.click('#view-profile .site-seg button[data-site="all"]');
+  await page.waitForFunction(() => /30\s*Games/.test(document.querySelector('.pf-head')?.textContent || ''));
   await page.reload();
   await page.waitForSelector('.pf-chart');
+  check(await picked() === 'all', 'a pick is kept on the next visit');
   check(await page.textContent('#pf-name') === 'Nimajnebula', 'the card carries your username, not the last player imported: ' + await page.textContent('#pf-name'));
   check(await page.locator('.pf-chart path.pf-w').count() === 8, 'eight wedges, one per skill area');
   check(/^\d+$/.test((await page.textContent('.pf-chart .pf-ov')).trim()), 'the overall rating sits in the middle: ' + await page.textContent('.pf-chart .pf-ov'));

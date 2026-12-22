@@ -1,7 +1,6 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
 import { isOwn } from './basics.js';
-import { siteView } from './sites.js';
 import { yourPlay } from './your-play.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
@@ -35,7 +34,7 @@ let showAll = false; // the full list stays folded until asked for
 export function renderOpenings(onPractice) {
   if (onPractice) practice = onPractice;
   // Only your own games and their puzzles: another player's imported games don't count.
-  const { games, puzzles } = yourPlay(siteView());
+  const { games, puzzles } = yourPlay();
   const opts = { color: $('o-color').value, level: $('o-level').value, timeClass: $('o-tc').value };
   const stats = openingStats(games, puzzles, opts);
   if (!stats.length) {

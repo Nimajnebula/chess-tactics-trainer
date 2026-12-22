@@ -2,7 +2,7 @@
 // a headline row of numbers, the eight skill areas as wedges around your overall rating, where
 // to start, each area as a bar, and the players to learn from.
 import * as store from './store.js';
-import { bySite, siteView, SITE_VIEWS } from './sites.js';
+import { bySite } from './sites.js';
 import { displayName } from './accounts.js';
 import { yourPlay } from './your-play.js';
 import { coreWeaknesses } from './weaknesses.js';
@@ -47,29 +47,23 @@ const short = (name) => name.replace(/\s*\(.*\)$/, '').replace('Tactical vision'
 
 // Everything the page shows, worked out from your saved games and puzzles.
 export function profileData() {
-  const site = siteView();
   // Only your own games and their puzzles: another player's imported games don't count.
-  const { mine, games, puzzles: all } = yourPlay(site);
+  const { site, mine, games, puzzles: all } = yourPlay();
   loadMotifs();
   const r = coreWeaknesses(games, all, {});
   const st = coreStrengths(games, all, {}, undefined, r);
   const sc = scorecard(r.patterns, st.tactics);
   const prof = skillProfile(games, all, {}, sc.totals);
-  return { games, mine, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
+  return { site, games, mine, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
 }
 
 export function renderProfile() {
   const body = $('pf-body');
   if (!body) return;
-  const { games, mine, prof, head, ratings } = profileData();
+  const { site, games, mine, prof, head, ratings } = profileData();
   // Your name: your linked Chess.com account, else Lichess (never just the last import).
   const user = displayName(store.accounts(), store.games(), store.analysedAt);
   $('pf-name').textContent = user || 'Your chess profile';
-  if (!games.length && mine.length) {
-    const name = SITE_VIEWS.find(([k]) => k === siteView())?.[1] || '';
-    body.innerHTML = `<p class="empty">No ${esc(name)} games yet. <a href="#import">Import some</a>, or switch to another account above.</p>`;
-    return;
-  }
   if (!games.length) {
     body.innerHTML = `<p class="empty">Your profile is built from your own games. <a href="#import">Import your games</a> and this page rates eight areas of your play, from tactics to the clock.</p>${store.puzzleRating() ? ratingSectionHtml(store.puzzleRating()) : ''}`;
     wireRatingChart(body);
@@ -80,7 +74,7 @@ export function renderProfile() {
   const stat = (big, label) => `<div><b>${esc(big)}</b>${esc(label)}</div>`;
   const rateLine = ratings.map((x) => `<b>${x.rating}</b> ${SITE[x.site] || esc(x.site)}${x.timeClass ? ` ${esc(x.timeClass)}` : ''}`).join(' · ');
   // With no account linked, whose games are yours is a guess: say so when there was a choice.
-  const guesses = Object.entries(SITE).filter(([key]) => ['all', key].includes(siteView()) && !store.accounts()[key]?.user).map(([key, name]) => {
+  const guesses = Object.entries(SITE).filter(([key]) => ['all', key].includes(site) && !store.accounts()[key]?.user).map(([key, name]) => {
     const here = bySite(store.games().filter((g) => !String(g.id).startsWith('master:')), key), own = bySite(mine, key);
     const who = own.find((g) => g.user)?.user;
     return who && (own.length < here.length || own.some((g) => !g.user)) ? `${who}'s ${name} games` : '';
