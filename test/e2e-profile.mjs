@@ -1,4 +1,4 @@
-// Browser test for the Profile page and the Chess book look: seeds 30 saved games, checks the
+// Browser test for the Profile page and the Winning side look: seeds 30 saved games, checks the
 // player card (headline numbers, wedge chart, style matches), the Your play tabs, and the phone layout.
 // Run: node test/e2e-profile.mjs   (needs playwright and Chrome; starts python's http.server on :8779)
 // SHOTS=dir also saves desktop and phone screenshots there.
@@ -100,7 +100,7 @@ try {
   const areas = await page.$$eval('.pf-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent, e.querySelector('small').textContent]));
   check(areas.every(([, r]) => r >= 1 && r <= 99), 'every area is rated: ' + areas.map(([k, r]) => `${k} ${r}`).join(', '));
   check(areas.filter(([, , t]) => /typical/.test(t)).length === 6, 'each says what is typical for players of your rating');
-  check(/50 is typical/.test(await page.textContent('.pf-lower')), 'the scale is explained');
+  check(/50 is typical/.test(await page.textContent('.pf-stairs')), 'the scale is explained');
   check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
   const match = await page.$$eval('.pf-match tbody tr', (rows) => rows.map((r) => r.querySelector('.nm').firstChild.textContent));
   check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
@@ -110,18 +110,18 @@ try {
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
   check(tabs.join() === 'Profile*,Strengths & weaknesses,Openings,Settings', 'Your play tabs: ' + tabs.join());
 
-  // The Chess book look.
+  // The Winning side look.
   const look = await page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,
     h1: getComputedStyle(document.getElementById('pf-name')).fontFamily,
     brand: document.querySelector('.brand').getBoundingClientRect(),
     nav: document.querySelector('nav a[data-view="home"]').getBoundingClientRect(),
-    date: document.getElementById('mast-date').textContent,
+    steps: [...document.querySelectorAll('.pf-bar')].map((b) => parseFloat(b.style.getPropertyValue('--score'))),
   }));
-  check(look.bg === 'rgb(246, 242, 233)', 'paper background (' + look.bg + ')');
-  check(/Newsreader/.test(look.h1), 'serif headline font');
-  check(look.nav.top > look.brand.bottom, 'the pages sit under the title, like a masthead');
-  check(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/.test(look.date), 'date line in the masthead: ' + look.date);
+  check(look.bg === 'rgb(255, 255, 255)', 'white background (' + look.bg + ')');
+  check(/Zalando Sans Expanded/.test(look.h1), 'wide headline font');
+  check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the title and the pages share one row');
+  check(look.steps.length === 8 && look.steps.every((n, i, a) => !i || n <= a[i - 1]), 'the eight areas are a staircase, best first: ' + look.steps.join(', '));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/profile-desktop.png`, fullPage: true });
 
   // Chess.com or Lichess: the switch narrows the card to one account, and the choice holds on the other tabs.

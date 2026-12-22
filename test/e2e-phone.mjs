@@ -70,7 +70,7 @@ try {
   // The More menu dims the page, and a tap on the dimmed page closes it.
   await page.click('#nav-more');
   const dim = await page.evaluate(() => getComputedStyle(document.querySelector('.side'), '::before').backgroundColor);
-  check(/rgba?\(8, 18, 13/.test(dim), `the page behind the More menu is dimmed (${dim})`);
+  check(/rgba?\(10, 10, 18/.test(dim), `the page behind the More menu is dimmed (${dim})`);
   await page.mouse.click(180, 40);
   check(await page.isHidden('#more-sheet'), 'a tap on the dimmed page closes the More menu');
 
@@ -79,7 +79,7 @@ try {
   const q = await page.evaluate(() => { const i = document.getElementById('l-q'); const cs = getComputedStyle(i);
     return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .subnav').getBoundingClientRect().top,
       stats: document.getElementById('l-stats').getBoundingClientRect().top }; });
-  check(q.border === '1px solid', `the search box has a 1px border, not the sunken one (${q.border})`);
+  check(q.border === '2px solid', `the search box has the same 2px border as the other fields, not the sunken one (${q.border})`);
   check(q.w > 320, `the search box fills the row (${Math.round(q.w)}px)`);
   check(q.tabs < q.stats, 'the Puzzles tabs come before the counts on Collection');
 
@@ -102,7 +102,7 @@ try {
   const rv = await page.evaluate(() => ({
     lede: getComputedStyle(document.querySelector('#view-analysis .head .lede')).display,
     board: document.getElementById('rv-board').getBoundingClientRect().top,
-    move: document.querySelector('.rv-card .rv-move, .rv-card .rv-solve')?.getBoundingClientRect().top,
+    move: document.querySelector('.rv-say .rv-move, .rv-say .rv-solve')?.getBoundingClientRect().top,
     accs: document.querySelector('.rv-card .rv-accs').getBoundingClientRect().top,
     nav: [...document.querySelectorAll('#rv-nav button')].map((b) => b.getBoundingClientRect().bottom) }));
   check(rv.lede === 'none', 'the long Analysis intro is hidden while reviewing on a phone');
@@ -141,7 +141,7 @@ try {
   const desk = await deskPage.evaluate(() => { const w = getComputedStyle(document.querySelector('#view-train .walnut'));
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     return { border: w.borderTopWidth, outline: w.outlineStyle, tabs: r('#view-train .subnav'), seg: r('#f-src') }; });
-  check(desk.border === '2px' && desk.outline === 'solid', `desktop keeps the double frame round the board (${desk.border}, ${desk.outline})`);
+  check(desk.border === '0px' && desk.outline === 'none', `desktop: the board has no frame (${desk.border}, ${desk.outline})`);
   check(Math.abs((desk.tabs.top + desk.tabs.bottom) / 2 - (desk.seg.top + desk.seg.bottom) / 2) < 12, 'desktop: the Puzzles tabs and the filters share one row');
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

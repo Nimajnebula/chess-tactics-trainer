@@ -17,14 +17,14 @@ test('every brace in the stylesheet is matched, so no rule is silently dropped',
   assert.equal(depth, 0);
 });
 
-test('the Chess book theme comes last: paper, ink, oxblood and serif headlines', () => {
-  const book = css.slice(css.lastIndexOf('Chess book theme'));
-  assert.ok(css.lastIndexOf('Chess book theme') > css.lastIndexOf('Phone polish'));
-  assert.match(book, /--bg: light-dark\(#f6f2e9, #15120e\);/);
-  assert.match(book, /--red: light-dark\(#9b2f23, #e27a66\);/);
-  assert.match(book, /--head-font: Newsreader, Georgia/);
-  assert.match(book, /--dark-sq: #8a9873;/);
-  assert.match(html, /family=Newsreader/);
+test('the Winning side theme comes last: black, white, one yellow and wide headlines', () => {
+  const look = css.slice(css.lastIndexOf('Winning side (Ben'));
+  assert.ok(css.lastIndexOf('Winning side (Ben') > css.lastIndexOf('Chess book theme'));
+  assert.match(look, /--bg: light-dark\(#ffffff, #0a0a12\);/);
+  assert.match(look, /--signal: #ffd84a;/);
+  assert.match(look, /--head-font: "Zalando Sans Expanded"/);
+  assert.match(look, /--dark-sq: #8c96ad;/);
+  assert.match(html, /family=Zalando\+Sans\+Expanded/);
 });
 
 test('the stat cards are one strip with dividers', () => {
@@ -32,9 +32,9 @@ test('the stat cards are one strip with dividers', () => {
   assert.match(css, /\.stat \+ \.stat \{ border-left: 1px solid var\(--line\); \}/);
 });
 
-test('the board is a flat diagram in a double ink frame, with no extra card around it', () => {
+test('the board is bare squares: no frame, and no extra card around it', () => {
   assert.match(css, /\.board-wrap \{ padding: 0; background: none; border: 0;/);
-  assert.match(css.slice(css.lastIndexOf('Chess book theme')), /\.walnut \{ padding: 0; border-radius: 0; background: var\(--card\); border: 2px solid var\(--ink\); outline: 1px solid var\(--ink\);/);
+  assert.match(css.slice(css.lastIndexOf('Winning side (Ben')), /\.walnut, \.setup-fig \.mini \{ margin: 0; border: 0; outline: 0;/);
 });
 
 test('phones get a More button and a sheet with the five other pages', () => {
@@ -92,19 +92,19 @@ test('Strengths & weaknesses links to the scorecard instead of holding it', () =
 });
 
 // Cleaner pass (v3), from the Figma mockup.
-test('the masthead lists the main pages, then Import, How it works and Account for the top corner', () => {
+test('the header lists the main pages, then Import, How it works and Account on the right', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]),
     ['home', 'puzzles', 'you', 'analysis', 'masters', 'endgames', 'import', 'how', 'account']);
-  const book = css.slice(css.lastIndexOf('Chess book theme'));
-  assert.match(book, /nav a\[data-view=import\], nav a\[data-view=how\], nav a\[data-view=account\] \{ position: absolute; top: 10px;/);
-  assert.match(book, /<p class="mast-date" id="mast-date">|\.mast-date \{ display: block;/);
+  const look = css.slice(css.lastIndexOf('Winning side (Ben'));
+  assert.match(look, /nav a\[data-view=import\] \{ margin-left: auto;/);
+  assert.match(look, /\.side \{ position: relative; flex-direction: row;[^}]*mix-blend-mode: difference;/);
 });
 
-test('the page you are on is underlined in oxblood, and the section tabs in ink', () => {
-  const book = css.slice(css.lastIndexOf('Chess book theme'));
-  assert.match(book, /nav a\.on::after \{ background: var\(--red\); \}/);
-  assert.match(book, /\.subnav a\.on \{ color: var\(--ink\); box-shadow: inset 0 -2px 0 var\(--ink\); \}/);
+test('the page you are on and the section tabs are underlined in the color of their text', () => {
+  const look = css.slice(css.lastIndexOf('Winning side (Ben'));
+  assert.match(look, /nav a\.on::after \{ background: #fff; \}/); // white drawn as the difference: ink on a white page
+  assert.match(look, /\.subnav a\.on \{ font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; \}/);
 });
 
 test('Up next sits under the puzzle card, inside the Train panel', () => {

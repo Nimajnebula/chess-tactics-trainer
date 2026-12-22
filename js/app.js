@@ -16,7 +16,8 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate, dayKey as localDay } from './lounge.js';
+import { setWin, showWinBar, startWin, foundWin, winFor, sayFor } from './winbar.js';
+import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
 import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
@@ -89,6 +90,7 @@ function route() {
   if (v === 'settings') { renderAccount(); renderTheme(); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
+  if (v !== 'analysis') showWinBar(v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -149,7 +151,6 @@ function hero() {
   const now = Date.now();
   const s = stats(playable(store.all()), store.reviewDays(), now);
   $('t-eyebrow').textContent = eyebrow(now);
-  if ($('mast-date')) $('mast-date').textContent = mastDate(now);
   // The greeting is the heading; what is waiting goes on the line under it.
   const [hi, ...rest] = headline(s, me(), now).split(/(?<=\.) /);
   $('t-title').textContent = hi;
@@ -429,7 +430,8 @@ async function shareBest() {
 /* ---------- Training ---------- */
 const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
 // Once a puzzle is over, the board turns into an analysis board on that position.
-const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden });
+const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden,
+  onWin: (white) => cur && setWin('train', winFor(cur.p.userColor, white)) });
 const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
@@ -473,6 +475,7 @@ function nextPuzzle(id) {
         : 'Puzzles appear here once players share them: tick "Share my best puzzles" on the Home page to add yours.'}</p>
       <div class="row"><button type="button" class="btn primary" data-src-switch="mine">Back to your puzzles</button><a class="btn" href="#survival">Puzzle survival</a></div></div>`;
     renderUpNext();
+    trainBar();
     return;
   }
   if (!p) {
@@ -491,13 +494,18 @@ function nextPuzzle(id) {
       <a class="btn" href="#account/link">Link my accounts</a>
       <a class="btn" href="#masters">Master games</a>${total ? '' : BASICS_BTN}</div></div>`;
     renderUpNext();
+    trainBar();
     return;
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
+  setWin('train', startWin(p));
+  trainBar();
   renderCard();
   renderUpNext();
 }
+// The bar is behind Train only while there is a puzzle on the board.
+const trainBar = () => { if (!$('view-train').hidden) showWinBar(cur ? 'train' : null); };
 
 // " Be6 forces mate in 4." The move is named, because you may have solved the puzzle with another one.
 const matesIn = (p, san) => (p.mate > 0 ? ` ${esc(san)} forces mate in ${p.mate}.` : '');
@@ -585,23 +593,23 @@ function renderCard() {
   const story = !done && !master && p.playedSan ? `<div class="story">
       <p class="bad"><b>In the game you played ${esc(moveLabel(p, p.playedSan))}</b><span>${focus?.side === 'allowed' ? esc(focus.text) + ' '
         : ''}${p.bestWin != null && p.playedWin != null ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
-      <p class="good"><b>${focus?.side === 'missed' ? esc(focus.text) : 'The better move is still on the board'}</b><span>${focus?.side === 'allowed'
-        ? 'Find the better move.' : 'Hidden until you find it or ask for the solution.'}</span></p>
+${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
-    <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
-    ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
-    <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
+    <h2 class="say">${esc(sayFor(p, { done, cls, clean: cur.clean, mate: cur.chess.isCheckmate(), step: cur.step, moves: userMoves }))}</h2>
+    <h3 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h3>
     <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>
-    ${story}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
-    ${explain}
-    ${done ? siteLinks(p) : ''}
     <div class="row acts">
       ${done ? '<button type="button" id="p-next" class="primary" aria-keyshortcuts="N" title="Shortcut: N">Next puzzle</button><button type="button" id="p-retry" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
              : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
     </div>
+    ${explain}
+    ${story}
+    ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
+    ${done ? siteLinks(p) : ''}
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
     ${ratingLine()}
   </div>`;
@@ -609,6 +617,17 @@ function renderCard() {
 
 // Under the puzzle: your puzzle rating, whether this try counts, and once it is over what it
 // changed and how hard the puzzle was.
+// Deeper in a line, a wrong move is shown as wrong right away and the bar follows once
+// Stockfish knows what it was worth, unless you have moved on by then.
+async function wrongWin(fen) {
+  const mine = cur;
+  const { step } = mine;
+  try {
+    const { lines } = await (await getEngine()).analyse(fen, { depth: 12 });
+    if (lines[0] && cur === mine && !mine.done && mine.step === step) setWin('train', 100 - winPct(lines[0]));
+  } catch (e) { console.warn(e); }
+}
+
 function ratingLine() {
   const { p, done, rated, change } = cur;
   const mine = store.puzzleRating();
@@ -722,13 +741,15 @@ async function userMove(uci) {
       const eng = await getEngine();
       const { lines } = await eng.analyse(probe.fen(), { depth: 12 });
       const yours = lines[0] ? 100 - winPct(lines[0]) : 50;
+      if (cur?.p !== p) return;
+      setWin('train', yours);
       const goodEnough = yours >= p.bestWin - 5 && (p.category !== 'missed_win' || yours >= DEFAULTS.missedWin.bestAtLeast);
       if (goodEnough) {
         cur.alt = mv.san;
         return finish(true, `${mv.san} works too. Solved!`, uci);
       }
     } catch (e) { console.warn(e); }
-  }
+  } else wrongWin(probe.fen());
   cur.clean = false;
   board.set({ locked: false, marks: { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' } });
   setMsg(`${mv.san} isn't it. Try again.`, 'no');
@@ -737,6 +758,7 @@ async function userMove(uci) {
 function advance(uci) {
   const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
   cur.step++;
+  setWin('train', foundWin(cur.p, { mate: cur.chess.isCheckmate() }));
   if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
   setMsg(`${mv.san} is right. Keep going.`, 'ok');
   board.set({ locked: true });
@@ -749,6 +771,7 @@ function advance(uci) {
 
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
+  if (cur.chess.isCheckmate()) setWin('train', 100);
   cur.done = true;
   ratePuzzleTry(correct && cur.clean);
   recordPuzzle(cur.p, correct && cur.clean);
@@ -775,6 +798,7 @@ function showSolution() {
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
+    setWin('train', foundWin(cur.p));
     setTimeout(run, 650);
   };
   run();
