@@ -1,6 +1,6 @@
-// Browser test for the page as an evaluation bar: on Train it starts at what the move in the game
-// left you, drops on a wrong try, goes up on the right move, turns round when you play Black, and
-// is gone on the other pages. On Analysis it follows the game move by move.
+// Browser test for the page as an evaluation bar: on Train and Today it matches the position on
+// the board, drops for a moment on a wrong try, turns round when you play Black, and is gone on
+// the other pages. On Analysis it follows the game move by move.
 // Run: node test/e2e-winbar.mjs   (needs playwright and Chrome; starts python's http.server on :8791)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -45,28 +45,35 @@ try {
 
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#home-train .btn');
-  check(await page.isHidden('.winbar'), 'Home has no bar behind it');
+  await page.waitForFunction(() => !document.querySelector('[data-win=home]').hidden);
+  const isFork = await page.$eval('#home-train h2', (e) => /and win/.test(e.textContent));
+  check(await num('home') === (isFork ? 88 : 100) && near((await bar()).w, await num('home')), `Today shows the bar of its next puzzle: ${await num('home')}`);
+  check(await page.$$eval('.home-link .hl-piece', (els) => els.length === 6 && els.every((e) => [...e.children].filter((i) => i.offsetParent).length === 1)), 'six squares, one piece on each');
 
   await page.goto(URL_ + '#train');
   await pick('missed_win', 'Find the win you missed');
-  check(await num() === 23, 'before you play: what the move in the game left you: ' + await num());
-  check(near((await bar()).w, 23), 'and the white side is that wide: ' + (await bar()).w);
+  check(await num() === 88, 'before you play the bar matches the position on the board: ' + await num());
+  check(near((await bar()).w, 88), 'and the white side is that wide: ' + (await bar()).w);
   check(await page.$eval('#puzzle-card .say', (e) => getComputedStyle(e).mixBlendMode) === 'difference', 'words on the bar turn from black to white at the edge');
 
   await move('b5', 'a3');
   await page.waitForFunction(() => /Not that one/.test(document.querySelector('#puzzle-card .say').textContent), null, { timeout: 60000 });
   const low = await num();
-  check(low < 23 && near((await bar()).w, low), `a wrong try drops the bar to what it was worth: ${low}`);
+  check(low < 60 && near((await bar()).w, low), `a wrong try drops the bar to what it was worth: ${low}`);
+
+  await page.waitForFunction(() => document.querySelector('[data-win=train] b').textContent === '88%', null, { timeout: 5000 });
+  check(near((await bar()).w, 88), 'then the piece goes back, and so does the bar');
 
   await move('b5', 'c7');
   await page.waitForSelector('#p-next');
-  check(await num() > 60 && near((await bar()).w, await num()), `the right move pushes the black side away: ${await num()}`);
+  check(await num() > 60 && near((await bar()).w, await num()), `the right move keeps the win: ${await num()}`);
+  check(await page.$eval('#p-pgn', (e) => getComputedStyle(e).color === getComputedStyle(e.parentElement).color), 'Copy PGN can be read on the bar');
   // Stepping through the line on the analysis board moves it too.
   await page.waitForFunction(() => /^[+-]/.test(document.querySelector('#p-ex-bar b').textContent), null, { timeout: 60000 });
   check(near((await bar()).w, await num()), 'the analysis board drives the same bar');
 
   await pick('blunder', 'Find a better move');
-  check(await num() === 64 && near((await bar()).w, 64), 'playing Black, the white side is still yours: ' + await num());
+  check(await num() === 100 && near((await bar()).w, 100), 'playing Black, the white side is still yours: ' + await num());
   await move('d8', 'd1');
   await page.waitForSelector('#p-next');
   check(await page.textContent('#puzzle-card .say') === 'Checkmate', 'mate is announced');

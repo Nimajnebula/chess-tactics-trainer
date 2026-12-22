@@ -399,9 +399,9 @@ try {
   })();
   check(/win|Blunder|positional/i.test(kind.chip) && kind.frame === '0px', 'the puzzle says its kind in words, straight on the bar with no card frame: ' + kind.chip);
 
-  // Members' lounge Train page: greeting, stat cards, what happened, up next.
+  // Members' lounge Train page: greeting, stat cards, what happened.
   await page.setViewportSize({ width: 1400, height: 860 });
-  // Up next needs a second puzzle. Master games used to add one; they now live on their own page.
+  // Skip needs a second puzzle. Master games used to add one; they now live on their own page.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
     const base = Object.values(s.puzzles)[0];
@@ -441,16 +441,15 @@ try {
   await page.waitForSelector('#puzzle-card .title');
   await page.setViewportSize({ width: 1400, height: 860 });
   check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
-  const nexts = await page.locator('#up-next .next').count();
-  check(nexts >= 1 && nexts <= 5, `up next shows ${nexts} puzzles`);
-  check(await page.locator('#up-next .next').first().locator('.ms').count() === 64, 'each up-next board has 64 squares');
+  const beside = await page.evaluate(() => { const r = document.querySelector('#board').getBoundingClientRect(); return [...document.querySelectorAll('.train *')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.left > r.right + 20; }).length; });
+  check(beside === 0 && await page.locator('#up-next').count() === 0, 'nothing beside the board but the evaluation: no list of puzzles');
+  check(await page.$eval('[data-win=train]', (e) => e.offsetWidth <= 1 && /%/.test(e.textContent)), 'the chance is there for screen readers only');
   const before = await page.getAttribute('#puzzle-card .card', 'data-id');
-  const label = await page.getAttribute('#up-next .next >> nth=0', 'aria-label');
-  await page.click('#up-next .next >> nth=0');
+  await page.click('#p-skip');
   check(await page.isHidden('#p-ex-tools') && await page.isHidden('#p-ex-bar'), 'a new puzzle closes the analysis board');
   await page.waitForTimeout(200);
   const after = await page.getAttribute('#puzzle-card .card', 'data-id');
-  check(after !== before || /master/i.test(label), 'clicking an up-next board loads it: ' + label);
+  check(after !== before, 'Skip loads another puzzle');
   const lounge = await page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,
     h1: getComputedStyle(document.getElementById('t-title')).fontFamily,
@@ -484,7 +483,7 @@ try {
     'phone: four stat cards in one row');
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForTimeout(150);
-  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: up-next strip scrolls inside itself, not the page');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Train does not scroll sideways');
 
   // Solved puzzles leave Train for the Solved tab; Train comes in a random order.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -525,8 +524,7 @@ try {
     await page.reload();
     await page.waitForSelector('#puzzle-card .card[data-id]');
     firsts.add(await page.getAttribute('#puzzle-card .card', 'data-id'));
-    const shown = [await page.getAttribute('#puzzle-card .card', 'data-id'), ...await page.$$eval('#up-next .next', (els) => els.map((e) => e.dataset.id))];
-    if (shown.some((id) => solvedIds.includes(id))) sawSolved = true;
+    if (solvedIds.includes(await page.getAttribute('#puzzle-card .card', 'data-id'))) sawSolved = true;
   }
   check(firsts.size >= 2, `Train starts on a random puzzle (${firsts.size} different first puzzles in 6 visits)`);
   check(!sawSolved, 'Train never offers a solved puzzle');

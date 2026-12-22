@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clampWin, winFor, startWin, foundWin, sayFor } from '../js/winbar.js';
+import { clampWin, winFor, puzzleWin, sayFor } from '../js/winbar.js';
 import { curveArea } from '../js/review.js';
+import { importSources } from '../js/accounts.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const css = read('css/app.css').slice(read('css/app.css').lastIndexOf('Winning side (Ben'));
@@ -21,23 +22,22 @@ test('your side is always the white one, also when you play Black', () => {
   assert.equal(winFor('b', null), null);
 });
 
-test('before you play, the bar shows what your move in the game left you, never the best move', () => {
-  assert.equal(startWin(P), 31);
-  assert.notEqual(startWin(P), P.bestWin);
-  assert.equal(startWin({ ...P, playedWin: undefined }), null);
+test('the bar matches the position on the board: the chance its best move gives', () => {
+  assert.equal(puzzleWin(P), 92);
+  assert.notEqual(puzzleWin(P), P.playedWin);
+  assert.equal(puzzleWin({ category: 'blunder', bestWin: 48, playedWin: 9 }), 48);
 });
 
-test('a master game or a basic puzzle starts unmarked: its number would be the answer', () => {
-  assert.equal(startWin({ category: 'master', playedWin: 95 }), null);
-  assert.equal(startWin({ category: 'basic', playedWin: 95 }), null);
-  assert.equal(startWin(null), null);
+test('a master game and a basic puzzle have a number too', () => {
+  assert.equal(puzzleWin({ category: 'master', bestWin: 81 }), 81);
+  assert.equal(puzzleWin({ category: 'basic', bestWin: 100, mate: 2 }), 100);
 });
 
-test('once found, the bar goes to the best move, and to 100 for a mate', () => {
-  assert.equal(foundWin(P), 92);
-  assert.equal(foundWin({ ...P, mate: 3 }), 100);
-  assert.equal(foundWin(P, { mate: true }), 100);
-  assert.equal(foundWin({ category: 'master' }), null);
+test('a forced mate is 100, and a puzzle without a number is unknown', () => {
+  assert.equal(puzzleWin({ ...P, mate: 3 }), 100);
+  assert.equal(puzzleWin(P, { mate: true }), 100);
+  assert.equal(puzzleWin({ category: 'master' }), null);
+  assert.equal(puzzleWin(null), null);
 });
 
 test('the big line says what to do for each kind of puzzle', () => {
@@ -76,5 +76,22 @@ test('the bar sits behind the page, is hidden from screen readers and respects r
 });
 
 test('the chance is also there as text on both pages', () => {
-  for (const p of ['train', 'analysis']) assert.match(read('index.html'), new RegExp(`<p class="win-now" data-win="${p}" hidden><b></b><span></span></p>`));
+  for (const p of ['train', 'analysis']) assert.match(read('index.html'), new RegExp(`<p class="win-now(?: sr)?" data-win="${p}" hidden><b></b><span></span></p>`));
+});
+
+test('Today has the bar of its next puzzle, and six squares with a piece each', () => {
+  const app = read('js/app.js');
+  assert.match(app, /data-win="home"/);
+  assert.match(app, /setWin\('home', next \? puzzleWin\(next\) : 50\)/);
+  const pieces = app.match(/HOME_PIECES = \{([^}]*)\}/)[1].match(/'[KQRBNP]'/g);
+  assert.equal(new Set(pieces).size, 6);
+});
+
+test('an import takes games from the accounts you linked, and the switch narrows it to one', () => {
+  const both = { chesscom: { user: 'Ann' }, lichess: { user: 'ann_li' } };
+  assert.deepEqual(importSources(both, 'all'), [{ site: 'chesscom', user: 'Ann' }, { site: 'lichess', user: 'ann_li' }]);
+  assert.deepEqual(importSources(both, 'lichess'), [{ site: 'lichess', user: 'ann_li' }]);
+  assert.deepEqual(importSources({ chesscom: { user: 'Ann' } }), [{ site: 'chesscom', user: 'Ann' }]);
+  assert.deepEqual(importSources({ chesscom: { user: '' } }), []);
+  assert.deepEqual(importSources(undefined), []);
 });

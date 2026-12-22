@@ -22,6 +22,7 @@
   node test/e2e-mates.mjs       # solved with another good move: each mate count names its move
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
   node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Analysis, phones
+  node test/e2e-import.mjs      # Import: games from the linked accounts, the switch, another player
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```

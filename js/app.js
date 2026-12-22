@@ -11,13 +11,14 @@ import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
-import { setSiteView, siteSwitchHtml } from './sites.js';
+import { startThinking, timeLeft } from './thinking.js';
+import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { setWin, showWinBar, startWin, foundWin, winFor, sayFor } from './winbar.js';
-import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, dayKey as localDay } from './lounge.js';
+import { setWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
+import { eyebrow, headline, stats, titleFor, miniBoardHtml, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
 import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
@@ -30,7 +31,7 @@ import { playersHtml, needsDetails, siteOf } from './players.js';
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor } from './account-view.js';
 import { THEMES, theme, setTheme } from './theme.js';
-import { displayName, ownGames } from './accounts.js';
+import { displayName, ownGames, importSources, linkedSites, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -85,12 +86,13 @@ function route() {
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
+  if (v === 'import') renderImport();
   if (v === 'home') { renderHome(); renderDaily(); shareBest(); }
   if (v === 'account') showSetup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
-  if (v !== 'analysis') showWinBar(v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  if (v !== 'analysis') showWinBar(v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -160,19 +162,6 @@ function hero() {
     + card('solved', s.solved, 'Solved') + card('rating', store.puzzleRating() ? ratingLabel(store.puzzleRating()) : '–', '<em class="lx">Puzzle rating</em><em class="sx">Rating</em>');
 }
 
-// The next few puzzles, as small boards you can jump to.
-function renderUpNext() {
-  const box = $('up-next');
-  const list = cur ? upNext(queue(), cur.p.id, 5) : [];
-  box.hidden = !list.length;
-  if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
-    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${chipLabel(p)}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : isBasic(p) ? titleFor(p) : `vs ${oppText(p)}`}${isBasic(p) ? '' : `, move ${p.moveNo}`}`)}">
-      ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
-      <span class="next-meta"><span><b>${p.community ? esc(p.players ? `${p.players.w.name || 'White'} vs ${p.players.b.name || 'Black'}` : 'Shared by a player') : p.category === 'master' ? esc(p.player || p.white || 'Master game') : isBasic(p) ? 'Basic puzzle' : versus(p, esc)}</b><small>${isBasic(p) ? esc(titleFor(p)) : `Move ${p.moveNo}`}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span></span>
-    </button>`).join('')}</div>`;
-}
-
 /* ---------- Home ---------- */
 // The lobby: carry on training, the move of the day, and a way into every report.
 function renderHome() {
@@ -184,7 +173,7 @@ function renderHome() {
   const k = kindCounts(all);
   if (!next) {
     const done = mine.length > 0;
-    box.innerHTML = `<div class="ht-empty">
+    box.innerHTML = `<div class="ht-board">${miniBoardHtml(new Chess().fen(), 'w', null)}</div><div class="ht-empty">
       <p class="eyebrow">${done ? 'All solved' : 'Get started'}</p>
       <h2>${done ? `You've solved all ${mine.length} of your puzzles.` : 'Turn your own games into puzzles.'}</h2>
       <p class="meta">${done ? 'Import more games for fresh ones, or play the masters while you wait.' : 'Link Chess.com or Lichess, or import your recent games. Stockfish checks them here in your browser and every missed win and blunder becomes a puzzle.'}</p>
@@ -194,7 +183,7 @@ function renderHome() {
     const kinds = ['missed_win', 'blunder', 'positional'].filter((c) => k[c]?.n).map((c) => `<span class="ht-kind ${c}"><b>${k[c].n}</b> ${CAT[c].replace('Critical positional move', 'Positional').replace(/^(Missed win|Blunder)$/, '$1s')}</span>`).join('');
     box.innerHTML = `<a class="ht-board" href="#train" aria-label="Start training">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>
       <div class="ht-body">
-        <p class="eyebrow">Continue training</p>
+        <p class="win-now" data-win="home" hidden><b></b><span></span></p>
         <h2>${esc(titleFor(next))}</h2>
         <p class="meta"><span class="chip ${next.category}">${CAT[next.category]}</span> ${next.category === 'master' ? esc(next.player || next.white || 'Master game') : isBasic(next) ? '' : versus(next, esc)}${isBasic(next) ? '' : ` · move ${next.moveNo}`}</p>
         <p class="ht-left"><b>${k.all.n}</b> puzzle${k.all.n === 1 ? '' : 's'} to solve${k.solved.n ? ` · ${k.solved.n} solved` : ''}</p>
@@ -202,17 +191,13 @@ function renderHome() {
         <div class="row"><a class="btn primary" href="#train">Start training</a><a class="btn" href="#library">Browse puzzles</a></div>
       </div>`;
   }
+  // The page behind Today is the bar of the puzzle on it; a starting position is even.
+  setWin('home', next ? puzzleWin(next) : 50);
   renderHomeLinks();
 }
 
-const HOME_ICONS = {
-  weaknesses: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
-  scorecard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  openings: '<path d="M6 20h12M8 20l1-6h6l1 6M9 14c-1-2-2-3.5-2-5.5a5 5 0 0 1 10 0c0 2-1 3.5-2 5.5"/>',
-  analysis: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/>',
-  masters: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
-  endgames: '<path d="M8 21h8M9 17h6l1 4H8zM10 17l-1-7h6l-1 7M12 4v4M10 6h4"/>',
-};
+// Each page has its own piece: the knight forks, the pawn opens, the queen is the masters'.
+const HOME_PIECES = { weaknesses: 'K', scorecard: 'N', openings: 'P', analysis: 'B', masters: 'Q', endgames: 'R' };
 function renderHomeLinks() {
   const games = store.games().length;
   const tiles = [
@@ -223,8 +208,9 @@ function renderHomeLinks() {
     ['masters', '#masters', 'Masters', 'Find the winning moves in famous games.'],
     ['endgames', '#endgames', 'Endgames', 'Play out endgames and famous mates against the computer.'],
   ];
+  // Laid out like squares of a board: black pieces on the light ones, white on the dark.
   $('home-links').innerHTML = tiles.map(([key, href, title, text]) => `<a class="home-link ${key}" href="${href}">
-    <span class="hl-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${HOME_ICONS[key]}</svg></span>
+    <span class="hl-piece" aria-hidden="true"><img src="img/pieces/b${HOME_PIECES[key]}.svg" alt=""><img src="img/pieces/w${HOME_PIECES[key]}.svg" alt=""></span>
     <span><b>${esc(title)}</b><small>${esc(text)}</small></span></a>`).join('');
 }
 
@@ -399,7 +385,6 @@ function setSource(v, { go = true } = {}) {
 function showCommunityLoading() {
   board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
   $('puzzle-card').innerHTML = '<div class="card"><h2>Loading puzzles from other players…</h2><p class="meta">Puzzles other players have shared from their games.</p></div>';
-  $('up-next').hidden = true;
 }
 
 // With sharing on, send the most interesting puzzles not sent yet (a few at a time).
@@ -474,7 +459,6 @@ function nextPuzzle(id) {
         : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind above, or try Survival.`
         : 'Puzzles appear here once players share them: tick "Share my best puzzles" on the Home page to add yours.'}</p>
       <div class="row"><button type="button" class="btn primary" data-src-switch="mine">Back to your puzzles</button><a class="btn" href="#survival">Puzzle survival</a></div></div>`;
-    renderUpNext();
     trainBar();
     return;
   }
@@ -493,16 +477,15 @@ function nextPuzzle(id) {
       <div class="row"><a class="btn primary" href="#import">Import games</a>
       <a class="btn" href="#account/link">Link my accounts</a>
       <a class="btn" href="#masters">Master games</a>${total ? '' : BASICS_BTN}</div></div>`;
-    renderUpNext();
     trainBar();
     return;
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
-  setWin('train', startWin(p));
+  setWin('train', puzzleWin(p));
+  if (puzzleWin(p) == null) askWin(p.fen);
   trainBar();
   renderCard();
-  renderUpNext();
 }
 // The bar is behind Train only while there is a puzzle on the board.
 const trainBar = () => { if (!$('view-train').hidden) showWinBar(cur ? 'train' : null); };
@@ -617,15 +600,38 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
 
 // Under the puzzle: your puzzle rating, whether this try counts, and once it is over what it
 // changed and how hard the puzzle was.
+// A move you tried: the bar shows what it was worth for a moment. When it was wrong the piece
+// goes back, and so does the bar: it always matches the position on the board.
+const TRY_MS = 1800;
+function triedWin(win) {
+  const mine = cur;
+  const { step } = mine;
+  setWin('train', win);
+  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) setWin('train', puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
+}
+
 // Deeper in a line, a wrong move is shown as wrong right away and the bar follows once
 // Stockfish knows what it was worth, unless you have moved on by then.
 async function wrongWin(fen) {
   const mine = cur;
   const { step } = mine;
+  const theirs = await winOf(fen);
+  if (theirs != null && cur === mine && !mine.done && mine.step === step) triedWin(100 - theirs);
+}
+
+// Stockfish's winning chance for the side to move, or null when it can't be asked.
+async function winOf(fen) {
   try {
     const { lines } = await (await getEngine()).analyse(fen, { depth: 12 });
-    if (lines[0] && cur === mine && !mine.done && mine.step === step) setWin('train', 100 - winPct(lines[0]));
-  } catch (e) { console.warn(e); }
+    return lines[0] ? winPct(lines[0]) : null;
+  } catch (e) { console.warn(e); return null; }
+}
+
+// A puzzle that came without a number: ask Stockfish about the position on the board.
+async function askWin(fen) {
+  const mine = cur;
+  mine.asked = await winOf(fen);
+  if (cur === mine && !mine.done && mine.step === 0) setWin('train', mine.asked);
 }
 
 function ratingLine() {
@@ -742,7 +748,7 @@ async function userMove(uci) {
       const { lines } = await eng.analyse(probe.fen(), { depth: 12 });
       const yours = lines[0] ? 100 - winPct(lines[0]) : 50;
       if (cur?.p !== p) return;
-      setWin('train', yours);
+      triedWin(yours);
       const goodEnough = yours >= p.bestWin - 5 && (p.category !== 'missed_win' || yours >= DEFAULTS.missedWin.bestAtLeast);
       if (goodEnough) {
         cur.alt = mv.san;
@@ -758,7 +764,7 @@ async function userMove(uci) {
 function advance(uci) {
   const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
   cur.step++;
-  setWin('train', foundWin(cur.p, { mate: cur.chess.isCheckmate() }));
+  setWin('train', puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
   if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
   setMsg(`${mv.san} is right. Keep going.`, 'ok');
   board.set({ locked: true });
@@ -798,7 +804,7 @@ function showSolution() {
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
-    setWin('train', foundWin(cur.p));
+    setWin('train', puzzleWin(cur.p));
     setTimeout(run, 650);
   };
   run();
@@ -825,10 +831,6 @@ $('puzzle-card').addEventListener('click', (e) => {
     const btn = e.target;
     copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
   }
-});
-$('up-next').addEventListener('click', (e) => {
-  const b = e.target.closest('.next');
-  if (b) { nextPuzzle(b.dataset.id); scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
 $('f-src').addEventListener('click', (e) => {
@@ -857,11 +859,47 @@ if (last) {
 }
 syncSite();
 
+// With an account linked, games come from it: no site or name to fill in, and with two linked,
+// the same Chess.com / Lichess switch as on Analysis. Another player's games and PGNs are one
+// click away.
+let importOther = false;
+const linkedNames = () => Object.fromEntries(linkedSites(store.accounts()).map((k) => [k, store.accounts()[k].user]));
+const mySources = () => (importOther ? [] : importSources(store.accounts(), nameView(linkedNames(), store.accounts()) || 'all'));
+function renderImport() {
+  const names = linkedNames();
+  const linked = Object.keys(names);
+  const mine = linked.length > 0 && !importOther;
+  $('i-mine').hidden = !mine;
+  $('i-other').hidden = mine;
+  $('i-link').hidden = linked.length > 0;
+  $('i-switch').hidden = !linked.length;
+  $('i-switch').textContent = mine ? 'Import another player\'s games or a PGN' : 'Back to my own games';
+  // Another player's name goes here, so your own is not waiting in the field.
+  if (linked.some((k) => names[k].toLowerCase() === $('i-user').value.trim().toLowerCase())) $('i-user').value = '';
+  const from = mine ? mySources() : [];
+  $('i-max-label').textContent = from.length > 1 ? 'Games from each' : 'Games';
+  if (!mine) return;
+  const choices = nameChoices(names, store.accounts()), view = nameView(names, store.accounts());
+  const focus = $('i-mine').contains(document.activeElement) ? document.activeElement.dataset.site : null;
+  const missing = Object.keys(SITES).find((k) => !names[k]);
+  $('i-mine').innerHTML = `${choices.length > 1 ? `<div class="seg site-seg" role="group" aria-label="Which account">${SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) => `<button type="button" data-site="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>` : ''}
+    <ul class="i-from">${from.map((x) => `<li><b>${esc(x.user)}</b> <span>${SITES[x.site].name}</span></li>`).join('')}</ul>
+    <p class="meta">${missing ? `<a href="#account/link">Link ${SITES[missing].name} too</a>` : '<a href="#settings">Change linked accounts</a>'}</p>`;
+  if (focus) $('i-mine').querySelector(`[data-site="${focus}"]`)?.focus();
+}
+$('i-mine').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-site]');
+  if (b) { setSiteView(b.dataset.site); renderImport(); }
+});
+$('i-switch').addEventListener('click', () => { importOther = !importOther; renderImport(); });
+
 $('i-cancel').addEventListener('click', () => abort?.abort());
 $('import-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const user = $('i-user').value.trim();
-  const s = site();
+  const linked = mySources();
+  const user = linked[0]?.user || $('i-user').value.trim();
+  const s = linked[0]?.site || site();
+  const sources = linked.length ? linked : [{ site: s, user }];
   if (s !== 'pgn' && !user) { $('i-user').focus(); return; }
   const maxVal = $('i-max').value;
   const max = Math.min(+maxVal || MAX_GAMES, MAX_GAMES);
@@ -879,7 +917,10 @@ $('import-form').addEventListener('submit', async (e) => {
   $('i-go').disabled = true;
   $('i-cancel').hidden = false;
   const st = $('import-status');
-  st.innerHTML = '<p id="st-head"></p><div class="bar"><i id="st-bar" style="width:0%"></i></div><p class="meta" id="st-sub"></p><div class="log" id="st-log"></div>';
+  st.innerHTML = '<p id="st-mood" aria-hidden="true"></p><p id="st-head"></p><div class="bar"><i id="st-bar" style="width:0%"></i></div><p class="meta" id="st-sub"></p><div class="log" id="st-err"></div><details id="st-games" hidden><summary>See each game</summary><div class="log" id="st-log"></div></details>';
+  // While it runs only the changing line, the bar and the time show. What was found, game by
+  // game, comes at the end. Screen readers still get the count.
+  st.classList.add('running');
   const head = (t) => ($('st-head').textContent = t);
   const sub = (t) => ($('st-sub').textContent = t);
   const bar = (f) => ($('st-bar').style.width = `${Math.round(f * 100)}%`);
@@ -887,11 +928,12 @@ $('import-form').addEventListener('submit', async (e) => {
     const d = document.createElement('div');
     d.textContent = t;
     if (cls) d.className = cls;
-    const box = $('st-log');
+    const box = $(cls === 'err' ? 'st-err' : 'st-log');
     box.prepend(d);
     while (box.childElementCount > 200) box.lastElementChild.remove(); // keep the page light on big imports
   };
 
+  const stopThinking = startThinking($('st-mood'));
   const started = Date.now();
   const saves = store.holdSaves();
   const flusher = setInterval(saves.flush, 5000);
@@ -920,13 +962,13 @@ $('import-form').addEventListener('submit', async (e) => {
     head(downloading
       ? `Downloading and analyzing… ${analysed} of ${downloaded - skipped}${hint ? ` (about ${Math.max(0, Math.min(max, hint) - skipped)})` : ''} games done`
       : `Analyzing game ${Math.min(analysed + 1, total)} of ${total}…`);
-    const eta = analysed >= 3 ? ((Date.now() - analysisStart) / analysed) * left : null;
-    sub(`${clock(Date.now() - started)} so far (limit ${clock(limit)})${eta != null ? ` · about ${clock(eta)} left` : ''} · ${found} puzzle${found === 1 ? '' : 's'}${skipped ? ` · ${skipped} already analyzed` : ''}`);
+    const eta = timeLeft({ analysed, left, spent: Date.now() - analysisStart, elapsed: Date.now() - started, limit });
+    sub(`${clock(Date.now() - started)} so far (limit ${clock(limit)})${eta != null ? ` · about ${clock(eta)} left` : ''}`);
   };
   const ticker = setInterval(progress, 1000);
 
   try {
-    head(s === 'pgn' ? 'Reading your games…' : `Downloading games from ${s === 'lichess' ? 'Lichess' : 'Chess.com'}…`);
+    head(s === 'pgn' ? 'Reading your games…' : `Downloading games from ${sources.map((x) => SITES[x.site].name).join(' and ')}…`);
     const n = engineCount(navigator.hardwareConcurrency, navigator.deviceMemory);
     const engines = getEngines(n);
     let download;
@@ -934,11 +976,19 @@ $('import-form').addEventListener('submit', async (e) => {
       accept(pgnGames($('i-pgn').value, user).slice(0, max));
       download = Promise.resolve();
     } else {
-      if (s === 'lichess' && max > 100) lichessGameCount(user, timeClass, { signal }).then((c) => { hint = c; });
-      const fetchGames = s === 'chesscom' ? chessComGames : lichessGames;
+      if (sources.length === 1 && s === 'lichess' && max > 100) lichessGameCount(user, timeClass, { signal }).then((c) => { hint = c; });
       // Chess.com games don't carry titles: look opponents up in its titled-player lists (at most 4s).
-      const titled = s === 'chesscom' ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
-      download = fetchGames(user, { max, timeClass, signal, onGames: accept, titled });
+      const titled = sources.some((x) => x.site === 'chesscom') ? await Promise.race([refreshTitled().catch(() => new Map()), new Promise((r) => setTimeout(() => r(new Map()), 4000))]) : undefined;
+      // With two accounts, one that can't be reached is named in the log and the other goes on.
+      let failed = 0;
+      download = Promise.all(sources.map(async (x) => {
+        try {
+          await (x.site === 'chesscom' ? chessComGames : lichessGames)(x.user, { max, timeClass, signal, onGames: accept, titled });
+        } catch (err) {
+          if (err.name === 'AbortError' || ++failed === sources.length) throw err;
+          log(`${SITES[x.site].name}: ${err.message}`, 'err');
+        }
+      }));
     }
     download = download.then(
       () => { downloading = false; queue.close(); },
@@ -999,6 +1049,9 @@ $('import-form').addEventListener('submit', async (e) => {
       log(msg, 'err');
     }
   } finally {
+    stopThinking();
+    st.classList.remove('running');
+    $('st-games').hidden = !$('st-log').childElementCount;
     clearInterval(ticker);
     clearInterval(flusher);
     saves.release();
@@ -1223,5 +1276,5 @@ startAccount();
 if (store.all().some((p) => p.site === 'Chess.com')) refreshTitled().then(() => {
   if (!$('view-library').hidden) renderLibrary();
   if (!$('view-openings').hidden) renderOpenings();
-  if (!$('view-train').hidden && cur) { renderCard(); renderUpNext(); }
+  if (!$('view-train').hidden && cur) renderCard();
 }).catch(() => {});
