@@ -53,7 +53,8 @@ export function dueSites(accounts, now = Date.now(), force = false) {
   });
 }
 
-export const sinceFor = (account) => (account?.checkedAt ? account.checkedAt - OVERLAP : null);
+// After the puzzles were cleared (`from`), games from before that are left to the Import page.
+export const sinceFor = (account) => (account?.checkedAt ? Math.max(account.checkedAt - OVERLAP, account.from || 0) : null);
 export const maxFor = (account) => (account?.checkedAt ? MAX_NEW : FIRST_GAMES);
 
 // "just now", "5 minutes ago", "3 hours ago", "yesterday", "4 days ago", then a date.

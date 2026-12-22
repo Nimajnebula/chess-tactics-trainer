@@ -19,6 +19,7 @@
   node test/e2e-board.mjs       # board: promotion choice, dragging, Train keyboard shortcuts
   node test/e2e-rating.mjs      # your puzzle rating: Train, Home and the Profile chart
   node test/e2e-own-rating.mjs  # Profile rating: another player's old games never count as yours
+  node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.
