@@ -53,6 +53,8 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
         if (since && (g.end_time || 0) * 1000 <= since) continue;
         if (timeClass !== 'all' && g.time_class !== timeClass) continue;
         const isWhite = lower(g.white?.username) === user;
+        // Neither name matches: taking a side would save someone else's moves and rating as theirs.
+        if (!isWhite && lower(g.black?.username) !== user) continue;
         const mine = (isWhite ? g.white : g.black)?.result;
         const theirs = (isWhite ? g.black : g.white)?.result;
         const game = {
@@ -137,6 +139,7 @@ export async function lichessGameCount(username, timeClass = 'all', { signal } =
 function lichessGame(g, user) {
   if (g.variant !== 'standard' || !g.pgn) return null;
   const isWhite = lower(g.players?.white?.user?.name) === user;
+  if (!isWhite && lower(g.players?.black?.user?.name) !== user) return null;
   const opp = isWhite ? g.players?.black : g.players?.white;
   return {
     id: `lichess:${g.id}`,

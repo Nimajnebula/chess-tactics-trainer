@@ -10,6 +10,7 @@ import { analyzeGameFull } from './analyzer.js';
 import { Pace, analyzeMany, cfgFor, engineCount, modeOf } from './batch.js';
 import { gameRecord } from './openings-view.js';
 import { refreshTitled } from './titles.js';
+import { findNames } from './names.js';
 import { Cloud, syncOnce, checkCredentials } from './cloud.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const MODE = 'auto';
 const MAX_ENGINES = 2;
 
-let hooks = { onPuzzles: () => {}, isBusy: () => false };
+let hooks = { onPuzzles: () => {}, onNames: () => {}, isBusy: () => false };
 export const cloud = new Cloud();
 let cloudMsg = { text: '', cls: '' };
 let syncTimer = null;
@@ -228,7 +229,28 @@ export function cloudSync({ loud = false, throws = false } = {}) {
 // On opening the site: sync with the account (if signed in), then check linked accounts.
 export async function startAccount() {
   if (cloud.user) await cloudSync();
+  await fillNames();
   if (store.autoCheck()) await runSync();
+}
+
+// Works out who played the games saved before names were kept (js/names.js), and gives their
+// puzzles the name too. Usually there are none, and nothing is asked of either site.
+async function fillNames() {
+  const saves = store.holdSaves();
+  const ids = new Map(); // game -> its puzzles that don't say who played
+  for (const p of store.all()) if (p.gameId && !p.user) ids.set(p.gameId, [...(ids.get(p.gameId) || []), p.id]);
+  let changed = false;
+  try {
+    await findNames({
+      games: store.games(),
+      accounts: store.accounts(),
+      onFound: (id, fields) => {
+        if (store.updateGame(id, fields)) changed = true;
+        if (fields.user) for (const p of ids.get(id) || []) store.updatePuzzle(p, { user: fields.user });
+      },
+    });
+  } catch (err) { console.warn('Player names:', err); } finally { saves.release(); }
+  if (changed) hooks.onNames();
 }
 
 export function stopSync() { running?.abort(); }

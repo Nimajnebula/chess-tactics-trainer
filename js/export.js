@@ -37,10 +37,11 @@ export function puzzleTitle(p) {
 }
 
 // One puzzle as a PGN game that starts at the puzzle position. The solution is the main line;
-// the move played in the game, when it differs, is a side line. `me` names the user.
+// the move played in the game, when it differs, is a side line. `me` names the user
+// when the puzzle doesn't say who played it.
 export function puzzleToPgn(p, { me } = {}) {
   const master = p.category === 'master';
-  const you = me || 'Me';
+  const you = p.user || me || 'Me';
   const white = master ? p.white || 'White' : p.userColor === 'w' ? you : p.opponent || 'Opponent';
   const black = master ? p.black || 'Black' : p.userColor === 'b' ? you : p.opponent || 'Opponent';
   const title = puzzleTitle(p);

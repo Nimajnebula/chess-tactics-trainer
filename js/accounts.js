@@ -111,47 +111,44 @@ export function summaryText({ checked = [], errors = [], fresh = 0 }, puzzles = 
   return parts.join(' ');
 }
 
+// Who played the first games imported from a site: with no account linked, the best guess at
+// whose games are yours. The first import is nearly always your own. Pasted PGNs and Masters page
+// games say nothing about you, so they don't count. '' when nothing is known.
+function firstPlayer(games, site, firstSeen) {
+  let best = null;
+  for (const g of games) {
+    if (g?.site !== site || !g.user || /^(master|pgn):/.test(String(g.id || ''))) continue;
+    const t = +firstSeen(g.id) || Infinity;
+    if (!best || t < best.t) best = { name: g.user, t };
+  }
+  return best?.name || '';
+}
+
 // The name to greet the player by: their linked Chess.com username, else their linked Lichess
 // one. With no account linked, whoever played the first games imported (Chess.com games
-// first, then Lichess): the first import is nearly always your own, so importing another
-// player's games later, such as a streamer's, doesn't rename you. '' when nothing is known.
-// games: saved game records ({ id, site, user }); firstSeen(id): when that game was analyzed.
+// first, then Lichess), so importing another player's games later, such as a streamer's,
+// doesn't rename you. '' when nothing is known.
+// games: saved game records ({ id, site, user }); firstSeen(id): when that game was first analyzed.
 export function displayName(accounts = {}, games = [], firstSeen = () => 0) {
-  const linked = accounts?.chesscom?.user || accounts?.lichess?.user;
-  if (linked) return linked;
-  for (const site of ['Chess.com', 'Lichess']) {
-    let best = null;
-    for (const g of games) {
-      if (g?.site !== site || !g.user || String(g.id || '').startsWith('master:')) continue;
-      const t = +firstSeen(g.id) || Infinity;
-      if (!best || t < best.t) best = { name: g.user, t };
-    }
-    if (best) return best.name;
-  }
-  return '';
+  return accounts?.chesscom?.user || accounts?.lichess?.user
+    || firstPlayer(games, 'Chess.com', firstSeen) || firstPlayer(games, 'Lichess', firstSeen);
 }
 
 // Your own games, for the Your play pages (Profile, Strengths & weaknesses, Openings): games
 // you import from another player (a brother's, a streamer's) still make puzzles, but they
 // don't count as your play. On each site, your games are the ones played by your linked
 // account, or with nothing linked, by whoever played the first games imported from that site.
-// Games that don't say who played them (older saves, PGN) are kept. games: saved game records.
+// Games that don't say who played them (older saves, PGN) are kept, unless looking them up
+// (js/names.js) showed they aren't in your account's list. games: saved game records.
 export function ownGames(games = [], accounts = {}, firstSeen = () => 0) {
   const lower = (s) => String(s || '').trim().toLowerCase();
   const who = {};
   for (const [site, key] of [['Chess.com', 'chesscom'], ['Lichess', 'lichess']]) {
-    if (accounts?.[key]?.user) { who[site] = lower(accounts[key].user); continue; }
-    let best = null;
-    for (const g of games) {
-      if (g?.site !== site || !g.user || String(g.id || '').startsWith('master:')) continue;
-      const t = +firstSeen(g.id) || Infinity;
-      if (!best || t < best.t) best = { user: lower(g.user), t };
-    }
-    if (best) who[site] = best.user;
+    who[site] = lower(accounts?.[key]?.user || firstPlayer(games, site, firstSeen));
   }
   return games.filter((g) => {
     if (!g || String(g.id || '').startsWith('master:')) return false;
-    if (!who[g.site] || !g.user) return true;
-    return lower(g.user) === who[g.site];
+    if (!who[g.site]) return true;
+    return g.user ? lower(g.user) === who[g.site] : g.notBy !== who[g.site];
   });
 }

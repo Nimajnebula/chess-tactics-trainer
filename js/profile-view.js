@@ -79,6 +79,12 @@ export function renderProfile() {
   const rec = head.record;
   const stat = (big, label) => `<div><b>${esc(big)}</b>${esc(label)}</div>`;
   const rateLine = ratings.map((x) => `<b>${x.rating}</b> ${SITE[x.site] || esc(x.site)}${x.timeClass ? ` ${esc(x.timeClass)}` : ''}`).join(' · ');
+  // With no account linked, whose games are yours is a guess: say so when there was a choice.
+  const guesses = Object.entries(SITE).filter(([key]) => ['all', key].includes(siteView()) && !store.accounts()[key]?.user).map(([key, name]) => {
+    const here = bySite(store.games().filter((g) => !String(g.id).startsWith('master:')), key), own = bySite(mine, key);
+    const who = own.find((g) => g.user)?.user;
+    return who && (own.length < here.length || own.some((g) => !g.user)) ? `${who}'s ${name} games` : '';
+  }).filter(Boolean);
   const low = prof.weakest;
   const lowArea = low ? area(low.key) : null;
   const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => `<div class="pf-bar ${bandOf(a.rating)}" data-area="${a.key}">
@@ -93,6 +99,7 @@ export function renderProfile() {
         <div class="pf-id">
           <p class="meta">${rateLine || 'Ratings show once your games carry them.'}</p>
           <p class="meta">Rated from ${games.length} game${games.length === 1 ? '' : 's'}${prof.rated < prof.areas.length ? ` · ${prof.rated} of ${prof.areas.length} areas have enough games so far` : ''}</p>
+          ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account">Link your account</a>.</p>` : ''}
         </div>
       </div>
       <div class="pf-head" aria-label="Headline numbers">
