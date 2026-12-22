@@ -7,7 +7,7 @@
 // position and its answer, and each one you solve brings a harder one. Three mistakes and
 // the run is over.
 import { Chess } from './vendor/chess.js';
-import { uciToMove, themesFor } from './analyzer.js';
+import { uciToMove, themesFor, isPlayable } from './analyzer.js';
 import { fromShared, isSacrifice, hash } from './daily.js';
 import { CLASSICS, classicPgn } from './masters.js';
 
@@ -57,14 +57,14 @@ export function difficulty(p) {
 export const communityId = (fen) => `community:${hash(fen).toString(36)}`;
 
 // Other players' puzzles, ready for the Train page. Rows are checked (fromShared), positions
-// you have yourself are left out (they are probably the ones you shared), and each position
-// appears once.
+// you have yourself are left out (they are probably the ones you shared), and so are ones
+// whose answer still leaves you losing badly. Each position appears once.
 export function communityPuzzles(rows, ownFens = new Set(), progress = {}) {
   const out = [];
   const seen = new Set();
   for (const row of rows || []) {
     const p = fromShared(row);
-    if (!p || seen.has(p.fen) || ownFens.has(p.fen)) continue;
+    if (!p || !isPlayable(p) || seen.has(p.fen) || ownFens.has(p.fen)) continue;
     seen.add(p.fen);
     const id = communityId(p.fen);
     const mine = progress[id] || {};

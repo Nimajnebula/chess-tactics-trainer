@@ -106,7 +106,7 @@ test('the screen checks fewer moves deeply than the full method', async () => {
 });
 test('a game with Lichess evaluations is screened without extra searches', async () => {
   let quick = 0;
-  const counting = { newGame: () => engine.newGame(), analyse: (fen, o) => { if (o.nodes) quick++; return engine.analyse(fen, o); } };
+  const counting = { newGame: () => engine.newGame(), analyse: (fen, o) => { if (o.nodes === DEFAULTS.screenNodes) quick++; return engine.analyse(fen, o); } };
   const { fens } = fensOf(BLUNDER);
   const evals = [];
   const s = await screenGame(fens, 1, engine, { nodes: 3000 });

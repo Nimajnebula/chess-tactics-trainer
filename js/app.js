@@ -5,7 +5,7 @@ import { analyzeGameFull, winPct, uciToMove, sameMove, DEFAULTS } from './analyz
 import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES, lookupGameDetails } from './importers.js';
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
-import { filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
+import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
@@ -113,7 +113,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') moreMenu(f
 
 // Menu badge: the number of puzzles next to Puzzles.
 function badges() {
-  const { all } = store.counts();
+  const all = playable(store.all()).length;
   const set = (id, n) => { const el = $(id); if (el) { el.textContent = n > 999 ? '999+' : String(n); el.hidden = !n; } };
   set('n-all', all);
   hero();
@@ -130,7 +130,7 @@ const ICONS = {
 function hero() {
   if (!$('t-stats')) return;
   const now = Date.now();
-  const s = stats(store.all(), store.reviewDays(), now);
+  const s = stats(playable(store.all()), store.reviewDays(), now);
   $('t-eyebrow').textContent = eyebrow(now);
   if ($('mast-date')) $('mast-date').textContent = mastDate(now);
   // The greeting is the heading; what is waiting goes on the line under it.
@@ -160,7 +160,7 @@ function renderUpNext() {
 function renderHome() {
   const box = $('home-train');
   if (!box) return;
-  const all = store.all();
+  const all = playable(store.all());
   const mine = all.filter(isOwn);
   const next = trainQueue(all, { cat: 'all', ids: null, seed: SHUFFLE_SEED })[0];
   const k = kindCounts(all);
@@ -391,7 +391,7 @@ async function shareBest() {
   if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
   let ids;
   try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
-  const list = toShare(store.all().filter((p) => p.added >= SHARED_SINCE), ids);
+  const list = toShare(playable(store.all()).filter((p) => p.added >= SHARED_SINCE), ids);
   sharing = true;
   try {
     if (list.length) await share(shareCfg, list);
@@ -437,7 +437,7 @@ function endPractice() {
 const SHUFFLE_SEED = (Math.random() * 2 ** 31) | 0;
 function queue() {
   if (isCommunity()) return trainQueue(communityList(), { cat: $('f-cat').value, seed: SHUFFLE_SEED });
-  return trainQueue(store.all(), { cat: $('f-cat').value, ids: practicing?.ids || null, seed: SHUFFLE_SEED });
+  return trainQueue(playable(store.all()), { cat: $('f-cat').value, ids: practicing?.ids || null, seed: SHUFFLE_SEED });
 }
 
 function nextPuzzle(id) {
@@ -461,7 +461,7 @@ function nextPuzzle(id) {
   if (!p) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
-    const all = store.all();
+    const all = playable(store.all());
     const total = all.length;
     const allSolved = total > 0 && all.every(isSolved);
     $('puzzle-card').innerHTML = `<div class="card"><h2>${allSolved ? 'All solved' : total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
@@ -926,8 +926,9 @@ $('import-form').addEventListener('submit', async (e) => {
       onResult: (g, { puzzles, summary }) => {
         analysed++;
         store.addGame(g.id, puzzles, gameRecord(g, summary));
-        found += puzzles.length;
-        const kinds = Object.keys(CAT).map((k) => [k, puzzles.filter((p) => p.category === k).length]).filter(([, n]) => n);
+        const shown = playable(puzzles);
+        found += shown.length;
+        const kinds = Object.keys(CAT).map((k) => [k, shown.filter((p) => p.category === k).length]).filter(([, n]) => n);
         log(`${fmtDate(g.date)} vs ${oppText(g)}: ${kinds.length ? kinds.map(([k, n]) => `${n} ${CAT[k].toLowerCase()}${n > 1 ? 's' : ''}`).join(', ') : 'no puzzles'}`);
         progress();
       },
@@ -973,7 +974,7 @@ const PLURAL = { missed_win: 'Missed wins', blunder: 'Blunders', positional: 'Po
 
 function renderLibrary() {
   badges();
-  const all = store.all();
+  const all = playable(store.all());
   const now = Date.now();
   const counts = kindCounts(all, now);
   const ls = libraryStats(all, now);
@@ -1029,7 +1030,7 @@ $('l-next').addEventListener('click', () => { lib.page++; renderLibrary(); $('vi
 
 /* ---------- Export to Lichess / Chess.com ---------- */
 function exportParts() {
-  return chunks(selectPuzzles(store.all(), $('x-which').value), LICHESS_STUDY_MAX);
+  return chunks(selectPuzzles(playable(store.all()), $('x-which').value), LICHESS_STUDY_MAX);
 }
 function renderExport() {
   const parts = exportParts();
@@ -1155,7 +1156,7 @@ safely('Account', () => initAccount({
 }));
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
-safely('Survival', () => initSurvival({ ownPuzzles: () => store.all(), loadCommunity }));
+safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
 safely('Openings', wireOpenings);

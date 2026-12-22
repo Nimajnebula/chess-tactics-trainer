@@ -3,6 +3,7 @@
 import { Chess } from './vendor/chess.js';
 import { lineMotifs, moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 import { AT_MOVE } from './openings.js';
+import { isPlayable } from './analyzer.js';
 
 export const RULES = {
   minGames: 3, // below this, no findings at all
@@ -178,7 +179,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
   // Each finding keeps the games that show it (gameIds) out of the games it could show up in
   // (pool, all games by default), so the page can say whether it is getting better lately.
   const add = ({ gameIds = [], pool = gs, ...f }) => findings.push({ stat: `${f.count} of ${n} games`, ...f, rate: f.rate ?? (n ? f.count / n : 0),
-    puzzles: (f.puzzles || []).map((p) => p.id), gameIds: [...gameIds], trend: trendOf(gameIds, pool, rules) });
+    puzzles: (f.puzzles || []).filter((p) => isPlayable(p)).map((p) => p.id), gameIds: [...gameIds], trend: trendOf(gameIds, pool, rules) });
   const often = (count) => count >= rules.minCount && n && count / n >= rules.minRate;
 
   for (const pat of patterns) {
@@ -367,7 +368,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
     core: n >= rules.minGames ? findings.slice(0, rules.core) : [],
     more: n >= rules.minGames ? findings.slice(rules.core) : [],
     patterns: patterns.map((p) => ({ key: p.key, name: p.name, missed: p.missedHits.games, allowed: p.allowedHits.games,
-      missedIds: p.missedHits.puzzles.map((x) => x.id), allowedIds: p.allowedHits.puzzles.map((x) => x.id) })),
+      missedIds: p.missedHits.puzzles.filter((x) => isPlayable(x)).map((x) => x.id), allowedIds: p.allowedHits.puzzles.filter((x) => isPlayable(x)).map((x) => x.id) })),
     strengths,
   };
 }

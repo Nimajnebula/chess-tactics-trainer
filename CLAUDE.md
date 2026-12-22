@@ -20,6 +20,7 @@
   node test/e2e-rating.mjs      # your puzzle rating: Train, Home and the Profile chart
   node test/e2e-own-rating.mjs  # Profile rating: another player's old games never count as yours
   node test/e2e-mates.mjs       # solved with another good move: each mate count names its move
+  node test/e2e-losing.mjs      # puzzles that stay losing are never shown
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.

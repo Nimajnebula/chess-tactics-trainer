@@ -6,6 +6,7 @@ import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
 import { ratings, pgnRatings } from './importers.js';
+import { isPlayable } from './analyzer.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -97,8 +98,8 @@ function renderHighlights(stats) {
 
 function renderOpening(s) {
   const why = explain(s).map((t) => `<li>${esc(t)}</li>`).join('');
-  const repeats = repeatedMistakes(s.games);
-  const firsts = s.games.map(firstMistake).filter(Boolean).filter((p) => p.moveNo <= 20);
+  const repeats = repeatedMistakes(s.games).filter((ps) => isPlayable(ps[0]));
+  const firsts = s.games.map(firstMistake).filter(Boolean).filter((p) => p.moveNo <= 20 && isPlayable(p));
   const shown = new Set();
   const mistakes = [...repeats.map((ps) => ps[0]), ...firsts].filter((p) => !shown.has(p.id) && shown.add(p.id)).slice(0, 5);
   const startPly = 0;

@@ -19,7 +19,7 @@ export const AUTO_DEADLINE_MS = MODES.auto.minutes * 60000;
 // Analysis settings for one level.
 export function cfgFor(level = 2) {
   const L = LEVELS[Math.max(0, Math.min(level, LEVELS.length - 1))];
-  return { ...DEFAULTS, screen: L.screen !== false, screenNodes: L.screenNodes, depth: L.depth };
+  return { ...DEFAULTS, screen: L.screen !== false, screenNodes: L.screenNodes, depth: L.depth, confirmNodes: L.confirmNodes };
 }
 
 // "1:05" style clock text.
@@ -32,13 +32,13 @@ export const clock = (ms) => {
 // test games (cost 1 took about 5.7 s a game). Level 0 checks every move fully; the others
 // screen first and fully check only the moves that need it.
 export const LEVELS = [
-  { screen: false, screenNodes: 0, depth: 16, cost: 6 },
-  { screenNodes: 30000, depth: 16, cost: 2.4 },
-  { screenNodes: 20000, depth: 14, cost: 1 },
-  { screenNodes: 12000, depth: 12, cost: 0.39 },
-  { screenNodes: 6000, depth: 10, cost: 0.18 },
-  { screenNodes: 4000, depth: 9, cost: 0.11 },
-  { screenNodes: 2500, depth: 8, cost: 0.07 },
+  { screen: false, screenNodes: 0, depth: 16, confirmNodes: 400000, cost: 6 },
+  { screenNodes: 30000, depth: 16, confirmNodes: 300000, cost: 2.4 },
+  { screenNodes: 20000, depth: 14, confirmNodes: 200000, cost: 1 },
+  { screenNodes: 12000, depth: 12, confirmNodes: 150000, cost: 0.44 },
+  { screenNodes: 6000, depth: 10, confirmNodes: 100000, cost: 0.22 },
+  { screenNodes: 4000, depth: 9, confirmNodes: 100000, cost: 0.15 },
+  { screenNodes: 2500, depth: 8, confirmNodes: 100000, cost: 0.11 },
 ];
 export const NOMINAL_MS = 5700; // a cost-1 game on one engine
 
