@@ -23,7 +23,19 @@ export const DEFAULTS = {
   missedWin: { bestAtLeast: 75, dropAtLeast: 20 },
   blunder: { dropAtLeast: 25 },
   positional: { dropAtLeast: 12, onlyMoveGap: 10 },
+  // The solver must come out with at least this much (winning chances %), or the puzzle is not
+  // shown: finding the best move in a lost position teaches little. 35% is about 1.7 pawns down.
+  solvedAtLeast: 35,
+  // Every puzzle found gets a second, longer look (positions searched, per check), because the
+  // first check can miss the opponent's answer to the "best" move.
+  confirmNodes: 200000,
 };
+
+// Is this a puzzle worth showing? Not when the best move still leaves the solver losing badly.
+// Such mistakes stay saved, because the reports on your play count them.
+export function isPlayable(p, cfg = DEFAULTS) {
+  return p.category === 'master' || p.mate > 0 || p.bestWin == null || p.bestWin >= cfg.solvedAtLeast;
+}
 
 const band = (w) => (w >= 70 ? 'win' : w <= 30 ? 'loss' : 'draw');
 
@@ -118,7 +130,7 @@ export function themesFor(fen, line) {
 }
 
 // Evaluate a position for the side to move, handling finished positions without the engine.
-async function evaluate(engine, fen, multipv, depth, cache) {
+async function evaluate(engine, fen, multipv, depth, cache, nodes) {
   const key = `${fen}|${multipv}`;
   if (cache.has(key)) return cache.get(key);
   const c = new Chess(fen);
@@ -126,7 +138,7 @@ async function evaluate(engine, fen, multipv, depth, cache) {
   if (c.isCheckmate()) res = { win: 0, lines: [] };
   else if (c.isDraw() || c.isStalemate()) res = { win: 50, lines: [] };
   else {
-    const { lines } = await engine.analyse(fen, { depth, multipv });
+    const { lines } = await engine.analyse(fen, nodes ? { nodes, multipv } : { depth, multipv });
     lines.forEach((l) => (l.win = winPct(l)));
     res = { win: lines[0] ? lines[0].win : 50, lines };
   }
@@ -235,7 +247,8 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     if (best.pv[0] === played) continue;
 
     const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
-    const puzzle = puzzleFor(game, moves, i, before, after, cfg);
+    let puzzle = puzzleFor(game, moves, i, before, after, cfg);
+    if (puzzle) puzzle = await confirmPuzzle(puzzle, game, moves, engine, { cfg, signal });
     if (puzzle) puzzles.push(puzzle);
   }
   // Winning chances once both sides have played `atMove` moves (white to move).
@@ -303,6 +316,35 @@ export function puzzleFor(game, moves, i, before, after, cfg = DEFAULTS) {
     playedWin: Math.round(playedWin),
     mate: best.mate ?? null,
   };
+}
+
+// A second, longer look at a puzzle before it is kept. The position before the move and the one
+// after the move played are searched again, and so is the position the solution ends in, from
+// the opponent's side. Returns the puzzle with the better numbers (its solution may change), or
+// null when it does not hold up. Already-lost positions are never shown, so they are left as is.
+export async function confirmPuzzle(puzzle, game, moves, engine, { cfg = DEFAULTS, signal } = {}) {
+  if (!cfg.confirmNodes || !isPlayable(puzzle, cfg)) return puzzle;
+  const look = (fen, multipv) => {
+    if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+    return evaluate(engine, fen, multipv, null, new Map(), cfg.confirmNodes);
+  };
+  const m = moves[puzzle.ply];
+  const before = await look(m.before, 2);
+  if (!before.lines[0] || before.lines[0].pv[0] === m.lan) return null;
+  const after = await look(m.after, 1);
+  const sure = puzzleFor(game, moves, puzzle.ply, before, after, cfg);
+  if (!sure || !isPlayable(sure, cfg)) return sure;
+
+  const end = new Chess(sure.fen);
+  for (const u of sure.solution) end.move(uciToMove(u));
+  const endWin = 100 - (await look(end.fen(), 1)).win;
+  if (endWin >= before.win) return sure;
+  // The solution is worth less than it looked: it must still be the same kind of puzzle.
+  const kind = classify({
+    bestWin: endWin, secondWin: before.lines[1]?.win, playedWin: 100 - after.win,
+    bestIsQuiet: sure.themes.includes('quiet move'), materialSwing: 0,
+  }, cfg);
+  return kind === sure.category ? { ...sure, bestWin: Math.round(endWin) } : null;
 }
 
 // The move number where the game reached an endgame (few pieces left), or null if it never did.
