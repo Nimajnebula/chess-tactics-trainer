@@ -1,6 +1,7 @@
 // The Strengths and weaknesses screen: core strengths, core weaknesses, where mistakes happen,
 // and tactic patterns found, missed and allowed.
 import * as store from './store.js';
+import { isOwn } from './basics.js';
 import { coreWeaknesses, PATTERNS, RULES, savedMotifs, seedMotifCache } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { AT_MOVE } from './openings.js';
@@ -51,7 +52,7 @@ export function renderWeaknesses(onPractice) {
   const box = $('wk-body');
   if (!r.n) {
     $('w-stats').innerHTML = '';
-    const older = !games.length && store.all().some((p) => p.category !== 'master');
+    const older = !games.length && store.all().some(isOwn);
     box.innerHTML = `<p class="empty">${games.length
       ? 'No games match these filters.'
       : older

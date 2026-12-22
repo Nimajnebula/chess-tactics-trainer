@@ -18,10 +18,11 @@ import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames } from './shared.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE } from './shared.js';
 import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
 import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
+import { basicPuzzles, isBasic, isOwn } from './basics.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
@@ -32,10 +33,11 @@ import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, c
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game' };
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle' };
 // The chip on a puzzle: its kind, but the move of the day is never called a master game.
 const chipLabel = (p) => (p.daily ? 'Move of the day' : p.weekly ? 'Puzzle of the week' : CAT[p.category]);
-const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3 }; // Ben's order of importance
+const BASICS_BTN = '<button type="button" data-basics>Try five basic puzzles</button>';
+const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3, basic: 4 }; // Ben's order of importance
 const PROMPT = {
   missed_win: 'You had a winning move here. Find it.',
   blunder: 'Your move here threw away the position. Find a better one.',
@@ -147,9 +149,9 @@ function renderUpNext() {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="upnext-head"><h2>Up next</h2><a href="#library">See all puzzles</a></div>
-    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${chipLabel(p)}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : `vs ${oppText(p)}`}, move ${p.moveNo}`)}">
+    <div class="upnext-list">${list.map((p) => `<button type="button" class="next" data-id="${esc(p.id)}" aria-label="${esc(`${chipLabel(p)}, ${p.category === 'master' ? `${p.white || 'White'} vs ${p.black || 'Black'}` : isBasic(p) ? titleFor(p) : `vs ${oppText(p)}`}${isBasic(p) ? '' : `, move ${p.moveNo}`}`)}">
       ${miniBoardHtml(p.fen, p.userColor, p.lastMove)}
-      <span class="next-meta"><span><b>${p.community ? esc(p.players ? `${p.players.w.name || 'White'} vs ${p.players.b.name || 'Black'}` : 'Shared by a player') : p.category === 'master' ? esc(p.player || p.white || 'Master game') : versus(p, esc)}</b><small>Move ${p.moveNo}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span></span>
+      <span class="next-meta"><span><b>${p.community ? esc(p.players ? `${p.players.w.name || 'White'} vs ${p.players.b.name || 'Black'}` : 'Shared by a player') : p.category === 'master' ? esc(p.player || p.white || 'Master game') : isBasic(p) ? 'Basic puzzle' : versus(p, esc)}</b><small>${isBasic(p) ? esc(titleFor(p)) : `Move ${p.moveNo}`}${siteOf(p) ? ` · ${esc(siteOf(p))}` : ''}</small></span><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span></span>
     </button>`).join('')}</div>`;
 }
 
@@ -159,7 +161,7 @@ function renderHome() {
   const box = $('home-train');
   if (!box) return;
   const all = store.all();
-  const mine = all.filter((p) => p.category !== 'master');
+  const mine = all.filter(isOwn);
   const next = trainQueue(all, { cat: 'all', ids: null, seed: SHUFFLE_SEED })[0];
   const k = kindCounts(all);
   if (!next) {
@@ -168,7 +170,7 @@ function renderHome() {
       <p class="eyebrow">${done ? 'All solved' : 'Get started'}</p>
       <h2>${done ? `You've solved all ${mine.length} of your puzzles.` : 'Turn your own games into puzzles.'}</h2>
       <p class="meta">${done ? 'Import more games for fresh ones, or play the masters while you wait.' : 'Link Chess.com or Lichess, or import your recent games. Stockfish checks them here in your browser and every missed win and blunder becomes a puzzle.'}</p>
-      <div class="row"><a class="btn primary" href="#account">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a></div>
+      <div class="row"><a class="btn primary" href="#account">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a>${done ? '' : BASICS_BTN}</div>
     </div>`;
   } else {
     const kinds = ['missed_win', 'blunder', 'positional'].filter((c) => k[c]?.n).map((c) => `<span class="ht-kind ${c}"><b>${k[c].n}</b> ${CAT[c].replace('Critical positional move', 'Positional').replace(/^(Missed win|Blunder)$/, '$1s')}</span>`).join('');
@@ -176,7 +178,7 @@ function renderHome() {
       <div class="ht-body">
         <p class="eyebrow">Continue training</p>
         <h2>${esc(titleFor(next))}</h2>
-        <p class="meta"><span class="chip ${next.category}">${CAT[next.category]}</span> ${next.category === 'master' ? esc(next.player || next.white || 'Master game') : versus(next, esc)} · move ${next.moveNo}</p>
+        <p class="meta"><span class="chip ${next.category}">${CAT[next.category]}</span> ${next.category === 'master' ? esc(next.player || next.white || 'Master game') : isBasic(next) ? '' : versus(next, esc)}${isBasic(next) ? '' : ` · move ${next.moveNo}`}</p>
         <p class="ht-left"><b>${k.all.n}</b> puzzle${k.all.n === 1 ? '' : 's'} to solve${k.solved.n ? ` · ${k.solved.n} solved` : ''}</p>
         ${kinds ? `<div class="ht-kinds">${kinds}</div>` : ''}
         <div class="row"><a class="btn primary" href="#train">Start training</a><a class="btn" href="#library">Browse puzzles</a></div>
@@ -215,11 +217,11 @@ function renderHomeLinks() {
 const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
 const NAMED_IDS = 'tactics-trainer.named-ids'; // shared puzzles whose names were added later
-const DAILY_KEY = 'tactics-trainer.daily.v4'; // v4: names from your own copy of the position too
+const DAILY_KEY = 'tactics-trainer.daily.v5'; // v5: the shared puzzles were cleared
 const shareCfg = sharedConfig();
 let daily = null; // { day, puzzle, count } once today's pick is in
 // Earlier picks, saved before only standout moves were featured.
-try { ['tactics-trainer.weekly', 'tactics-trainer.daily', 'tactics-trainer.daily.v2', 'tactics-trainer.daily.v3'].forEach((k) => localStorage.removeItem(k)); } catch {}
+try { ['tactics-trainer.weekly', 'tactics-trainer.daily', 'tactics-trainer.daily.v2', 'tactics-trainer.daily.v3', 'tactics-trainer.daily.v4'].forEach((k) => localStorage.removeItem(k)); } catch {}
 
 function dailyPick() {
   const now = Date.now();
@@ -238,7 +240,7 @@ function dailyPick() {
 // puzzles didn't keep your name, rating or time control): the move of the day names its
 // players from it when the shared row has no names.
 function ownCopy(fen, name = me()) {
-  const own = store.all().find((x) => x.fen === fen && x.category !== 'master');
+  const own = store.all().find((x) => x.fen === fen && isOwn(x));
   if (!own) return null;
   const game = store.game(own.gameId) || {};
   return { ...own, user: own.user || game.user || name, myRating: own.myRating ?? game.myRating, oppRating: own.oppRating ?? game.oppRating,
@@ -277,7 +279,7 @@ function renderDaily() {
   const { puzzle: p, count } = dailyPick();
   shown = p;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
-  const shareBox = shareCfg && store.all().some((x) => x.category !== 'master') ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+  const shareBox = shareCfg && store.all().some(isOwn) ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
           Put my best moves in the running for Move of the day <span class="meta">(the position, the answer, and both players' names and ratings: no game links or dates)</span></label>` : '';
   // No standout move to show: the card only appears when you can put your own moves forward.
   box.hidden = !p && !shareBox;
@@ -389,7 +391,7 @@ async function shareBest() {
   if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
   let ids;
   try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
-  const list = toShare(store.all(), ids);
+  const list = toShare(store.all().filter((p) => p.added >= SHARED_SINCE), ids);
   sharing = true;
   try {
     if (list.length) await share(shareCfg, list);
@@ -470,7 +472,7 @@ function nextPuzzle(id) {
         : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
       <div class="row"><a class="btn primary" href="#import">Import games</a>
       <a class="btn" href="#account">Link my accounts</a>
-      <a class="btn" href="#masters">Master games</a></div></div>`;
+      <a class="btn" href="#masters">Master games</a>${total ? '' : BASICS_BTN}</div></div>`;
     renderUpNext();
     return;
   }
@@ -522,11 +524,20 @@ function communityText(p) {
   };
 }
 
+// Text for one of the five basic puzzles: the idea is the explanation.
+function basicText(p) {
+  return {
+    prompt: 'Find the best move.',
+    meta: 'For trying out the site: not from your games',
+    lines: [`<b>${esc(p.name)}.</b> ${esc(p.idea)}`],
+  };
+}
+
 function renderCard() {
   const { p, done, msg, cls } = cur;
   // Practicing one tactic from Strengths & weaknesses: say which tactic this puzzle is about.
   const focus = practicing?.ids.has(p.id) ? practicing.focus : null;
-  const master = p.community ? communityText(p) : p.category === 'master' ? masterText(p) : null;
+  const master = p.community ? communityText(p) : isBasic(p) ? basicText(p) : p.category === 'master' ? masterText(p) : null;
   const remaining = queue().length;
   const userMoves = Math.ceil(p.solution.length / 2);
   const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
@@ -559,7 +570,7 @@ function renderCard() {
     <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h2>
-    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''} <span class="mv">Move ${p.moveNo}</span></p>
+    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>
     ${story}
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
     ${explain}
@@ -586,6 +597,7 @@ function ratingLine() {
     what = `<b>${now}</b> <span class="pr-diff ${cls}">${diffLabel(change.diff)}</span>`;
   } else what = `<b>${now}</b>`;
   const note = change ? `This puzzle is rated ${puzzleDifficulty(p)}.`
+    : isBasic(p) ? 'Not rated: basic puzzles are only for practice.'
     : !p.community && !store.get(p.id) ? 'Not rated: only your puzzles and other players\' puzzles count.'
     : rated ? 'Your first try counts: solve it without a hint.'
     : done ? `Not rated: you had played it before. This puzzle is rated ${puzzleDifficulty(p)}.`
@@ -647,7 +659,7 @@ function lineSan(p) {
 // Your puzzle rating (js/rating.js): only the first try at one of your puzzles or another
 // player's counts. A puzzle's rating is how hard it is: the one it was shared with, or worked out.
 const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating : difficulty(p));
-const isRated = (p) => (p.community || !!store.get(p.id)) && firstTry(p);
+const isRated = (p) => !isBasic(p) && (p.community || !!store.get(p.id)) && firstTry(p);
 function ratePuzzleTry(solved) {
   if (!cur?.rated) return;
   const res = ratePuzzle(store.puzzleRating(), puzzleDifficulty(cur.p), solved, localDay(Date.now()));
@@ -809,6 +821,8 @@ $('import-form').addEventListener('submit', async (e) => {
   const limit = modeOf(mode).minutes * 60000;
   const skip = $('i-skip').checked;
   stopSync(); // a background check of linked accounts gives way to the import
+  undoText = null; // undoing a clear would drop the games about to come in
+  $('b-undo').hidden = true;
   store.setLastImport({ site: s, user, max: maxVal, mode });
 
   abort = new AbortController();
@@ -962,7 +976,7 @@ function renderLibrary() {
       aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'To solve' : k === 'solved' ? 'Solved' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
   if (!all.length) {
-    $('lib-list').innerHTML = '<p class="empty">No puzzles yet. <a href="#import">Import your games</a> to make some.</p>';
+    $('lib-list').innerHTML = `<div class="empty"><p>No puzzles yet. <a href="#import">Import your games</a> to make some, or start with five basic ones.</p>${BASICS_BTN}</div>`;
     $('lib-pager').hidden = true;
     return;
   }
@@ -979,11 +993,12 @@ function renderLibrary() {
       : 'Nothing left to solve here. Your solved puzzles are on the Solved tab.'}</p>`;
     return;
   }
-  const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : versus(p, esc));
+  const who = (p) => (p.category === 'master' ? `${esc(p.white)} vs ${esc(p.black)}` : isBasic(p) ? esc(titleFor(p)) : versus(p, esc));
   const when = (p) => (p.category === 'master' ? esc([p.event, p.year || fmtDate(p.date)].filter(Boolean).join(' ')) : [fmtDate(p.date), esc(siteOf(p))].filter(Boolean).join(' · '));
   // Never the answer: what you played and what it cost, or whose move to find.
   const move = (p) => (p.category === 'master'
     ? `<span class="mvline">Find ${esc(p.player || 'the')}'s move</span> <span class="meta">${p.famous ? 'a famous one' : 'the only good one'}</span>`
+    : isBasic(p) ? `<span class="mvline">Find the best move</span>`
     : `<span class="mvline">You played <b class="played">${esc(moveLabel(p, p.playedSan))}</b></span> <span class="meta swing-n">${p.bestWin}→${p.playedWin}%</span>`);
   // A grid of board cards: the position, what it is, the move, and how you've done on it.
   $('lib-list').innerHTML = `<ul class="pgrid">${
@@ -1067,11 +1082,51 @@ $('b-restore').addEventListener('click', () => {
   try { store.importJson($('b-text').value); $('b-msg').textContent = 'Puzzles restored.'; renderLibrary(); cur = null; }
   catch (err) { $('b-msg').textContent = err.message || 'That backup could not be read.'; }
 });
+// Start over: clear every puzzle and game, and put the five basic puzzles in. Two clicks to do
+// it, and Undo puts everything back until the page is closed.
+function addBasics() {
+  for (const p of basicPuzzles()) store.addPuzzle(p);
+}
 let clearArmed = false;
+let undoText = null;
+const clearLabel = (armed) => { clearArmed = armed; $('b-clear').textContent = armed ? 'Click again to clear everything' : 'Clear all puzzles'; };
+function puzzlesReplaced(msg) {
+  endPractice();
+  setSource('mine', { go: false });
+  cur = null;
+  $('s-msg').textContent = msg;
+  $('b-undo').hidden = !undoText;
+  renderLibrary();
+}
 $('b-clear').addEventListener('click', () => {
-  if (!clearArmed) { clearArmed = true; $('b-clear').textContent = 'Click again to delete everything'; return; }
-  store.clearAll(); clearArmed = false; $('b-clear').textContent = 'Delete all puzzles'; renderLibrary(); cur = null;
-  $('b-msg').textContent = 'All puzzles deleted.';
+  if (abort) { $('s-msg').textContent = 'An import is running. Wait for it to finish or stop it first.'; return; }
+  if (!clearArmed) { clearLabel(true); return; }
+  clearLabel(false);
+  stopSync(); // a background check would add puzzles from the games it is looking at
+  undoText = store.exportJson();
+  store.clearAll();
+  addBasics();
+  // Importing the same games again may share their puzzles again.
+  try { [SHARED_IDS, NAMED_IDS].forEach((k) => localStorage.removeItem(k)); } catch {}
+  puzzlesReplaced('Cleared. Five basic puzzles are ready to try.');
+});
+$('b-undo').addEventListener('click', () => {
+  if (!undoText) return;
+  if (abort) { $('s-msg').textContent = 'An import is running. Wait for it to finish or stop it first.'; return; }
+  store.importJson(undoText);
+  // Take the five back out (also from the account), unless they were there before.
+  for (const { id } of basicPuzzles()) if (!store.get(id)) store.remove(id);
+  undoText = null;
+  puzzlesReplaced('Your puzzles are back.');
+});
+// "Try five basic puzzles", on the pages that have nothing to show yet.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-basics]')) return;
+  addBasics();
+  cur = null;
+  setSource('mine', { go: false });
+  if (location.hash === '#train') nextPuzzle();
+  else location.hash = '#train';
 });
 
 // One page that fails to start must not blank the whole site (it once did, when a browser

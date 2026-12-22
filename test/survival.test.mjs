@@ -124,13 +124,13 @@ test('nothing in a shared puzzle names the player who shared it', () => {
   assert.equal(p.gameUrl, undefined);
 });
 
-test('allUrl asks for every shared puzzle, newest first, with every column the table has', () => {
+test('allUrl asks for every puzzle shared since the clear-out, newest first, with every column the table has', () => {
   const u = new URL(allUrl({ url: 'https://demo.supabase.co', key: 'k' }));
   assert.equal(u.pathname, '/rest/v1/shared_puzzles');
   assert.equal(u.searchParams.get('order'), 'created_at.desc');
   assert.ok(+u.searchParams.get('limit') >= 1000);
   assert.equal(u.searchParams.get('select'), '*');
-  assert.doesNotMatch(u.search, /created_at=gte/);
+  assert.equal(u.searchParams.get('created_at'), 'gte.2026-12-22T05:00:00.000Z');
 });
 
 test('fetchAllShared returns the rows, and sends the public key', async () => {

@@ -192,12 +192,21 @@ export function setAutoCheck(on) { state.autoCheck = !!on; touch('profile'); sav
 
 export function remove(id) { delete state.puzzles[id]; touch('p', id); save(); }
 
-// Clearing puzzles keeps the linked accounts and settings. When signed in, the deletions are
+// Clearing puzzles also clears the saved games behind them (the reports count both together, and
+// importing the same games again starts clean). The linked accounts, settings, puzzle rating and
+// review days stay. Automatic checks only look at games played from now on: otherwise the next
+// visit would bring back the last day's games. When signed in, the deletions are
 // uploaded too, so the puzzles leave the account (and the player's other devices) as well.
 export function clearAll() {
   const gone = { p: Object.keys(state.puzzles), g: Object.keys(state.games) };
-  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating'];
+  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
+  const linked = Object.entries(accounts()).filter(([, a]) => a?.checkedAt);
+  if (linked.length) {
+    const from = Date.now();
+    state.accounts = { ...accounts(), ...Object.fromEntries(linked.map(([site, a]) => [site, { ...a, from }])) };
+    touch('profile');
+  }
   if (state.cloud) { for (const id of gone.p) touch('p', id); for (const id of gone.g) touch('g', id); }
   save();
 }
@@ -293,6 +302,8 @@ export function applyProfile(data) {
 }
 
 export function exportJson() { return JSON.stringify(state); }
+// Restoring is the newest change to everything in the backup, so it wins over the account's copies
+// and over puzzles deleted since the backup was made.
 export function importJson(text) {
   let s;
   try { s = JSON.parse(text); } catch { s = null; }
@@ -301,7 +312,11 @@ export function importJson(text) {
   const signedIn = state.cloud;
   delete s.dirty; delete s.cloud;
   state = { ...s, ...(signedIn ? { cloud: signedIn } : {}) };
-  if (signedIn) markAllDirty();
+  if (signedIn) {
+    for (const id of Object.keys(state.puzzles)) touch('p', id);
+    for (const id of Object.keys(state.games)) touch('g', id);
+    touch('profile');
+  }
   save();
 }
 

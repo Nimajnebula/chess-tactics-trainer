@@ -51,7 +51,7 @@ export function wedges(areas, { inner = 48, outer = 150, gap = 0.015 } = {}) {
 export function headline(games, puzzles, { found = 0, chances = 0 } = {}, survivalBest = 0) {
   const res = { win: 0, loss: 0, draw: 0 };
   for (const g of games) if (res[g.result] != null) res[g.result]++;
-  const solved = puzzles.filter((p) => p.category !== 'master' && (p.solved || 0) > 0).length;
+  const solved = puzzles.filter((p) => p.category !== 'master' && p.category !== 'basic' && (p.solved || 0) > 0).length;
   return {
     games: games.length,
     record: res,
