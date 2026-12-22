@@ -169,7 +169,7 @@ function lichessGame(g, user) {
 // since: only games started after this time (ms).
 export async function lichessGames(username, { max = 10, timeClass = 'all', signal, onGames, since = null } = {}) {
   const user = lower(username);
-  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'false', evals: 'true', opening: 'true', accuracy: 'true' });
+  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'true', evals: 'true', opening: 'true', accuracy: 'true' });
   q.set('max', String(Math.min(max, MAX_GAMES)));
   if (since) q.set('since', String(Math.floor(since)));
   const perf = LICHESS_PERF[timeClass];

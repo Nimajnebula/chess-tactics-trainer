@@ -135,10 +135,12 @@ test('review days survive a backup and restore', () => {
   assert.equal(store.reviewDays().length, 1);
 });
 
-test('a game counts as done only once its strengths data is saved', () => {
+test('a game counts as done only once its strengths data and skill record are saved', () => {
   store.addGame('old', [], { result: 'win', curve: [] });
-  store.addGame('new', [], { result: 'win', curve: [], found: [], chancesMissed: 0 });
+  store.addGame('before', [], { result: 'win', curve: [], found: [], chancesMissed: 0 });
+  store.addGame('new', [], { result: 'win', curve: [], found: [], chancesMissed: 0, sk: { v: 1 } });
   assert.equal(store.hasGame('old'), false);
+  assert.equal(store.hasGame('before'), false, 'no skill record yet: checked once more');
   assert.equal(store.hasGame('new'), true);
   assert.equal(store.hasGame('none'), false);
 });

@@ -98,7 +98,26 @@ To turn the report into training, the page opens with:
 
 - **Start here**: your top weakness (a tactic or a phase of the game first, since those can be trained on your own positions) as a short plan: solve the positions from your games (with a solved count), one habit to build, a page to drill it further (Puzzle survival, Endgames, Openings for one color, Masters), and a reminder to check back. It names a strong player known for that skill and ends with a short checklist to use before every move.
 - **Trends**: each weakness says whether it is improving, getting worse or unchanged, comparing your most recent third of games with the ones before.
-- **Your skill profile**: the eight areas a coach looks at (tactical vision, safety, openings, positional play, endgames, converting, defense, clock management), each rated out of 100 from your games. 40 is the line below which an area needs work, 70 the line for a strength. The ratings are one vector (`skillProfile().vector` in `js/skills.js`), the starting point for a later "Your Chess Profile" that compares you with titled players. Games analyzed before strengths were tracked are checked once more on the next import.
+- **Your skill profile**: the eight areas a coach looks at (tactical vision, safety, openings, positional play, endgames, converting, defense, clock management), each rated out of 100 against players of your own rating, the way Aimchess frames it. 50 is typical for your rating, 70 is better than about 70% of those players, and under 40 needs work. See "How the skill ratings work" below. The ratings are one vector (`skillProfile().vector` in `js/skills.js`). Games analyzed before the skill records were kept count only in part, and are checked once more on the next import.
+
+### How the skill ratings work
+
+Each import saves a small skill record with every game (`js/skill-stats.js`), from the winning chances in every position, both players' clocks and the result:
+
+| Area | What is measured |
+| --- | --- |
+| Tactics | When the opponent's move cost them 20 points of winning chances or more, how much of it you kept with your reply |
+| Safety | Serious slips (10 points or more) per move, in games not yet decided |
+| Openings | Your winning chances after move 15, or at the end of a shorter game |
+| Positional | Winning chances lost per move in balanced positions with pieces on the board, at most 10 a move |
+| Endgames | Points scored in endgames, against what the position was worth when the endgame began |
+| Converting | Points scored in games where you reached 80% winning chances |
+| Defense | Points scored in games where you fell to 20% |
+| Clock | Your average lead on the clock, less half the winning chances you still had whenever you lost on time |
+
+`js/skill-score.js` then compares you with your peers. For each game it works out what is typical for your rating, the speed, the opponent's rating, your color and how deep the import searched. The typical values (`js/skill-peers.js`) were measured with the same code on several thousand rated Lichess games; Chess.com ratings are placed on the Lichess scale with published comparison tables. A few games are mostly luck, so every rating starts at 50 and moves away from it only as far as the number of games supports; until your games carry 30% of the weight it is marked as an early estimate.
+
+To measure the typical values again, run `tools/calibrate-skills.mjs` (its header says how). That is needed after any change to `js/skill-stats.js`.
 
 ## How puzzles are chosen
 

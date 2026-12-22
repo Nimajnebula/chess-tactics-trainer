@@ -7,7 +7,7 @@ import { coreStrengths } from './strengths.js';
 import { AT_MOVE } from './openings.js';
 import { statBadge, phaseTip } from './lounge.js';
 import { scorecard, rateText } from './scorecard.js';
-import { skillProfile, trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
+import { skillProfile, scaleText, trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
 import { isSolved } from './library.js';
 import { yourPlay } from './your-play.js';
 
@@ -102,7 +102,7 @@ export function renderWeaknesses(onPractice) {
       ${more.length ? `<details class="also"><summary>${moreTitle} <b>${more.length}</b></summary><div class="wks">${more.map((f) => card(f, null, good)).join('')}</div></details>` : ''}
     </section>`;
   const PH_SHORT = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' };
-  const prof = skillProfile(games, all, filters, sc.totals);
+  const prof = skillProfile(games, all, filters);
   const top = plan(focusFinding(r.core), solvedIn, r.core);
   const profile = profileHtml(prof);
   box.innerHTML = `
@@ -132,7 +132,7 @@ export function renderWeaknesses(onPractice) {
       </section>
     </div>
     <details class="how-calc"><summary>How this is worked out</summary>
-      <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. A pattern counts as a weakness when it shows up in at least ${RULES.minCount} games and ${Math.round(RULES.minRate * 100)}% of them, and as a strength when you found it at least 3 times, and at least 3 times in 4. Big mistakes are split by phase: the opening is moves 1 to ${AT_MOVE}. A weakness is "improving" when it showed up in a smaller share of your most recent third of games (at least 4) than in the games before. The skill profile rates each area from your games out of 100, with 40 as the line below which it needs work and 70 as the line for a strength. See <a href="#how">how puzzles are chosen</a>.</p>
+      <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. A pattern counts as a weakness when it shows up in at least ${RULES.minCount} games and ${Math.round(RULES.minRate * 100)}% of them, and as a strength when you found it at least 3 times, and at least 3 times in 4. Big mistakes are split by phase: the opening is moves 1 to ${AT_MOVE}. A weakness is "improving" when it showed up in a smaller share of your most recent third of games (at least 4) than in the games before. The skill profile compares each area of your play with players of your own rating: 50 is typical for them, under 40 needs work, 70 or more is a strength. See <a href="#how">how puzzles are chosen</a>.</p>
     </details>`;
 }
 
@@ -161,20 +161,20 @@ function plan(f, solvedIn, core) {
     </section>`;
 }
 
-// The skill profile: each area a coach would look at, rated out of 100 (40 is the weak line, 70 the strong one).
+// The skill profile: each area a coach would look at, rated against players of your strength (50 is typical).
 function profileHtml(prof) {
   if (!prof.rated) return '';
   const word = { strong: 'Strong', solid: 'Solid', weak: 'Needs work' };
   const row = (x) => `<details class="sk ${x.level || 'none'}" data-area="${x.key}">
       <summary><span class="sk-name">${esc(x.name)}</span><span class="sk-bar" aria-hidden="true"><i style="width:${x.rating ?? 0}%"></i></span>
-        <b>${x.rating ?? '–'}</b><span class="sk-lvl">${x.level ? word[x.level] : 'Too few'}</span></summary>
-      <p class="meta">${esc(x.line)}</p>
+        <b>${x.rating ?? '–'}</b><span class="sk-lvl">${x.early ? 'Early' : x.level ? word[x.level] : 'Too few'}</span></summary>
+      <p class="meta">${esc(x.line)}${x.early ? ' Few games so far, so this is an early estimate.' : ''}</p>
       <p class="meta">Model: <b>${esc(x.model)}</b>, who ${esc(x.known)}.</p>
     </details>`;
   return `<section class="wpanel profile" aria-labelledby="sk-title">
       <h2 id="sk-title">Your skill profile</h2>
       <div class="sks">${prof.areas.map(row).join('')}</div>
-      <p class="meta sk-note">The areas a coach looks at, each rated from your games out of 100: under 40 needs work, 70 or more is strong. Open one to see how it is measured.</p>
+      <p class="meta sk-note">${esc(scaleText(prof))} Open one to see the numbers behind it.</p>
     </section>`;
 }
 

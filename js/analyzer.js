@@ -2,6 +2,9 @@
 import { Chess } from './vendor/chess.js';
 import { pgnElos } from './players.js';
 import { moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
+import { gameSkills, pgnClocks, SKILL_RULES } from './skill-stats.js';
+import { userResult, lostOnTime } from './openings.js';
+import { PEER_NODES } from './skill-score.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -211,14 +214,12 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   if (engine.newGame) await engine.newGame();
   const fens = moves.map((m) => m.before);
   if (moves.length) fens.push(moves[moves.length - 1].after);
-  const moveNoAt = (k) => +fens[k].split(' ')[5];
   const ply15 = 2 * atMove;
   const standardStart = moves.length > 0 && moves[0].before.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w');
 
+  const from = SKILL_RULES.from;
   let screen = null;
   if (cfg.screen !== false && moves.length) {
-    let from = moves.findIndex((m, k) => m.color === game.userColor && moveNoAt(k) >= cfg.skipMoves);
-    if (from < 0) from = moves.length;
     screen = await screenGame(fens, from, engine, { nodes: cfg.screenNodes, evals: game.evals, signal });
     onProgress?.(0.4);
   }
@@ -258,8 +259,18 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     if (w == null) w = (await evaluate(engine, fens[ply15], game.userColor === 'w' ? 2 : 1, cfg.depth, cache)).win;
     at15 = Math.round(game.userColor === 'w' ? w : 100 - w);
   }
+  // The skill ratings need every position's winning chances from this engine, measured the way the
+  // peers were. A Deep import (which skips the screen) and a game that came with Lichess's own
+  // evaluations (a much deeper search, so its numbers don't compare) get a quick pass for them.
+  const own = screen && !game.evals;
+  const nodes = own ? cfg.screenNodes : SKILL_NODES;
+  const all = own ? screen : moves.length ? await screenGame(fens, from, engine, { nodes, signal }) : null;
+  const sk = all && gameSkills({
+    win: all.win, material: fens.map(pieceMaterial), clocks: isDaily(game) ? null : pgnClocks(game.pgn),
+    color: game.userColor, first: moves[0].color, result: userResult(game), onTime: lostOnTime(game.how), nodes,
+  });
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles) };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}) };
   return { puzzles, summary };
 }
 
@@ -352,6 +363,10 @@ export function endgameStart(fens) {
   const k = fens.findIndex((f) => pieceMaterial(f) <= ENDGAME_MATERIAL);
   return k < 0 ? null : +fens[k].split(' ')[5];
 }
+
+const SKILL_NODES = PEER_NODES;
+// Days per move: the clock says nothing about time management.
+const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
 
 export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };
 

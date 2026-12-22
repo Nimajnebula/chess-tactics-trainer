@@ -1,6 +1,7 @@
 // The quick screen that picks which moves get the full check, with the real engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PEER_NODES } from '../js/skill-score.js';
 import { nodeEngine } from './node-engine.mjs';
 import { analyzeGame, analyzeGameFull, screenGame, needsCheck, DEFAULTS } from '../js/analyzer.js';
 import { Chess } from '../js/vendor/chess.js';
@@ -105,8 +106,8 @@ test('the screen checks fewer moves deeply than the full method', async () => {
   assert.ok(screened < deep, `${screened} deep searches with the screen vs ${deep} without`);
 });
 test('a game with Lichess evaluations is screened without extra searches', async () => {
-  let quick = 0;
-  const counting = { newGame: () => engine.newGame(), analyse: (fen, o) => { if (o.nodes === DEFAULTS.screenNodes) quick++; return engine.analyse(fen, o); } };
+  let quick = 0, skill = 0;
+  const counting = { newGame: () => engine.newGame(), analyse: (fen, o) => { if (o.nodes === DEFAULTS.screenNodes) quick++; else if (o.nodes === PEER_NODES) skill++; return engine.analyse(fen, o); } };
   const { fens } = fensOf(BLUNDER);
   const evals = [];
   const s = await screenGame(fens, 1, engine, { nodes: 3000 });
@@ -119,6 +120,8 @@ test('a game with Lichess evaluations is screened without extra searches', async
   }
   await analyzeGame({ id: 'e', pgn: BLUNDER, userColor: 'w', evals }, counting, { cfg: { ...DEFAULTS, depth: 8 } });
   assert.equal(quick, 0);
+  // The skill ratings still take one light look at each position from move 5 on.
+  assert.ok(skill > 0 && skill <= fens.length - 8, String(skill));
 });
 
 test('uci: a nodes limit is sent as go nodes', async () => {

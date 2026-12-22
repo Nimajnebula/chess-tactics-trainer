@@ -7,8 +7,7 @@ import { displayName } from './accounts.js';
 import { yourPlay } from './your-play.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
-import { scorecard } from './scorecard.js';
-import { skillProfile, area } from './skills.js';
+import { skillProfile, scaleText, area } from './skills.js';
 import { loadMotifs } from './weaknesses-view.js';
 import { BEST_KEY } from './survival-view.js';
 import { ratingSectionHtml, wireRatingChart } from './rating-view.js';
@@ -52,8 +51,7 @@ export function profileData() {
   loadMotifs();
   const r = coreWeaknesses(games, all, {});
   const st = coreStrengths(games, all, {}, undefined, r);
-  const sc = scorecard(r.patterns, st.tactics);
-  const prof = skillProfile(games, all, {}, sc.totals);
+  const prof = skillProfile(games, all);
   return { site, games, mine, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
 }
 
@@ -83,7 +81,7 @@ export function renderProfile() {
   const lowArea = low ? area(low.key) : null;
   const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => `<div class="pf-bar ${bandOf(a.rating)}" data-area="${a.key}">
       <span class="pf-bn">${esc(short(a.name))}</span><span class="pf-bt" aria-hidden="true"><i style="width:${a.rating ?? 0}%"></i></span>
-      <b>${a.rating ?? '–'}</b><em>${a.level ? LEVEL[a.level] : 'Too few games'}</em><small>${esc(a.line)}</small></div>`).join('');
+      <b>${a.rating ?? '–'}</b><em>${a.early ? 'Early estimate' : a.level ? LEVEL[a.level] : 'Too few games'}</em><small>${esc(a.line)}${a.early ? ' Few games so far, so this is an early estimate.' : ''}</small></div>`).join('');
   const learn = learnFrom(prof);
   const matches = styleMatches(games, prof);
   body.innerHTML = `
@@ -93,6 +91,7 @@ export function renderProfile() {
         <div class="pf-id">
           <p class="meta">${rateLine || 'Ratings show once your games carry them.'}</p>
           <p class="meta">Rated from ${games.length} game${games.length === 1 ? '' : 's'}${prof.rated < prof.areas.length ? ` · ${prof.rated} of ${prof.areas.length} areas have enough games so far` : ''}</p>
+          ${prof.older ? `<p class="meta pf-older">${prof.older === 1 ? '1 game was' : `${prof.older} games were`} analyzed before these ratings got more precise, so ${prof.older === 1 ? 'it counts' : 'they count'} only in part. <a href="#import">Import again</a> (keep "Skip games already analyzed" on) to count them fully.</p>` : ''}
           ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account">Link your account</a>.</p>` : ''}
         </div>
       </div>
@@ -116,7 +115,7 @@ export function renderProfile() {
     ${ratingSectionHtml(store.puzzleRating())}
     <div class="pf-lower">
       <section><h3 class="pf-h">The eight areas</h3><div class="pf-bars">${bars}</div>
-        <p class="meta">Each area is rated from your games out of 100: under 40 needs work, 70 or more is strong. The overall rating is their average.</p></section>
+        <p class="meta">${esc(scaleText(prof))} The overall rating is their average.</p></section>
       <section><h3 class="pf-h">Modern players with a style like yours</h3>
         ${matches.length ? `<table class="pf-match"><thead><tr><th>Player</th><th>Style</th><th class="num">Match</th></tr></thead><tbody>
         ${matches.map((m) => `<tr data-trait="${m.trait}"><td class="nm">${esc(m.player)}<small>${esc(m.short)} ${esc(m.known)}</small></td><td>${esc(m.why)}</td><td class="num"><span class="grade">${m.grade}</span></td></tr>`).join('')}

@@ -174,7 +174,7 @@ test('first sign-in uploads the puzzles already in this browser', async () => {
 });
 test('another device signed in to the account gets them', async () => {
   const { a, b } = await twoDevices();
-  a.store.addGame('g1', [P('g1#10'), P('g1#20')], { found: [] });
+  a.store.addGame('g1', [P('g1#10'), P('g1#20')], { found: [], sk: { v: 1 } });
   await a.sync();
   await b.sync();
   assert.deepEqual(b.store.all().map((p) => p.id).sort(), ['g1#10', 'g1#20']);
