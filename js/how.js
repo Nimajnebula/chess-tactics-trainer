@@ -4,7 +4,7 @@ import { DEFAULTS, MASTER_DEFAULTS } from './analyzer.js';
 import { INTERVALS } from './store.js';
 import { MAX_GAMES } from './importers.js';
 import { AT_MOVE } from './openings.js';
-
+import { START, MAX_CHANGE } from './rating.js';
 
 export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = INTERVALS, maxGames = MAX_GAMES) {
   const mw = cfg.missedWin, bl = cfg.blunder, po = cfg.positional;
@@ -64,6 +64,11 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
   <h2 id="h-order">Which puzzle you see next</h2>
   <p>There are no due dates: play as many puzzles as you like, whenever you like. Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
   <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
+</section>
+
+<section aria-labelledby="h-rating">
+  <h2 id="h-rating">Your puzzle rating</h2>
+  <p>Glicko-2, as on Lichess, from ${START.r}. Only your <b>first try</b> at a puzzle counts, and one puzzle moves it at most ${MAX_CHANGE.provisional} points while new ("?"), ${MAX_CHANGE.settled} once settled.</p>
 </section>
 
 <section aria-labelledby="h-master">

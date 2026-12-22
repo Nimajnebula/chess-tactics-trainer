@@ -1,5 +1,6 @@
 // Puzzles and review schedule, kept in this browser's localStorage.
 import { dayKey } from './lounge.js';
+import { cleanRating, newerRating } from './rating.js';
 
 const KEY = 'tactics-trainer.v1';
 const DAY = 86400000;
@@ -180,6 +181,11 @@ export function markChecked(site, checkedAt = Date.now()) {
   touch('profile');
   save();
 }
+// Your puzzle rating (js/rating.js): { r, rd, vol, n, wins, hist, mt }, or null before the first
+// rated puzzle. It travels with the profile when signed in.
+export const puzzleRating = () => (state.rating ? cleanRating(state.rating) : null);
+export function setPuzzleRating(r) { state.rating = r; touch('profile'); save(); }
+
 // Whether to check linked accounts for new games each time the site opens (on unless turned off).
 export const autoCheck = () => state.autoCheck !== false;
 export function setAutoCheck(on) { state.autoCheck = !!on; touch('profile'); save(); }
@@ -190,7 +196,7 @@ export function remove(id) { delete state.puzzles[id]; touch('p', id); save(); }
 // uploaded too, so the puzzles leave the account (and the player's other devices) as well.
 export function clearAll() {
   const gone = { p: Object.keys(state.puzzles), g: Object.keys(state.games) };
-  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud'];
+  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
   if (state.cloud) { for (const id of gone.p) touch('p', id); for (const id of gone.g) touch('g', id); }
   save();
@@ -207,7 +213,7 @@ export function resetLocal() {
 export const cloud = () => state.cloud || null;
 export function setCloud(c) { state.cloud = c; save(); }
 
-export const profileData = () => ({ accounts: accounts(), autoCheck: autoCheck(), days: reviewDays(), mt: state.profileMt || 0 });
+export const profileData = () => ({ accounts: accounts(), autoCheck: autoCheck(), days: reviewDays(), ...(state.rating ? { rating: state.rating } : {}), mt: state.profileMt || 0 });
 
 // Everything not uploaded yet: rows of { id, data }; a deleted row is { id, data: { deleted: true, mt } }.
 export function pending() {
@@ -230,7 +236,7 @@ export function markAllDirty() {
   const d = dirt();
   for (const [id, p] of Object.entries(state.puzzles)) d.p[id] = d.p[id] || p.mt || p.last || p.added || 1;
   for (const [id, g] of Object.entries(state.games)) d.g[id] = d.g[id] || g.mt || state.analysed[id] || 1;
-  if (Object.keys(accounts()).length || reviewDays().length || state.autoCheck === false) d.profile = d.profile || state.profileMt || 1;
+  if (Object.keys(accounts()).length || reviewDays().length || state.autoCheck === false || state.rating) d.profile = d.profile || state.profileMt || 1;
   save();
 }
 
@@ -269,6 +275,10 @@ export function applyProfile(data) {
   const days = [...new Set([...reviewDays(), ...(Array.isArray(data.days) ? data.days : [])])].sort().slice(-400);
   const daysChanged = days.length !== reviewDays().length;
   state.days = days;
+  // The puzzle rating: whichever was changed last, here or in the account.
+  const rating = data.rating && typeof data.rating === 'object' ? newerRating(state.rating, data.rating) : state.rating;
+  const ratingChanged = rating !== state.rating;
+  if (rating) state.rating = rating;
   const lmt = dirt().profile || state.profileMt || 0;
   if ((+data.mt || 0) >= lmt) {
     state.accounts = data.accounts && typeof data.accounts === 'object' ? data.accounts : {};
@@ -278,8 +288,8 @@ export function applyProfile(data) {
     save();
     return true;
   }
-  if (daysChanged) save();
-  return daysChanged;
+  if (daysChanged || ratingChanged) save();
+  return daysChanged || ratingChanged;
 }
 
 export function exportJson() { return JSON.stringify(state); }

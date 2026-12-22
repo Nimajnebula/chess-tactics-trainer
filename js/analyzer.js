@@ -43,6 +43,8 @@ export function classify(m, cfg = DEFAULTS) {
 }
 
 export const uciToMove = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+// Two moves in UCI are the same move, promotion piece included (a promotion written without one is a queen).
+export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
 
 function material(chess, color) {
   let s = 0;
