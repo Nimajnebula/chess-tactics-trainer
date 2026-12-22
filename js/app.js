@@ -11,7 +11,7 @@ import { initEndgames, showEndgames } from './endgames-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
-import { siteView, setSiteView, siteSwitchHtml } from './sites.js';
+import { setSiteView, siteSwitchHtml } from './sites.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
@@ -85,10 +85,10 @@ function route() {
 }
 addEventListener('hashchange', route);
 
-// Your play: a switch between all your games, Chess.com only and Lichess only, shown when
-// your games come from both. One choice for the three pages; picking one draws the page again.
+// Your play: a switch between Chess.com and Lichess, shown when your games come from both, plus
+// All games when both accounts are linked. One choice for the three pages; picking one draws the page again.
 function siteSwitches() {
-  const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), siteView());
+  const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), store.accounts());
   document.querySelectorAll('.site-seg').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
 }
 document.addEventListener('click', (e) => {
