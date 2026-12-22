@@ -24,7 +24,7 @@ const state = { puzzles, games, analysed: {}, lastImport: null, days: ['2026-12-
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tactics-trainer.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
+  await ctx.addInitScript((s) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('tactics-trainer.v1', s); localStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
   await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await ctx.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await ctx.route('https://api.chess.com/**', (r) => r.fulfill({ status: 404, body: '' }));
@@ -32,7 +32,7 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const saved = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('tactics-trainer.v1')); return { p: Object.keys(s.puzzles).sort(), g: Object.keys(s.games).length, r: Math.round(s.rating?.r), days: s.days?.length }; });
+  const saved = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('tactics-trainer.v1')); return { p: Object.keys(s.puzzles).sort(), g: Object.keys(s.games).length, r: Math.round(s.rating?.r), n: s.rating?.n, days: s.days?.length }; });
   const basics = basicPuzzles().map((p) => p.id).sort().join();
 
   await page.goto(URL_ + '#library');
@@ -42,13 +42,13 @@ try {
   await page.click('#b-clear');
   let s = await saved();
   check(s.p.join() === basics && s.g === 0, 'the second clears the puzzles and games and adds the five basic ones');
-  check(s.r === 1620 && s.days === 1, 'the puzzle rating and streak stay');
+  check(s.n === 0 && s.days === 1, 'the puzzle rating starts again and the streak stays');
   check(await page.locator('#lib-list .pcard').count() === 5, 'the collection shows five boards');
   check(!/undefined|NaN|null/.test(await page.textContent('#view-library')), 'with nothing missing on their cards');
   await page.screenshot({ path: '/tmp/e2e-start-over.png', fullPage: true });
   await page.click('#b-undo');
   s = await saved();
-  check(s.p.length === 3 && s.p[0].startsWith('chesscom:') && s.g === 3, 'Undo brings the old puzzles and games back, without the basics');
+  check(s.p.length === 3 && s.p[0].startsWith('chesscom:') && s.g === 3 && s.r === 1620, 'Undo brings the old puzzles, games and rating back, without the basics');
   check(await page.isHidden('#b-undo'), 'and goes away');
   await page.click('#b-clear'); await page.click('#b-clear');
   await page.reload();
@@ -72,7 +72,29 @@ try {
     await page.click('#p-next');
   }
   check(/All solved/.test(await page.textContent('#puzzle-card')), 'then all are solved');
-  check((await saved()).r === 1620, 'they did not change the puzzle rating');
+  check((await saved()).n === 0, 'they did not change the puzzle rating');
+
+  // Cleared by the first version, which left the rating counting the old puzzles.
+  await page.evaluate(() => { const k = 'tactics-trainer.v1', s = JSON.parse(localStorage.getItem(k)); delete s.clearedAt; s.rating = { r: 1620, rd: 80, vol: 0.06, n: 15, wins: 8, hist: [['start', 1500], ['2026-12-21', 1620]], mt: 5 }; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.goto(URL_ + '#profile'); await page.reload();
+  await page.waitForSelector('#pf-body .empty');
+  check(!/Puzzles rated|1620/.test(await page.textContent('#view-profile')), 'Profile no longer counts puzzles cleared earlier');
+
+  // A second tab left open from before a clear must not bring the puzzles and solves back.
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, puzzles: Object.fromEntries(Object.entries(puzzles).map(([id, p]) => [id, { ...p, solved: 1 }])) }));
+  const old = await ctx.newPage();
+  old.on('pageerror', (e) => errors.push(e.message));
+  await old.goto(URL_ + '#home');
+  const oldSolved = async () => (await old.textContent('#t-stats .stat.solved b')).trim();
+  check(await oldSolved() === '3', 'an open tab shows 3 solved');
+  await page.goto(URL_ + '#library'); await page.reload();
+  await page.click('.backup summary');
+  await page.click('#b-clear'); await page.click('#b-clear');
+  await old.waitForFunction(() => document.querySelector('#t-stats .stat.solved b').textContent.trim() === '0');
+  check(true, 'clearing in another tab takes its count to 0');
+  await old.evaluate(async () => { (await import('./js/store.js')).setAutoCheck(true); });
+  check((await saved()).p.join() === basics, 'and when it saves something, the cleared puzzles stay gone');
+  await old.close();
 
   // A new visitor: nothing saved, and a button for the basics.
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.v1'));

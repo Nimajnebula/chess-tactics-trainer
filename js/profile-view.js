@@ -2,6 +2,7 @@
 // a headline row of numbers, the eight skill areas as wedges around your overall rating, where
 // to start, each area as a bar, and the players to learn from.
 import * as store from './store.js';
+import { isBasic } from './basics.js';
 import { bySite } from './sites.js';
 import { displayName } from './accounts.js';
 import { yourPlay } from './your-play.js';
@@ -52,7 +53,7 @@ export function profileData() {
   const r = coreWeaknesses(games, all, {});
   const st = coreStrengths(games, all, {}, undefined, r);
   const prof = skillProfile(games, all);
-  return { site, games, mine, prof, head: headline(games, all, st, survivalBest()), ratings: latestRatings(games) };
+  return { site, games, mine, prof, head: headline(games, [...all.filter((p) => !isBasic(p)), ...store.all().filter(isBasic)], st, survivalBest()), ratings: latestRatings(games) };
 }
 
 export function renderProfile() {
