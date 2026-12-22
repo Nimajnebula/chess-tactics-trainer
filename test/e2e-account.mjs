@@ -161,6 +161,18 @@ try {
 
   /* ---------- Delete the account ---------- */
   await page.click('[data-theme-pick="dark"]');
+  // A puzzle shared while signed in goes up under the account; one another player shared is not theirs.
+  sb.shared.push({ id: 900, fen: 'another player', owner: null, created_at: new Date().toISOString() });
+  await page.evaluate(() => {
+    localStorage.setItem('tactics-trainer.share', '1');
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    for (const p of Object.values(s.puzzles)) p.added = Date.now();
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.goto(URL0 + '#home'); await page.reload();
+  for (let i = 0; i < 50 && sb.shared.length < 2; i++) await page.waitForTimeout(100);
+  check(sb.shared.length > 1 && sb.shared.slice(1).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
+  await page.goto(URL0 + '#settings');
   await page.click('#del-open');
   check(/1 saved game/.test(await page.textContent('#del-what')), 'the dialog says what goes: ' + await page.textContent('#del-what'));
   await page.click('#del-go');
@@ -174,6 +186,7 @@ try {
   await Promise.all([page.waitForEvent('load'), page.click('#del-go')]);
   await page.waitForSelector('#c-form');
   check(sb.users.size === 0 && Object.values(sb.tables).every((t) => !t.length), 'the account and every row in it are gone');
+  check(sb.shared.length === 1 && sb.shared[0].id === 900, 'and the puzzles it shared, but nobody else\'s');
   check(await page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'tactics-trainer.theme' && (localStorage.getItem(k) || '').length > 200).length === 0 && !localStorage.getItem('tactics-trainer.session')), 'and gone from this browser');
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
 

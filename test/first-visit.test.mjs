@@ -8,6 +8,7 @@ import { theme, setTheme, THEME_KEY, THEMES } from '../js/theme.js';
 import { syncAccounts, playerOn } from '../js/accounts.js';
 import { nameChoices, nameView, setSiteView } from '../js/sites.js';
 import { Cloud } from '../js/cloud.js';
+import { share, fetchAllShared, SHARE_KEY } from '../js/shared.js';
 import { fakeSupabase } from './fake-supabase.mjs';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
@@ -109,6 +110,50 @@ test('no connection: still signed in', async () => {
   c.fetch = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(c.deleteAccount(), TypeError);
   assert.ok(c.user);
+});
+const puzzle = (fen) => ({ fen, solution: ['a1a8'], category: 'blunder', themes: [], userColor: 'w', moveNo: 1 });
+const cfgOf = { url: 'https://demo.supabase.co', key: 'sb_publishable_x' };
+test('deleting also removes the puzzles shared while signed in, and nobody else\'s', async () => {
+  const sb = fakeSupabase(), a = await device(sb), b = await device(sb, 'b@b.co');
+  await share(cfgOf, [puzzle('one'), puzzle('two')], sb.fetch, await a.token());
+  await share(cfgOf, [puzzle('two'), puzzle('three')], sb.fetch, await b.token());
+  await share(cfgOf, [puzzle('four')], sb.fetch);
+  assert.deepEqual((await fetchAllShared(cfgOf, sb.fetch)).map((r) => r.fen), ['one', 'two', 'three', 'four']);
+  await a.deleteAccount();
+  assert.deepEqual((await fetchAllShared(cfgOf, sb.fetch)).map((r) => r.fen), ['three', 'four']);
+});
+test('a signed-in share carries the sign-in, never a user id in the row', async () => {
+  let sent;
+  await share(cfgOf, [puzzle('one')], async (u, o) => { sent = o; return { ok: true }; }, 'token-1');
+  assert.equal(sent.headers.Authorization, 'Bearer token-1');
+  assert.ok(!/user_id|owner/.test(sent.body));
+});
+test('signed out, a share carries no sign-in', async () => {
+  let sent;
+  await share(cfgOf, [puzzle('one')], async (u, o) => { sent = o; return { ok: true }; });
+  assert.equal(sent.headers.Authorization, undefined);
+});
+test('another device still open after the account is deleted stops sharing', async () => {
+  const sb = fakeSupabase(), a = await device(sb), other = await device(sb);
+  other.storage.setItem(SHARE_KEY, '1');
+  await a.deleteAccount();
+  await assert.rejects(other.token({ force: true }));
+  assert.equal(other.user, null);
+  assert.equal(other.storage.getItem(SHARE_KEY), null);
+});
+test('a lost connection does not turn sharing off', async () => {
+  const sb = fakeSupabase(), c = await device(sb);
+  c.storage.setItem(SHARE_KEY, '1');
+  c.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(c.token({ force: true }));
+  assert.equal(c.storage.getItem(SHARE_KEY), '1');
+});
+test('the dialog says what happens to shared puzzles', () => assert.match(html, /puzzles you shared with other players while signed in are deleted too/));
+test('nobody can read or write who shared a puzzle', () => {
+  const sql = readFileSync(new URL('../supabase/accounts.sql', import.meta.url), 'utf8');
+  assert.match(sql, /alter table public\.shared_puzzle_owners enable row level security/);
+  assert.match(sql, /revoke all on public\.shared_puzzle_owners from public, anon, authenticated/);
+  assert.ok(!/grant[^;]*shared_puzzle_owners/.test(sql) && !/create policy[^;]*shared_puzzle_owners/.test(sql));
 });
 test('the database function takes no arguments and only deletes its caller', () => {
   const sql = readFileSync(new URL('../supabase/accounts.sql', import.meta.url), 'utf8');

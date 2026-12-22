@@ -60,13 +60,13 @@ test('adding them twice keeps five and their progress', () => {
   assert.equal(store.all().length, 5);
   assert.equal(store.get('basic:skewer').solved, 1);
 });
-test('they are not yours: never shared, in Survival, in your totals or in your export', () => {
+test('they are not yours: never shared, in Survival or in your export', () => {
   const ps = basicPuzzles().map((p) => ({ ...p, solved: 1 }));
   assert.ok(ps.every((p) => isBasic(p) && !isOwn(p)));
   assert.ok(isOwn(own('a')));
   assert.deepEqual(toShare(ps, new Set(), 5, 0), []);
   assert.deepEqual(survivalPool({ own: ps }), []);
-  assert.equal(headline([], [...ps, own('a')]).solved, 1);
+  assert.equal(headline([], [...ps, own('a')]).solved, 6, 'but solving them counts as solved');
   assert.equal(selectPuzzles(ps, 'mine').length, 0);
   assert.equal(selectPuzzles(ps, 'all').length, 5);
 });
@@ -81,7 +81,7 @@ test('they name no players, and their titles and PGN read well', () => {
 });
 
 /* ---------- Clearing ---------- */
-test('clearing keeps the rating, streak and linked accounts', () => {
+test('clearing resets the rating, and keeps the streak and linked accounts', () => {
   store.setAccount('lichess', { user: 'me', checkedAt: Date.now() });
   store.addGame('g1', [own('a')], { found: [] });
   store.record('a', true);
@@ -89,7 +89,7 @@ test('clearing keeps the rating, streak and linked accounts', () => {
   store.clearAll();
   assert.equal(store.all().length + store.games().length, 0);
   assert.equal(store.reviewDays().length, 1);
-  assert.equal(Math.round(store.puzzleRating().r), 1612);
+  assert.equal(store.puzzleRating(), null);
   assert.equal(store.accounts().lichess.user, 'me');
 });
 test('after clearing, the automatic check leaves the last day\'s games alone', () => {
@@ -109,6 +109,54 @@ test('importing the same game again after clearing makes its puzzles again', () 
   assert.equal(store.hasGame('g1'), false);
   store.addGame('g1', [own('a')], { found: [] });
   assert.equal(store.all().length, 1);
+});
+
+const RATED = (n, mt = 1) => ({ r: 1612, rd: 90, vol: 0.06, n, wins: 3, hist: [], mt });
+test('a collection cleared by the first version gets its rating reset, once', () => {
+  store.importJson(JSON.stringify({ puzzles: Object.fromEntries(basicPuzzles().map((p) => [p.id, { ...p, attempts: 1, solved: 1 }])), rating: RATED(15) }));
+  assert.equal(store.fixOldClear(), true);
+  assert.equal(store.puzzleRating(), null);
+  store.setPuzzleRating(RATED(2));
+  assert.equal(store.fixOldClear(), false);
+  assert.equal(store.puzzleRating().n, 2);
+});
+test('the same without the basic puzzles, from the mark on a linked account', () => {
+  store.importJson(JSON.stringify({ puzzles: {}, accounts: { lichess: { user: 'me', checkedAt: 5, from: 5 } }, rating: RATED(15) }));
+  assert.equal(store.fixOldClear(), true);
+});
+test('a rating that was never cleared is left alone', () => {
+  const tried = { a: { ...own('a'), attempts: 1 }, b: { ...own('b'), attempts: 2 } };
+  store.importJson(JSON.stringify({ puzzles: tried, rating: RATED(15) }));
+  assert.equal(store.fixOldClear(), false, 'puzzles deleted one by one');
+  store.importJson(JSON.stringify({ puzzles: { ...tried, 'basic:skewer': basicPuzzles()[3] }, rating: RATED(2) }));
+  assert.equal(store.fixOldClear(), false, 'basics added by a new player, every rated puzzle still here');
+  assert.equal(store.puzzleRating().n, 2);
+});
+
+/* ---------- Two tabs ---------- */
+test('a tab takes over a clear made in another tab, and does not save its old puzzles back', () => {
+  store.addGame('g1', [own('a')], { found: [] });
+  let told = 0;
+  store.onOtherTab(() => told++);
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {}, clearedAt: Date.now() })), true);
+  assert.equal(told, 1);
+  store.setAutoCheck(true); // any change saves everything
+  assert.deepEqual(JSON.parse(mem.get('tactics-trainer.v1')).puzzles, {});
+  store.onOtherTab(null);
+});
+test('damaged text from another tab is ignored', () => {
+  store.addGame('g1', [own('a')], { found: [] });
+  for (const t of ['', 'x', 'null', '{}', '{"puzzles":[]}']) assert.equal(store.takeOver(t), false);
+  assert.equal(store.all().length, 1);
+});
+test('during an import, another tab\'s small changes wait, but a clear counts', () => {
+  const saves = store.holdSaves();
+  store.addGame('g1', [own('a')], { found: [] });
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {} })), false);
+  assert.equal(store.all().length, 1);
+  assert.equal(store.takeOver(JSON.stringify({ puzzles: {}, games: {}, clearedAt: Date.now() + 1 })), true);
+  assert.equal(store.all().length, 0);
+  saves.release();
 });
 
 /* ---------- With an account ---------- */
@@ -152,6 +200,23 @@ test('a game imported again after clearing reaches the account', async () => {
   store.addGame('g1', [own('a')], { found: [] });
   await syncOnce(cloud, store);
   assert.deepEqual(await elsewhere(), ['a']);
+});
+
+test('a reset rating stays reset in the account, and undoing the clear brings it back', async () => {
+  await signedIn();
+  store.setPuzzleRating(RATED(15, Date.now()));
+  await syncOnce(cloud, store);
+  const backup = store.exportJson();
+  store.clearAll();
+  await syncOnce(cloud, store); await syncOnce(cloud, store);
+  assert.equal(store.puzzleRating(), null);
+  await elsewhere();
+  assert.equal(store.puzzleRating(), null);
+  await new Promise((r) => setTimeout(r, 3));
+  store.importJson(backup);
+  await syncOnce(cloud, store);
+  await elsewhere();
+  assert.equal(store.puzzleRating().n, 15);
 });
 
 /* ---------- Shared puzzles ---------- */

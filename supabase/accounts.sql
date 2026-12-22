@@ -66,8 +66,45 @@ create policy "own rows" on public.user_profiles for all to authenticated
 revoke all on public.user_puzzles, public.user_games, public.user_profiles from anon, authenticated;
 grant select, insert, update, delete on public.user_puzzles, public.user_games, public.user_profiles to authenticated;
 
+-- Who shared each puzzle in shared_puzzles, so that deleting an account deletes them too.
+-- Only the database writes here, from the sign-in of whoever adds the puzzle, and nobody can
+-- read it with the site's key: other players can't see who shared a puzzle, or claim one.
+-- Puzzles shared while signed out, or before this was set up, have no row here and stay.
+create table if not exists public.shared_puzzle_owners (
+  puzzle_id   bigint primary key references public.shared_puzzles (id) on delete cascade,
+  user_id     uuid not null references auth.users (id) on delete cascade
+);
+create index if not exists shared_puzzle_owners_user on public.shared_puzzle_owners (user_id);
+alter table public.shared_puzzle_owners enable row level security; -- and no policy: no access
+revoke all on public.shared_puzzle_owners from public, anon, authenticated;
+
+create or replace function public.note_shared_by() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    insert into public.shared_puzzle_owners (puzzle_id, user_id) values (new.id, auth.uid());
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists note_shared_by on public.shared_puzzles;
+create trigger note_shared_by after insert on public.shared_puzzles for each row execute function public.note_shared_by();
+
+-- When the owner's row goes (their account was deleted), the puzzle goes.
+create or replace function public.delete_shared_puzzle() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.shared_puzzles where id = old.puzzle_id;
+  return null;
+end;
+$$;
+drop trigger if exists delete_shared_puzzle on public.shared_puzzle_owners;
+create trigger delete_shared_puzzle after delete on public.shared_puzzle_owners for each row execute function public.delete_shared_puzzle();
+
+revoke all on function public.note_shared_by(), public.delete_shared_puzzle() from public, anon, authenticated;
+
 -- "Delete account" in Settings: a signed-in player deletes their own sign-in, and every row
--- above goes with it (on delete cascade). It takes no arguments, so it can only ever delete
+-- above goes with it (on delete cascade), with the puzzles they shared. It takes no arguments, so it can only ever delete
 -- the player who calls it.
 create or replace function public.delete_my_account() returns void
 language plpgsql security definer set search_path = '' as $$

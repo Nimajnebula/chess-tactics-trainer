@@ -147,9 +147,11 @@ test('the store keeps the rating and marks the profile for upload', () => {
   assert.equal(store.puzzleRating().n, 1);
   assert.deepEqual(store.pending().profile.rating, rating);
 });
-test('clearing puzzles keeps the rating', () => {
+test('clearing puzzles resets the rating, and it can be earned again', () => {
   store.clearAll();
-  assert.equal(store.puzzleRating()?.n, 1);
+  assert.equal(store.puzzleRating(), null);
+  store.setPuzzleRating(ratePuzzle(store.puzzleRating(), 1500, true, '2026-12-18').rating);
+  assert.equal(store.puzzleRating().n, 1);
 });
 test("the account's rating wins when it changed later", () => {
   store.resetLocal();

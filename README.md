@@ -12,7 +12,7 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup in Settings to move them to another browser.
 
-**Start over** (in Settings) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). Puzzle rating, day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles never count toward reports, your rating or Survival, and are never shared.
+**Start over** (in Settings) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). The puzzle rating starts again too. Day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles count as solved, but never toward reports, your rating or Survival, and are never shared.
 
 ## Pages
 
@@ -133,7 +133,7 @@ Players can also **sign in** with an email and a password. Signed in, their puzz
 
 To turn on sign-in (same Supabase project as the move of the day, about five minutes):
 
-1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change, and the function behind *Delete my account*. Running it again is safe; until the current version has been run, deleting an account says it is not turned on yet and deletes nothing.
+1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change, and the function behind *Delete my account*. It also keeps, out of everyone's reach, whose account each newly shared puzzle came from (`shared_puzzle_owners`), so deleting an account deletes the puzzles it shared too. Puzzles shared while signed out, or before this was run, have no owner and stay. Run `supabase/setup.sql` first. Running it again is safe; until the current version has been run, deleting an account says it is not turned on yet and deletes nothing.
 2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. (To keep email confirmation, set up your own email service under **Authentication → Emails → SMTP Settings** first.)
 3. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
 

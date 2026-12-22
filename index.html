@@ -431,7 +431,7 @@
       <section aria-labelledby="set-clear">
         <h2 id="set-clear">Start over</h2>
         <div>
-          <p>Clears every puzzle and game you imported, on your other devices too if you are signed in, and adds five basic puzzles. Your puzzle rating, day streak, linked accounts and the Masters page stay as they are.</p>
+          <p>Clears every puzzle and game you imported, on your other devices too if you are signed in, and adds five basic puzzles. Your reports and puzzle rating start fresh. Your day streak, linked accounts and the Masters page stay as they are.</p>
           <div class="row">
             <button type="button" id="b-clear" class="danger">Clear all puzzles</button>
             <button type="button" id="b-undo" hidden>Undo</button>
@@ -442,7 +442,7 @@
       <section id="set-delete" aria-labelledby="set-delete-h" hidden>
         <h2 id="set-delete-h">Delete account</h2>
         <div>
-          <p>Erases your account and everything saved in it, for good. Your games on Chess.com and Lichess are not touched.</p>
+          <p>Erases your account, everything saved in it and the puzzles you shared with other players while signed in, for good. Your games on Chess.com and Lichess are not touched.</p>
           <div class="row"><button type="button" id="del-open" class="danger">Delete my account</button></div>
         </div>
       </section>
@@ -451,7 +451,7 @@
       <form id="del-form" novalidate>
         <h2 id="del-h">Delete your account?</h2>
         <p id="del-what"></p>
-        <p>This cannot be undone. If you might want your puzzles later, cancel and copy a backup first. Puzzles you chose to share for Move of the day stay in the shared collection.</p>
+        <p>This cannot be undone. If you might want your puzzles later, cancel and copy a backup first. The puzzles you shared with other players while signed in are deleted too; any you shared while signed out stay, because nothing says whose they are.</p>
         <label>Type <b>delete</b> to confirm <input type="text" id="del-word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="del-error"></label>
         <p class="err" id="del-error" role="alert"></p>
         <div class="row"><button type="submit" id="del-go" class="danger">Delete my account</button><button type="button" id="del-cancel">Cancel</button></div>
@@ -475,11 +475,11 @@
   "./js/account-view.js": "./js/account-view.js?v=0f1cba32",
   "./js/accounts.js": "./js/accounts.js?v=fb27eefc",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=0cba9310",
+  "./js/app.js": "./js/app.js?v=382fae79",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=e4445405",
-  "./js/cloud.js": "./js/cloud.js?v=a141a2ee",
+  "./js/cloud.js": "./js/cloud.js?v=51dcfc1a",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
@@ -499,21 +499,21 @@
   "./js/openings-view.js": "./js/openings-view.js?v=a0312365",
   "./js/openings.js": "./js/openings.js?v=93a8cba6",
   "./js/players.js": "./js/players.js?v=0351552c",
-  "./js/profile-view.js": "./js/profile-view.js?v=68353539",
-  "./js/profile.js": "./js/profile.js?v=9e81dcab",
+  "./js/profile-view.js": "./js/profile-view.js?v=aeaf37b1",
+  "./js/profile.js": "./js/profile.js?v=04fe4c0b",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
   "./js/review-view.js": "./js/review-view.js?v=f8c71e18",
   "./js/review.js": "./js/review.js?v=30e1acfc",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
-  "./js/shared.js": "./js/shared.js?v=da7a222a",
+  "./js/shared.js": "./js/shared.js?v=b9172538",
   "./js/sites.js": "./js/sites.js?v=b9d7b372",
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=4be32218",
-  "./js/store.js": "./js/store.js?v=b5928cc5",
+  "./js/store.js": "./js/store.js?v=c23744f9",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=8673ec6c",
@@ -528,6 +528,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=0cba9310"></script>
+<script type="module" src="js/app.js?v=382fae79"></script>
 </body>
 </html>

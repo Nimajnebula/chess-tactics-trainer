@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { toShared, poolEnd, withPlayerTags } from './daily.js';
 
 const TABLE = 'shared_puzzles';
+export const SHARE_KEY = 'tactics-trainer.share'; // '1' while the player shares their best moves
 // Every column ("*"): the players' names and ratings came later, and a database set up
 // before them still answers with the columns it has.
 const FIELDS = '*';
@@ -17,9 +18,10 @@ export function sharedConfig(url = SUPABASE_URL, key = SUPABASE_KEY) {
   return url && key ? { url: url.replace(/\/+$/, ''), key } : null;
 }
 
-function headers(cfg, extra = {}) {
+function headers(cfg, extra = {}, token = null) {
   const h = { apikey: cfg.key, ...extra };
-  if (cfg.key.startsWith('eyJ')) h.Authorization = `Bearer ${cfg.key}`; // older "anon" JWT keys
+  if (token) h.Authorization = `Bearer ${token}`;
+  else if (cfg.key.startsWith('eyJ')) h.Authorization = `Bearer ${cfg.key}`; // older "anon" JWT keys
   return h;
 }
 
@@ -40,11 +42,13 @@ export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
 // Adds puzzles to the shared table; a position already there is skipped. A database that
 // doesn't have the players' columns yet (supabase/setup.sql not run again) refuses the whole
 // row, so the puzzles are sent again in the old columns, with the players as theme tags.
-export async function share(cfg, puzzles, fetchFn = fetch) {
+// With a signed-in player's token the database also notes whose puzzles they are, privately,
+// so deleting the account deletes them (supabase/accounts.sql).
+export async function share(cfg, puzzles, fetchFn = fetch, token = null) {
   if (!puzzles.length) return 0;
   const send = (rows) => fetchFn(`${cfg.url}/rest/v1/${TABLE}?on_conflict=fen`, {
     method: 'POST',
-    headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }),
+    headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, token),
     body: JSON.stringify(rows),
   });
   const rows = puzzles.map(toShared);

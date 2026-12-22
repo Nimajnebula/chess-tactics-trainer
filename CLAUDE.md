@@ -22,6 +22,7 @@
   node test/e2e-mates.mjs       # solved with another good move: each mate count names its move
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
+  node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.

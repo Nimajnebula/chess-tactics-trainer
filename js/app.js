@@ -18,7 +18,7 @@ import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
 import { eyebrow, headline, stats, titleFor, upNext, miniBoardHtml, mastDate, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE } from './shared.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
 import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
 import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
@@ -27,7 +27,7 @@ import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
-import { initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor } from './account-view.js';
+import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor } from './account-view.js';
 import { THEMES, theme, setTheme } from './theme.js';
 import { displayName, ownGames } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
@@ -231,7 +231,6 @@ function renderHomeLinks() {
 // Everyone sees the same pick: the most interesting position players shared from their own
 // imported games (never the built-in master games), new each day at 7:00 AM Eastern. Only flashy or hard-to-spot
 // moves are featured (standout() in daily.js); on a day with none, the card says so instead.
-const SHARE_KEY = 'tactics-trainer.share';
 const SHARED_IDS = 'tactics-trainer.shared-ids';
 const NAMED_IDS = 'tactics-trainer.named-ids'; // shared puzzles whose names were added later
 const DAILY_KEY = 'tactics-trainer.daily.v5'; // v5: the shared puzzles were cleared
@@ -411,7 +410,8 @@ async function shareBest() {
   const list = toShare(playable(store.all()).filter((p) => p.added >= SHARED_SINCE), ids);
   sharing = true;
   try {
-    if (list.length) await share(shareCfg, list);
+    // Signed in, they go up under the account, so deleting it deletes them too.
+    if (list.length) await share(shareCfg, list, fetch, cloud.user ? await cloud.token() : null);
     list.forEach((p) => ids.add(p.id));
     localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
     // Puzzles shared before names were kept: add the players' names to them.
@@ -1171,6 +1171,14 @@ safely('Account', () => initAccount({
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
 }));
+store.fixOldClear();
+// Another tab changed the puzzles (cleared them, say): draw the open page again from what it saved.
+store.onOtherTab(() => {
+  if (cur && !getPuzzle(cur.p.id)) cur = null;
+  if (['home', 'library', 'scorecard', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
+  badges();
+  if (!cur && !$('view-train').hidden) nextPuzzle();
+});
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
 safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity }));
