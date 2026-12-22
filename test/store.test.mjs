@@ -125,7 +125,7 @@ test('review days: a review logs today once', () => {
   const d = new Date();
   assert.equal(store.reviewDays()[0], `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
 });
-test('review days: empty before any review', () => assert.deepEqual(store.reviewDays(), []));
+test('review days: empty before any review', () => { store.resetLocal(); assert.deepEqual(store.reviewDays(), []); });
 test('review days survive a backup and restore', () => {
   store.addGame('g1', [P('a')]);
   store.record('a', true);

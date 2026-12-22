@@ -328,7 +328,7 @@ export function asTrainPuzzle(p, t = Date.now(), own = null) {
 // of the day), then the most interesting others, none shared before.
 export function toShare(puzzles, sharedIds, n = 5, minScore = 40) {
   return puzzles
-    .filter((p) => p.category !== 'master' && !sharedIds.has(p.id) && Array.isArray(p.solution) && p.solution.length)
+    .filter((p) => p.category !== 'master' && p.category !== 'basic' && !sharedIds.has(p.id) && Array.isArray(p.solution) && p.solution.length)
     .map((p) => ({ p, s: interest(p).score, star: standout(p) ? 1 : 0 }))
     .filter((x) => x.star || x.s >= minScore)
     .sort((a, b) => b.star - a.star || b.s - a.s)

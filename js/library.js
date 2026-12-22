@@ -4,7 +4,7 @@ import { isPlayable } from './analyzer.js';
 export const PAGE_SIZE = 15; // three rows of five board cards
 export const KINDS = ['missed_win', 'blunder', 'positional'];
 
-const text = (p) => [p.opponent, p.white, p.black, p.player, p.event, p.site, p.playedSan, p.bestSan, ...(p.themes || [])]
+const text = (p) => [p.opponent, p.white, p.black, p.player, p.event, p.site, p.name, p.playedSan, p.bestSan, ...(p.themes || [])]
   .filter(Boolean).join(' ').toLowerCase();
 
 // A puzzle you have solved at least once. It moves to the Solved tab and leaves Train.
@@ -40,11 +40,11 @@ export function trainQueue(list, { cat = 'all', ids = null, seed = 0 } = {}) {
     const set = list.filter((p) => ids.has(p.id));
     return [...shuffled(set.filter((p) => !isSolved(p)), seed), ...shuffled(set.filter(isSolved), seed)];
   }
-  return shuffled(list.filter((p) => !isSolved(p) && (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master'))), seed);
+  return shuffled(list.filter((p) => !isSolved(p) && (cat === 'all' || p.category === cat || (cat === 'mine' && p.category !== 'master' && p.category !== 'basic'))), seed);
 }
 
 // Puzzles to look at first: the kinds Ben cares most about, then the newest games.
-const ORDER = { missed_win: 0, blunder: 1, positional: 2, master: 3 };
+const ORDER = { missed_win: 0, blunder: 1, positional: 2, master: 3, basic: 4 };
 export function sortPuzzles(list) {
   return [...list].sort((a, b) => (ORDER[a.category] ?? 9) - (ORDER[b.category] ?? 9) || (b.date || 0) - (a.date || 0));
 }

@@ -91,6 +91,8 @@ try {
   await page.click('[data-act="back"]');
 
   // The puzzle: solve it on the board.
+  // (It appears once Stockfish has double-checked it.)
+  await page.waitForSelector('.rv-puzzles [data-solve]', { timeout: 30000 }).catch(() => {});
   check(await page.locator('.rv-puzzles [data-solve]').count() >= 1, 'the missed win became a puzzle');
   const id = await page.getAttribute('.rv-puzzles [data-solve]', 'data-solve');
   check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);

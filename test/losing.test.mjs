@@ -8,6 +8,7 @@ import { playable, trainQueue, kindCounts } from '../js/library.js';
 import { communityPuzzles } from '../js/survival.js';
 import { coreWeaknesses } from '../js/weaknesses.js';
 import { cfgFor, LEVELS } from '../js/batch.js';
+import { basicPuzzles } from '../js/basics.js';
 import { howHtml } from '../js/how.js';
 import { Chess } from '../js/vendor/chess.js';
 
@@ -32,6 +33,9 @@ test('a forced mate, a master game and a puzzle with no number are shown', () =>
   assert.ok(isPlayable(mk({ bestWin: 10, category: 'master' })));
   assert.ok(isPlayable(mk({ bestWin: null })));
   assert.ok(isPlayable(mk({ bestWin: undefined })));
+});
+test('the five basic puzzles are always shown', () => {
+  assert.equal(playable(basicPuzzles()).length, 5);
 });
 test('Train and the tab counts leave them out', () => {
   const list = playable([mk(), mk({ id: 'b', bestWin: 30 }), mk({ id: 'c', bestWin: 12 })]);

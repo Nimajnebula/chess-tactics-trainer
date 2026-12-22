@@ -8,6 +8,11 @@ const TABLE = 'shared_puzzles';
 // before them still answers with the columns it has.
 const FIELDS = '*';
 
+// Ben cleared the shared puzzles on December 22, 2026: the site only shows, and only shares,
+// puzzles made since. The rows themselves are deleted with supabase/clear-shared.sql.
+export const SHARED_SINCE = Date.UTC(2026, 11, 22, 5);
+const sinceParam = `&created_at=gte.${new Date(SHARED_SINCE).toISOString()}`;
+
 export function sharedConfig(url = SUPABASE_URL, key = SUPABASE_KEY) {
   return url && key ? { url: url.replace(/\/+$/, ''), key } : null;
 }
@@ -22,7 +27,7 @@ function headers(cfg, extra = {}) {
 // from their own games before today (master games are left out), newest first.
 export function dailyUrl(cfg, t = Date.now(), limit = 5000) {
   const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
-  return `${cfg.url}/rest/v1/${TABLE}?${q}&category=neq.master&created_at=lt.${new Date(poolEnd(t)).toISOString()}`;
+  return `${cfg.url}/rest/v1/${TABLE}?${q}&category=neq.master&created_at=lt.${new Date(poolEnd(t)).toISOString()}${sinceParam}`;
 }
 
 export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
@@ -55,7 +60,7 @@ export async function share(cfg, puzzles, fetchFn = fetch) {
 // and Puzzle survival).
 export function allUrl(cfg, limit = 2000) {
   const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
-  return `${cfg.url}/rest/v1/${TABLE}?${q}`;
+  return `${cfg.url}/rest/v1/${TABLE}?${q}${sinceParam}`;
 }
 
 export async function fetchAllShared(cfg, fetchFn = fetch) {

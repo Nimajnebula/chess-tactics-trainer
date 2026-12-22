@@ -121,7 +121,7 @@ export function survivalPool({ community = [], own = [], classics = [] } = {}) {
     seen.add(p.fen);
     out.push({ ...p, from, rating: p.rating ?? difficulty(p) });
   };
-  own.filter((p) => p.category !== 'master').forEach((p) => add(p, 'yours'));
+  own.filter((p) => p.category !== 'master' && p.category !== 'basic').forEach((p) => add(p, 'yours'));
   community.forEach((p) => add(p, 'community'));
   classics.forEach((p) => add(p, 'classic'));
   return out;

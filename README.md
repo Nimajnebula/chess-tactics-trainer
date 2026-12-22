@@ -12,6 +12,8 @@ Puzzles come back on a spaced-repetition schedule: solve one cleanly and it wait
 
 Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup box on the Puzzles page to move them to another browser.
 
+**Start over** (under *Back up or start over* on the Collection page) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). Puzzle rating, day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles never count toward reports, your rating or Survival, and are never shared.
+
 ## Pages
 
 - **Home**: a greeting, your stats, the next puzzle to play, the move of the day, and a way into every report.
@@ -128,6 +130,8 @@ The Home page shows a move of the day that every player sees. It comes only from
 A plain capture, a simple check or a one-move tactic is never featured. Each day at 7:00 AM Eastern Time (New York, daylight saving time included) every player gets the same new pick: the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared after 7:00 AM join the running the next day.
 
 Players tick "Put my best moves in the running for Move of the day" to share; standout moves are sent first. The position, the answer, both players' names, ratings and titles, the time control and the site are shared, so the puzzle can say who played it (ratings show once it is solved); dates and game links are not. The name columns came later: run `supabase/setup.sql` again on a table made before them. Until then the names travel as tags in the `themes` column (themes are always worked out again on reading, so nothing else uses it). Once it is run, players' browsers also fill in the names on puzzles they shared before names were kept (only on rows with no names). The pick favors positions shared with names. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+
+The shared puzzles were cleared on December 22, 2026: `SHARED_SINCE` in `js/shared.js` leaves out everything shared before, and `supabase/clear-shared.sql` deletes those rows.
 
 Until a shared database is set up, or while nobody has shared a standout move, there is no move of the day. Players with games of their own see a short card with the share option instead.
 
