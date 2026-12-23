@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clampWin, winFor, puzzleWin, sayFor } from '../js/winbar.js';
+import { clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeScore, edgeWords } from '../js/winbar.js';
+import { winPct } from '../js/analyzer.js';
 import { curveArea } from '../js/review.js';
 import { importSources } from '../js/accounts.js';
 
@@ -15,7 +16,7 @@ test('a chance is a whole number from 0 to 100, or unknown', () => {
   for (const v of [null, undefined, '', NaN, 'x']) assert.equal(clampWin(v), null);
 });
 
-test('your side is always the white one, also when you play Black', () => {
+test('a chance turns into the other side\'s, both ways', () => {
   assert.equal(winFor('w', 70), 70);
   assert.equal(winFor('b', 70), 30);
   assert.equal(winFor('b', 0), 100);
@@ -71,20 +72,69 @@ test('a game as a curve: from your side, and only with positions to draw', () =>
 test('the bar sits behind the page, is hidden from screen readers and respects reduced motion', () => {
   assert.match(read('index.html'), /<div class="winbar" aria-hidden="true"><i><\/i><\/div>/);
   assert.match(css, /\[data-winbar\] \.winbar \{[^}]*position: fixed; inset: 0; z-index: -1;/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.winbar i \{ transition: none; \}/);
-  assert.match(css, /max-width: 860px\) \{ \.winbar i \{[^}]*scaleY/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.winbar i, #edge \{ transition: none; \}/);
+  assert.match(css, /\.winbar i \{[^}]*scaleX/);
+  assert.doesNotMatch(css, /scaleY/); // the same scale on a phone
+});
+
+test('the white side of the bar is White\'s chance, like Stockfish, whichever color you play', () => {
+  const vars = {}, dataset = {};
+  const edge = { parts: { b: {}, span: {} }, querySelector: (k) => edge.parts[k], parentElement: { classList: { toggle() {} } } };
+  const text = { hidden: true, parts: { b: {}, span: {} }, querySelector: (k) => text.parts[k] };
+  globalThis.document = { documentElement: { dataset, style: { setProperty: (k, v) => { vars[k] = v; } } }, querySelector: () => text, getElementById: () => edge };
+  try {
+    showWinBar('train');
+    setWin('train', 34, { color: 'b' }); // Black to play at +1.8
+    assert.equal(vars['--win-share'], 66);
+    assert.equal(text.parts.b.textContent, '34%');
+    assert.deepEqual([edge.className, edge.parts.span.textContent, edge.parts.b.textContent], ['white', 'White is better', '+1.8']);
+    waitWin('train'); // a new position: the old score goes, the bar stays
+    assert.deepEqual([vars['--win-share'], edge.parts.span.textContent, edge.parts.b.textContent], [66, 'Calculating…', '']);
+    setWin('train', 34, { color: 'b', score: '+1.7' });
+    assert.equal(edge.parts.b.textContent, '+1.7');
+    setWin('train', 34, { color: 'w' });
+    assert.equal(edge.className, 'black');
+    assert.equal(vars['--win-share'], 34);
+    setWin('train', 100, { color: 'b' });
+    assert.equal(vars['--win-share'], 0);
+    setWin('train', null, { color: 'b' });
+    assert.equal(vars['--win-share'], 50);
+    showWinBar(null);
+    assert.equal(dataset.winbar, undefined);
+  } finally { delete globalThis.document; }
+});
+
+test('the score on the edge is worked out from the chance until Stockfish gives its own', () => {
+  for (const cp of [-600, -180, -60, 0, 60, 180, 600]) {
+    const v = +edgeScore(winPct({ cp }));
+    assert.ok(Math.abs(v - cp / 100) <= 0.2, `${cp}: ${v}`);
+  }
+  assert.equal(edgeScore(50), '0.0');
+  assert.equal(edgeScore(66, 'M3'), 'M3');
+  for (const w of [0, 2, 99, 100, null]) assert.equal(edgeScore(w), '');
+});
+
+test('the words next to the score say who is better', () => {
+  assert.equal(edgeWords(50), 'Even');
+  assert.equal(edgeWords(66), 'White is better');
+  assert.equal(edgeWords(30), 'Black is better');
+  assert.equal(edgeWords(90), 'White is winning');
+  assert.equal(edgeWords(0), 'Black is winning');
+  assert.equal(edgeWords(100, '1-0'), 'Checkmate');
+  assert.equal(edgeWords(50, '½-½'), 'Draw');
+  assert.equal(edgeWords(null), 'Calculating…');
 });
 
 test('the chance is also there as text on both pages', () => {
   for (const p of ['train', 'analysis']) assert.match(read('index.html'), new RegExp(`<p class="win-now(?: sr)?" data-win="${p}" hidden><b></b><span></span></p>`));
 });
 
-test('Today has the bar of its next puzzle, and six squares with a piece each', () => {
+test('Today has the bar of its next puzzle, and nothing but the board, the words and two lines', () => {
   const app = read('js/app.js');
   assert.match(app, /data-win="home"/);
-  assert.match(app, /setWin\('home', next \? puzzleWin\(next\) : 50\)/);
-  const pieces = app.match(/HOME_PIECES = \{([^}]*)\}/)[1].match(/'[KQRBNP]'/g);
-  assert.equal(new Set(pieces).size, 6);
+  assert.match(app, /setWin\('home', next \? puzzleWin\(next\) : 50, \{ color: next\?\.userColor \}\)/);
+  assert.match(app, /day streak<\/p>/);
+  assert.doesNotMatch(app, /HOME_PIECES|ht-kinds/);
 });
 
 test('an import takes games from the accounts you linked, and the switch narrows it to one', () => {

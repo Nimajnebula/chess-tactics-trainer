@@ -120,7 +120,7 @@ try {
   }));
   check(look.bg === 'rgb(255, 255, 255)', 'white background (' + look.bg + ')');
   check(/Zalando Sans Expanded/.test(look.h1), 'wide headline font');
-  check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the title and the pages share one row');
+  check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the knight and the pages share one row');
   check(look.steps.length === 8 && look.steps.every((n, i, a) => !i || n <= a[i - 1]), 'the eight areas are a staircase, best first: ' + look.steps.join(', '));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/profile-desktop.png`, fullPage: true });
 

@@ -51,7 +51,7 @@ export function headline({ fresh, total }, name = '', now = Date.now()) {
   const hi = `Good ${partOfDay(now)}${name ? `, ${name}` : ''}.`;
   if (!total) return `${hi} Let's find the tactics in your games.`;
   if (!fresh) return `${hi} Ready for a puzzle?`;
-  return `${hi} ${fresh} new puzzle${fresh === 1 ? '' : 's'} to try.`;
+  return `${hi} ${fresh} new puzzle${fresh === 1 ? ' is' : 's are'} ready.`;
 }
 
 const SIDE = { w: 'White', b: 'Black' };
@@ -63,6 +63,12 @@ export function titleFor(p) {
   if (p.category === 'positional') return `${side} to play: find the quiet move`;
   if (p.category === 'basic') return `${side} to play${p.mate ? ` and mate in ${p.mate}` : ' and win the queen'}`;
   return `${p.player || side} to play`;
+}
+
+// The line under the headline: the headline already says what to look for.
+export function lineFor(p) {
+  const side = SIDE[p.userColor] || 'White';
+  return p.category === 'basic' ? titleFor(p) : p.category === 'missed_win' ? `${side} to play and win` : `${side} to play`;
 }
 
 // The next few puzzles after the one on the board.

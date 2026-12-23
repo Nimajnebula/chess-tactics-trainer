@@ -17,8 +17,8 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { setWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
-import { eyebrow, headline, stats, titleFor, miniBoardHtml, dayKey as localDay } from './lounge.js';
+import { setWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
+import { eyebrow, headline, stats, titleFor, lineFor, miniBoardHtml, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
 import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
@@ -74,6 +74,7 @@ function route() {
   // On phones the bottom bar holds the main pages; the rest sit behind More, which is marked for them.
   $('nav-more')?.classList.toggle('on', ['masters', 'endgames', 'import', 'account', 'settings', 'how'].includes(v));
   moreMenu(false);
+  $('f-pick').open = false;
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
@@ -121,7 +122,7 @@ $('theme-seg').addEventListener('click', (e) => {
   document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === pick)));
 });
 
-// Phones: the More button opens a sheet with the pages that do not fit in the bottom bar.
+// Menu: the pages that are not in the header (or, on phones, in the bottom bar).
 function moreMenu(open) {
   const btn = $('nav-more'), sheet = $('more-sheet');
   if (!btn || !sheet) return;
@@ -130,7 +131,9 @@ function moreMenu(open) {
 }
 $('nav-more')?.addEventListener('click', () => moreMenu($('more-sheet').hidden));
 document.addEventListener('click', (e) => { if (!e.target.closest('#nav-more, #more-sheet')) moreMenu(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') moreMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') moreMenu(false);
+  if (e.key === 'Escape' && $('f-pick').open) { $('f-pick').open = false; $('f-pick').querySelector('summary').focus(); }
+});
 
 // Menu badge: the number of puzzles next to Puzzles.
 function badges() {
@@ -140,78 +143,47 @@ function badges() {
   hero();
 }
 
-// Train page greeting and stat cards.
-const ICONS = {
-  fresh: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-  streak: '<path d="M12 21c4 0 7-2.7 7-6.6 0-3.6-2.6-5.6-4.2-8.4-.5 2-1.6 3.2-2.8 3.6C12.3 6.8 10.6 4.6 9 3c.2 3.4-4 6.3-4 11.4C5 18.3 8 21 12 21z"/>',
-  solved: '<path d="M5 12l5 5 9-10"/>',
-  total: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  rating: '<path d="M3 18l5-6 4 3 8-9"/><path d="M15 6h5v5"/>',
-};
+// Today: the greeting is the heading, what is waiting goes on the line under it, and two short
+// lines on the other side of the board say how it is going.
 function hero() {
   if (!$('t-stats')) return;
   const now = Date.now();
-  const s = stats(playable(store.all()), store.reviewDays(), now);
+  const all = playable(store.all());
+  const s = stats(all, store.reviewDays(), now);
   $('t-eyebrow').textContent = eyebrow(now);
-  // The greeting is the heading; what is waiting goes on the line under it.
   const [hi, ...rest] = headline(s, me(), now).split(/(?<=\.) /);
   $('t-title').textContent = hi;
-  $('t-sub').textContent = rest.join(' ') || 'Puzzles from your own games, a report on your play, and famous games to learn from.';
-  const card = (key, num, label) => `<div class="stat ${key}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${label}</span><b>${num}</b></div>`;
-  $('t-stats').innerHTML = card('fresh', s.fresh, '<em class="lx">New puzzles</em><em class="sx">New</em>') + card('streak', s.streak, '<em class="lx">Day streak</em><em class="sx">Streak</em>')
-    + card('solved', s.solved, 'Solved') + card('rating', store.puzzleRating() ? ratingLabel(store.puzzleRating()) : '–', '<em class="lx">Puzzle rating</em><em class="sx">Rating</em>');
+  const allDone = s.total && !s.fresh && !nextUp(all);
+  $('t-sub').textContent = allDone ? 'Every puzzle is solved. Import more games for new ones.' : rest.join(' ');
+  const rating = store.puzzleRating();
+  $('t-stats').innerHTML = `${s.streak ? `<p class="stat streak"><b>${s.streak}</b> day streak</p>` : ''}
+    <p class="stat rating"><a href="#profile">Puzzle rating <b>${rating ? ratingLabel(rating) : '–'}</b></a></p>
+    <p class="stat daily"${$('potw').querySelector('[data-solve]') ? '' : ' hidden'}><button type="button" id="t-daily">Move of the day</button></p>`;
 }
+const nextUp = (all) => trainQueue(all, { cat: 'all', ids: null, seed: SHUFFLE_SEED })[0];
+$('t-stats')?.addEventListener('click', (e) => { if (e.target.closest('#t-daily')) $('potw').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
 
 /* ---------- Home ---------- */
-// The lobby: carry on training, the move of the day, and a way into every report.
+// The next puzzle on its board, one button to start, and the move of the day further down.
 function renderHome() {
   const box = $('home-train');
   if (!box) return;
   const all = playable(store.all());
-  const mine = all.filter(isOwn);
-  const next = trainQueue(all, { cat: 'all', ids: null, seed: SHUFFLE_SEED })[0];
-  const k = kindCounts(all);
+  const next = nextUp(all);
   if (!next) {
-    const done = mine.length > 0;
-    box.innerHTML = `<div class="ht-board">${miniBoardHtml(new Chess().fen(), 'w', null)}</div><div class="ht-empty">
-      <p class="eyebrow">${done ? 'All solved' : 'Get started'}</p>
-      <h2>${done ? `You've solved all ${mine.length} of your puzzles.` : 'Turn your own games into puzzles.'}</h2>
-      <p class="meta">${done ? 'Import more games for fresh ones, or play the masters while you wait.' : 'Link Chess.com or Lichess, or import your recent games. Stockfish checks them here in your browser and every missed win and blunder becomes a puzzle.'}</p>
-      <div class="row"><a class="btn primary" href="#account/link">Link my accounts</a><a class="btn" href="#import">Import games</a><a class="btn ghost" href="#masters">Play master games</a>${done ? '' : BASICS_BTN}</div>
-    </div>`;
+    const done = all.some(isOwn);
+    box.innerHTML = `<div class="ht-board">${miniBoardHtml(new Chess().fen(), 'w', null)}</div>
+      <div class="ht-empty"><div class="row">${done ? '<a class="btn primary" href="#import">Import games</a><a class="btn" href="#masters">Play master games</a>'
+    : `<a class="btn primary" href="#account/link">Link my accounts</a><a class="btn" href="#import">Import games</a>${BASICS_BTN}`}</div></div>`;
   } else {
-    const kinds = ['missed_win', 'blunder', 'positional'].filter((c) => k[c]?.n).map((c) => `<span class="ht-kind ${c}"><b>${k[c].n}</b> ${CAT[c].replace('Critical positional move', 'Positional').replace(/^(Missed win|Blunder)$/, '$1s')}</span>`).join('');
-    box.innerHTML = `<a class="ht-board" href="#train" aria-label="Start training">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>
+    box.innerHTML = `<a class="ht-board" href="#train" aria-label="Start training: ${esc(titleFor(next))}">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>
       <div class="ht-body">
-        <p class="win-now" data-win="home" hidden><b></b><span></span></p>
-        <h2>${esc(titleFor(next))}</h2>
-        <p class="meta"><span class="chip ${next.category}">${CAT[next.category]}</span> ${next.category === 'master' ? esc(next.player || next.white || 'Master game') : isBasic(next) ? '' : versus(next, esc)}${isBasic(next) ? '' : ` · move ${next.moveNo}`}</p>
-        <p class="ht-left"><b>${k.all.n}</b> puzzle${k.all.n === 1 ? '' : 's'} to solve${k.solved.n ? ` · ${k.solved.n} solved` : ''}</p>
-        ${kinds ? `<div class="ht-kinds">${kinds}</div>` : ''}
-        <div class="row"><a class="btn primary" href="#train">Start training</a><a class="btn" href="#library">Browse puzzles</a></div>
+        <p class="win-now sr" data-win="home" hidden><b></b><span></span></p>
+        <div class="row"><a class="btn primary" href="#train">Start training</a><a class="btn" href="#library">Browse</a></div>
       </div>`;
   }
   // The page behind Today is the bar of the puzzle on it; a starting position is even.
-  setWin('home', next ? puzzleWin(next) : 50);
-  renderHomeLinks();
-}
-
-// Each page has its own piece: the knight forks, the pawn opens, the queen is the masters'.
-const HOME_PIECES = { weaknesses: 'K', scorecard: 'N', openings: 'P', analysis: 'B', masters: 'Q', endgames: 'R' };
-function renderHomeLinks() {
-  const games = store.games().length;
-  const tiles = [
-    ['weaknesses', '#weaknesses', 'Strengths & weaknesses', games ? `What you do well and what to fix, from ${games} game${games === 1 ? '' : 's'}.` : 'What you do well and what to fix, once your games are in.'],
-    ['scorecard', '#scorecard', 'Tactics scorecard', 'Forks, pins, skewers and mates: found, missed and allowed.'],
-    ['openings', '#openings', 'Openings', 'Your results and winning chances in each opening you play.'],
-    ['analysis', '#analysis', 'Analyze a game', 'Free Stockfish review of any game, move by move.'],
-    ['masters', '#masters', 'Masters', 'Find the winning moves in famous games.'],
-    ['endgames', '#endgames', 'Endgames', 'Play out endgames and famous mates against the computer.'],
-  ];
-  // Laid out like squares of a board: black pieces on the light ones, white on the dark.
-  $('home-links').innerHTML = tiles.map(([key, href, title, text]) => `<a class="home-link ${key}" href="${href}">
-    <span class="hl-piece" aria-hidden="true"><img src="img/pieces/b${HOME_PIECES[key]}.svg" alt=""><img src="img/pieces/w${HOME_PIECES[key]}.svg" alt=""></span>
-    <span><b>${esc(title)}</b><small>${esc(text)}</small></span></a>`).join('');
+  setWin('home', next ? puzzleWin(next) : 50, { color: next?.userColor });
 }
 
 /* ---------- Move of the day ---------- */
@@ -293,6 +265,7 @@ function renderDaily() {
         <p class="meta">Move of the day only features sacrifices, forced mates, underpromotions and winning quiet moves, forks and combinations from players' own games.</p>
         ${shareBox}
       </div></div>` : '';
+    hero();
     return;
   }
   const mine = store.get(p.id);
@@ -313,6 +286,7 @@ function renderDaily() {
         ${shareBox}
       </div>
     </div>`;
+  hero(); // Today points to it
 }
 
 $('potw')?.addEventListener('click', (e) => {
@@ -369,10 +343,16 @@ const isCommunity = () => source === 'community' && !practicing;
 // A puzzle by id, from your collection or from other players'.
 const getPuzzle = (id) => store.get(id) || communityList().find((p) => p.id === id);
 
+// The words on the picker: which puzzles these are.
+function pickName() {
+  const kind = $('f-cat').selectedOptions[0].textContent;
+  $('f-name').textContent = source === 'mine' ? kind : $('f-cat').value === 'all' ? 'Other players' : `Other players: ${kind.toLowerCase()}`;
+}
 function setSource(v, { go = true } = {}) {
   source = v === 'community' ? 'community' : 'mine';
   try { localStorage.setItem(SOURCE_KEY, source); } catch {}
   document.querySelectorAll('#f-src [data-src]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === source)));
+  pickName();
   if (!go) return;
   cur = null;
   if (source === 'community' && !community.rows) {
@@ -384,6 +364,7 @@ function setSource(v, { go = true } = {}) {
 }
 function showCommunityLoading() {
   board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+  $('p-more').hidden = true;
   $('puzzle-card').innerHTML = '<div class="card"><h2>Loading puzzles from other players…</h2><p class="meta">Puzzles other players have shared from their games.</p></div>';
 }
 
@@ -416,7 +397,8 @@ async function shareBest() {
 const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
 // Once a puzzle is over, the board turns into an analysis board on that position.
 const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden,
-  onWin: (white) => cur && setWin('train', winFor(cur.p.userColor, white)) });
+  onWin: (white, score) => cur && (white == null ? waitWin('train') : trainWin(winFor(cur.p.userColor, white), score)) });
+$('p-more').insertBefore($('p-ex-tools'), $('p-details')); // next to the board, with Details
 const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
@@ -454,6 +436,7 @@ function nextPuzzle(id) {
     cur = null;
     board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
     const n = communityList().length;
+    $('p-more').hidden = true;
     $('puzzle-card').innerHTML = `<div class="card"><h2>${community.error ? 'Could not load other players\' puzzles' : n ? 'All solved' : 'No puzzles from other players yet'}</h2>
       <p class="meta">${community.error ? 'Check your connection and try again in a moment.'
         : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind above, or try Survival.`
@@ -468,6 +451,7 @@ function nextPuzzle(id) {
     const all = playable(store.all());
     const total = all.length;
     const allSolved = total > 0 && all.every(isSolved);
+    $('p-more').hidden = true;
     $('puzzle-card').innerHTML = `<div class="card"><h2>${allSolved ? 'All solved' : total ? 'Nothing here yet' : 'No puzzles yet'}</h2>
       <p class="meta">${allSolved
         ? `You've solved all ${total} of your puzzles. They are under Solved on the <a href="#library">Puzzles page</a> if you want to play one again, or import more games for new ones.`
@@ -482,11 +466,13 @@ function nextPuzzle(id) {
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
-  setWin('train', puzzleWin(p));
+  trainWin(puzzleWin(p));
   if (puzzleWin(p) == null) askWin(p.fen);
   trainBar();
   renderCard();
 }
+// Your chance in the puzzle on the board.
+const trainWin = (win, score) => setWin('train', win, { color: cur.p.userColor, score });
 // The bar is behind Train only while there is a puzzle on the board.
 const trainBar = () => { if (!$('view-train').hidden) showWinBar(cur ? 'train' : null); };
 
@@ -578,25 +564,37 @@ function renderCard() {
         : ''}${p.bestWin != null && p.playedWin != null ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
+  // One line under the headline: who is to play, then what your last move did.
+  const played = done && !master && p.playedSan ? ` In the game you played ${moveLabel(p, p.playedSan)}.` : '';
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, clean: cur.clean, mate: cur.chess.isCheckmate(), step: cur.step, moves: userMoves }))}</h2>
-    <h3 class="title"><span class="turn ${p.userColor}"></span>${esc(titleFor(p))}</h3>
-    <p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>
-    <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
+    <h3 class="title${msg ? ' sr' : ''}">${esc(lineFor(p))}</h3>
+    <p class="status ${cls}" aria-live="polite">${esc(msg)}${esc(played)}</p>
     <div class="row acts">
       ${done ? '<button type="button" id="p-next" class="primary" aria-keyshortcuts="N" title="Shortcut: N">Next puzzle</button><button type="button" id="p-retry" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
-             : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Show hint</button><button type="button" id="p-show">Show solution</button><button type="button" id="p-skip" class="ghost">Skip</button>'}
+             : '<button type="button" id="p-hint" class="primary" aria-keyshortcuts="H" title="Shortcut: H">Hint</button><button type="button" id="p-show">Solution</button><button type="button" id="p-skip">Skip</button>'}
     </div>
-    ${explain}
+  </div>`;
+  // Everything else about the puzzle waits behind Details, on the other side of the board.
+  $('p-more').hidden = false;
+  $('p-about').innerHTML = `${explain}
     ${story}
+    ${done ? '' : `<p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     ${done ? siteLinks(p) : ''}
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
-    ${ratingLine()}
-  </div>`;
+    ${ratingLine()}`;
 }
+
+// Details stays open or closed from one puzzle to the next.
+function showDetails(open) {
+  $('p-more').classList.toggle('open', open);
+  $('p-details').setAttribute('aria-expanded', String(open));
+  $('p-details').textContent = open ? 'Hide details' : 'Details';
+}
+$('p-details').addEventListener('click', () => showDetails(!$('p-more').classList.contains('open')));
 
 // Under the puzzle: your puzzle rating, whether this try counts, and once it is over what it
 // changed and how hard the puzzle was.
@@ -606,8 +604,8 @@ const TRY_MS = 1800;
 function triedWin(win) {
   const mine = cur;
   const { step } = mine;
-  setWin('train', win);
-  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) setWin('train', puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
+  trainWin(win);
+  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) trainWin(puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
 }
 
 // Deeper in a line, a wrong move is shown as wrong right away and the bar follows once
@@ -631,7 +629,7 @@ async function winOf(fen) {
 async function askWin(fen) {
   const mine = cur;
   mine.asked = await winOf(fen);
-  if (cur === mine && !mine.done && mine.step === 0) setWin('train', mine.asked);
+  if (cur === mine && !mine.done && mine.step === 0) trainWin(mine.asked);
 }
 
 function ratingLine() {
@@ -764,7 +762,7 @@ async function userMove(uci) {
 function advance(uci) {
   const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
   cur.step++;
-  setWin('train', puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
+  trainWin(puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
   if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
   setMsg(`${mv.san} is right. Keep going.`, 'ok');
   board.set({ locked: true });
@@ -777,7 +775,7 @@ function advance(uci) {
 
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
-  if (cur.chess.isCheckmate()) setWin('train', 100);
+  if (cur.chess.isCheckmate()) trainWin(100);
   cur.done = true;
   ratePuzzleTry(correct && cur.clean);
   recordPuzzle(cur.p, correct && cur.clean);
@@ -804,7 +802,7 @@ function showSolution() {
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
-    setWin('train', puzzleWin(cur.p));
+    trainWin(puzzleWin(cur.p));
     setTimeout(run, 650);
   };
   run();
@@ -827,19 +825,22 @@ $('puzzle-card').addEventListener('click', (e) => {
     nextPuzzle();
   }
   else if (id === 'p-retry') nextPuzzle(cur.p.id);
-  else if (id === 'p-pgn') {
-    const btn = e.target;
-    copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
-  }
 });
-$('f-cat').addEventListener('change', () => { endPractice(); nextPuzzle(); });
+$('p-about').addEventListener('click', (e) => {
+  if (e.target.id !== 'p-pgn' || !cur) return;
+  const btn = e.target;
+  copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
+});
+$('f-cat').addEventListener('change', () => { $('f-pick').open = false; pickName(); endPractice(); nextPuzzle(); });
 $('f-src').addEventListener('click', (e) => {
   const b = e.target.closest('[data-src]');
   if (!b || b.dataset.src === source && !practicing) return;
+  $('f-pick').open = false;
   endPractice();
   setSource(b.dataset.src);
 });
 setSource(source, { go: false });
+document.addEventListener('click', (e) => { if (!e.target.closest('#f-pick')) $('f-pick').open = false; });
 $('f-set-clear').addEventListener('click', () => { endPractice(); nextPuzzle(); });
 
 /* ---------- Import ---------- */

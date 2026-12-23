@@ -52,7 +52,7 @@ try {
   check(/No puzzles yet/.test(await page.textContent('#puzzle-card')), 'with only a losing puzzle, Train says there are none yet');
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#home-train .ht-empty');
-  check(/Turn your own games into puzzles/.test(await page.textContent('#home-train')), 'and Home asks for games');
+  check(/Let's find the tactics in your games/.test(await page.textContent('#t-sub')) && await page.isVisible('#home-train a[href="#import"]'), 'and Home asks for games');
   check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
 } finally {
   await browser.close();

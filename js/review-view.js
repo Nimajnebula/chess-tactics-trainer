@@ -17,7 +17,7 @@ import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, graphPoints, curveArea, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
-import { setWin, showWinBar, puzzleWin, winFor } from './winbar.js';
+import { setWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -27,6 +27,7 @@ const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
 
 let board = null;
 let onPuzzles = () => {};
+let moreOpen = false; // the Details under the move list stay open or closed while you step
 let rv = null; // the open review
 let picking = true;
 let recent = []; // games listed in the picker: yours, or another player's from the form
@@ -49,6 +50,7 @@ export function initReview({ onChange } = {}) {
   });
   $('rv-pick').addEventListener('toggle', (e) => { if (e.target.id === 'rv-other') otherOpen = e.target.open; }, true);
   $('rv-panel').addEventListener('click', panelClick);
+  $('rv-panel').addEventListener('toggle', (e) => { if (e.target.matches('.rv-more')) moreOpen = e.target.open; }, true);
   $('rv-say').addEventListener('click', panelClick);
   $('rv-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
@@ -584,7 +586,7 @@ function render() {
   $('rv-bar-score').textContent = cur.ev ? scoreText(cur.ev, turn) : '…';
   bar.setAttribute('aria-label', cur.ev ? `Evaluation ${scoreText(cur.ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
   bar.classList.toggle('bdown', w < 50);
-  pageBar(w, cur.ev);
+  pageBar(w, cur.ev, turn);
   // Arrows: the best move here (green) and, on a graded game move, the move played (red).
   let arrows = '';
   if (!rv.solving && rv.showBest && cur.ev?.lines?.[0]) arrows += arrowSvg(cur.ev.lines[0].pv[0], 'best');
@@ -597,14 +599,15 @@ function render() {
   renderPanel(cur);
 }
 
-// The page behind the board shows the same chance from your side (White's in a game that isn't
-// yours).
-function pageBar(white, known) {
+// The page behind the board is the same evaluation; the words give your chance (White's in a
+// game that isn't yours).
+function pageBar(white, known, turn) {
   const { solving: s, game } = rv;
   const side = game.userColor || 'w';
-  const who = game.userColor ? 'your' : 'White\'s';
-  if (s && !known) return setWin('analysis', puzzleWin(s.p), who);
-  if (known) setWin('analysis', winFor(side, white), who); // still thinking: the bar stays where it was
+  const opts = { who: game.userColor ? 'your' : 'White\'s', color: side };
+  if (s && !known) return setWin('analysis', puzzleWin(s.p), opts);
+  if (known) setWin('analysis', winFor(side, white), { ...opts, score: scoreText(known, turn) });
+  else waitWin('analysis');
 }
 
 function arrowSvg(uci, kind) {
@@ -728,9 +731,10 @@ function renderPanel(cur) {
       <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
       ${graphSvg()}
       <div class="rv-list" role="list" aria-label="Moves">${list}</div>
-      <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
-      ${table}
       ${puzzles}
+      <details class="rv-more"${moreOpen ? ' open' : ''}><summary>Details</summary>
+        <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
+        ${table}</details>
     </div>`;
   // Played-vs-best arrows for a graded mistake, when asked.
   if (rv.showPlayed && g?.bestUci && !rv.explore && !rv.solving) {

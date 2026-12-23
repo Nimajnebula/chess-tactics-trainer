@@ -34,7 +34,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.v1')).rating || null);
-  const line = () => page.textContent('#puzzle-card .pr-line');
+  const line = () => page.textContent('#p-about .pr-line');
 
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#t-stats .stat.rating');
@@ -48,8 +48,8 @@ try {
   check(/1500\?/.test(await line()), 'a new rating shows as 1500?');
   await solve[first](page);
   await page.waitForSelector('#p-next');
-  const up = await page.textContent('#puzzle-card .pr-diff');
-  check(/^\+\d+$/.test(up.trim()) && await page.$('#puzzle-card .pr-diff.up') != null, `a clean solve raises it (${up.trim()})`);
+  const up = await page.textContent('#p-about .pr-diff');
+  check(/^\+\d+$/.test(up.trim()) && await page.$('#p-about .pr-diff.up') != null, `a clean solve raises it (${up.trim()})`);
   check(/This puzzle is rated \d+/.test(await line()), 'and says how hard the puzzle was');
   let r = await saved();
   check(r?.n === 1 && r.wins === 1 && r.r > 1500, `saved: ${Math.round(r?.r)} after 1 puzzle`);
@@ -78,7 +78,7 @@ try {
   check(/Not rated: you have played it before/.test(await line()), 'a replay says it is not rated');
   await solve[first](page);
   await page.waitForSelector('#p-next');
-  check(!(await page.$('#puzzle-card .pr-diff')), 'and shows no change');
+  check(!(await page.$('#p-about .pr-diff')), 'and shows no change');
   check((await saved()).n === 2, 'the rating did not move');
 
   // Home and Profile.

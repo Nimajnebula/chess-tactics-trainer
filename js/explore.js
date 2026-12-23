@@ -178,7 +178,7 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     bar.classList.toggle('wait', !ev);
     bar.classList.toggle('bdown', w < 50);
     fill().style.height = `${w}%`;
-    if (ev) onWin(w);
+    onWin(ev ? w : null, ev ? scoreText(ev, turn) : '…'); // null: still thinking
     score().textContent = ev ? scoreText(ev, turn) : '…';
     bar.setAttribute('aria-label', ev ? `Evaluation ${scoreText(ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
     els.tools.querySelector('.ex-now').textContent = nowText(line, ev);
