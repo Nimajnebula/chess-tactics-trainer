@@ -2088,9 +2088,24 @@ h3 { font-weight: 700; }
 .winbar { display: none; }
 [data-winbar] .winbar { display: block; position: fixed; inset: 0; z-index: -1; background: var(--side-b); pointer-events: none; }
 .winbar i { position: absolute; inset: 0; background: var(--side-w); transform-origin: 0 0; transform: scaleX(calc(var(--win-share) / 100)); transition: transform .7s cubic-bezier(.3, .9, .3, 1); }
-@media (max-width: 860px) { .winbar i { transform-origin: 0 100%; transform: scaleY(calc(var(--win-share) / 100)); } }
+/* The scale under the header (at the top on a phone): it says that the page is the evaluation. A tick for every tenth, a
+   long one in the middle, and the score on the edge, moving with it. */
+.scale { display: none; }
+[data-winbar] .scale { position: relative; display: flex; justify-content: space-between; align-items: end; height: 38px; padding: 0 clamp(16px, 3.4vw, 48px); font: 500 14px/20px var(--body-font); }
+.scale :is(span, b), .scale::before, .scale::after { color: #fff; mix-blend-mode: difference; }
+.scale::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(#888, #888) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #888 0 1px, transparent 1px 10%); }
+.scale::after { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 12px; background: #fff; }
+#edge { position: absolute; bottom: 0; left: calc(var(--win-share) * 1%); margin: 0; padding: 0 12px; white-space: nowrap; transition: left .7s cubic-bezier(.3, .9, .3, 1); }
+#edge.white { left: auto; right: calc(100% - var(--win-share) * 1%); transition-property: right; }
+#edge b { margin-left: 4px; font: 900 16px/20px var(--head-font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.scale.full:has(#edge.white) > span:last-child, .scale.full:has(#edge.black) > span:first-child { visibility: hidden; }
+@media (max-width: 860px) {
+  .scale > span { display: none; }
+  [data-winbar] .scale { height: 28px; }
+  [data-winbar] main { padding-top: 4px; }
+}
 [data-winbar] .foot { border-color: transparent; color: #fff; mix-blend-mode: difference; }
-@media (prefers-reduced-motion: reduce) { .winbar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .winbar i, #edge { transition: none; } }
 
 /* Text straight on the bar is white, drawn as the difference from what is behind it: black over
    the white side, white over the black one, and it changes exactly where the edge crosses a
@@ -2221,15 +2236,13 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 .ex-tools { border: 0; }
 /* The page is the bar here, so the small one next to the board is only its number. */
 [data-winbar] :is(#view-train .ex-wrap.exploring, .rv-boardwrap) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-[data-winbar] :is(#view-train .ex-bar, #rv-bar) { order: 1; min-height: 22px; overflow: visible; background: none; }
-[data-winbar] :is(#view-train .ex-bar, #rv-bar) i { visibility: hidden; }
-[data-winbar] :is(#view-train .ex-bar, #rv-bar) b { position: static; display: block; font-size: 14px; letter-spacing: 0; text-align: left; }
-[data-winbar] :is(#view-train .ex-bar, #rv-bar) b::before { content: "Stockfish: "; font-weight: 500; }
+/* The score is on the scale at the top, once; this one stays for screen readers. */
+[data-winbar] :is(#view-train .ex-bar, #rv-bar) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 :is(.rv-mv, .ex-mv, .ex-pv, .ex-nlines button) { border-radius: 0 !important; }
 :is(.rv-mv, .ex-mv, .ex-pv) { border: 0 !important; }
 @media (min-width: 861px) {
-  [data-winbar] #view-train .train, [data-winbar] #rv-main { grid-template-columns: minmax(270px, 1fr) minmax(0, min(720px, calc(100vh - 190px))) minmax(210px, 1fr); gap: 36px; }
-  [data-winbar] #rv-main { grid-template-columns: minmax(250px, 1fr) minmax(0, min(680px, calc(100vh - 230px))) minmax(300px, 1.05fr); }
+  [data-winbar] #view-train .train, [data-winbar] #rv-main { grid-template-columns: minmax(270px, 1fr) minmax(0, min(720px, calc(100vh - 228px))) minmax(210px, 1fr); gap: 36px; }
+  [data-winbar] #rv-main { grid-template-columns: minmax(250px, 1fr) minmax(0, min(680px, calc(100vh - 268px))) minmax(300px, 1.05fr); }
   [data-winbar] main { max-width: 1600px; padding-top: 16px; }
   #view-train .panel { display: contents; }
   #view-train .panel > .say-side { grid-column: 1; grid-row: 2; }
@@ -2392,7 +2405,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #view-home .potw .mini { padding: 0; }
 /* The other pages: six squares of a board. Pointing at one marks it like the last move. */
 #view-home .home-links { gap: 0; margin: 0 var(--edge); }
-#view-home .home-link { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 208px; padding: 14px 20px 18px; background: #e6e8ee; color: #0a0a12; }
+#view-home .home-link { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 194px; padding: 14px 20px 18px; background: #e6e8ee; color: #0a0a12; }
 #view-home .home-link:nth-child(even) { background: #8c96ad; }
 #view-home .home-link :is(b, small) { color: #0a0a12 !important; }
 #view-home .home-link b { font-size: 19px; line-height: 1.1; overflow-wrap: anywhere; }
@@ -2403,11 +2416,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .hl-piece { display: block; width: 84px; height: 84px; margin-left: -8px; }
 .hl-piece img { display: block; width: 100%; height: 100%; }
 .home-link:nth-child(odd) .hl-piece img:last-child, .home-link:nth-child(even) .hl-piece img:first-child { display: none; }
-#home-links:empty { min-height: 208px; }
+#home-links:empty { min-height: 194px; }
 #view-home:not([hidden]) ~ .foot { margin-top: 0; padding-block: 14px; }
 main:has(> #view-home:not([hidden])) { padding-bottom: 0; }
 @media (min-width: 1081px) {
-  #view-home:not([hidden]) { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, min(424px, 36vw)) minmax(270px, 1fr); grid-template-rows: auto 1fr; gap: 28px 44px; }
+  #view-home:not([hidden]) { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, min(400px, 36vw)) minmax(270px, 1fr); grid-template-rows: auto 1fr; gap: 28px 44px; }
   #view-home > .head, #view-home > .home, #view-home .home-train { display: contents; }
   #view-home > .head > div:first-child { grid-column: 1; grid-row: 1; }
   #view-home #t-stats { grid-column: 1; grid-row: 2; align-self: end; display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 22px 40px; width: auto; }

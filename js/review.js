@@ -251,8 +251,8 @@ export function scoreText(ev, turn) {
   if (!l) return '0.0';
   const sign = turn === 'w' ? 1 : -1;
   if (l.mate != null) return `${l.mate * sign > 0 ? '' : '-'}M${Math.abs(l.mate)}`;
-  const v = (l.cp * sign) / 100;
-  return `${v > 0 ? '+' : v < 0 ? '' : ''}${v.toFixed(1)}`;
+  const v = ((l.cp * sign) / 100).toFixed(1);
+  return +v > 0 ? `+${v}` : +v === 0 ? '0.0' : v;
 }
 
 // White's winning chances (0..100) in a position, from an eval for the side to move.

@@ -17,7 +17,7 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { setWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
+import { setWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { eyebrow, headline, stats, titleFor, miniBoardHtml, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
@@ -192,7 +192,7 @@ function renderHome() {
       </div>`;
   }
   // The page behind Today is the bar of the puzzle on it; a starting position is even.
-  setWin('home', next ? puzzleWin(next) : 50);
+  setWin('home', next ? puzzleWin(next) : 50, { color: next?.userColor });
   renderHomeLinks();
 }
 
@@ -416,7 +416,7 @@ async function shareBest() {
 const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
 // Once a puzzle is over, the board turns into an analysis board on that position.
 const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden,
-  onWin: (white) => cur && setWin('train', winFor(cur.p.userColor, white)) });
+  onWin: (white, score) => cur && (white == null ? waitWin('train') : trainWin(winFor(cur.p.userColor, white), score)) });
 const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
@@ -482,11 +482,13 @@ function nextPuzzle(id) {
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
-  setWin('train', puzzleWin(p));
+  trainWin(puzzleWin(p));
   if (puzzleWin(p) == null) askWin(p.fen);
   trainBar();
   renderCard();
 }
+// Your chance in the puzzle on the board.
+const trainWin = (win, score) => setWin('train', win, { color: cur.p.userColor, score });
 // The bar is behind Train only while there is a puzzle on the board.
 const trainBar = () => { if (!$('view-train').hidden) showWinBar(cur ? 'train' : null); };
 
@@ -606,8 +608,8 @@ const TRY_MS = 1800;
 function triedWin(win) {
   const mine = cur;
   const { step } = mine;
-  setWin('train', win);
-  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) setWin('train', puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
+  trainWin(win);
+  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) trainWin(puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
 }
 
 // Deeper in a line, a wrong move is shown as wrong right away and the bar follows once
@@ -631,7 +633,7 @@ async function winOf(fen) {
 async function askWin(fen) {
   const mine = cur;
   mine.asked = await winOf(fen);
-  if (cur === mine && !mine.done && mine.step === 0) setWin('train', mine.asked);
+  if (cur === mine && !mine.done && mine.step === 0) trainWin(mine.asked);
 }
 
 function ratingLine() {
@@ -764,7 +766,7 @@ async function userMove(uci) {
 function advance(uci) {
   const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
   cur.step++;
-  setWin('train', puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
+  trainWin(puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
   if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
   setMsg(`${mv.san} is right. Keep going.`, 'ok');
   board.set({ locked: true });
@@ -777,7 +779,7 @@ function advance(uci) {
 
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
-  if (cur.chess.isCheckmate()) setWin('train', 100);
+  if (cur.chess.isCheckmate()) trainWin(100);
   cur.done = true;
   ratePuzzleTry(correct && cur.clean);
   recordPuzzle(cur.p, correct && cur.clean);
@@ -804,7 +806,7 @@ function showSolution() {
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
-    setWin('train', puzzleWin(cur.p));
+    trainWin(puzzleWin(cur.p));
     setTimeout(run, 650);
   };
   run();

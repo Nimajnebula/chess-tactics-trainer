@@ -1,6 +1,6 @@
 // Browser test for the page as an evaluation bar: on Train and Today it matches the position on
-// the board, drops for a moment on a wrong try, turns round when you play Black, and is gone on
-// the other pages. On Analysis it follows the game move by move.
+// the board, drops for a moment on a wrong try, is White's share like Stockfish's score when you
+// play Black too, and is gone on the other pages. On Analysis it follows the game move by move.
 // Run: node test/e2e-winbar.mjs   (needs playwright and Chrome; starts python's http.server on :8791)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -21,6 +21,8 @@ const puzzles = {
   fork: { ...base, id: 'fork', category: 'missed_win', userColor: 'w', ply: 38, moveNo: 20, fen: 'q3k2r/8/8/1N6/8/8/5PPP/4K3 w - - 0 20', solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 88, playedWin: 23 },
   // Black mates on the back rank.
   mate: { ...base, id: 'mate', category: 'blunder', userColor: 'b', ply: 79, moveNo: 40, fen: '3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 40', solution: ['d8d1'], bestSan: 'Rd1#', playedSan: 'h6', bestWin: 100, playedWin: 64, mate: 1 },
+  // Black is a pawn down and holds on.
+  hold: { ...base, id: 'hold', category: 'positional', userColor: 'b', ply: 59, moveNo: 30, fen: '6k1/5p1p/6p1/8/8/5N2/5PPP/6K1 b - - 0 30', solution: ['g8g7'], bestSan: 'Kg7', playedSan: 'h5', bestWin: 42, playedWin: 10 },
 };
 const PGN = '[White "TestUser"]\n[Black "Rival"]\n[Result "1-0"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0';
 
@@ -39,6 +41,12 @@ try {
     return { w: Math.round((100 * r.width) / innerWidth), h: Math.round((100 * r.height) / innerHeight), bottom: Math.round(r.bottom) };
   });
   const num = (p = 'train') => page.evaluate((k) => { const e = document.querySelector(`[data-win="${k}"]`); return e.hidden ? null : parseInt(e.textContent, 10); }, p);
+  const score = () => page.$eval('#edge', (e) => e.innerText.replace(/\s+/g, ' ').trim());
+  // The score is whole on the screen and touches the edge of the white side.
+  const fits = () => page.evaluate(() => {
+    const e = document.querySelector('#edge').getBoundingClientRect(), x = document.querySelector('.winbar i').getBoundingClientRect().right;
+    return e.left >= 0 && e.right <= innerWidth + 1 && Math.min(Math.abs(e.left - x), Math.abs(e.right - x)) <= 1;
+  });
   const near = (a, b) => Math.abs(a - b) <= 1;
   const pick = async (cat, title) => { await page.selectOption('#f-cat', cat); await page.waitForFunction((t) => document.querySelector('#puzzle-card .say')?.textContent === t, title); };
   const move = async (from, to) => { await page.click(`#board [data-sq="${from}"]`); await page.click(`#board [data-sq="${to}"]`); };
@@ -47,13 +55,15 @@ try {
   await page.waitForSelector('#home-train .btn');
   await page.waitForFunction(() => !document.querySelector('[data-win=home]').hidden);
   const isFork = await page.$eval('#home-train h2', (e) => /and win/.test(e.textContent));
-  check(await num('home') === (isFork ? 88 : 100) && near((await bar()).w, await num('home')), `Today shows the bar of its next puzzle: ${await num('home')}`);
+  check(await num('home') === (isFork ? 88 : 100) && near((await bar()).w, isFork ? 88 : 0), `Today shows the bar of its next puzzle: ${await num('home')}`);
   check(await page.$$eval('.home-link .hl-piece', (els) => els.length === 6 && els.every((e) => [...e.children].filter((i) => i.offsetParent).length === 1)), 'six squares, one piece on each');
 
   await page.goto(URL_ + '#train');
   await pick('missed_win', 'Find the win you missed');
   check(await num() === 88, 'before you play the bar matches the position on the board: ' + await num());
   check(near((await bar()).w, 88), 'and the white side is that wide: ' + (await bar()).w);
+  check(await score() === 'White is winning +5.4' && await fits(), 'the score sits on the edge: ' + await score());
+  check((await page.$$eval('.scale > span', (els) => els.map((e) => e.textContent))).join() === 'White,Black', 'the scale names both sides');
   check(await page.$eval('#puzzle-card .say', (e) => getComputedStyle(e).mixBlendMode) === 'difference', 'words on the bar turn from black to white at the edge');
 
   await move('b5', 'a3');
@@ -73,24 +83,41 @@ try {
   check(near((await bar()).w, await num()), 'the analysis board drives the same bar');
 
   await pick('blunder', 'Find a better move');
-  check(await num() === 100 && near((await bar()).w, 100), 'playing Black, the white side is still yours: ' + await num());
+  check(await num() === 100 && (await bar()).w === 0, 'winning as Black, the page is black: ' + await num());
   await move('d8', 'd1');
   await page.waitForSelector('#p-next');
   check(await page.textContent('#puzzle-card .say') === 'Checkmate', 'mate is announced');
   await page.waitForTimeout(400);
-  check(await num() === 100 && (await bar()).w === 100, 'mate as Black fills the page with white: ' + await num());
+  check(await num() === 100 && (await bar()).w === 0, 'mate as Black leaves no white: ' + await num());
 
+  // Black to play, White better: the bar, the score under the board and the words agree.
+  await pick('positional', 'Find the quiet move');
+  check(await num() === 42 && near((await bar()).w, 58) && /^White is better \+0\.\d$/.test(await score()), `White is better, so most of the page is white: ${(await bar()).w}`);
+  await move('g8', 'g7');
+  await page.waitForSelector('#p-next');
+  await page.waitForFunction(() => /^[+-]/.test(document.querySelector('#p-ex-bar b').textContent), null, { timeout: 60000 });
+  const label = await page.getAttribute('#p-ex-bar', 'aria-label');
+  const white = +label.match(/(\d+)%/)[1];
+  check(/^\+/.test(await page.textContent('#p-ex-bar b')) && white > 50 && near((await bar()).w, white), `after the move the bar is what Stockfish shows: ${label}, page ${(await bar()).w}% white`);
+  check((await score()).endsWith(' ' + await page.textContent('#p-ex-bar b')), 'the score on the edge is Stockfish\'s: ' + await score());
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(await fits(), 'on a phone the score is on the screen, beside the edge');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const navTop = await page.$eval('nav a.on', (e) => e.getBoundingClientRect().top);
   await page.goto(URL_ + '#library');
+  check(await page.$eval('nav a.on', (e) => e.getBoundingClientRect().top) === navTop, 'the menu stays put from page to page');
+  check(await page.isHidden('.scale'), 'nor a scale on the Collection');
   check(await page.isHidden('.winbar'), 'the Collection has no bar behind it');
   await page.goto(URL_ + '#train');
   await page.waitForFunction(() => !document.querySelector('[data-win=train]').hidden);
   check(await page.isVisible('.winbar'), 'back on Train the bar is there again');
 
-  // Phones: the white side grows from the bottom.
+  // Phones: the same bar, from side to side.
   await page.setViewportSize({ width: 390, height: 844 });
   await pick('missed_win', 'Find the win you missed').catch(() => {});
   const ph = await bar();
-  check(ph.w === 100 && ph.bottom === 844 && near(ph.h, await num() ?? 50), `on a phone the bar stands up: ${ph.h}% high`);
+  check(ph.h === 100 && near(ph.w, await num()), `on a phone it is the same bar: ${ph.w}% white`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -105,10 +132,10 @@ try {
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
   const level = await num('analysis');
-  check(level > 30 && level < 60 && near((await bar()).w, level), `the start of a game is about even: ${level}`);
+  check(level > 30 && level < 60 && near((await bar()).w, 100 - level), `the start of a game is about even: ${level}`);
   await page.keyboard.press('End');
   await page.waitForFunction(() => document.querySelector('[data-win=analysis] b').textContent === '0%');
-  check((await bar()).w === 0, 'mated as Black: the page is all black');
+  check((await bar()).w === 100, 'mated as Black: the page is all white');
   await page.keyboard.press('Home');
   check(near(await num('analysis'), level), 'and back at the first move it is even again');
   await page.click('[data-act=pick]');
