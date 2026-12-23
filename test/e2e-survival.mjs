@@ -74,14 +74,14 @@ try {
   await page.reload();
   await page.waitForSelector('#puzzle-card .card');
   check(await page.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Train starts on Your games');
-  await page.click('#f-src [data-src="community"]');
-  await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#puzzle-card')?.textContent || ''));
-  const card = (await page.textContent('#puzzle-card')).replace(/\s+/g, ' ');
+  await page.click('#f-pick summary'); await page.click('#f-src [data-src="community"]');
+  await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
+  const card = (await page.textContent('#p-about')).replace(/\s+/g, ' ');
   check(/A player (had a winning move|went wrong)/.test(card), 'other players\' puzzles say "a player": ' + card.slice(0, 140));
   check(!/Rival|You vs|vs Opponent/.test(card), 'no names on other players\' puzzles');
   check(/rating \d+/.test(card), 'the card shows a difficulty rating');
   check(asked.some((u) => /order=created_at.desc/.test(u)), 'downloads every shared puzzle');
-  const count = (await page.textContent('#puzzle-card .count')).trim();
+  const count = (await page.textContent('#p-about .count')).trim();
   check(/^2 puzzles in this list/.test(count), 'your own shared puzzle is left out of Other players: ' + count);
 
   // Solve whichever one is on the board.
@@ -90,24 +90,24 @@ try {
   check(!!p1 && p1.fen !== MINE, 'the board shows a shared puzzle');
   for (let i = 0; i < p1.solution.length; i += 2) { await move('#board', p1.solution[i]); await page.waitForTimeout(650); }
   await page.waitForFunction(() => /Solved/.test(document.querySelector('#puzzle-card .status')?.textContent || ''));
-  check(/The best move is/.test(await page.textContent('#puzzle-card')), 'after solving it explains the answer');
+  check(/The best move is/.test(await page.textContent('#p-about')), 'after solving it explains the answer');
   const st = await page.evaluate(() => ({ coll: Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles), prog: JSON.parse(localStorage.getItem('tactics-trainer.community') || '{}') }));
   check(st.coll.length === 1 && st.coll[0] === own.id, 'it is not added to your collection');
   check(Object.values(st.prog).some((x) => x.solved === 1), 'it is marked solved in this browser');
   await page.click('#p-next');
   await page.waitForTimeout(300);
-  check(/^1 puzzle in this list/.test((await page.textContent('#puzzle-card .count')).trim()), 'a solved one leaves the list');
+  check(/^1 puzzle in this list/.test((await page.textContent('#p-about .count')).trim()), 'a solved one leaves the list');
 
   // The choice is remembered; Your games brings your own back.
   await page.reload();
-  await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(await page.getAttribute('#f-src [data-src="community"]', 'aria-pressed') === 'true', 'Other players is remembered');
-  await page.click('#f-src [data-src="mine"]');
-  await page.waitForFunction(() => /In the game you played/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  await page.click('#f-pick summary'); await page.click('#f-src [data-src="mine"]');
+  await page.waitForFunction(() => /In the game you played/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(true, 'Your games shows your own puzzle again');
 
   // 2. Survival.
-  await page.click('#view-train .subnav a[data-sub="survival"]');
+  await page.click('#f-pick summary'); await page.click('#view-train .subnav a[data-sub="survival"]');
   await page.waitForSelector('#sv-start');
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles', 'Survival sits in the Puzzles section');
   await page.waitForFunction(() => /\d+ puzzles:/.test(document.querySelector('#sv-pool')?.textContent || ''));
@@ -184,7 +184,7 @@ try {
   check(fit.w <= 390, `fits a phone (${fit.w}px)`);
   check(fit.board.top < fit.panel, 'the board comes before the panel on a phone');
   await page.goto(URL0 + '#train');
-  await page.waitForSelector('#f-src');
+  await page.click('#f-pick summary');
   const seg = await page.$eval('#f-src', (e) => e.getBoundingClientRect().right);
   check(seg <= 390, `the switch fits a phone (${Math.round(seg)}px)`);
 
@@ -194,10 +194,10 @@ try {
   await p2.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await p2.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await p2.goto(URL0 + '#train');
-  await p2.waitForSelector('#f-src');
+  await p2.waitForSelector('#f-pick');
   await p2.evaluate(() => localStorage.clear());
-  await p2.click('#f-src [data-src="community"]');
-  await p2.waitForFunction(() => /No puzzles from other players yet/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  await p2.click('#f-pick summary'); await p2.click('#f-src [data-src="community"]');
+  await p2.waitForFunction(() => /No puzzles from other players yet/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(true, 'with no database, Other players says there are none yet');
   await p2.click('[data-src-switch="mine"]');
   check(await p2.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Back to your puzzles switches back');

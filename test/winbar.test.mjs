@@ -129,12 +129,12 @@ test('the chance is also there as text on both pages', () => {
   for (const p of ['train', 'analysis']) assert.match(read('index.html'), new RegExp(`<p class="win-now(?: sr)?" data-win="${p}" hidden><b></b><span></span></p>`));
 });
 
-test('Today has the bar of its next puzzle, and six squares with a piece each', () => {
+test('Today has the bar of its next puzzle, and nothing but the board, the words and two lines', () => {
   const app = read('js/app.js');
   assert.match(app, /data-win="home"/);
   assert.match(app, /setWin\('home', next \? puzzleWin\(next\) : 50, \{ color: next\?\.userColor \}\)/);
-  const pieces = app.match(/HOME_PIECES = \{([^}]*)\}/)[1].match(/'[KQRBNP]'/g);
-  assert.equal(new Set(pieces).size, 6);
+  assert.match(app, /day streak<\/p>/);
+  assert.doesNotMatch(app, /HOME_PIECES|ht-kinds/);
 });
 
 test('an import takes games from the accounts you linked, and the switch narrows it to one', () => {

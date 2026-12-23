@@ -27,6 +27,7 @@ const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
 
 let board = null;
 let onPuzzles = () => {};
+let moreOpen = false; // the Details under the move list stay open or closed while you step
 let rv = null; // the open review
 let picking = true;
 let recent = []; // games listed in the picker: yours, or another player's from the form
@@ -49,6 +50,7 @@ export function initReview({ onChange } = {}) {
   });
   $('rv-pick').addEventListener('toggle', (e) => { if (e.target.id === 'rv-other') otherOpen = e.target.open; }, true);
   $('rv-panel').addEventListener('click', panelClick);
+  $('rv-panel').addEventListener('toggle', (e) => { if (e.target.matches('.rv-more')) moreOpen = e.target.open; }, true);
   $('rv-say').addEventListener('click', panelClick);
   $('rv-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
@@ -729,9 +731,10 @@ function renderPanel(cur) {
       <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
       ${graphSvg()}
       <div class="rv-list" role="list" aria-label="Moves">${list}</div>
-      <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
-      ${table}
       ${puzzles}
+      <details class="rv-more"${moreOpen ? ' open' : ''}><summary>Details</summary>
+        <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
+        ${table}</details>
     </div>`;
   // Played-vs-best arrows for a graded mistake, when asked.
   if (rv.showPlayed && g?.bestUci && !rv.explore && !rv.solving) {

@@ -133,17 +133,18 @@ try {
   // Practice a weakness: its puzzles open in Train as a set.
   await page.locator('.wk-item', { hasText: 'Missing knight forks' }).locator('[data-set]').click();
   await page.waitForFunction(() => location.hash === '#train');
-  await page.waitForSelector('#puzzle-card .prompt');
+  await page.waitForSelector('#p-about .prompt', { state: 'attached' });
+  await page.waitForSelector('#f-set:not([hidden])');
   check(!(await page.isHidden('#f-set')) && /Missing knight forks/.test(await page.textContent('#f-set')), 'train shows the practice set');
-  check(/4 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'set holds the four puzzles');
-  check(/There is a knight fork here\./.test(await page.textContent('#puzzle-card .story')), 'the card says which tactic to look for');
+  check(/4 puzzles in this list/.test(await page.textContent('#p-about')), 'set holds the four puzzles');
+  check(/There is a knight fork here\./.test(await page.textContent('#p-about .story')), 'the card says which tactic to look for');
   check(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.motifs') || '{}')).length) === 4, 'tactics found in each puzzle are saved for next time');
   await page.click('#f-set-clear');
   check(await page.isHidden('#f-set'), 'leaving the set');
-  check(await page.locator('#puzzle-card .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
+  check(await page.locator('#p-about .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
   // The Tactics scorecard page, under Puzzles.
-  await page.click('#view-train .subnav a[data-sub="scorecard"]');
+  await page.click('#f-pick summary'); await page.click('#view-train .subnav a[data-sub="scorecard"]');
   await page.waitForSelector('#sc-body table.score');
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'scorecard sits in the Puzzles section');
   check(/Knight forks/.test(await page.textContent('#sc-body table')), 'pattern table lists knight forks');
@@ -160,7 +161,8 @@ try {
   await page.waitForSelector('.sc-focus [data-set]');
   await page.click('.sc-focus [data-set] >> nth=0');
   await page.waitForFunction(() => location.hash === '#train');
-  await page.waitForSelector('#puzzle-card .story');
+  await page.waitForSelector('#p-about .story', { state: 'attached' });
+  await page.waitForSelector('#f-set:not([hidden])');
   check(!(await page.isHidden('#f-set')) && /Knight forks/.test(await page.textContent('#f-set')), 'Practice on a focus card opens those puzzles in Train');
   await page.click('#f-set-clear');
 
@@ -178,16 +180,16 @@ try {
   check(/^3$/.test((await row.locator('.pill.allowed').textContent()).trim()), 'free pieces: allowed in 3 games');
   await row.locator('button.pill.allowed').click();
   await page.waitForFunction(() => location.hash === '#train');
-  await page.waitForSelector('#puzzle-card .story');
-  const story = await page.textContent('#puzzle-card .story');
+  await page.waitForSelector('#p-about .story', { state: 'attached' });
+  const story = await page.textContent('#p-about .story');
   check(/In the game you played 30\. Nd5/.test(story) && /It let your opponent take one of your pieces for free\./.test(story), 'allowed free piece: the card says what the move gave away');
-  check(/3 puzzles in this list/.test(await page.textContent('#puzzle-card')), 'and holds only those 3 puzzles');
+  check(/3 puzzles in this list/.test(await page.textContent('#p-about')), 'and holds only those 3 puzzles');
   await page.click('#p-show');
-  await page.waitForSelector('#puzzle-card .explain');
-  check(/It let your opponent play Rxd5/.test(await page.textContent('#puzzle-card .explain')), 'the answer shows the capture it allowed');
+  await page.waitForSelector('#p-about .explain', { state: 'attached' });
+  check(/It let your opponent play Rxd5/.test(await page.textContent('#p-about .explain')), 'the answer shows the capture it allowed');
   await page.click('#f-set-clear');
 
-  await page.click('nav a[data-view="how"]');
+  await page.click('#nav-more'); await page.click('#more-sheet a[data-view="how"]');
   await page.waitForSelector('#how-body h2');
   const how = await page.textContent('#how-body');
   check(/1\. Missed win/.test(how) && /at least 75% winning chances/.test(how), 'how page states the rules');

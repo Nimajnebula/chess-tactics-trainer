@@ -58,14 +58,15 @@ try {
   await page.waitForSelector('#p-next', { timeout: 60000 });
   await settled();
   check(/Kd7 works too/.test(await text('#puzzle-card .status')), 'Kd7 is accepted: ' + await text('#puzzle-card .status'));
-  let card = await text('#puzzle-card .explain');
+  let card = await text('#p-about .explain');
   check(/^Your move, 61\. Kd7, works too\. The puzzle's move is 61\. Be6\. Be6 forces mate in 4\. Full line: Be6/.test(card), 'the text ties mate in 4 to Be6: ' + card);
   check(/^After 61\. Kd7: White mates in \d+ more moves\.$/.test(await text('#p-ex-tools .ex-now')), 'the bar caption names Kd7: ' + await text('#p-ex-tools .ex-now'));
   check(await agree(), 'and has the same number as the bar: ' + await text('#p-ex-bar b'));
-  check(/Themes of Be6/.test(await text('#puzzle-card .tags')), 'the themes are for Be6: ' + await text('#puzzle-card .tags'));
+  check(/Themes of Be6/.test(await text('#p-about .tags')), 'the themes are for Be6: ' + await text('#p-about .tags'));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 
   // Back at the start, the bar gives the puzzle's own number.
+  await page.click('#p-details');
   await page.click('#p-ex-tools [data-nav="first"]');
   await settled();
   check(await text('#p-ex-tools .ex-now') === 'Start position: White mates in 4 moves.' && await agree(), 'the start position is mate in 4: ' + await text('#p-ex-tools .ex-now'));
@@ -78,9 +79,9 @@ try {
     await page.waitForTimeout(800);
   }
   await page.waitForSelector('#p-next');
-  card = await text('#puzzle-card .explain');
+  card = await text('#p-about .explain');
   check(/^The puzzle's move is 61\. Be6\. Be6 forces mate in 4\./.test(card), 'solved with Be6, no other move is mentioned: ' + card);
-  check(!/Themes of/.test(await text('#puzzle-card .tags')), 'and the themes have their plain label');
+  check(!/Themes of/.test(await text('#p-about .tags')), 'and the themes have their plain label');
 
   // One of your own puzzles, solved with Kd7.
   await page.click('#p-next');
@@ -88,7 +89,7 @@ try {
   await move('c6', 'd7');
   await page.waitForSelector('#p-next', { timeout: 60000 });
   await settled();
-  card = await text('#puzzle-card .explain');
+  card = await text('#p-about .explain');
   check(/^Your move, 61\. Kd7, works too\. In the game you played 61\. Nf5\. The best move was Be6\./.test(card), 'your own puzzle names both moves: ' + card);
   check(/^After 61\. Kd7: White mates/.test(await text('#p-ex-tools .ex-now')) && await agree(), 'with the same caption by the bar');
 

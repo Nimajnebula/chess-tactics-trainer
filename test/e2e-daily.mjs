@@ -35,7 +35,7 @@ try {
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.goto(URL0 + '#home');
-  await page.waitForSelector('#home-train h2');
+  await page.waitForSelector('#home-train .btn');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'with no imported games there is no move of the day');
   check(!/ vs .*(Morphy|Kasparov|Anderssen)/.test(await page.textContent('#potw')), 'no famous game stands in');
@@ -43,7 +43,7 @@ try {
   // 2. No database, even with a standout move in your own games: only shared moves are featured.
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.reload();
-  await page.waitForSelector('#home-train h2');
+  await page.waitForSelector('#home-train .btn');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'without the shared database your own games are not featured');
   check(!/SecretRival/.test(await page.textContent('#potw')), 'none of your own game details appear');
@@ -99,10 +99,10 @@ try {
 
   await page.click('#potw [data-solve].primary');
   await page.waitForSelector('#puzzle-card .card');
-  check(/Move of the day: find the strongest move/.test(await page.textContent('#puzzle-card')), 'shared pick plays as a puzzle');
-  const chip = (await page.textContent('#puzzle-card .card-top .chip')).trim();
+  check(/Move of the day: find the strongest move/.test(await page.textContent('#p-about')), 'shared pick plays as a puzzle');
+  const chip = (await page.textContent('#p-about .card-top .chip')).trim();
   check(chip === 'Move of the day', 'the chip says Move of the day, not Master game: ' + chip);
-  const playersLine = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  const playersLine = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/AliceW/.test(playersLine) && /BobB/.test(playersLine) && /FM/.test(playersLine), 'the players are named: ' + playersLine);
   check(!/1812|1755/.test(playersLine), 'their ratings stay hidden until it is solved');
   for (const [from, to] of [['b5', 'c7'], ['c7', 'a8']]) {
@@ -110,7 +110,7 @@ try {
     await page.waitForTimeout(700);
   }
   check(/Solved/.test(await page.textContent('#puzzle-card')), 'solving it works: ' + (await page.textContent('#puzzle-card .status')));
-  const after = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  const after = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/1812/.test(after) && /1755/.test(after) && /3\+2/.test(after), 'solved: the ratings and time control show: ' + after);
   await page.goto(URL0 + '#home');
   await page.waitForSelector('#potw .potw-card');
@@ -141,8 +141,8 @@ try {
   await page.reload();
   await page.waitForSelector('#potw [data-solve].primary');
   await page.click('#potw [data-solve].primary');
-  await page.waitForSelector('#puzzle-card .pz-players');
-  const ownNames = (await page.textContent('#puzzle-card .pz-players')).replace(/\s+/g, ' ');
+  await page.waitForSelector('#p-about .pz-players', { state: 'attached' });
+  const ownNames = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/SecretRival/.test(ownNames), 'an unnamed share of your own position takes the names from your puzzle: ' + ownNames);
   const savedNames = await page.evaluate((k) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[`daily:${k}`].players, todayKey);
   check(savedNames?.b?.name === 'SecretRival', 'the saved move of the day keeps the names');

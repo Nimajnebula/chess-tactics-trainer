@@ -48,22 +48,24 @@ try {
     return e.left >= 0 && e.right <= innerWidth + 1 && Math.min(Math.abs(e.left - x), Math.abs(e.right - x)) <= 1;
   });
   const near = (a, b) => Math.abs(a - b) <= 1;
-  const pick = async (cat, title) => { await page.selectOption('#f-cat', cat); await page.waitForFunction((t) => document.querySelector('#puzzle-card .say')?.textContent === t, title); };
+  const pick = async (cat, title) => { await page.click('#f-pick summary'); await page.selectOption('#f-cat', cat); await page.waitForFunction((t) => document.querySelector('#puzzle-card .say')?.textContent === t, title); };
   const move = async (from, to) => { await page.click(`#board [data-sq="${from}"]`); await page.click(`#board [data-sq="${to}"]`); };
 
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#home-train .btn');
   await page.waitForFunction(() => !document.querySelector('[data-win=home]').hidden);
-  const isFork = await page.$eval('#home-train h2', (e) => /and win/.test(e.textContent));
-  check(await num('home') === (isFork ? 88 : 100) && near((await bar()).w, isFork ? 88 : 0), `Today shows the bar of its next puzzle: ${await num('home')}`);
-  check(await page.$$eval('.home-link .hl-piece', (els) => els.length === 6 && els.every((e) => [...e.children].filter((i) => i.offsetParent).length === 1)), 'six squares, one piece on each');
+  // The first puzzle is picked at random: the win (88% for White), the quiet move (42% for Black) or the mate (100% for Black).
+  const label1 = await page.getAttribute('#home-train .ht-board', 'aria-label');
+  const [chance, wide] = /and win/.test(label1) ? [88, 88] : /quiet/.test(label1) ? [42, 58] : [100, 0];
+  check(await num('home') === chance && near((await bar()).w, wide), `Today shows the bar of its next puzzle: ${await num('home')}`);
+  check(await page.$$eval('#view-home :is(p, a, button, h1)', (els) => els.filter((e) => e.offsetWidth > 1 && e.closest('#potw') === null).length) <= 9, 'Today is a greeting, one line, two buttons and two numbers');
 
   await page.goto(URL_ + '#train');
   await pick('missed_win', 'Find the win you missed');
   check(await num() === 88, 'before you play the bar matches the position on the board: ' + await num());
   check(near((await bar()).w, 88), 'and the white side is that wide: ' + (await bar()).w);
   check(await score() === 'White is winning +5.4' && await fits(), 'the score sits on the edge: ' + await score());
-  check((await page.$$eval('.scale > span', (els) => els.map((e) => e.textContent))).join() === 'White,Black', 'the scale names both sides');
+  check(await page.$eval('#board', (b) => b.getBoundingClientRect().top) - await page.$eval('#edge', (e) => e.getBoundingClientRect().bottom) < 24, 'right above the board');
   check(await page.$eval('#puzzle-card .say', (e) => getComputedStyle(e).mixBlendMode) === 'difference', 'words on the bar turn from black to white at the edge');
 
   await move('b5', 'a3');
@@ -74,15 +76,27 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-win=train] b').textContent === '88%', null, { timeout: 5000 });
   check(near((await bar()).w, 88), 'then the piece goes back, and so does the bar');
 
+  // The rest of the puzzle waits behind Details, and stays open once you open it.
+  const about = () => page.evaluate(() => [document.querySelector('#p-about').offsetParent !== null, document.querySelector('#p-details').textContent, document.querySelector('#p-details').getAttribute('aria-expanded')].join());
+  check(await about() === 'false,Details,false', 'the details of a puzzle start closed');
   await move('b5', 'c7');
   await page.waitForSelector('#p-next');
+  check(await about() === 'false,Details,false' && (await page.$$('#p-more .rv-nav button:visible')).length === 2, 'solved, there are two arrows and Details');
+  check(/In the game you played/.test(await page.textContent('#puzzle-card .status')), 'and one line says what you played in the game');
+  await page.click('#p-details');
+  check(await about() === 'true,Hide details,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
+  const ends = await page.evaluate(() => ['#board', '#puzzle-card'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().bottom)));
+  check(Math.abs(ends[0] - ends[1]) <= 1, `the button and the board end on one line, also with Details open: ${ends}`);
   check(await num() > 60 && near((await bar()).w, await num()), `the right move keeps the win: ${await num()}`);
   check(await page.$eval('#p-pgn', (e) => getComputedStyle(e).color === getComputedStyle(e.parentElement).color), 'Copy PGN can be read on the bar');
   // Stepping through the line on the analysis board moves it too.
   await page.waitForFunction(() => /^[+-]/.test(document.querySelector('#p-ex-bar b').textContent), null, { timeout: 60000 });
   check(near((await bar()).w, await num()), 'the analysis board drives the same bar');
 
+  check(await page.evaluate(() => { const col = document.querySelector('#p-more').getBoundingClientRect().right; return [...document.querySelectorAll('#p-more button, #p-more p')].filter((e) => e.getBoundingClientRect().right > col + 1).map((e) => e.textContent + Math.round(e.getBoundingClientRect().right - col)).join(); }) === '', 'and stay inside their column');
   await pick('blunder', 'Find a better move');
+  check(await page.textContent('#f-name') === 'Blunders' && !(await page.$eval('#f-pick', (e) => e.open)), 'the picker says which puzzles these are, and closes');
+  check(await page.isVisible('#p-about'), 'Details stay open for the next puzzle');
   check(await num() === 100 && (await bar()).w === 0, 'winning as Black, the page is black: ' + await num());
   await move('d8', 'd1');
   await page.waitForSelector('#p-next');

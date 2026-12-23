@@ -41,15 +41,15 @@ try {
   check(/vs GM Rival/.test(await page.textContent('#st-log')), 'the import log names the opponent with the title: ' + (await page.textContent('#st-log')).trim());
 
   await page.goto('http://127.0.0.1:8765/#train');
-  await page.waitForSelector('.chip');
-  check((await page.textContent('.chip')) === 'Missed win', 'first puzzle is a missed win');
+  await page.waitForSelector('#p-about .chip', { state: 'attached' });
+  check((await page.textContent('#p-about .chip')) === 'Missed win', 'first puzzle is a missed win');
   await page.screenshot({ path: '/tmp/e2e-puzzle.png' });
-  const playersBefore = await page.textContent('#puzzle-card .pz-players');
+  const playersBefore = await page.textContent('#p-about .pz-players');
   check(/TestUser/.test(playersBefore) && /Rival/.test(playersBefore), 'the puzzle names both players: ' + playersBefore.trim());
-  check(await page.locator('#puzzle-card .pz-players .pl.you abbr.ttl-im').count() === 1, 'your own side shows your IM title');
-  check(/Chess\.com/.test(await page.textContent('#puzzle-card .card-top')) && !/Lichess/.test(await page.textContent('#puzzle-card .card-top')), 'the card says the game is from Chess.com');
+  check(await page.locator('#p-about .pz-players .pl.you abbr.ttl-im').count() === 1, 'your own side shows your IM title');
+  check(/Chess\.com/.test(await page.textContent('#p-about .card-top')) && !/Lichess/.test(await page.textContent('#p-about .card-top')), 'the card says the game is from Chess.com');
   check(/TestUser/.test(await page.textContent('#t-title')), 'the greeting uses the imported player\'s name: ' + await page.textContent('#t-title'));
-  check(!/1432|2611/.test(playersBefore) && await page.locator('#puzzle-card .pz-players .elo').count() === 0, 'ratings stay hidden until the puzzle is over');
+  check(!/1432|2611/.test(playersBefore) && await page.locator('#p-about .pz-players .elo').count() === 0, 'ratings stay hidden until the puzzle is over');
 
   // Wrong move first, then the right one (Bxf7+ starts the Legal's mate line).
   await page.click('[data-sq="a2"]'); await page.click('[data-sq="a3"]');
@@ -63,9 +63,9 @@ try {
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.status')?.textContent || ''));
   check(true, 'solution accepted: ' + await page.textContent('.status'));
   check(/Bxf7\+/.test(await page.textContent('.explain')), 'explanation names the best move');
-  const elos = await page.locator('#puzzle-card .pz-players .elo').allTextContents();
+  const elos = await page.locator('#p-about .pz-players .elo').allTextContents();
   check(elos.join(' ') === '1432 2611', 'once solved, both ratings show, White first: ' + elos.join(' '));
-  check(await page.textContent('#puzzle-card .pz-players .tc') === 'Blitz · 3+2', 'once solved, the time control shows: ' + await page.textContent('#puzzle-card .pz-players .tc'));
+  check(await page.textContent('#p-about .pz-players .tc') === 'Blitz · 3+2', 'once solved, the time control shows: ' + await page.textContent('#p-about .pz-players .tc'));
 
   // Once solved, the board becomes an analysis board: an evaluation bar, and the line to step through.
   check(await page.isVisible('#p-ex-bar') && await page.isVisible('#p-ex-tools'), 'after solving, the evaluation bar and analysis tools show');
@@ -81,6 +81,7 @@ try {
   check(/Best line/.test(await page.textContent('#p-ex-tools .ex-best')) && await page.locator('#p-ex-tools .ex-lines li').count() === 1 && /M1\s+Nd5#/.test(await page.textContent('#p-ex-tools .ex-lines li')), 'it shows the best line, with its score: ' + await page.textContent('#p-ex-tools .ex-best'));
   check(await page.getAttribute('#p-ex-tools [data-lines="1"]', 'aria-pressed') === 'true', 'one engine line is the default');
   // Up to five engine lines.
+  await page.click('#p-details');
   await page.click('#p-ex-tools [data-lines="3"]');
   await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 3, null, { timeout: 30000 });
   const three = await page.locator('#p-ex-tools .ex-lines li').allTextContents();
@@ -232,12 +233,12 @@ try {
   await page.goto('http://127.0.0.1:8765/#train');
   await page.reload();
   await page.waitForSelector('#p-show');
-  check(await page.locator('#puzzle-card .pz-players .elo').count() === 0, 'an older puzzle starts with no ratings');
+  check(await page.locator('#p-about .pz-players .elo').count() === 0, 'an older puzzle starts with no ratings');
   await page.click('#p-show');
-  await page.waitForFunction(() => document.querySelectorAll('#puzzle-card .pz-players .elo').length === 2, null, { timeout: 15000 }).catch(() => {});
-  const looked = await page.locator('#puzzle-card .pz-players .elo').allTextContents();
+  await page.waitForFunction(() => document.querySelectorAll('#p-about .pz-players .elo').length === 2, null, { timeout: 15000 }).catch(() => {});
+  const looked = await page.locator('#p-about .pz-players .elo').allTextContents();
   check(looked.join(' ') === '1432 2611', 'an older puzzle gets its ratings from Chess.com once shown: ' + looked.join(' '));
-  check(await page.textContent('#puzzle-card .pz-players .tc').catch(() => '') === 'Blitz · 3+2', 'and its time control');
+  check(await page.textContent('#p-about .pz-players .tc').catch(() => '') === 'Blitz · 3+2', 'and its time control');
   const kept = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles)[0]);
   check(kept.myRating === 1432 && kept.oppRating === 2611 && kept.timeControl === '180+2', 'the looked-up details are saved with the puzzle');
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), saved);
@@ -340,19 +341,26 @@ try {
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      // Desktop: one row. Six pages next to the title; Import, How it works and Account on the right.
-      const main = nav.slice(0, 6), corner = nav.slice(6);
-      if (w > 860) check(nav.length === 9 && onScreen && new Set(main.map((n) => n.top)).size === 1 && main.every((n) => n.top >= 0 && n.bottom <= 80 && n.left < w / 1.5)
-        && corner.every((n) => n.bottom <= 80 && n.left > w / 1.5), `${w}px ${v}: the header lists the 6 pages in one row, with the 3 utility links on the right`);
+      // Desktop: one row. Six pages next to the knight; Import, How it works and Account are in the Menu.
+      if (w > 860) check(nav.length === 6 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav.every((n) => n.top >= 0 && n.bottom <= 80 && n.left < w / 1.5)
+        && await page.$eval('#nav-more', (b) => { const r = b.getBoundingClientRect(); return r.bottom <= 80 && r.left > innerWidth / 1.5 && r.right <= innerWidth; }), `${w}px ${v}: the header lists the 6 pages in one row, with Menu on the right`);
       else check(nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1 && nav[0].bottom > h - 80 && await page.isVisible('#nav-more'),
         `${w}px ${v}: bottom bar holds the 4 main pages and More`);
-      const extra = ['masters', 'endgames', 'import', 'account', 'how'].includes(v);
-      check(nav.filter((n) => n.on).length === (w <= 860 && extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
+      const extra = (w > 860 ? ['import', 'account', 'how'] : ['masters', 'endgames', 'import', 'account', 'how']).includes(v);
+      check(nav.filter((n) => n.on).length === (extra ? 0 : 1), `${w}px ${v}: exactly one page marked as current`);
       if (w <= 860) check(await page.$eval('#nav-more', (b) => b.classList.contains('on')) === extra, `${w}px ${v}: More is marked only for the pages inside it`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
+  // Desktop: Menu holds the three pages that are not in the header.
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('http://127.0.0.1:8765/#train');
+  await page.click('#nav-more');
+  check((await page.$$eval('#more-sheet a', (as) => as.filter((a) => a.offsetParent).map((a) => a.dataset.view))).join() === 'import,account,how', 'desktop: Menu lists Import, Account and How it works');
+  await page.keyboard.press('Escape');
+  check(await page.isHidden('#more-sheet'), 'desktop: Escape closes the Menu');
+  await page.setViewportSize({ width: 390, height: 800 });
   // On a phone, More opens a sheet with the other pages, and choosing one goes there and closes it.
   await page.goto('http://127.0.0.1:8765/#train');
   check(await page.isHidden('#more-sheet'), 'phone: the More sheet starts closed');
@@ -380,7 +388,7 @@ try {
   await page.goto('http://127.0.0.1:8765/#library');
   const total = await page.locator('#lib-list .pcard').count();
   check((await page.textContent('#n-all')) === String(total), `Puzzles badge shows ${total}`);
-  check(!(await page.isHidden('#n-all')), 'Puzzles badge visible');
+  check((await page.textContent('#l-stats')).includes(String(total)), 'the Collection says how many puzzles there are');
   if (total > 1) {
     const before = await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'));
     await page.hover('#lib-list .pcard:first-child');
@@ -395,7 +403,7 @@ try {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
     await page.waitForSelector('#puzzle-card .card');
-    return page.evaluate(() => ({ chip: document.querySelector('#puzzle-card .chip').textContent, frame: getComputedStyle(document.querySelector('#puzzle-card .card')).borderTopWidth }));
+    return page.evaluate(() => ({ chip: document.querySelector('#p-about .chip').textContent, frame: getComputedStyle(document.querySelector('#puzzle-card .card')).borderTopWidth }));
   })();
   check(/win|Blunder|positional/i.test(kind.chip) && kind.frame === '0px', 'the puzzle says its kind in words, straight on the bar with no card frame: ' + kind.chip);
 
@@ -414,17 +422,18 @@ try {
   check(await page.isVisible('#view-home') && await page.$eval('nav a.on', (a) => a.dataset.view) === 'home', 'the site opens on Home');
   check(/^Good (morning|afternoon|evening)/.test(await page.textContent('#t-title')), 'Home greets you: ' + await page.textContent('#t-title'));
   check(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (morning|afternoon|evening)/i.test(await page.textContent('#t-eyebrow')), 'eyebrow names the day');
-  check(await page.locator('#t-stats .stat').count() === 4, 'four stat cards');
+  check(await page.isVisible('#t-stats .stat.rating') && await page.locator('#t-stats .stat').count() <= 3, 'beside the board only the streak, the rating and the move of the day');
   check(await page.locator('#f-due').count() === 0 && await page.locator('#n-due').count() === 0, 'Train has no Due only filter and no due badge');
-  check(/New/.test(await page.textContent('#t-stats .stat.fresh')), 'first stat card counts new puzzles');
-  check(/to play/.test(await page.textContent('#home-train h2')) && /puzzles? to solve/.test(await page.textContent('#home-train')), 'Home shows the next puzzle and how many are left');
+  check(/new puzzles? (is|are) ready|Ready for a puzzle/.test(await page.textContent('#t-sub')), 'one line says what is waiting: ' + await page.textContent('#t-sub'));
+  const nextLabel = await page.getAttribute('#home-train .ht-board', 'aria-label');
+  check(/to play/.test(nextLabel), 'Home shows the next puzzle: ' + nextLabel);
   check(!(await page.textContent('#home-train')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan + ' '), 'the Home card does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-home')), 'puzzle of the week sits on Home');
-  const tiles = await page.$$eval('#home-links a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => tiles.includes(h)), 'Home links to every report: ' + tiles.join(' '));
+  const links = await page.$$eval('nav a, .subnav a', (as) => as.map((a) => a.getAttribute('href')));
+  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
   await page.setViewportSize({ width: 1440, height: 900 });
-  const homeH = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(homeH <= 1000, `Home fits about one screen at 1440x900 (${homeH}px)`);
+const first = await page.evaluate(() => ['.ht-board', '#home-train .btn.primary', '#t-stats .stat.rating'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
+  check(first.every((b) => b <= 900) && Math.max(...first) - Math.min(...first) <= 8, `Home fits one screen at 1440x900, and its three columns end on one line (${first.join(', ')}px)`);
   await page.click('#home-train a.btn.primary');
   await page.waitForSelector('#puzzle-card .card');
   check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles', 'Start training opens Train, under Puzzles');
@@ -441,8 +450,8 @@ try {
   await page.waitForSelector('#puzzle-card .title');
   await page.setViewportSize({ width: 1400, height: 860 });
   check(/to play/.test(await page.textContent('#puzzle-card .title')), 'card title says who is to play: ' + await page.textContent('#puzzle-card .title'));
-  const beside = await page.evaluate(() => { const r = document.querySelector('#board').getBoundingClientRect(); return [...document.querySelectorAll('.train *')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.left > r.right + 20; }).length; });
-  check(beside === 0 && await page.locator('#up-next').count() === 0, 'nothing beside the board but the evaluation: no list of puzzles');
+  const beside = await page.evaluate(() => { const r = document.querySelector('#board').getBoundingClientRect(); return [...document.querySelectorAll('#view-train .train *')].filter((e) => { const q = e.getBoundingClientRect(); return e.id !== 'p-more' && q.width > 1 && q.left > r.right + 20; }).map((e) => e.id).join(); });
+  check(beside === 'p-details' && await page.locator('#up-next').count() === 0, 'nothing beside the board but Details: ' + beside);
   check(await page.$eval('[data-win=train]', (e) => e.offsetWidth <= 1 && /%/.test(e.textContent)), 'the chance is there for screen readers only');
   const before = await page.getAttribute('#puzzle-card .card', 'data-id');
   await page.click('#p-skip');
@@ -478,9 +487,8 @@ try {
   await page.waitForTimeout(150);
   await page.goto('http://127.0.0.1:8765/#home');
   await page.waitForTimeout(150);
-  const phoneStats = await page.$$eval('#t-stats .stat', (els) => els.map((e) => e.getBoundingClientRect()));
-  check(phoneStats.length === 4 && new Set(phoneStats.map((r) => Math.round(r.top))).size === 1 && phoneStats.every((r) => r.right <= 390),
-    'phone: four stat cards in one row');
+  const phoneHome = await page.evaluate(() => ({ btn: document.querySelector('#home-train .btn.primary').getBoundingClientRect().bottom, stats: document.querySelector('#t-stats').getBoundingClientRect(), nav: document.querySelector('.side').getBoundingClientRect().top }));
+  check(phoneHome.btn < phoneHome.nav && phoneHome.stats.right <= 390 && phoneHome.stats.top > phoneHome.btn, 'phone: Start training is on the first screen, the numbers under it');
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForTimeout(150);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Train does not scroll sideways');
@@ -544,7 +552,7 @@ try {
   check(/All solved/.test(await page.textContent('#puzzle-card h2')) && /under Solved/.test(await page.textContent('#puzzle-card')), 'when everything is solved, Train says so and points to the Solved tab');
   await page.goto('http://127.0.0.1:8765/#home');
   await page.waitForSelector('#home-train .ht-empty');
-  check(/You've solved all/.test(await page.textContent('#home-train')), 'Home says everything is solved too');
+  check(/Every puzzle is solved/.test(await page.textContent('#t-sub')), 'Home says everything is solved too');
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), stash);
 
   // No button or link inside another one (Chrome: "interactive element with disallowed descendants").

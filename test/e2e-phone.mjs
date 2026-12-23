@@ -53,17 +53,22 @@ try {
 
   // Train: the board starts near the top, and the puzzle's prompt is on the first screen.
   await page.goto(URL_ + '#train');
-  await page.waitForSelector('#puzzle-card .chip');
+  await page.waitForSelector('#p-about .chip', { state: 'attached' });
   const train = await page.evaluate(() => ({
     board: document.getElementById('board').getBoundingClientRect().top,
     title: document.querySelector('#puzzle-card .title, #puzzle-card h2')?.getBoundingClientRect().bottom,
     nav: document.querySelector('.side').getBoundingClientRect().top,
-    h1: getComputedStyle(document.querySelector('#view-train .head h1')).clipPath,
-    tab: document.querySelector('#view-train .subnav a').getBoundingClientRect().height }));
+    h1: getComputedStyle(document.querySelector('#view-train .head')).clipPath,
+    tab: document.querySelector('#f-pick summary').getBoundingClientRect().height }));
   check(train.board < 150, `the Train board starts near the top (${Math.round(train.board)}px)`);
   check(train.title && train.title < train.nav, `"White to play" shows above the tab bar without scrolling (${Math.round(train.title)} < ${Math.round(train.nav)})`);
   check(train.h1 === 'inset(50%)', 'the Train title is kept for screen readers only');
-  check(train.tab >= 40, `the Puzzles tabs are at least 40px tall (${train.tab}px)`);
+  check(train.tab >= 40, `the picker is at least 40px tall (${train.tab}px)`);
+  await page.click('#f-pick summary');
+  const tabs = await page.$$eval('.pick-box :is(button, select, a)', (els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.height >= 40 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight));
+  check(tabs.length === 7 && tabs.every(Boolean), 'it opens on the screen, with everything at least 40px tall');
+  await page.keyboard.press('Escape');
+  check(await page.isHidden('.pick-box'), 'Escape closes it');
   const boardW = await page.evaluate(() => document.getElementById('board').getBoundingClientRect().width);
   check(boardW >= 320, `the board is nearly as wide as the screen (${Math.round(boardW)}px of 360)`);
 
@@ -140,9 +145,9 @@ try {
   await deskPage.waitForSelector('#view-train .board-wrap');
   const desk = await deskPage.evaluate(() => { const w = getComputedStyle(document.querySelector('#view-train .walnut'));
     const r = (s) => document.querySelector(s).getBoundingClientRect();
-    return { border: w.borderTopWidth, outline: w.outlineStyle, tabs: r('#view-train .subnav'), seg: r('#f-src') }; });
+    return { border: w.borderTopWidth, outline: w.outlineStyle, pick: r('#f-pick summary'), board: r('#board'), btn: r('#puzzle-card') }; });
   check(desk.border === '0px' && desk.outline === 'none', `desktop: the board has no frame (${desk.border}, ${desk.outline})`);
-  check(Math.abs((desk.tabs.top + desk.tabs.bottom) / 2 - (desk.seg.top + desk.seg.bottom) / 2) < 12, 'desktop: the Puzzles tabs and the filters share one row');
+  check(desk.pick.right < desk.board.left && Math.abs(desk.pick.top - desk.board.top) < 16 && Math.abs(desk.btn.bottom - desk.board.bottom) <= 1, 'desktop: the picker is level with the top of the board, and the buttons with its bottom');
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {

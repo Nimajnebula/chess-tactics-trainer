@@ -34,8 +34,8 @@ test('stats: streak also uses each puzzle\'s last review', () => {
   assert.equal(stats([P({ last: at(2026, 12, 15, 9) }), P({ last: at(2026, 12, 14, 9) })], [], NOW).streak, 2);
 });
 
-test('headline: new puzzles with a name', () => assert.equal(headline({ fresh: 12, total: 63 }, 'Ben', NOW), 'Good evening, Ben. 12 new puzzles to try.'));
-test('headline: one new puzzle', () => assert.equal(headline({ fresh: 1, total: 5 }, '', NOW), 'Good evening. 1 new puzzle to try.'));
+test('headline: new puzzles with a name', () => assert.equal(headline({ fresh: 12, total: 63 }, 'Ben', NOW), 'Good evening, Ben. 12 new puzzles are ready.'));
+test('headline: one new puzzle', () => assert.equal(headline({ fresh: 1, total: 5 }, '', NOW), 'Good evening. 1 new puzzle is ready.'));
 test('headline: nothing new still invites you to play', () => assert.equal(headline({ fresh: 0, total: 5 }, '', NOW), 'Good evening. Ready for a puzzle?'));
 test('headline: no puzzles yet', () => assert.match(headline({ fresh: 0, total: 0 }, '', NOW), /find the tactics/));
 

@@ -23,7 +23,7 @@ test('the Winning side theme comes last: black, white, one yellow and wide headl
   assert.match(look, /--bg: light-dark\(#ffffff, #0a0a12\);/);
   assert.match(look, /--signal: #ffd84a;/);
   assert.match(look, /--head-font: "Zalando Sans Expanded"/);
-  assert.match(look, /--dark-sq: #8c96ad;/);
+  assert.match(look, /--dark-sq: #9aa4bd;/);
   assert.match(html, /family=Zalando\+Sans\+Expanded/);
 });
 
@@ -37,7 +37,7 @@ test('the board is bare squares: no frame, and no extra card around it', () => {
   assert.match(css.slice(css.lastIndexOf('Winning side (Ben')), /\.walnut, \.setup-fig \.mini \{ margin: 0; border: 0; outline: 0;/);
 });
 
-test('phones get a More button and a sheet with the five other pages', () => {
+test('the Menu button opens a sheet with the five pages outside the phone bar', () => {
   assert.match(html, /<button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet">/);
   const sheet = html.slice(html.indexOf('id="more-sheet"'), html.indexOf('</div>', html.indexOf('id="more-sheet"')));
   assert.deepEqual([...sheet.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]), ['masters', 'endgames', 'import', 'account', 'how']);
@@ -67,7 +67,7 @@ test('Home is the first page and the default route', () => {
   assert.ok(html.indexOf('id="view-home"') < html.indexOf('id="view-train"'));
   assert.match(app, /const v = VIEWS\.includes\(name\) \? name : 'home';/);
   assert.match(html, /<a href="#home" data-view="home">/);
-  assert.match(html, /<a class="brand" href="#home">/);
+  assert.match(html, /<a class="brand" href="#home" aria-label="The Tactics Trainer">/);
 });
 
 test('Train, Collection, Tactics scorecard and Survival share one Puzzles section', () => {
@@ -92,18 +92,21 @@ test('Strengths & weaknesses links to the scorecard instead of holding it', () =
 });
 
 // Cleaner pass (v3), from the Figma mockup.
-test('the header lists the main pages, then Import, How it works and Account on the right', () => {
+test('the header is six words and a Menu', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map((m) => m[1]),
     ['home', 'puzzles', 'you', 'analysis', 'masters', 'endgames', 'import', 'how', 'account']);
+  // Desktop: six words, then Menu. Import, How it works and Account are in the menu.
+  assert.match(html, /<span>Menu<\/span><\/button>/);
   const look = css.slice(css.lastIndexOf('Winning side (Ben'));
-  assert.match(look, /nav a\[data-view=import\] \{ margin-left: auto;/);
-  assert.match(look, /\.side \{ position: relative; flex-direction: row;[^}]*mix-blend-mode: difference;/);
+  assert.match(look, /nav a:is\(\[data-view=import\], \[data-view=how\], \[data-view=account\]\) \{ display: none; \}/);
+  assert.match(look, /\.more-sheet a:is\(\[data-view=masters\], \[data-view=endgames\]\) \{ display: none; \}/);
+  assert.match(look, /  nav \{ flex: 1;[^}]*mix-blend-mode: difference; \}/);
 });
 
-test('the page you are on and the section tabs are underlined in the color of their text', () => {
+test('the page you are on is the bold word, and section tabs are underlined in their text color', () => {
   const look = css.slice(css.lastIndexOf('Winning side (Ben'));
-  assert.match(look, /nav a\.on::after \{ background: #fff; \}/); // white drawn as the difference: ink on a white page
+  assert.match(look, /  nav a\.on \{ color: #fff; font-weight: 650; \}/); // white drawn as the difference: ink on a white page
   assert.match(look, /\.subnav a\.on \{ font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; \}/);
 });
 
@@ -120,7 +123,7 @@ test('every page header has an eyebrow or its section tabs above its title', () 
     const head = html.slice(start, html.indexOf('<h1', start));
     assert.match(head, /class="eyebrow"/, v);
   }
-  for (const v of ['train', 'library', 'scorecard', 'survival', 'profile', 'weaknesses', 'openings', 'settings']) {
+  for (const v of ['library', 'scorecard', 'survival', 'profile', 'weaknesses', 'openings', 'settings']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
@@ -150,9 +153,25 @@ test('one card style: 16px corners and the softer shadow', () => {
   assert.match(last, /\.home-train, \.home \.potw-card, \.potw-card, \.sc-focus, \.how, \.form \{ border-radius: var\(--r\); \}/);
 });
 
-test('phones show the Home shortcuts as a two-column grid of names', () => {
-  assert.match(css, /\.home-links \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 10px; \}/);
-  assert.match(css, /\.home-link small \{ display: none; \}/);
+test('Today has no grid of links: every report is a word in the menu or a tab', () => {
+  assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
+  for (const v of ['weaknesses', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  for (const v of ['analysis', 'masters', 'endgames']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"`), v);
+});
+
+test('Train keeps its switches in one picker and the rest of the puzzle behind Details', () => {
+  const train = html.slice(html.indexOf('id="view-train"'), html.indexOf('id="view-import"'));
+  const pick = train.slice(train.indexOf('<details class="pick" id="f-pick">'), train.indexOf('</details>'));
+  for (const id of ['f-name', 'f-src', 'f-cat']) assert.match(pick, new RegExp(`id="${id}"`));
+  assert.match(pick, /class="subnav"/);
+  assert.match(train, /<button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details<\/button>/);
+  const card = app.slice(app.indexOf("$('puzzle-card').innerHTML = `<div class=\"card cat-"), app.indexOf("$('p-about').innerHTML"));
+  assert.doesNotMatch(card, /siteLinks|playersHtml|ratingLine|class="count"/);
+});
+
+test('the board and both columns share one size, so they end on the same line', () => {
+  assert.match(css, /:root \{ --bd: min\(100vh - 172px, 100vw - 712px\); \}/);
+  assert.match(css, /#view-train \.panel \{ display: flex;[^}]*min-height: var\(--bd\); \}/);
 });
 
 

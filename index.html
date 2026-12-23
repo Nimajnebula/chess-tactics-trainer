@@ -7,14 +7,14 @@
 <script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@700;900&family=Zalando+Sans:wght@400..800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=8117f10d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/app.css?v=648f9c35">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
 <div class="app">
 <header class="side">
-  <a class="brand" href="#home"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>The Tactics <em>Trainer</em></span></a>
+  <a class="brand" href="#home" aria-label="The Tactics Trainer"><img src="img/pieces/wN.svg" alt="" width="26" height="26"><span>The Tactics <em>Trainer</em></span></a>
   <nav aria-label="Main">
     <a href="#home" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">Today</span><span class="short" aria-hidden="true">Today</span></a>
     <a href="#train" data-view="puzzles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Puzzles</span><span class="short" aria-hidden="true">Puzzles</span><span class="badge" id="n-all" hidden></span></a>
@@ -25,17 +25,17 @@
     <a href="#import" data-view="import" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span class="lbl">Import games</span><span class="short" aria-hidden="true">Import</span></a>
     <a href="#how" data-view="how" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg><span class="lbl">How it works</span><span class="short" aria-hidden="true">How</span></a>
     <a href="#account" data-view="account" class="nav-extra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl">Account</span><span class="short" aria-hidden="true">Account</span></a>
-    <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
+    <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="more-sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Menu</span></button>
   </nav>
-  <div class="more-sheet" id="more-sheet" hidden>
-    <a href="#masters" data-view="masters">Masters<small>Find the moves in famous games</small></a>
-    <a href="#endgames" data-view="endgames">Endgames<small>Play out endgames and famous mates against the computer</small></a>
-    <a href="#import" data-view="import">Import games<small>Turn your games into puzzles</small></a>
-    <a href="#account" data-view="account">Account and settings<small>Sign in, linked accounts, light or dark</small></a>
-    <a href="#how" data-view="how">How it works<small>How puzzles are chosen</small></a>
-  </div>
 </header>
-<div class="scale" aria-hidden="true"><span>White</span><p id="edge"><span></span> <b></b></p><span>Black</span></div>
+<div class="more-sheet" id="more-sheet" hidden>
+  <a href="#masters" data-view="masters">Masters<small>Find the moves in famous games</small></a>
+  <a href="#endgames" data-view="endgames">Endgames<small>Play out endgames and famous mates against the computer</small></a>
+  <a href="#import" data-view="import">Import games<small>Turn your games into puzzles</small></a>
+  <a href="#account" data-view="account">Account and settings<small>Sign in, linked accounts, light or dark</small></a>
+  <a href="#how" data-view="how">How it works<small>How puzzles are chosen</small></a>
+</div>
+<div class="scale" aria-hidden="true"><p id="edge"><span></span> <b></b></p></div>
 <main>
   <section id="view-home" class="view">
     <header class="head hero">
@@ -44,45 +44,44 @@
         <h1 id="t-title">Welcome</h1>
         <p class="lede" id="t-sub">Puzzles from your own games, a report on your play, and famous games to learn from.</p>
       </div>
-      <div class="stats" id="t-stats" aria-label="Your progress"></div>
+      <div id="t-stats"></div>
     </header>
     <div class="home">
       <section class="home-train" id="home-train" aria-label="Continue training"></section>
       <section class="potw" id="potw" aria-label="Move of the day" hidden></section>
     </div>
-    <div class="home-links" id="home-links"></div>
   </section>
 
   <section id="view-train" class="view" hidden>
-    <header class="head">
-      <div>
-        <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train" class="on" aria-current="page">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a><a href="#survival" data-sub="survival">Survival</a></div>
-        <h1>Train</h1>
-        <p class="lede">Find the move you missed. Play as many as you like, in any order. <a href="#how">How puzzles are chosen</a></p>
-      </div>
-      <div class="filters">
-        <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
-          <button type="button" data-src="mine" aria-pressed="true">Your games</button>
-          <button type="button" data-src="community" aria-pressed="false">Other players</button>
-        </div>
-        <label><span class="sr">Show</span>
-          <select id="f-cat">
-            <option value="all">All puzzles</option>
-            <option value="missed_win">Missed wins</option>
-            <option value="blunder">Blunders</option>
-            <option value="positional">Critical positional moves</option>
-          </select>
-        </label>
-      </div>
-    </header>
+    <header class="head"><h1>Train</h1></header>
     <div class="train">
-      <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="panel">
-        <div class="say-side">
-          <div id="puzzle-card"></div>
-        </div>
-        <p class="win-now sr" data-win="train" hidden><b></b><span></span></p>
+        <details class="pick" id="f-pick">
+          <summary><span class="sr">Puzzles: </span><span id="f-name">All puzzles</span></summary>
+          <div class="pick-box">
+            <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
+              <button type="button" data-src="mine" aria-pressed="true">Your games</button>
+              <button type="button" data-src="community" aria-pressed="false">Other players</button>
+            </div>
+            <label><span class="sr">Show</span>
+              <select id="f-cat">
+                <option value="all">All puzzles</option>
+                <option value="missed_win">Missed wins</option>
+                <option value="blunder">Blunders</option>
+                <option value="positional">Critical positional moves</option>
+              </select>
+            </label>
+            <div class="subnav" role="navigation" aria-label="Puzzles"><a href="#train" data-sub="train" class="on" aria-current="page">Train</a><a href="#library" data-sub="library">Collection</a><a href="#scorecard" data-sub="scorecard">Tactics scorecard</a><a href="#survival" data-sub="survival">Survival</a></div>
+          </div>
+        </details>
         <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
+        <div id="puzzle-card"></div>
+        <p class="win-now sr" data-win="train" hidden><b></b><span></span></p>
+      </aside>
+      <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
+      <aside class="more" id="p-more" aria-label="About this puzzle" hidden>
+        <div id="p-about"></div>
+        <button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details</button>
       </aside>
     </div>
   </section>
@@ -233,7 +232,7 @@
     <div id="rv-pick"></div>
     <div id="rv-main" class="train rv" hidden>
       <div class="say-side">
-        <p class="win-now" data-win="analysis" hidden><b></b><span></span></p>
+        <p class="win-now sr" data-win="analysis" hidden><b></b><span></span></p>
         <div class="rv-say" id="rv-say"></div>
       </div>
       <div class="rv-left">
@@ -487,7 +486,7 @@
   "./js/account-view.js": "./js/account-view.js?v=d83bdf66",
   "./js/accounts.js": "./js/accounts.js?v=e8f08441",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=ce586fd0",
+  "./js/app.js": "./js/app.js?v=221d2956",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=e4445405",
@@ -502,7 +501,7 @@
   "./js/how.js": "./js/how.js?v=95992caa",
   "./js/importers.js": "./js/importers.js?v=e3dfda23",
   "./js/library.js": "./js/library.js?v=6999656a",
-  "./js/lounge.js": "./js/lounge.js?v=30af5c50",
+  "./js/lounge.js": "./js/lounge.js?v=b92dcb0e",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
   "./js/masters-view.js": "./js/masters-view.js?v=17e70e55",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
@@ -515,7 +514,7 @@
   "./js/profile.js": "./js/profile.js?v=04fe4c0b",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=b35a2a98",
+  "./js/review-view.js": "./js/review-view.js?v=3debc6be",
   "./js/review.js": "./js/review.js?v=4c23bec2",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
@@ -537,11 +536,11 @@
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
   "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=a5a9ab66",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
-  "./js/winbar.js": "./js/winbar.js?v=4e4a5ac2",
+  "./js/winbar.js": "./js/winbar.js?v=60a83f54",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=ce586fd0"></script>
+<script type="module" src="js/app.js?v=221d2956"></script>
 </body>
 </html>

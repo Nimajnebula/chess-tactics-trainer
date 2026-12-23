@@ -74,7 +74,7 @@ try {
       await page.click(`#board [data-sq="${p.solution[k].slice(2, 4)}"]`);
     }
     await page.waitForSelector('#p-next');
-    const text = await page.textContent('#puzzle-card');
+    const text = await page.textContent('#view-train .train');
     check(/Solved!/.test(text) && text.includes(p.idea) && !/undefined|NaN|null/.test(text), `${p.name} plays through and explains itself`);
     if (!i) await page.screenshot({ path: '/tmp/e2e-basic.png' });
     await page.click('#p-next');
@@ -93,12 +93,11 @@ try {
   const old = await ctx.newPage();
   old.on('pageerror', (e) => errors.push(e.message));
   await old.goto(URL_ + '#home');
-  const oldSolved = async () => (await old.textContent('#t-stats .stat.solved b')).trim();
-  check(await oldSolved() === '3', 'an open tab shows 3 solved');
+  check(/Every puzzle is solved/.test(await old.textContent('#t-sub')), 'an open tab says every puzzle is solved');
   await page.goto(URL_ + '#settings'); await page.reload();
   await page.click('#b-clear'); await page.click('#b-clear');
-  await old.waitForFunction(() => document.querySelector('#t-stats .stat.solved b').textContent.trim() === '0');
-  check(true, 'clearing in another tab takes its count to 0');
+  await old.waitForFunction(() => /5 new puzzles are ready/.test(document.querySelector('#t-sub').textContent));
+  check(true, 'clearing in another tab brings the five basics there too');
   await old.evaluate(async () => { (await import('./js/store.js')).setAutoCheck(true); });
   check((await saved()).p.join() === basics, 'and when it saves something, the cleared puzzles stay gone');
   await old.close();

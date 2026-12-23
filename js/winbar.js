@@ -80,7 +80,6 @@ function draw() {
   if (edge) {
     const shown = edgeScore(white, score);
     edge.className = (white ?? 50) < 50 ? 'black' : 'white'; // the words stand on the bigger side
-    edge.parentElement.classList.toggle('full', white != null && (white < 8 || white > 92)); // no room to name the other
     edge.querySelector('span').textContent = edgeWords(white, score);
     edge.querySelector('b').textContent = shown === '…' ? '' : shown;
   }
