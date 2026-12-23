@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickToday, loadToday, todaySet, markToday, todayTitle, todayLine, doneText, placeOf, setName, word, REST_DAYS } from '../js/today.js';
 import { clean, prefs, setPref, segHtml, CHOICES } from '../js/prefs.js';
-import { costly, fromRecord, calm, flow, turnAt, graphHtml } from '../js/game-graph.js';
+import { costly, fromRecord, outlines, dotAt, graphHtml } from '../js/game-graph.js';
 import { fetchGame } from '../js/importers.js';
 
 const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
@@ -159,21 +159,20 @@ test('small numbers are words', () => {
 });
 
 /* ---------- Training choices ---------- */
-test('training choices start with five a day, the chances always on, and the piece as a hint', () => {
-  assert.deepEqual(prefs(store()), { moves: 5, chances: 'always', hint: 'piece' });
+test('training choices start with five a day and the piece as a hint', () => {
+  assert.deepEqual(prefs(store()), { moves: 5, hint: 'piece' });
 });
 test('a choice is kept, and the others stay', () => {
   const s = store();
   setPref('moves', '10', s);
-  setPref('chances', 'after', s);
-  assert.deepEqual(prefs(s), { moves: 10, chances: 'after', hint: 'piece' });
+  assert.deepEqual(prefs(s), { moves: 10, hint: 'piece' });
 });
 test('only the offered choices are taken', () => {
   const s = store();
   assert.equal(setPref('moves', 99, s).moves, 5);
   assert.deepEqual(setPref('nope', 1, s), prefs(s));
-  assert.deepEqual(clean({ moves: '5', chances: 'maybe', hint: 'idea', extra: 1 }), { moves: 5, chances: 'always', hint: 'idea' });
-  assert.deepEqual(clean(null), { moves: 5, chances: 'always', hint: 'piece' });
+  assert.deepEqual(clean({ moves: '5', chances: 'always', hint: 'idea', extra: 1 }), { moves: 5, hint: 'idea' });
+  assert.deepEqual(clean(null), { moves: 5, hint: 'piece' });
 });
 test('damaged or blocked storage falls back to the usual choices', () => {
   assert.equal(prefs(store({ 'tactics-trainer.prefs': '{' })).moves, 5);
@@ -213,29 +212,34 @@ test('a saved game gives its values, and where the costly move is', () => {
 test('when the costly move was your last, what it left is added', () => {
   assert.deepEqual(fromRecord({ curve: [[5, 50], [6, 80]] }, { moveNo: 6, playedWin: 3 }), { values: [50, 80, 3], turn: 1 });
 });
-test('small wobbles are smoothed, but the drop at the costly move stays', () => {
-  const v = [50, 54, 50, 54, 50, 90, 90, 10, 10, 10];
-  const wobble = calm(v);
-  assert.ok(Math.abs(wobble[1] - wobble[2]) < 4);
-  const c = calm(v, 6);
-  assert.equal(c.length, v.length);
-  assert.ok(c[6] > 65 && c[7] < 20, `${c[6]} ${c[7]}`);
+test('the graph is always from White\'s side', () => {
+  const g = { userColor: 'b', curve: [[5, 50], [6, 80]] };
+  assert.deepEqual(fromRecord(g, { moveNo: 6, playedWin: 3 }), { values: [50, 20, 97], turn: 1 });
 });
-test('the shape is one closed outline inside the box', () => {
-  const d = flow([0, 50, 100, 140, -5], 2);
-  assert.match(d, /^M0 100L0 100.*Z$/);
-  assert.match(d, /V/); // straight down at the costly move
-  assert.equal(flow([50]), '');
-  assert.doesNotMatch(flow([50, 60, 70]), /V/);
+test('straight lines through every position, nothing smoothed', () => {
+  assert.equal(outlines([50, 60, 20]).line, 'M0 50L500 40L750 50L1000 80'.replace('L750 50', 'L625 50'));
+  assert.equal(outlines([50]), null);
 });
-test('the yellow line stands between the move and the next one', () => {
-  assert.equal(turnAt(5, 1), 37.5);
-  assert.equal(turnAt(5, null), null);
+test('white fills above the middle, black below, and they meet where the line crosses it', () => {
+  const { white, black } = outlines([80, 20]);
+  assert.equal(white, 'M0 50L0 20L500 50L1000 50L1000 50Z');
+  assert.equal(black, 'M0 50L0 50L500 50L1000 80L1000 50Z');
+});
+test('values outside 0 to 100 stay in the box', () => {
+  assert.equal(outlines([140, -5]).line, 'M0 0L500 50L1000 100');
+});
+test('the dot sits on the position the costly move left', () => {
+  assert.deepEqual(dotAt([50, 60, 20, 30, 30], 1), { x: 50, y: 80 });
+  assert.equal(dotAt([50, 60], null), null);
+  assert.equal(dotAt([50, 60], 1), null);
+});
+test('the graph as HTML', () => {
   const html = graphHtml({ values: [50, 60, 20, 30], turn: 1, now: 0.5, id: 'x' });
-  assert.match(html, /class="gg-turn" style="left:50%"/);
+  assert.match(html, /class="gg-turn" style="left:66.67%;top:80%"/);
   assert.match(html, /class="gg-now" style="left:50%"/);
-  assert.match(html, /role="img" aria-label="Your winning chances/);
-  assert.doesNotMatch(graphHtml({ values: [50, 60] }), /gg-turn|gg-now/);
+  assert.match(html, /role="img" aria-label="White's winning chances/);
+  assert.match(html, /class="gg-tip" hidden/);
+  assert.doesNotMatch(graphHtml({ values: [50, 60] }), /gg-turn|gg-now|gg-tip/);
   assert.equal(graphHtml({ values: [50] }), '');
 });
 

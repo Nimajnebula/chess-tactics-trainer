@@ -71,7 +71,9 @@ try {
   check(await page.locator('.rv-counts tbody tr').nth(2).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
   check(await page.locator('.rv-acc').count() === 2 && !/Centipawn/.test(await page.locator('.rv-accs').textContent()), 'the accuracy tiles no longer hold the centipawn loss');
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
-  check(await page.locator('#rv-graph path').count() >= 1, 'the graph of the game is drawn');
+  check(await page.locator('#rv-graph .gg-w, #rv-graph .gg-b, #rv-graph .gg-line').count() === 3 && await page.locator('#rv-graph .gg-turn').count() === 1, 'the graph of the game is drawn, with a dot at the move that cost it');
+  await page.hover('#rv-graph', { position: { x: 6, y: 20 } });
+  check(/^Start /.test(await page.textContent('#rv-graph .gg-tip')) && await page.isVisible('#rv-graph .gg-tip'), 'pointing at the graph names the move and its score: ' + await page.textContent('#rv-graph .gg-tip'));
   check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
 
   // Step to Black's 6...Bxd1 (ply 12): a blunder, and the arrow shows White's best reply.
@@ -104,6 +106,7 @@ try {
   check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);
   await page.click('.rv-more summary');
   await page.click('.rv-puzzles [data-solve]');
+  check(/^\?%/.test((await page.textContent('[data-win=analysis]')).trim()) && await page.locator('#rv-graph').count() === 0, 'the bar and the graph give nothing away while you solve');
   check(/White to move/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
   await page.click('[data-sq="c4"]'); await page.click('[data-sq="f7"]');
   await page.waitForTimeout(900);

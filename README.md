@@ -20,12 +20,12 @@ Five pages, in the top bar (at the bottom of the screen on phones), and Settings
 
 - **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did.
 - **Train**: one puzzle at a time. Another list can be picked beside the board.
-- **Games**: every game as one row with its graph, a yellow line at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
+- **Games**: every game as one row with its graph, drawn like Lichess's, a yellow dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
 - **You**: how many of the points you take, your ratings, and your best and weakest skill. Openings and Strengths and weaknesses are its other tabs.
-- **Settings**: moves a day, when the winning chances show and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
+- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
 
-**The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`).
+**The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
 
 ## Study your puzzles on Lichess or Chess.com
 
@@ -40,7 +40,7 @@ Once you have solved a puzzle, its card also links straight to that position on 
 
 The **Games** page gives any one game a free, full Stockfish analysis. Your Chess.com and Lichess games are listed by themselves (or paste a PGN). Pick one and step through it:
 
-- the **page as the evaluation bar** and a **graph** of your winning chances through the game (click it to jump);
+- the **page as the evaluation bar** and a **graph** of White's winning chances through the game, like Lichess's (point at it for the move and score, click to jump);
 - every move **graded** like Chess.com's game review: book, brilliant, only good move, best, excellent, good, inaccuracy, mistake, miss or blunder. The cutoffs are Chess.com's published expected-points ranges (best 0, excellent up to 2 points of winning chances, good 5, inaccuracy 10, mistake 20, blunder beyond). Book moves come from Chess.com's opening link in the PGN (or Lichess's opening length). A miss hands back what the opponent's last move gave away (a mistake or worse), or lets a winning position slip. Brilliant is a sound sacrifice (best or nearly best, at least 2 pawns of material given up, not already completely winning). Captures are never the "only good move" (`gradeMove` in `js/review.js`);
 - a **Chess.com-style estimate** of accuracy, shown under the main number when neither site has its own, calibrated against Chess.com. Chess.com's formula isn't public, so the settings (`ACCURACY` in `js/review.js`) were fitted to the accuracies Chess.com gave 307 real games: each move scores 100·e^(−0.1 × winning chances lost) on a flatter winning-chances curve, combined with a 0.25 power mean so bad moves weigh more. On those games it lands within about 3.4 points of Chess.com on average (half of them within 3), where the plain Lichess average was 11 points too high;
 - **which accuracy is shown**: Chess.com's own number when the game has been through Chess.com's Game Review, or Lichess's own number when the game has Lichess's server analysis. Both come with the game download, and when a game is opened without one, the site looks it up again in case it was analyzed there since (`chessComAccuracies` and `lichessGameStats` in `js/importers.js`). Otherwise it is **Lichess's open formula** on our analysis, ported from Lichess's source (`AccuracyPercent.scala`): a mean of a volatility-weighted mean and a harmonic mean of the move accuracies. Every tile is labeled with where its number came from;
@@ -247,7 +247,7 @@ node test/e2e-today.mjs              # today's set from start to finish, and how
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
-| `js/game-graph.js` | A game as one shape, with a line at the move that cost the most |
+| `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |
 | `js/practice-view.js`, `js/profile-view.js` | The Practice and You pages |
 | `js/app.js` | The Today, Train, Import and Your puzzles screens |
 | `js/scorecard.js`, `js/scorecard-view.js` | The Tactics scorecard (under Practice): each tactic found, missed and allowed, spot rates and what to practice first |

@@ -69,7 +69,9 @@ try {
   await page.click('#board .promo [data-promo="q"]');
   await page.waitForFunction(() => /isn't it/.test(document.querySelector('#puzzle-card .say')?.textContent || ''), null, { timeout: 30000 });
   check(true, `a queen is not accepted: "${await status()}"`);
-  check(await page.$('#board [data-sq="e7"] .pc.wP') != null, 'the pawn goes back to e7');
+  check(await page.$('#board [data-sq="e8"] .pc.wQ') != null, 'the queen stands there for a moment, with the bar at what it was worth');
+  await page.waitForSelector('#board [data-sq="e7"] .pc.wP', { timeout: 5000 });
+  check(true, 'then the pawn goes back to e7');
 
   // Drag: the piece lifts and follows the pointer, and dropping on e8 opens the choice.
   const box = async (sq) => (await page.$(`#board [data-sq="${sq}"]`)).boundingBox();

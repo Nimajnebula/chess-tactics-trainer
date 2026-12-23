@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, HIGH } from '../js/winbar.js';
+import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, HIGH } from '../js/winbar.js';
 import { importSources } from '../js/accounts.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -91,7 +91,7 @@ test('your color rises from the bottom of the page as high as your chance', () =
 // The parts of the page the bar writes to.
 function page(run) {
   const vars = {}, dataset = {};
-  const label = { hidden: true, parts: { b: {}, span: {}, small: {} }, querySelector: (k) => label.parts[k] };
+  const label = { hidden: true, parts: { b: {}, span: {}, small: {} }, querySelector: (k) => label.parts[k], getBoundingClientRect: () => ({}) };
   const text = () => ['b', 'span', 'small'].map((k) => label.parts[k].textContent);
   globalThis.document = { documentElement: { dataset, style: { setProperty: (k, v) => { vars[k] = v; } } }, querySelector: () => label };
   try { run({ vars, dataset, label, text }); } finally { showWinBar(null); delete globalThis.document; }
@@ -134,14 +134,48 @@ test('an unknown chance is the middle, without words', () => page(({ vars, label
   assert.equal(label.hidden, true);
 }));
 
-test('with chances set to After, the page stays plain while you solve', () => page(({ dataset, label }) => {
+test('while a puzzle is being solved the bar rests in the middle and gives nothing away', () => page(({ vars, dataset, label, text }) => {
   showWinBar('train');
-  setWin('train', 80, { color: 'b', off: true });
-  assert.equal(dataset.winbar, undefined);
-  assert.equal(label.hidden, true);
-  setWin('train', 80, { color: 'b' });
-  assert.equal(dataset.winbar, 'train');
-  assert.equal(label.hidden, false);
+  setWin('train', 98, { color: 'b', hidden: true });
+  assert.deepEqual([vars['--mine'], dataset.winbar, dataset.high], [50, 'train', 'false']);
+  assert.deepEqual(text(), ['?%', 'chance for Black', '']);
+  setWin('train', 98, { color: 'b' });
+  assert.deepEqual([vars['--mine'], label.hidden, text()[0]], [98, false, '98%']);
+}));
+
+test('on Today it rests there without words', () => page(({ vars, label }) => {
+  showWinBar('home');
+  setWin('home', 98, { color: 'w', hidden: true });
+  assert.deepEqual([vars['--mine'], label.hidden], [50, true]);
+}));
+
+test('the number runs from the old chance to the new one', () => {
+  assert.equal(between(98, 15, 0), 98);
+  assert.equal(between(98, 15, 1), 15);
+  const half = between(98, 15, 0.5);
+  assert.ok(half < 98 && half > 15);
+  assert.equal(between(23, 88, 2), 88);
+});
+
+test('a move swings the bar from what it was worth to what is left', () => page(({ vars, text }) => {
+  const frames = [];
+  globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+  try {
+    showWinBar('train');
+    swingWin('train', 98, 15, { color: 'w' });
+    assert.equal(vars['--mine'], 15);
+    assert.ok(parseInt(text()[0], 10) > 90, text()[0]); // the number starts where it was
+    setWin('train', 15, { color: 'w', hidden: true }); // the piece goes back
+    assert.equal(text()[0], '?%');
+  } finally { delete globalThis.requestAnimationFrame; }
+}));
+
+test('without a chance to start from, or with reduced motion, it goes there at once', () => page(({ vars, text }) => {
+  showWinBar('train');
+  swingWin('train', null, 15, { color: 'w' });
+  assert.deepEqual([vars['--mine'], text()[0]], [15, '15%']);
+  swingWin('train', 98, 40, { color: 'w' }); // no animation frames here
+  assert.deepEqual([vars['--mine'], text()[0]], [40, '40%']);
 }));
 
 test('pages without a board of their own have no bar', () => page(({ dataset }) => {

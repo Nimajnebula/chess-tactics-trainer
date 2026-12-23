@@ -20,7 +20,7 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { mountExplorer } from './explore.js';
-import { setWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
+import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
@@ -41,14 +41,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle' };
 // The chip on a puzzle: its kind, but the move of the day is never called a master game.
+// Kinds that say how the position stands, so they wait until the puzzle is over.
+const CAT_TELLS = ['missed_win', 'blunder', 'positional'];
 const chipLabel = (p) => (p.daily ? 'Move of the day' : p.weekly ? 'Puzzle of the week' : CAT[p.category]);
 const BASICS_BTN = '<button type="button" data-basics>Try five basic puzzles</button>';
 const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3, basic: 4 }; // Ben's order of importance
-const PROMPT = {
-  missed_win: 'You had a winning move here. Find it.',
-  blunder: 'Your move here threw away the position. Find a better one.',
-  positional: 'A quiet move decided this game. Find it.',
-};
 const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
@@ -194,8 +191,8 @@ function renderHome() {
   const show = next || (set.finished ? last : null);
   $('home-train').innerHTML = next ? `<a class="ht-board" href="#train" aria-label="Start training: ${esc(titleFor(next))}">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>`
     : `<div class="ht-board">${show ? miniBoardHtml(show.fen, show.userColor, show.lastMove) : miniBoardHtml(new Chess().fen(), 'w', null)}</div>`;
-  // The page behind Today is the bar of the position on it; a starting position is even.
-  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor, off: !!next && prefs().chances === 'after' });
+  // With a move still to find the bar rests in the middle: it would say who is better.
+  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor, hidden: !!next });
 }
 
 /* ---------- Today's set, finished ---------- */
@@ -467,6 +464,7 @@ function queue() {
 
 function nextPuzzle(id) {
   explorer.close();
+  settle(false);
   if (!cur && !id) chooseList();
   if (onToday() && !id && today().finished) {
     // The set is over: what comes after it is every other puzzle.
@@ -513,13 +511,14 @@ function nextPuzzle(id) {
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   trainWin(puzzleWin(p));
-  if (puzzleWin(p) == null) askWin(p.fen);
   trainBar();
   renderCard();
 }
-// Your chance in the puzzle on the board.
-// With "Only after" in Settings, the page stays plain until the puzzle is over.
-const trainWin = (win, score) => setWin('train', win, { color: cur.p.userColor, score, off: !cur.done && prefs().chances === 'after' });
+// Your chance in the puzzle on the board. It rests in the middle until the puzzle is
+// over, after the last move of a long one, so it never gives away whether the position is won,
+// level or lost. A move you play swings it for a moment: from what the position was worth to what
+// that move leaves.
+const trainWin = (win, score) => setWin('train', win, { color: cur.p.userColor, score, hidden: !cur.done });
 function aboutOff() { $('p-more').hidden = true; $('p-facts').innerHTML = ''; setLine(); }
 // Where you are in today's set: a tick for each move and "Second of five".
 function setLine() {
@@ -561,17 +560,12 @@ function masterText(p) {
 // Text for another player's puzzle: [prompt, meta line, explanation]. It names the player to
 // move when the puzzle was shared with names, else speaks of "a player"; the move they played
 // isn't shared.
-const COMMUNITY_PROMPT = {
-  missed_win: (who) => `${who} had a winning move here and missed it. Find it.`,
-  blunder: (who) => `${who} went wrong here. Find the better move.`,
-  positional: () => 'A quiet move decided this game. Find it.',
-};
 function communityText(p) {
   const name = p.players?.[p.userColor]?.name;
   const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`];
   if (p.bestWin != null && p.playedWin != null) lines.push(`${name ? `${esc(name)}'s` : 'The player\'s'} move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
   return {
-    prompt: COMMUNITY_PROMPT[p.category] ? esc(COMMUNITY_PROMPT[p.category](name || 'A player')) : 'Find the strongest move.',
+    prompt: `${esc(name || 'A player')} missed something here. Find it.`,
     meta: `Shared by a player${p.from ? ` on ${esc(p.from)}` : ''}${p.timeClass ? ` · ${esc(p.timeClass)} game` : ''} · puzzle rating ${p.rating}`,
     lines,
   };
@@ -590,7 +584,7 @@ function basicText(p) {
 function playedLine(p, focus) {
   const you = `You played ${p.playedSan} here`;
   if (focus?.text) return `${you}. ${focus.text}`;
-  return p.category === 'missed_win' ? `${you} and missed a win.` : p.category === 'positional' ? `${you}. A quiet move was stronger.` : `${you}. There is something stronger.`;
+  return `${you}. There is something stronger.`;
 }
 // The line under a finished puzzle: what the move does, and what yours let happen.
 const IDEAS = { fork: 'a fork', promotion: 'a promotion' };
@@ -653,7 +647,7 @@ function renderCard() {
   // Before it is solved: what happened in the game, without giving the answer away.
   const story = !done && !master && p.playedSan ? `<div class="story">
       <p class="bad"><b>In the game you played ${esc(moveLabel(p, p.playedSan))}</b><span>${focus?.side === 'allowed' ? esc(focus.text) + ' '
-        : ''}${p.bestWin != null && p.playedWin != null ? `Your winning chances went from ${p.bestWin}% to ${p.playedWin}%.` : 'It cost you the advantage.'}</span></p>
+        : ''}There was something stronger.</span></p>
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
@@ -672,11 +666,11 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   $('p-more').hidden = false;
   $('p-about').innerHTML = `${explain}
     ${story}
-    ${done ? '' : `<p class="prompt">${master ? master.prompt : PROMPT[p.category]}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
+    ${done ? '' : `<p class="prompt">${master ? master.prompt : 'Find the best move.'}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
     ${done ? siteLinks(p) : ''}
     ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="card-top"><span class="chip ${p.category}">${chipLabel(p)}</span><span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
+    <div class="card-top">${done || p.daily || p.weekly || !CAT_TELLS.includes(p.category) ? `<span class="chip ${p.category}">${chipLabel(p)}</span>` : ''}<span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
     ${ratingLine()}`;
 }
@@ -691,38 +685,39 @@ $('p-details').addEventListener('click', () => showDetails(!$('p-more').classLis
 
 // Under the puzzle: your puzzle rating, whether this try counts, and once it is over what it
 // changed and how hard the puzzle was.
-// A move you tried: the bar shows what it was worth for a moment. When it was wrong the piece
-// goes back, and so does the bar: it always matches the position on the board.
-const TRY_MS = 1800;
+// A wrong move stays on the board for a moment, with the bar at what it was worth. Then the piece
+// goes back, at once if you reach for the board again.
+const TRY_MS = 2200;
+let trying = null; // { timer, marks }
+function settle(back = true) {
+  if (!trying) return;
+  clearTimeout(trying.timer);
+  const { marks } = trying;
+  trying = null;
+  if (!back || !cur || cur.done) return;
+  board.set({ chess: cur.chess, lastMove: cur.chess.history({ verbose: true }).at(-1)?.lan ?? cur.p.lastMove, marks, locked: false });
+  trainWin(null);
+}
+for (const type of ['pointerdown', 'keydown']) $('board').parentElement.addEventListener(type, () => settle(), true);
+
+// win: what the move left you with, or null when Stockfish couldn't say.
 function triedWin(win) {
-  const mine = cur;
-  const { step } = mine;
-  trainWin(win);
-  setTimeout(() => { if (cur === mine && !mine.done && mine.step === step) trainWin(puzzleWin(mine.p) ?? mine.asked ?? null); }, TRY_MS);
+  if (win == null || !cur || cur.done) return;
+  cur.low = win;
+  swingWin('train', puzzleWin(cur.p), win, { color: cur.p.userColor });
 }
 
-// Deeper in a line, a wrong move is shown as wrong right away and the bar follows once
-// Stockfish knows what it was worth, unless you have moved on by then.
+// Deeper in a line a wrong move is shown as wrong right away, and the bar follows once Stockfish
+// knows what it was worth.
 async function wrongWin(fen) {
-  const mine = cur;
-  const { step } = mine;
-  const theirs = await winOf(fen);
-  if (theirs != null && cur === mine && !mine.done && mine.step === step) triedWin(100 - theirs);
-}
-
-// Stockfish's winning chance for the side to move, or null when it can't be asked.
-async function winOf(fen) {
+  const mine = trying;
   try {
     const { lines } = await (await getEngine()).analyse(fen, { depth: 12 });
-    return lines[0] ? winPct(lines[0]) : null;
-  } catch (e) { console.warn(e); return null; }
-}
-
-// A puzzle that came without a number: ask Stockfish about the position on the board.
-async function askWin(fen) {
-  const mine = cur;
-  mine.asked = await winOf(fen);
-  if (cur === mine && !mine.done && mine.step === 0) trainWin(mine.asked);
+    if (!lines[0] || !mine || trying !== mine) return;
+    triedWin(100 - winPct(lines[0]));
+    clearTimeout(mine.timer);
+    mine.timer = setTimeout(settle, TRY_MS);
+  } catch (e) { console.warn(e); }
 }
 
 function ratingLine() {
@@ -817,7 +812,7 @@ function setMsg(msg, cls = '') { cur.msg = msg; cur.cls = cls; renderCard(); }
 
 function play(uci, marks = {}) {
   const mv = cur.chess.move(uciToMove(uci));
-  board.set({ lastMove: mv.lan, marks });
+  board.set({ chess: cur.chess, lastMove: mv.lan, marks });
   return mv;
 }
 
@@ -831,34 +826,35 @@ async function userMove(uci) {
   const probe = new Chess(cur.chess.fen());
   const mv = probe.move(uciToMove(uci));
   if (probe.isCheckmate()) return finish(true, `${mv.san} is checkmate. Solved!`, uci);
+  let yours = null;
+  board.set({ chess: probe, lastMove: mv.lan, marks: {}, locked: true });
   if (cur.step === 0) {
-    board.set({ locked: true });
     setMsg('Checking your move…');
     try {
       const eng = await getEngine();
       const { lines } = await eng.analyse(probe.fen(), { depth: 12 });
-      const yours = lines[0] ? 100 - winPct(lines[0]) : 50;
+      yours = lines[0] ? 100 - winPct(lines[0]) : 50;
       if (cur?.p !== p) return;
-      triedWin(yours);
-      cur.triedWin = yours;
       const goodEnough = yours >= p.bestWin - 5 && (p.category !== 'missed_win' || yours >= DEFAULTS.missedWin.bestAtLeast);
       if (goodEnough) {
         cur.alt = mv.san;
         return finish(true, `${mv.san} works too. Solved!`, uci);
       }
     } catch (e) { console.warn(e); }
-  } else wrongWin(probe.fen());
+  }
   cur.clean = false;
   cur.tried = mv.san;
-  board.set({ locked: false, marks: { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' } });
-  setMsg(cur.triedWin != null && p.bestWin - cur.triedWin >= 5 ? `It takes your chances from ${p.bestWin}% to ${Math.round(cur.triedWin)}%. Try again.` : 'There is something stronger. Try again.', 'no');
-  cur.triedWin = null;
+  const marks = { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' };
+  board.set({ marks });
+  trying = { marks, timer: setTimeout(settle, TRY_MS) };
+  const best = puzzleWin(p);
+  setMsg(yours != null && best - yours >= 5 ? `It takes your chances from ${best}% to ${Math.round(yours)}%. Try again.` : 'There is something stronger. Try again.', 'no');
+  if (cur.step === 0) triedWin(yours); else wrongWin(probe.fen());
 }
 
 function advance(uci) {
   const mv = play(uci, { [uci.slice(2, 4)]: 'good' });
   cur.step++;
-  trainWin(puzzleWin(cur.p, { mate: cur.chess.isCheckmate() }));
   if (cur.step >= cur.p.solution.length) return finish(true, `${mv.san} is right. Solved!`);
   setMsg(`${mv.san} is right. Keep going.`, 'ok');
   board.set({ locked: true });
@@ -872,7 +868,11 @@ function advance(uci) {
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
-  trainWin(cur.chess.isCheckmate() ? 100 : puzzleWin(cur.p));
+  // The right move brings the bar up from what the last wrong one left, or your move in the game.
+  const win = puzzleWin(cur.p, { mate: cur.chess.isCheckmate() });
+  const low = cur.low ?? cur.p.playedWin;
+  if (win != null && low != null && low < win) swingWin('train', low, win, { color: cur.p.userColor });
+  else trainWin(win);
   markToday(cur.p.id, correct && cur.clean);
   ratePuzzleTry(correct && cur.clean);
   recordPuzzle(cur.p, correct && cur.clean);
@@ -885,6 +885,7 @@ function finish(correct, msg, altUci) {
 }
 
 function showSolution() {
+  settle();
   cur.clean = false;
   board.set({ locked: true });
   const run = () => {
@@ -901,7 +902,6 @@ function showSolution() {
     }
     const u = cur.p.solution[cur.step++];
     play(u, { [u.slice(2, 4)]: 'good' });
-    trainWin(puzzleWin(cur.p));
     setTimeout(run, 650);
   };
   run();
@@ -912,6 +912,7 @@ $('puzzle-card').addEventListener('click', (e) => {
   const sw = e.target.closest('[data-src-switch]');
   if (sw) return setSource(sw.dataset.srcSwitch);
   if (!cur) return;
+  settle();
   if (id === 'p-hint') {
     cur.clean = false;
     const idea = prefs().hint === 'idea' && !cur.hinted && cur.step === 0 ? hintFor(cur.p) : null;

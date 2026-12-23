@@ -43,12 +43,10 @@ export function stats(puzzles, days = [], now = Date.now()) {
 }
 
 const SIDE = { w: 'White', b: 'Black' };
-// The puzzle card's title: who moves and what to look for.
+// The puzzle card's title: who moves. Not whether the position is won, level or lost: that would
+// give the puzzle away.
 export function titleFor(p) {
   const side = SIDE[p.userColor] || 'White';
-  if (p.category === 'missed_win') return `${side} to play and win`;
-  if (p.category === 'blunder') return `${side} to play: find a better move`;
-  if (p.category === 'positional') return `${side} to play: find the quiet move`;
   if (p.category === 'basic') return `${side} to play${p.mate ? ` and mate in ${p.mate}` : ' and win the queen'}`;
   return `${p.player || side} to play`;
 }
@@ -56,7 +54,7 @@ export function titleFor(p) {
 // The line under the headline, for a puzzle that isn't from your own games.
 export function lineFor(p) {
   const side = SIDE[p.userColor] || 'White';
-  return p.category === 'basic' ? titleFor(p) : p.category === 'missed_win' ? `${side} to play and win` : `${side} to play`;
+  return p.category === 'basic' ? titleFor(p) : `${side} to play`;
 }
 
 // A small static board for the up-next strip.

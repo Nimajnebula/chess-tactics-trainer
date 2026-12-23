@@ -50,30 +50,36 @@ try {
 
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#t-acts .btn');
-  await page.waitForFunction(() => !document.querySelector('[data-win=home]').hidden);
+  await page.waitForFunction(() => document.documentElement.dataset.winbar === 'home');
   // Three moves from one game: the missed win goes first.
-  check(await num('home') === 88 && near((await bar()).h, 88) && (await bar()).color === 'white', `Today shows the bar of its next move: ${await words('home')}`);
-  check(await words('home') === '88% chance for White', 'and says whose chance it is: ' + await words('home'));
+  check(await num('home') === null && near((await bar()).h, 50), 'Today keeps the bar in the middle, without a number: it would give the next move away');
   check(await page.$$eval('#view-home :is(p, a, button, h1)', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).length) <= 9, 'Today is a headline, one line, two buttons and two numbers');
-  const over = await page.evaluate(() => { const a = document.querySelector('[data-win=home]').getBoundingClientRect(), b = document.querySelector('#t-title').getBoundingClientRect(); return a.top < b.bottom && b.top < a.bottom; });
-  check(!over, 'with the edge this high the headline sits under it, clear of the number');
-
   await page.goto(URL_ + '#train');
   await pick('missed_win', 'Missed wins');
-  check(await num() === 88, 'before you play the bar matches the position on the board: ' + await num());
-  check(near((await bar()).h, 88) && (await bar()).w === 100 && (await bar()).color === 'white', 'and White, your side, is that high: ' + (await bar()).h);
-  check(await words() === '88% chance for White', 'the edge says whose chance it is: ' + await words());
+  check(near((await bar()).h, 50) && (await bar()).w === 100 && (await bar()).color === 'white', 'while you solve the bar rests in the middle: ' + (await bar()).h);
+  for (const [width, height] of [[1280, 720], [1100, 800], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(800);
+    const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return [y('[data-win=train]').top - y('.winbar i').top, y('#puzzle-card .say').top - y('[data-win=train]').bottom].map(Math.round); });
+    check(g[0] >= 4 && g[1] >= 16, `${width}x${height}: the label sits under the edge, clear of the headline (${g})`);
+  }
+  check(await words() === '?% chance for White', 'and the edge gives nothing away: ' + await words());
+  check(!/\d+%|missed a win|to play and win/i.test(await page.textContent('#view-train')), 'nor do the words, Details included');
   const gap = await page.evaluate(() => document.querySelector('[data-win=train]').getBoundingClientRect().top - document.querySelector('.winbar i').getBoundingClientRect().top);
   check(gap >= 4 && gap <= 24, `just inside your color, under the edge (${Math.round(gap)}px)`);
   check(await page.$eval('#puzzle-card .say', (e) => getComputedStyle(e).mixBlendMode) === 'difference', 'words on the bar turn from black to white at the edge');
 
   await move('b5', 'a3');
   await page.waitForFunction(() => /Na3 isn't it/.test(document.querySelector('#puzzle-card .say').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => { const n = parseInt(document.querySelector('[data-win=train] b').textContent, 10); return n < 60; });
+  await page.waitForTimeout(800);
   const low = await num();
-  check(low < 60 && near((await bar()).h, low), `a wrong try drops the bar to what it was worth: ${low}`);
-
-  await page.waitForFunction(() => document.querySelector('[data-win=train] b').textContent === '88%', null, { timeout: 5000 });
-  check(near((await bar()).h, 88), 'then the piece goes back, and so does the bar');
+  check(low < 60 && near((await bar()).h, low), `a wrong try swings the bar down to what it left: ${low}`);
+  check(new RegExp(`from 88% to ${low}%`).test(await page.textContent('#puzzle-card .status')), 'and the line says from what to what: ' + await page.textContent('#puzzle-card .status'));
+  check(await page.locator('#board [data-sq="a3"] .pc').count() === 1, 'the piece stays where you put it meanwhile');
+  await page.waitForFunction(() => /^\?/.test(document.querySelector('[data-win=train] b').textContent), null, { timeout: 5000 });
+  await page.waitForTimeout(800);
+  check(near((await bar()).h, 50) && await page.locator('#board [data-sq="b5"] .pc').count() === 1, 'then the piece goes back, and the bar to the middle');
 
   // The rest of the puzzle waits behind Details, and stays open once you open it.
   const about = () => page.evaluate(() => [document.querySelector('#p-about').offsetParent !== null, document.querySelector('#p-details').textContent, document.querySelector('#p-details').getAttribute('aria-expanded')].join());
@@ -98,16 +104,15 @@ try {
   await pick('blunder', 'Blunders');
   check(await page.textContent('#f-name') === 'Blunders' && !(await page.$eval('#f-pick', (e) => e.open)), 'the picker says which puzzles these are, and closes');
   check(await page.isVisible('#p-about'), 'Details stay open for the next puzzle');
-  check(await num() === 100 && (await bar()).color === 'black' && near((await bar()).h, await TOP()), 'winning as Black, the page is black up to the header: ' + (await bar()).h);
+  check(await words() === '?% chance for Black' && (await bar()).color === 'black', 'the next one is hidden again: ' + await words());
   await move('d8', 'd1');
   await page.waitForSelector('#p-next');
   check(await page.textContent('#puzzle-card .say') === 'Rd1 is checkmate', 'mate is announced');
-  await page.waitForTimeout(400);
-  check(await num() === 100 && near((await bar()).h, await TOP()), 'mate as Black keeps it black: ' + await num());
+  await page.waitForTimeout(900);
+  check(await num() === 100 && near((await bar()).h, await TOP()), 'mate as Black: black up to the header: ' + await num());
 
-  // Black to play, White better: a little less than half the page is black.
+  // Black to play, White better: after the move a little less than half the page is black.
   await pick('positional', 'Critical positional moves');
-  check(await num() === 42 && near((await bar()).h, 42) && (await bar()).color === 'black' && await words() === '42% chance for Black', `White is better, so most of the page is white: ${await words()}`);
   await move('g8', 'g7');
   await page.waitForSelector('#p-next');
   check(await page.textContent('#puzzle-card .say') === 'Kg7, the quiet one', 'a quiet move is called that: ' + await page.textContent('#puzzle-card .say'));
@@ -128,6 +133,10 @@ try {
   // Phones: the same bar, from the bottom up.
   await page.setViewportSize({ width: 390, height: 844 });
   await pick('missed_win', 'Missed wins').catch(() => {});
+  await page.waitForSelector('#p-show, #p-next');
+  if (await page.locator('#p-show').count()) await page.click('#p-show');
+  await page.waitForSelector('#p-next');
+  await page.waitForTimeout(900);
   const ph = await bar();
   check(ph.w === 100 && near(ph.h, await num()), `on a phone it is the same bar: ${ph.h}% white`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone');

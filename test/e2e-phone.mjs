@@ -53,7 +53,7 @@ try {
 
   // Train: the board starts near the top, and the puzzle's prompt is on the first screen.
   await page.goto(URL_ + '#train');
-  await page.waitForSelector('#p-about .chip', { state: 'attached' });
+  await page.waitForSelector('#p-about .card-top', { state: 'attached' });
   const train = await page.evaluate(() => ({
     board: document.getElementById('board').getBoundingClientRect().top,
     title: document.querySelector('#puzzle-card .title, #puzzle-card h2')?.getBoundingClientRect().bottom,

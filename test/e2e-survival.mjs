@@ -77,7 +77,7 @@ try {
   await page.click('#f-pick summary'); await page.click('#f-src [data-src="community"]');
   await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   const card = (await page.textContent('#p-about')).replace(/\s+/g, ' ');
-  check(/A player (had a winning move|went wrong)/.test(card), 'other players\' puzzles say "a player": ' + card.slice(0, 140));
+  check(/A player missed something here/.test(card), 'other players\' puzzles say "a player": ' + card.slice(0, 140));
   check(!/Rival|You vs|vs Opponent/.test(card), 'no names on other players\' puzzles');
   check(/rating \d+/.test(card), 'the card shows a difficulty rating');
   check(asked.some((u) => /order=created_at.desc/.test(u)), 'downloads every shared puzzle');

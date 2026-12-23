@@ -89,16 +89,14 @@ try {
   /* ---------- Settings: how you train ---------- */
   await page.goto(URL_ + '#settings');
   await page.click('#train-prefs [data-pref="moves"][data-value="3"]');
-  await page.click('#train-prefs [data-pref="chances"][data-value="after"]');
   await page.click('#train-prefs [data-pref="hint"][data-value="idea"]');
   await page.reload();
   check(await page.getAttribute('#train-prefs [data-pref="moves"][aria-pressed="true"]', 'data-value') === '3', 'moves a day is remembered');
-  check(await page.getAttribute('#train-prefs [data-pref="chances"][aria-pressed="true"]', 'data-value') === 'after', 'and when the chances show');
-  // The next day: with the chances kept for after the move, the page gives nothing away.
+  // The next day: the page gives nothing away.
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.today'));
   await page.goto(URL_ + '#train'); await page.reload();
   await page.waitForSelector('#p-hint');
-  check(await page.isHidden('[data-win=train]') || !/\d+%/.test(await text('[data-win=train]')), 'the chances wait until the move is found');
+  check(/^\?% ?chance for White$/.test(await text('[data-win=train]')), 'the chances wait until the move is found');
   await page.click('#p-hint');
   check(await page.locator('#board .hint').count() === 0 && (await text('#puzzle-card .status')).length > 0, 'the hint gives the idea in words, not the piece: ' + await text('#puzzle-card .status'));
   await tap('a1', 'a8');

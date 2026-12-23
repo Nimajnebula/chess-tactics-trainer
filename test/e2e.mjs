@@ -41,8 +41,8 @@ try {
   check(/vs GM Rival/.test(await page.textContent('#st-log')), 'the import log names the opponent with the title: ' + (await page.textContent('#st-log')).trim());
 
   await page.goto('http://127.0.0.1:8765/#train');
-  await page.waitForSelector('#p-about .chip', { state: 'attached' });
-  check((await page.textContent('#p-about .chip')) === 'Missed win', 'first puzzle is a missed win');
+  await page.waitForSelector('#p-about .card-top', { state: 'attached' });
+  check(await page.locator('#p-about .chip').count() === 0, 'the kind of puzzle waits until it is over');
   await page.screenshot({ path: '/tmp/e2e-puzzle.png' });
   const playersBefore = await page.textContent('#p-about .pz-players');
   check(/TestUser/.test(playersBefore) && /Rival/.test(playersBefore), 'the puzzle names both players: ' + playersBefore.trim());
@@ -397,9 +397,9 @@ try {
     await page.setViewportSize({ width: 1400, height: 860 });
     await page.goto('http://127.0.0.1:8765/#train');
     await page.waitForSelector('#puzzle-card .card');
-    return page.evaluate(() => ({ chip: document.querySelector('#p-about .chip').textContent, frame: getComputedStyle(document.querySelector('#puzzle-card .card')).borderTopWidth }));
+    return page.evaluate(() => ({ chip: document.querySelector('#p-about .chip')?.textContent || '', about: document.querySelector('#p-about').textContent, frame: getComputedStyle(document.querySelector('#puzzle-card .card')).borderTopWidth }));
   })();
-  check(/win|Blunder|positional/i.test(kind.chip) && kind.frame === '0px', 'the puzzle says its kind in words, straight on the bar with no card frame: ' + kind.chip);
+  check(!kind.chip && !/missed win|blunder|\d+%/i.test(kind.about) && kind.frame === '0px', 'the puzzle does not say how the position stands, and has no card frame');
 
   // Today and Train.
   await page.setViewportSize({ width: 1400, height: 860 });
@@ -445,7 +445,7 @@ try {
   await page.setViewportSize({ width: 1400, height: 860 });
   check(/^(White|Black) to move$/.test(await page.textContent('#puzzle-card .say')), 'the big line says who is to move: ' + await page.textContent('#puzzle-card .say'));
   check(await page.$$eval('#view-train .more :is(button, a, summary, p)', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).map((e) => e.id || e.tagName).join()) === 'p-details,SUMMARY', 'beside the board only Details and which puzzles these are');
-  check(/^\d+%.*chance for (White|Black)/.test(await page.textContent('[data-win=train]')) && await page.isVisible('[data-win=train]'), 'the chance is written on the edge: ' + await page.textContent('[data-win=train]'));
+  check(/^\?%.*chance for (White|Black)/.test(await page.textContent('[data-win=train]')) && await page.isVisible('[data-win=train]'), 'the chance stays hidden until the puzzle is over: ' + await page.textContent('[data-win=train]'));
   check(await page.locator('#p-skip').count() === 0, 'the only puzzle left has no Skip: there is nothing to skip to');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));

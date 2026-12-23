@@ -24,7 +24,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-chances">
   <h2 id="h-chances">Winning chances</h2>
   <p>Every evaluation is turned into <b>winning chances</b> from 0% to 100% for the side to move, with the same curve Lichess uses: 50% is a level game, 75% is roughly a piece up in a quiet position, and a forced mate is 100%. Comparing the best move's winning chances with your move's says how much your move cost.</p>
-  <p><b>The page is the evaluation bar.</b> Behind a board, the white part of the page is White's winning chance and the black part Black's. The number on the edge is your own chance, and beside it is Stockfish's score, which counts for White: +1.8 is good for White and -1.8 for Black. Settings can keep both hidden until you have found the move.</p>
+  <p><b>The page is the evaluation bar.</b> Behind a board, the white part of the page is White's winning chance and the black part Black's. The number on the edge is your own chance, and beside it is Stockfish's score, which counts for White: +1.8 is good for White and -1.8 for Black. While you solve a puzzle the bar rests in the middle, so it doesn't give away who is better. A wrong move swings it to what that move leaves you, and it comes on for good once the puzzle is over.</p>
 </section>
 
 <section aria-labelledby="h-kinds">

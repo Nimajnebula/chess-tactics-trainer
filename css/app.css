@@ -2045,6 +2045,7 @@ h3 { font-weight: 650; }
 .winbar { display: none; }
 [data-winbar] .winbar { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .winbar i { position: absolute; inset: 0; transform: translateY(var(--edge)); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+[data-jump] .winbar i { transition: none !important; }
 [data-side=w] .winbar { background: var(--side-b); } [data-side=w] .winbar i { background: var(--side-w); }
 [data-side=b] .winbar { background: var(--side-w); } [data-side=b] .winbar i { background: var(--side-b); }
 /* The number on the edge says whose chance this is, just inside that color. */
@@ -2164,10 +2165,10 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #view-train .panel { position: static; display: flex; flex-direction: column; justify-content: flex-end; min-height: var(--bd); }
 #view-train :is(.board-wrap, .ex-col) { width: var(--bd); max-width: none; }
 #view-train .card { padding: 0; background: none; }
-#view-train .card > h2 { margin: 0; font: 600 clamp(30px, 3.05vw, 44px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
-#view-train .card > p { margin: 18px 0 0; padding: 0; background: none; font: 400 17px/1.5 var(--body-font); max-width: 26em; }
+#view-train .card > h2 { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+#view-train .card > p { margin: 14px 0 0; padding: 0; background: none; font: 400 17px/1.5 var(--body-font); max-width: 26em; }
 #view-train .card > .status:empty { display: none; }
-#view-train .card > :is(.acts, .row) { margin-top: 20px; min-height: 56px; }
+#view-train .card > :is(.acts, .row) { margin-top: 12px; min-height: 56px; }
 #view-train .more { display: flex; flex-direction: column; min-height: var(--bd); gap: 20px; }
 .set-line { display: grid; justify-items: start; gap: 6px; margin-top: auto; }
 .ticks { display: flex; gap: 6px; }
@@ -2255,12 +2256,18 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .done-list em { font-style: normal; } .done-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Games: every game as its own graph ---------- */
-.gg { position: relative; display: block; height: 104px; background: #e9ebf1; }
-.gg svg { display: block; width: 100%; height: 100%; } .gg path { fill: #08080b; }
-.gg i { position: absolute; }
-.gg-mid { left: 0; right: 0; top: 50%; height: 1px; background: #8d93a3; }
-.gg-turn { top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--signal); }
-.gg-now { top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: #fff; outline: 2px solid #08080b; }
+.gg { position: relative; display: block; height: 104px; background: #b4bccf; }
+.gl .gg, #rv-graphbox { overflow-x: clip; } /* the dot may sit on the very last move */
+.gg svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gg-w { fill: #fff; } .gg-b { fill: #08080b; }
+.gg-line { fill: none; stroke: #d85000; stroke-width: 1.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.gg i { position: absolute; pointer-events: none; }
+.gg i[hidden], .gg-tip[hidden] { display: none; }
+.gg-mid { left: 0; right: 0; top: 50%; height: 1px; background: #7a839b; }
+.gg-turn, .gg-at { width: 13px; height: 13px; margin: -6.5px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 2px #08080b; }
+.gg-at { width: 9px; height: 9px; margin: -4.5px; background: #d85000; box-shadow: 0 0 0 2px #fff; }
+.gg-now { top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #d85000; }
+.gg-tip { position: absolute; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 6px 10px; background: #08080b; color: #fff; font-size: 14px; line-height: 1.3; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1px #3a3e52; }
 .gg.none { display: flex; align-items: center; justify-content: center; color: #08080b; font-weight: 600; }
 [data-page=analysis] main > section > .head { margin-bottom: 0; }
 .gl { margin: 0 calc(-1 * var(--pad)); padding: 18px 0 8px; list-style: none; }
@@ -2289,6 +2296,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #rv-main:not([hidden]) { --bd: min(100vh - 250px, 100vw - 2 * var(--pad) - 640px); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 280px; gap: 24px 48px; align-items: start; }
 #rv-main .say-side { display: flex; flex-direction: column; min-height: var(--bd); }
 /* The label sits under the edge when there is room, and always clear of the words around it. */
+/* Before you play, the words under it are short: the label can sit on the resting edge. */
+@media (min-width: 861px) { [data-rest] #view-train > .win-now { top: clamp(104px, calc(var(--edge) + 14px), max(104px, calc(100vh - 330px))); } }
 #rv-main .win-now { flex: 0 1 calc(var(--edge) - 56px - var(--rvh, 150px)); display: flex; align-items: flex-end; min-height: 52px; transition: flex-basis .7s cubic-bezier(.2, .8, .2, 1); }
 #rv-main .win-now[hidden] { display: none; }
 #rv-main .win-now > * { line-height: 1.1; }
@@ -2326,7 +2335,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .rv-card:has(.rv-more[open]) .rv-list { display: none; }
 .rv-more[open] { flex: 1; min-height: 0; overflow-y: auto; } .rv-more > * + * { margin-top: 10px; }
 #rv-graphbox { grid-column: 1 / -1; }
-#rv-graph { height: 98px; cursor: pointer; }
+#rv-graph { height: 150px; cursor: pointer; }
 .rv-mark.g-best { background: #1f7a44; } .rv-mark.g-excellent { background: #2c7f55; } .rv-mark.g-good { background: #567265; } .rv-mark.g-blunder { background: #c22f2f; }
 .rv-mark.g-mistake { background: #b8500f; } .rv-mark.g-brilliant { background: #0e7787; } .rv-mark.g-great { background: #6a4fa3; } .rv-mark.g-miss { background: #a0449b; } .rv-mark.g-book { background: #7d6844; } .rv-mark.g-forced { background: #666b78; }
 .rv-mark.g-inaccuracy { background: #d9a400; color: #08080b; }
@@ -2510,7 +2519,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #rv-main .win-now { order: 2; flex: none; display: block; min-height: 0; margin: 4px 0 6px; } #rv-main .win-now b { font-size: 18px; }
   #rv-main .rv-left { order: 3; width: 100vw; margin: 0 -20px; } #rv-main .walnut { margin: 0; }
   #rv-main .rv-nav { margin: 0; padding: 0 12px; gap: 0; justify-content: space-between; }
-  #rv-graphbox { order: 4; margin: 0 -20px; } #rv-graph { height: 64px; }
+  #rv-graphbox { order: 4; margin: 0 -20px; } #rv-graph { height: 96px; }
   #rv-say { order: 5; margin: 14px 0 20px; } #rv-main .rv-panel { order: 6; margin: 0 -20px; }
   .rv-card { height: auto; } .rv-card .rv-list { max-height: 260px; } .rv-more[open] { max-height: none; }
 

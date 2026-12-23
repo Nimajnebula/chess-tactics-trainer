@@ -37,9 +37,9 @@ test('stats: streak also uses each puzzle\'s last review', () => {
   assert.equal(stats([P({ last: at(2026, 12, 15, 9) }), P({ last: at(2026, 12, 14, 9) })], [], NOW).streak, 2);
 });
 
-test('title: missed win', () => assert.equal(titleFor({ category: 'missed_win', userColor: 'w' }), 'White to play and win'));
-test('title: blunder as Black', () => assert.equal(titleFor({ category: 'blunder', userColor: 'b' }), 'Black to play: find a better move'));
-test('title: positional', () => assert.equal(titleFor({ category: 'positional', userColor: 'w' }), 'White to play: find the quiet move'));
+test('title: missed win', () => assert.equal(titleFor({ category: 'missed_win', userColor: 'w' }), 'White to play'));
+test('title: blunder as Black', () => assert.equal(titleFor({ category: 'blunder', userColor: 'b' }), 'Black to play'));
+test('title: positional', () => assert.equal(titleFor({ category: 'positional', userColor: 'w' }), 'White to play'));
 test('title: master game names the player', () => assert.equal(titleFor({ category: 'master', userColor: 'w', player: 'Réti' }), 'Réti to play'));
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

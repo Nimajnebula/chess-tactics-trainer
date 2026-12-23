@@ -11,14 +11,14 @@ import * as store from './store.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
 import { SITE_VIEWS, nameChoices, nameView, bySite } from './sites.js';
 import { dayText } from './lounge.js';
-import { costly, fromRecord, graphHtml } from './game-graph.js';
+import { costly, dotAt, fromRecord, graphHtml } from './game-graph.js';
 import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
-import { setWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
+import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -56,6 +56,8 @@ export function initReview({ onChange } = {}) {
   $('rv-panel').addEventListener('click', panelClick);
   $('rv-panel').addEventListener('toggle', (e) => { if (e.target.matches('.rv-more')) moreOpen = e.target.open; }, true);
   for (const id of ['rv-say', 'rv-head', 'rv-graphbox']) $(id).addEventListener('click', panelClick);
+  for (const type of ['pointerdown', 'keydown']) $('rv-board').parentElement.addEventListener(type, () => settle(), true);
+  for (const type of ['pointermove', 'pointerleave']) $('rv-graphbox').addEventListener(type, graphTip);
   $('rv-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
     if (b) nav(b.dataset.nav);
@@ -215,22 +217,26 @@ const HOW = { checkmated: 'by checkmate', mate: 'by checkmate', timeout: 'on tim
 const versusName = (g) => versus(g, esc).replace(/^vs\s+/, '');
 const moveText = (p) => `${p.moveNo}${p.userColor === 'b' ? '\u2026' : '.'} ${p.playedSan}`;
 
-// A game's graph: from the analysis if it was gone through here, else from what the import kept.
+// A game's graph: every move of it if it was gone through here, else your moves, which the import kept.
 function graphOf(g, p) {
-  const mine = fromRecord(store.game(g.id) || g, p);
-  if (mine.values.length > 1) return mine;
   const saved = findReview(g.id, 0);
-  if (!saved || !g.pgn) return { values: [], turn: null };
-  try { return reviewValues(saved.evals || [], gameMoves(g.pgn).fens, g.userColor || 'w', p?.ply); } catch { return { values: [], turn: null }; }
+  const pgn = saved && (g.pgn || saved.game?.pgn);
+  if (pgn) {
+    try {
+      const all = reviewValues(saved.evals || [], gameMoves(pgn).fens, p?.ply);
+      if (all.values.length > 1) return all;
+    } catch (e) { console.warn(e); }
+  }
+  return fromRecord({ userColor: g.userColor, ...(store.game(g.id) || g) }, p);
 }
-// Every position of a reviewed game as your chances; the costly move is the one at `ply`.
-function reviewValues(evals, fens, color, ply = null) {
+// Every position of a reviewed game as White's chances; the costly move is the one at `ply`.
+function reviewValues(evals, fens, ply = null) {
   const values = [];
   let turn = null;
   fens.forEach((fen, k) => {
     if (!evals[k]) return;
     if (k === ply) turn = values.length;
-    values.push(winFor(color, whiteWin(evals[k], fen.split(' ')[1])));
+    values.push(whiteWin(evals[k], fen.split(' ')[1]));
   });
   return { values, turn: turn != null && turn < values.length - 1 ? turn : null };
 }
@@ -512,7 +518,7 @@ function solveMove(uci) {
     s.marks = { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' };
     s.msg = `${mv.san} isn't it. Try again.`;
     s.cls = 'no';
-    return render();
+    return tryOut(s, probe, mv);
   }
   const expected = s.p.solution[s.step];
   const mv = s.chess.move(uciToMove(expected));
@@ -532,10 +538,39 @@ function solveMove(uci) {
   }, 500);
 }
 
+// A wrong move stays on the board for a moment while the bar goes to what it was worth. Then the
+// piece goes back, at once if you reach for the board again.
+const TRY_MS = 2200;
+async function tryOut(s, chess, mv) {
+  const t = s.tried = { chess, last: mv.lan, timer: 0 };
+  render();
+  t.timer = setTimeout(() => settle(t), TRY_MS);
+  try {
+    const { lines } = await (await getEngine()).analyse(chess.fen(), { depth: 12 });
+    if (!lines[0] || rv?.solving !== s || s.tried !== t) return;
+    const from = puzzleWin(s.p), win = Math.round(100 - winPct(lines[0]));
+    t.shown = true;
+    s.low = win;
+    if (from - win >= 5) s.msg = `${mv.san} isn't it: it takes your chances from ${from}% to ${win}%. Try again.`;
+    render();
+    swingWin('analysis', from, win, { color: s.p.userColor });
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => settle(t), TRY_MS);
+  } catch (e) { console.warn(e); }
+}
+function settle(t = rv?.solving?.tried) {
+  if (!t || rv?.solving?.tried !== t) return;
+  clearTimeout(t.timer);
+  rv.solving.tried = null;
+  render();
+}
+
 function solved(uci, msg) {
   const s = rv.solving;
   if (uci) { const mv = s.chess.move(uciToMove(uci)); s.last = mv.lan; s.marks = { [mv.to]: 'good' }; }
   s.done = true;
+  const win = puzzleWin(s.p, { mate: s.chess.isCheckmate() }), low = s.low ?? s.p.playedWin;
+  if (win != null && low != null && low < win) swingWin('analysis', low, win, { color: s.p.userColor });
   store.record(s.p.id, s.clean);
   s.msg = s.clean ? `${msg} It rests for a week now.` : `${msg} Not on the first try, so it comes back soon.`;
   s.cls = 'ok';
@@ -563,6 +598,7 @@ function showAnswer() {
   const s = rv.solving;
   s.clean = false;
   s.done = true;
+  s.tried = null;
   s.chess = new Chess(s.p.fen);
   for (const u of s.p.solution) { const mv = s.chess.move(uciToMove(u)); s.last = mv.lan; }
   s.marks = {};
@@ -578,6 +614,7 @@ function showAnswer() {
 function current() {
   if (rv.solving) {
     const s = rv.solving;
+    if (s.tried) return { chess: s.tried.chess, last: s.tried.last, marks: s.marks, ev: null, locked: true };
     return { chess: s.chess, last: s.last, marks: s.marks, ev: s.done ? s.ev || null : null, locked: false };
   }
   if (rv.explore) {
@@ -621,6 +658,9 @@ function pageBar(white, known, turn) {
   const { solving: s, game } = rv;
   const side = game.userColor || 'w';
   const opts = { color: side };
+  // Solving: the bar rests in the middle until the puzzle is over, so it doesn't give away how the
+  // position stands. A wrong move swings it for a moment (tryOut).
+  if (s && !s.done) { if (!s.tried?.shown) setWin('analysis', null, { ...opts, hidden: true }); return; }
   if (s && !known) return setWin('analysis', puzzleWin(s.p), opts);
   if (known) setWin('analysis', winFor(side, white), { ...opts, score: scoreText(known, turn) });
   else waitWin('analysis');
@@ -685,7 +725,7 @@ function renderPanel(cur) {
   let focus, nextBest = '';
   if (rv.solving) {
     const s = rv.solving;
-    focus = `<div class="rv-solve cat-${s.p.category}"><div class="card-top"><span class="chip ${s.p.category}">${CAT[s.p.category]}</span><span class="meta">Move ${s.p.moveNo}</span></div>
+    focus = `<div class="rv-solve cat-${s.p.category}"><div class="card-top">${s.done ? `<span class="chip ${s.p.category}">${CAT[s.p.category]}</span>` : ''}<span class="meta">Move ${s.p.moveNo}</span></div>
       <h2><span class="turn ${s.p.userColor}"></span>${s.p.userColor === 'w' ? 'White' : 'Black'} to move</h2>
       <p class="meta">In the game you played ${esc(s.p.playedSan)}. ${s.p.solution.length > 1 ? `Find the line (${Math.ceil(s.p.solution.length / 2)} moves).` : ''}</p>
       <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
@@ -784,10 +824,33 @@ function renderPanel(cur) {
 
 // The whole game under the board, from your side: click it to jump to a move.
 function reviewGraph() {
+  if (rv.solving && !rv.solving.done) return ''; // it would show how the position stands
   if (rv.evals.filter(Boolean).length < rv.fens.length) return '';
   const p = costly(rv.puzzles);
-  const { values, turn } = reviewValues(rv.evals, rv.fens, rv.game.userColor || 'w', p?.ply);
-  return graphHtml({ values, turn, id: 'rv-graph', now: rv.ply / Math.max(1, rv.fens.length - 1), label: `${rv.game.userColor ? 'Your' : "White's"} winning chances through the game. Click to jump to a move.` });
+  const { values, turn } = reviewValues(rv.evals, rv.fens, p?.ply);
+  return graphHtml({ values, turn, id: 'rv-graph', now: rv.ply / Math.max(1, rv.fens.length - 1), label: "White's winning chances through the game. Click to jump to a move." });
+}
+
+// Under the mouse, as on Lichess: the move, how it was graded and Stockfish's score after it.
+function graphTip(e) {
+  const graph = $('rv-graph');
+  if (!graph || !rv) return;
+  const at = graph.querySelector('.gg-at'), tip = graph.querySelector('.gg-tip');
+  const over = e.type === 'pointermove' && e.pointerType !== 'touch' && graph.contains(e.target);
+  at.hidden = tip.hidden = !over;
+  if (!over) return;
+  const r = graph.getBoundingClientRect();
+  const last = rv.fens.length - 1;
+  const k = Math.max(0, Math.min(last, Math.round(((e.clientX - r.left) / r.width) * last)));
+  const ev = rv.evals[k], turn = rv.fens[k].split(' ')[1], g = k ? rv.graded[k - 1] : null;
+  const dot = dotAt([0, whiteWin(ev, turn)], 0);
+  at.style.left = `${(k / last) * 100}%`;
+  at.style.top = `${dot.y}%`;
+  const name = g ? `${g.moveNo}${g.color === 'b' ? '\u2026' : '.'} ${g.san}` : 'Start';
+  const grade = ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(g?.grade) ? `, ${GRADE_WORDS[g.grade]}` : '';
+  tip.innerHTML = `<b>${esc(name + grade)}</b> ${esc(scoreText(ev, turn))}`;
+  const half = tip.offsetWidth / 2;
+  tip.style.left = `${Math.max(half, Math.min(r.width - half, (k / last) * r.width))}px`;
 }
 
 function panelClick(e) {

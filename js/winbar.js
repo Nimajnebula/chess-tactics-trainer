@@ -51,24 +51,36 @@ export function sayFor(p, { done = false, cls = '', mate = false, step = 0, move
   return `${SIDE[p.userColor] || 'White'} to move`;
 }
 
+// The number on its way from one chance to another, t from 0 to 1.
+export const between = (from, to, t) => Math.round(from + (to - from) * (1 - (1 - Math.max(0, Math.min(1, t))) ** 3));
+
 /* ---------- On the page ---------- */
-const state = {}; // page name -> { win, color, score }
+const state = {}; // page name -> { win, color, score, hidden }
 let page = null;
+let run = null; // a swing under way: { name, from, at }
+const RUN_MS = 700; // as long as the page takes to move (css/app.css)
 // Above this the edge is near the top of the screen, so Today's headline goes under it.
 export const HIGH = 66;
 
+const now = () => globalThis.performance?.now?.() ?? Date.now();
+
 function draw() {
   const root = document.documentElement;
-  const { win = null, color = 'w', score = null, off = false } = state[page] || {};
-  if (!page || off) { delete root.dataset.winbar; if (!page) return; } else root.dataset.winbar = page;
+  if (!page) { delete root.dataset.winbar; delete root.dataset.rest; return; }
+  const { win = null, color = 'w', score = null, hidden = false } = state[page] || {};
+  root.dataset.winbar = page;
   root.dataset.side = color === 'b' ? 'b' : 'w';
-  root.dataset.high = String((win ?? 50) > HIGH);
-  root.style.setProperty('--mine', win ?? 50);
+  // Hidden, the bar rests in the middle and says nothing about the position.
+  const shown = hidden ? null : win;
+  if (hidden) root.dataset.rest = ''; else delete root.dataset.rest;
+  root.dataset.high = String((shown ?? 50) > HIGH);
+  root.style.setProperty('--mine', shown ?? 50);
   const box = document.querySelector(`[data-win="${page}"]`);
   if (!box) return;
-  const [num, text, sf] = edgeText(win, color, score);
-  box.hidden = off || (!num && !text);
-  box.querySelector('b').textContent = num;
+  const [num, text, sf] = hidden ? ['?%', `chance for ${SIDE[color] || 'White'}`, ''] : edgeText(win, color, score);
+  box.hidden = (!num && !text) || (hidden && page === 'home');
+  const on = run?.name === page && win != null && !hidden ? (now() - run.at) / RUN_MS : 1;
+  box.querySelector('b').textContent = on < 1 ? `${between(run.from, win, on)}%` : num;
   box.querySelector('span').textContent = text;
   box.querySelector('small').textContent = sf;
 }
@@ -77,11 +89,33 @@ function draw() {
 export function showWinBar(name) { page = name; draw(); }
 
 // A new chance for one page, for the player of `color`. It is kept while another page is open.
-// score: Stockfish's score, when it has just been asked; off: the player wants to see the chances
-// only after solving, so the page stays plain for now.
-export function setWin(name, win, { color = 'w', score = null, off = false } = {}) {
-  state[name] = { win: clampWin(win), color, score, off };
+// score: Stockfish's score, when it has just been asked; hidden: a puzzle is being solved, so the
+// bar rests in the middle and doesn't say who is better.
+export function setWin(name, win, { color = 'w', score = null, hidden = false } = {}) {
+  state[name] = { win: clampWin(win), color, score, hidden };
+  if (hidden && run?.name === name) run = null;
   if (page === name) draw();
+}
+
+// A move was played: the bar and its number go from what the position was worth to what the move
+// left. A new number while they are on their way only changes where they end up.
+export function swingWin(name, from, to, opts = {}) {
+  const start = clampWin(from);
+  const still = !globalThis.requestAnimationFrame || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (start == null || clampWin(to) == null || page !== name || still) return setWin(name, to, opts);
+  const root = document.documentElement;
+  root.dataset.jump = '';
+  setWin(name, start, opts);
+  document.querySelector('.winbar i')?.getBoundingClientRect(); // the page is there before it moves
+  delete root.dataset.jump;
+  const mine = run = { name, from: start, at: now() };
+  setWin(name, to, opts);
+  const step = () => {
+    if (run !== mine) return;
+    if (now() - mine.at >= RUN_MS) run = null; else requestAnimationFrame(step);
+    if (page === name) draw();
+  };
+  requestAnimationFrame(step);
 }
 
 // Stockfish is on a new position: everything stays where it was, with … after it until the new number is in.

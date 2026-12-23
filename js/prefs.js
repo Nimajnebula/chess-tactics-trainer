@@ -1,12 +1,11 @@
-// Training choices from Settings, kept in this browser: how many moves a day, whether the page
-// shows the winning chances while you solve, and what a hint gives away.
+// Training choices from Settings, kept in this browser: how many moves a day,
+// and what a hint gives away.
 const KEY = 'tactics-trainer.prefs';
 export const CHOICES = {
   moves: { label: 'Moves a day', note: 'How many are waiting on Today.', options: [[3, '3'], [5, '5'], [10, '10']] },
-  chances: { label: 'Winning chances', note: 'Show the edge while you solve, or only after.', options: [['always', 'Always'], ['after', 'After']] },
   hint: { label: 'Hints', note: 'Point at the piece, or name the idea first.', options: [['piece', 'Piece'], ['idea', 'Idea']] },
 };
-const DEFAULTS = { moves: 5, chances: 'always', hint: 'piece' };
+const DEFAULTS = { moves: 5, hint: 'piece' };
 
 // Anything damaged or no longer offered falls back to the usual choice.
 export function clean(saved) {
