@@ -164,7 +164,7 @@ test('the database function takes no arguments and only deletes its caller', () 
 });
 
 /* ---------- The page ---------- */
-test('every Your play page links to Settings', () => assert.equal((html.match(/data-sub="settings"/g) || []).length, 4));
+test('Settings is one click away on every page, in the header', () => assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings">/));
 test('no id is used twice', () => {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);

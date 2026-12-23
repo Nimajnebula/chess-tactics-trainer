@@ -36,13 +36,14 @@ try {
   await page.goto(URL_ + '#train');
   await page.waitForSelector('#puzzle-card .card[data-id]');
   check(await page.getAttribute('#puzzle-card .card', 'data-id') === good.id, 'Train shows the good puzzle');
-  await page.click('#p-skip');
-  await page.waitForTimeout(300);
-  check(await page.getAttribute('#puzzle-card .card', 'data-id') === good.id, 'and Skip never brings up the losing one');
-  check((await page.textContent('#n-all')).trim() === '1', 'the menu counts one puzzle');
+  check(await page.locator('#p-skip').count() === 0, 'and the losing one is not there to skip to');
+  await page.reload();
+  await page.waitForSelector('#puzzle-card .card[data-id]');
+  check(await page.getAttribute('#puzzle-card .card', 'data-id') === good.id, 'nor does it come up after a reload');
+  check(/of one$/.test(await page.textContent('#f-name')), 'today\'s set holds one move: ' + await page.textContent('#f-name'));
   await page.goto(URL_ + '#library');
   await page.waitForSelector('#lib-list .pcard');
-  check(await page.locator('#lib-list .pcard').count() === 1, 'the Collection shows one card');
+  check(await page.locator('#lib-list .pcard').count() === 1, 'Your puzzles shows one card');
   check(/\b1\b/.test(await page.textContent('#lib-summary [data-cat="all"]')), 'and counts one to solve');
   check(await page.evaluate((id) => !!JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[id], losing.id), 'the losing one is still saved');
 
@@ -51,8 +52,8 @@ try {
   await page.waitForSelector('#puzzle-card h2');
   check(/No puzzles yet/.test(await page.textContent('#puzzle-card')), 'with only a losing puzzle, Train says there are none yet');
   await page.goto(URL_ + '#home');
-  await page.waitForSelector('#home-train .ht-empty');
-  check(/Let's find the tactics in your games/.test(await page.textContent('#t-sub')) && await page.isVisible('#home-train a[href="#import"]'), 'and Home asks for games');
+  await page.waitForSelector('#t-acts .btn');
+  check(/Every game turns on one move/.test(await page.textContent('#t-title')) && await page.isVisible('#t-acts a[href="#account/link"]'), 'and Today asks for games');
   check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
 } finally {
   await browser.close();

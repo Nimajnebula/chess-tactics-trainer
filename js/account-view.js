@@ -143,7 +143,7 @@ const stepsHtml = () => {
 };
 
 const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(MISSED.fen, 'w', MISSED.last)}
-    <figcaption>White can mate in two here. In a real game this moment passes in seconds. The trainer finds the ones you missed and lets you play them again.</figcaption></figure>`;
+    <figcaption>White can mate in two here. In a real game this moment passes in seconds. Winning Side finds the ones you missed and lets you play them again.</figcaption></figure>`;
 
 const signInHtml = () => {
   const up = mode === 'up';
@@ -172,7 +172,7 @@ const linkHtml = () => {
 
 const importHtml = () => {
   const sites = linkedSites(store.accounts());
-  if (!sites.length) return `<h1>Bring in your games</h1><p class="lede">Link Chess.com or Lichess first, so the trainer knows whose games to look at.</p>
+  if (!sites.length) return `<h1>Bring in your games</h1><p class="lede">Link Chess.com or Lichess first, so Winning Side knows whose games to look at.</p>
     <div class="row setup-next"><a class="btn primary" href="#account/link">Link an account</a><a class="btn" href="#import">Paste a PGN instead</a></div>`;
   const names = sites.map((s) => SITES[s].name).join(' and ');
   if (check.state === 'running') {
@@ -184,11 +184,11 @@ const importHtml = () => {
       <div class="row setup-next">${check.puzzles ? '<a class="btn primary" href="#train">Start solving now</a>' : ''}<button type="button" id="setup-stop">Stop</button></div>`;
   }
   if (check.state === 'done' && !check.error) return `<h1>${check.puzzles ? `${check.puzzles} puzzle${check.puzzles === 1 ? '' : 's'} from your own games` : 'Your games are in'}</h1>
-      <p class="lede" id="setup-now" role="status">${esc(check.puzzles && check.done ? `From ${check.done} game${check.done === 1 ? '' : 's'}. They are waiting on the Train page, and your Profile now rates your play.` : check.text)}</p>
+      <p class="lede" id="setup-now" role="status">${esc(check.puzzles && check.done ? `From ${check.done} game${check.done === 1 ? '' : 's'}. The newest are waiting on Today, and You shows how you play.` : check.text)}</p>
       <div class="row setup-next">${check.puzzles ? '<a class="btn primary" href="#train">Solve the first one</a>' : '<a class="btn primary" href="#import">Import more games</a>'}<a class="btn" href="#analysis">Look through a game</a></div>
       <p class="meta">For older games, another player or a PGN file, use <a href="#import">Import games</a> at the top of the site. To unlink an account or stop automatic imports, go to <a href="#settings">Settings</a>.</p>`;
   return `<h1>Bring in your games</h1>
-    <p class="lede">The trainer downloads your newest games from ${names}, and Stockfish looks for the wins and the mistakes in each one.</p>
+    <p class="lede">Winning Side downloads your newest games from ${names}, and Stockfish looks for the wins and the mistakes in each one.</p>
     ${check.error ? `<p class="err" role="alert">${esc(check.text)}</p>` : ''}
     <fieldset class="setup-count"><legend>How many games${sites.length > 1 ? ' from each site' : ''}?</legend>
       ${[10, 25, 50, 100].map((n) => `<label><input type="radio" name="first-games" value="${n}"${n === firstGames ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>

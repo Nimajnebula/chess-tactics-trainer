@@ -282,11 +282,11 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const view = readFileSync(new URL('../js/survival-view.js', import.meta.url), 'utf8');
 
-test('Train has a Your games / Other players switch', () => {
+test('Train has a My games / Everyone switch', () => {
   const train = html.slice(html.indexOf('id="view-train"'), html.indexOf('id="view-import"'));
   assert.match(train, /id="f-src"/);
-  assert.match(train, /data-src="mine"[^>]*>Your games</);
-  assert.match(train, /data-src="community"[^>]*>Other players</);
+  assert.match(train, /data-src="mine"[^>]*>My games</);
+  assert.match(train, /data-src="community"[^>]*>Everyone</);
 });
 
 test('the Survival page has its own board and panel', () => {

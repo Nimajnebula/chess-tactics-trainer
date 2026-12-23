@@ -62,8 +62,8 @@ try {
   // Empty: the page says where the profile comes from.
   await page.goto(URL_ + '#profile');
   await page.waitForSelector('#pf-body .empty');
-  check(/Import your games/.test(await page.textContent('#pf-body')), 'with no games, Profile points to Import');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'Profile sits in the Your play section');
+  check(/Add your games/.test(await page.textContent('#pf-body')), 'with no games, Profile points to Import');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'the page is You in the menu');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   const picked = () => page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site);
@@ -77,59 +77,62 @@ try {
   ]) {
     await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, accounts: acc }));
     await page.reload();
-    await page.waitForSelector('.pf-chart');
-    check(await picked() === want && await offered() === sites && new RegExp(`(^|\\D)${n}\\s*Games`).test(await page.textContent('.pf-head')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
+    await page.waitForSelector('.pf-two');
+    check(await picked() === want && await offered() === sites && new RegExp(`Your last ${n} games`).test(await page.textContent('#pf-sub')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/switch.png`, clip: { x: 0, y: 0, width: 1440, height: 620 } });
   await page.click('#view-profile .site-seg button[data-site="all"]');
-  await page.waitForFunction(() => /30\s*Games/.test(document.querySelector('.pf-head')?.textContent || ''));
+  await page.waitForFunction(() => /last 30 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
   await page.reload();
-  await page.waitForSelector('.pf-chart');
+  await page.waitForSelector('.pf-two');
   check(await picked() === 'all', 'a pick is kept on the next visit');
-  check(await page.textContent('#pf-name') === 'Nimajnebula', 'the card carries your username, not the last player imported: ' + await page.textContent('#pf-name'));
-  check(await page.locator('.pf-chart path.pf-w').count() === 8, 'eight wedges, one per skill area');
-  check(/^\d+$/.test((await page.textContent('.pf-chart .pf-ov')).trim()), 'the overall rating sits in the middle: ' + await page.textContent('.pf-chart .pf-ov'));
-  const head = await page.textContent('.pf-head');
-  check(/12-9-9/.test(head) && /Wins-Losses-Draws/.test(head), 'headline record: ' + head.replace(/\s+/g, ' '));
-  check(/30\s*Games/.test(head), 'headline game count: your 30 games, not your brother\'s 12');
-  check(!/900|bullet/i.test(await page.textContent('.pf-id')), 'his rating and time control are not on your card');
-  check(/1\s*Puzzles solved/.test(head), 'headline puzzles solved');
-  check(/Best opening/.test(head), 'headline best opening');
-  check(/1\d{3} Lichess rapid/.test(await page.textContent('.pf-id')) && /1\d{3} Chess.com blitz/.test(await page.textContent('.pf-id')), 'latest rating on each site: ' + await page.textContent('.pf-id'));
-  check(await page.locator('.pf-bar').count() === 8, 'eight area bars');
-  const areas = await page.$$eval('.pf-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent, e.querySelector('small').textContent]));
+  check(await page.textContent('#me-link') === 'Nimajnebula', 'the header carries your username, not the last player imported: ' + await page.textContent('#me-link'));
+  check(await page.textContent('#pf-name') === 'You take 55% of the points', 'the headline is your share of the points, 12 wins and 9 draws in 30: ' + await page.textContent('#pf-name'));
+  const split = await page.evaluate(() => getComputedStyle(document.querySelector('#view-profile > .head')).backgroundImage);
+  check(/55%/.test(split), 'and the page behind it is white that far across: ' + split);
+  const facts = (await page.textContent('.pf-facts')).replace(/\s+/g, ' ');
+  check(/12-9-9\s*won, lost, drawn/.test(facts), 'your record: ' + facts);
+  check(/last 30 games, .* together/.test(await page.textContent('#pf-sub')), 'your 30 games, not your brother\'s 12: ' + await page.textContent('#pf-sub'));
+  check(!/900|bullet/i.test(await page.textContent('#pf-ratings')), 'his rating and time control are not on your page');
+  check(/1\s*puzzles? solved/.test(facts), 'puzzles solved');
+  check(/\d+\s*the eight areas on average/.test(facts), 'the average of the eight areas');
+  const rates = await page.textContent('#pf-ratings');
+  check(/1\d{3}rapid, Lichess/.test(rates) && /1\d{3}blitz, Chess\.com/.test(rates), 'latest rating on each site: ' + rates);
+  check(await page.locator('#pf-areas .split-bar').count() === 8, 'eight area bars');
+  check(await page.locator('#pf-ops .split-bar').count() >= 3, 'and a bar for each opening');
+  const areas = await page.$$eval('#pf-areas .split-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent, e.querySelector('[role=img]').title]));
   check(areas.every(([, r]) => r >= 1 && r <= 99), 'every area is rated: ' + areas.map(([k, r]) => `${k} ${r}`).join(', '));
   check(areas.filter(([, , t]) => /typical/.test(t)).length === 6, 'each says what is typical for players of your rating');
-  check(/50 is typical/.test(await page.textContent('.pf-stairs')), 'the scale is explained');
+  check(/50 is level\./.test(await page.textContent('#pf-areas')), 'the scale is explained');
   check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
-  const match = await page.$$eval('.pf-match tbody tr', (rows) => rows.map((r) => r.querySelector('.nm').firstChild.textContent));
+  const match = await page.$$eval('.pf-match li', (rows) => rows.map((r) => r.querySelector('b').textContent));
   check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
   check(match.length >= 1 && match.length <= 3, 'at most three style matches');
-  check(await page.locator('.pf-learn tbody tr').count() >= 2, 'players to learn from');
-  check(await page.isVisible('.pf-start h2'), 'Start here names the lowest area');
+  check(await page.locator('.pf-learn li').count() >= 2, 'players to learn from');
+  check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Profile*,Strengths & weaknesses,Openings,Settings', 'Your play tabs: ' + tabs.join());
+  check(tabs.join() === 'You*,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
 
-  // The Winning side look.
+  // The Winning Side look.
   const look = await page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,
     h1: getComputedStyle(document.getElementById('pf-name')).fontFamily,
     brand: document.querySelector('.brand').getBoundingClientRect(),
     nav: document.querySelector('nav a[data-view="home"]').getBoundingClientRect(),
-    steps: [...document.querySelectorAll('.pf-bar')].map((b) => parseFloat(b.style.getPropertyValue('--score'))),
+    steps: [...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent),
   }));
   check(look.bg === 'rgb(255, 255, 255)', 'white background (' + look.bg + ')');
   check(/Zalando Sans Expanded/.test(look.h1), 'wide headline font');
-  check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the knight and the pages share one row');
-  check(look.steps.length === 8 && look.steps.every((n, i, a) => !i || n <= a[i - 1]), 'the eight areas are a staircase, best first: ' + look.steps.join(', '));
+  check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the name and the pages share one row');
+  check(look.steps.length === 8 && look.steps.every((n, i, a) => !i || n <= a[i - 1]), 'the eight areas run from best to worst: ' + look.steps.join(', '));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/profile-desktop.png`, fullPage: true });
 
   // Chess.com or Lichess: the switch narrows the card to one account, and the choice holds on the other tabs.
   check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
   await page.click('#view-profile .site-seg button[data-site="lichess"]');
-  await page.waitForFunction(() => /10\s*Games/.test(document.querySelector('.pf-head')?.textContent || ''));
-  const li = await page.textContent('.pf-id');
-  check(/Lichess rapid/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
+  await page.waitForFunction(() => /last 10 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
+  const li = await page.textContent('#pf-ratings');
+  check(/rapid, Lichess/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
   check(await page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'the switch marks Lichess');
   await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
   await page.waitForSelector('.wk-tiles');
@@ -138,15 +141,15 @@ try {
   await page.waitForFunction(() => /Games analyzed\s*30/.test(document.querySelector('.wk-tiles')?.textContent || ''));
   check(true, 'All games brings back all 30');
   await page.click('#view-weaknesses .subnav a[data-sub="profile"]');
-  await page.waitForSelector('.pf-chart');
+  await page.waitForSelector('.pf-two');
 
-  // Strengths & weaknesses and Openings share the tabs; the menu still marks Your play.
+  // Strengths & weaknesses and Openings share the tabs; the menu still marks You.
   await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
   await page.waitForSelector('.wk');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'Strengths & weaknesses is a tab of Your play');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'Strengths & weaknesses is a tab of You');
   await page.click('#view-weaknesses .subnav a[data-sub="openings"]');
   await page.waitForSelector('#view-openings:not([hidden])');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Openings is a tab of Your play');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Openings is a tab of You');
 
   if (SHOTS) {
     for (const v of ['home', 'train']) {
@@ -156,7 +159,7 @@ try {
     }
   }
 
-  // Phone: the card stacks, fits the screen, and the chart comes before Start here.
+  // Phone: the page stacks and fits the screen.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
   const p2 = await phone.newPage();
   p2.on('pageerror', (e) => errors.push(e.message));
@@ -165,14 +168,14 @@ try {
   await p2.goto(URL_ + '#profile');
   await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await p2.reload();
-  await p2.waitForSelector('.pf-chart');
+  await p2.waitForSelector('.pf-two');
   check(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll on Profile');
-  const order = await p2.evaluate(() => ['.pf-head', '.pf-radial', '.pf-start'].map((s) => document.querySelector(s).getBoundingClientRect().top));
-  check(order[0] < order[1] && order[1] < order[2], 'phone: numbers, then the chart, then Start here');
-  check(await p2.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'phone: the tab bar marks Your play');
+  const order = await p2.evaluate(() => ['#pf-name', '#pf-ratings', '#pf-areas', '#pf-ops'].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  check(order.every((y, i) => !i || y > order[i - 1]), 'phone: the headline, your ratings, the eight areas, then your openings');
+  check(await p2.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'phone: the bar marks You');
   if (SHOTS) {
     await p2.screenshot({ path: `${SHOTS}/profile-phone-1.png` });
-    await p2.evaluate(() => scrollTo(0, document.querySelector('.pf-radial').getBoundingClientRect().top + scrollY - 20));
+    await p2.evaluate(() => scrollTo(0, document.querySelector('#pf-areas').getBoundingClientRect().top + scrollY - 20));
     await p2.screenshot({ path: `${SHOTS}/profile-phone-2.png` });
     await p2.evaluate(() => scrollTo(0, document.querySelector('.pf-lower').getBoundingClientRect().top + scrollY - 20));
     await p2.screenshot({ path: `${SHOTS}/profile-phone-3.png` });

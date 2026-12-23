@@ -1,14 +1,14 @@
 // Browser test for your puzzle rating: a clean solve on the first try raises it, a skip after a
 // wrong move lowers it, a replay changes nothing; Home shows it and Profile charts it.
-// Run: node test/e2e-rating.mjs   (needs playwright and Chrome; starts python's http.server on :8779)
+// Run: node test/e2e-rating.mjs   (needs playwright and Chrome; starts python's http.server on :8793)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8779', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8793', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8779/';
+const URL_ = 'http://127.0.0.1:8793/';
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
@@ -37,8 +37,8 @@ try {
   const line = () => page.textContent('#p-about .pr-line');
 
   await page.goto(URL_ + '#home');
-  await page.waitForSelector('#t-stats .stat.rating');
-  check((await page.textContent('#t-stats .stat.rating b')).trim() === '–', 'Home shows no puzzle rating before the first puzzle');
+  await page.waitForSelector('#t-acts .btn');
+  check(!/rating/.test(await page.textContent('#t-stats')), 'Today shows no puzzle rating before the first puzzle');
 
   // First puzzle: solve it cleanly.
   await page.goto(URL_ + '#train');
@@ -62,7 +62,7 @@ try {
   check(second !== first, 'the next puzzle is the other one');
   await page.click(`#board [data-sq="${wrong[second][0]}"]`);
   await page.click(`#board [data-sq="${wrong[second][1]}"]`);
-  await page.waitForFunction(() => /isn't it/.test(document.querySelector('#puzzle-card .status')?.textContent || ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /isn't it/.test(document.querySelector('#puzzle-card .say')?.textContent || ''), null, { timeout: 30000 });
   await page.click('#p-skip');
   await page.waitForTimeout(300);
   r = await saved();
@@ -81,10 +81,10 @@ try {
   check(!(await page.$('#p-about .pr-diff')), 'and shows no change');
   check((await saved()).n === 2, 'the rating did not move');
 
-  // Home and Profile.
+  // Today and You.
   await page.goto(URL_ + '#home');
-  await page.waitForSelector('#t-stats .stat.rating');
-  check(/^\d{3,4}\?$/.test((await page.textContent('#t-stats .stat.rating b')).trim()), `Home shows the rating: ${(await page.textContent('#t-stats .stat.rating b')).trim()}`);
+  await page.waitForSelector('#t-stats a[href="#profile"]');
+  check(/^\d{3,4}\?$/.test((await page.textContent('#t-stats a b')).trim()), `Today shows the rating: ${(await page.textContent('#t-stats a b')).trim()}`);
   await page.goto(URL_ + '#profile');
   await page.waitForSelector('.pf-rating svg');
   check(/Puzzles rated\s*2/.test(await page.textContent('.pf-rating')), 'Profile counts the rated puzzles');

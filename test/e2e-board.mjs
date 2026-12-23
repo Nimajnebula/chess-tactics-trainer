@@ -67,7 +67,7 @@ try {
   await page.click('#board [data-sq="e7"]');
   await page.click('#board [data-sq="e8"]');
   await page.click('#board .promo [data-promo="q"]');
-  await page.waitForFunction(() => /isn't it/.test(document.querySelector('#puzzle-card .status')?.textContent || ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /isn't it/.test(document.querySelector('#puzzle-card .say')?.textContent || ''), null, { timeout: 30000 });
   check(true, `a queen is not accepted: "${await status()}"`);
   check(await page.$('#board [data-sq="e7"] .pc.wP') != null, 'the pawn goes back to e7');
 
@@ -93,8 +93,8 @@ try {
 
   // The knight mates.
   await page.click('#board .promo [data-promo="n"]');
-  await page.waitForFunction(() => /Solved/.test(document.querySelector('#puzzle-card .status')?.textContent || ''), null, { timeout: 15000 });
-  check(/checkmate|right/i.test(await status()), `the knight solves it: "${await status()}"`);
+  await page.waitForFunction(() => /is checkmate/.test(document.querySelector('#puzzle-card .say')?.textContent || ''), null, { timeout: 15000 });
+  check(await page.textContent('#puzzle-card .say') === 'e8=N is checkmate', `the knight solves it: "${await page.textContent('#puzzle-card .say')}"`);
   check(await page.$('#board [data-sq="e8"] .pc.wN') != null, 'a white knight stands on e8');
 
   // R tries it again; N goes to the next puzzle (there is none left).
@@ -109,8 +109,8 @@ try {
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.locator('body').focus();
   await page.keyboard.press('n');
-  await page.waitForFunction(() => /solved|Nothing here/i.test(document.querySelector('#puzzle-card h2')?.textContent || ''), null, { timeout: 5000 });
-  check(true, `N moves on: "${await page.textContent('#puzzle-card h2')}"`);
+  await page.waitForSelector('#view-done:not([hidden])');
+  check(/today done/.test(await page.textContent('#done-body h1')), `N moves on, to the end of today's set: "${await page.textContent('#done-body h1')}"`);
 
   // Collection: the Practice label shows over the pieces on hover.
   await page.goto(URL_ + '#library');

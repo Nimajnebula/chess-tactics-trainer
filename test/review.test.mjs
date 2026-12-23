@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { nodeEngine } from './node-engine.mjs';
 import {
   GRADES, GRADE_ORDER, gradeMove, moveAccuracy, finalEval, scoreText, whiteWin, gameMoves, reviewGame, gradeMoves,
-  sideSummary, explain, reviewPuzzles, userColorOf, arrowCoords, graphPoints, lineSan, saveReview, loadReviews,
+  sideSummary, explain, reviewPuzzles, userColorOf, arrowCoords, lineSan, saveReview, loadReviews,
   findReview, KEEP_REVIEWS, puzzleStep, DEPTHS, ACCURACY, accuracyOf, accuracyWin, gameAccuracy, bookPlies, sacrificed, MISS,
 } from '../js/review.js';
 import { analyzeGame, DEFAULTS } from '../js/analyzer.js';
@@ -86,15 +86,7 @@ test('arrows turn round with the board', () => {
   assert.deepEqual(arrowCoords('e2e4', 'b'), { x1: 3.5, y1: 1.5, x2: 3.5, y2: 3.5 });
   assert.deepEqual(arrowCoords('a1h8', 'b'), { x1: 7.5, y1: 0.5, x2: 0.5, y2: 7.5 });
 });
-test('the graph spans the width and leaves gaps for unchecked positions', () => {
-  const fens = ['x w', 'x b', 'x w'].map((f) => `8/8/8/8/8/8/8/8 ${f.split(' ')[1]} - - 0 1`);
-  const pts = graphPoints([{ win: 50 }, null, { win: 100 }], fens, 100, 40);
-  assert.deepEqual(pts[0], [0, 20]);
-  assert.equal(pts[1], null);
-  assert.deepEqual(pts[2], [100, 0]);
-  // Black to move with 100% for Black: White's line at the bottom.
-  assert.deepEqual(graphPoints([null, { win: 100 }], fens.slice(0, 2), 100, 40)[1], [100, 40]);
-});
+
 
 /* ---------- Puzzle steps ---------- */
 test('puzzle moves are checked in order', () => {

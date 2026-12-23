@@ -1,4 +1,4 @@
-// The Train page's "members' lounge" parts: greeting, stat cards, puzzle title and the up-next strip.
+// Small shared parts of the pages: days and streaks, a puzzle's title, and boards drawn as HTML.
 // Pure functions, so they can be tested in Node without a browser.
 const DAY = 86400000;
 const FILES = 'abcdefgh';
@@ -9,15 +9,11 @@ export function dayKey(t) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function partOfDay(t) {
-  const h = new Date(t).getHours();
-  return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : 'evening';
-}
-
-// "TUESDAY EVENING": the small line above the Train greeting.
-export function eyebrow(t) {
-  const day = new Date(t).toLocaleDateString('en-US', { weekday: 'long' });
-  return `${day} ${partOfDay(t)}`;
+// "December 23", with the year when it isn't this one.
+export function dayText(t, now = Date.now()) {
+  if (!t) return '';
+  const d = new Date(t);
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
 
 // Days in a row with at least one review, counting back from today (or from yesterday,
@@ -33,7 +29,7 @@ export function streak(days, now = Date.now()) {
   return n;
 }
 
-// Numbers for the stat cards.
+// Numbers for Today.
 export function stats(puzzles, days = [], now = Date.now()) {
   const reviewDays = new Set(days);
   for (const p of puzzles) if (p.last) reviewDays.add(dayKey(p.last));
@@ -44,14 +40,6 @@ export function stats(puzzles, days = [], now = Date.now()) {
     // Puzzles you have solved at least once (not a share of attempts, which read as "53% solved").
     solved: puzzles.filter((p) => (p.solved || 0) > 0).length,
   };
-}
-
-// The big greeting line on the Train page.
-export function headline({ fresh, total }, name = '', now = Date.now()) {
-  const hi = `Good ${partOfDay(now)}${name ? `, ${name}` : ''}.`;
-  if (!total) return `${hi} Let's find the tactics in your games.`;
-  if (!fresh) return `${hi} Ready for a puzzle?`;
-  return `${hi} ${fresh} new puzzle${fresh === 1 ? ' is' : 's are'} ready.`;
 }
 
 const SIDE = { w: 'White', b: 'Black' };
@@ -65,15 +53,10 @@ export function titleFor(p) {
   return `${p.player || side} to play`;
 }
 
-// The line under the headline: the headline already says what to look for.
+// The line under the headline, for a puzzle that isn't from your own games.
 export function lineFor(p) {
   const side = SIDE[p.userColor] || 'White';
   return p.category === 'basic' ? titleFor(p) : p.category === 'missed_win' ? `${side} to play and win` : `${side} to play`;
-}
-
-// The next few puzzles after the one on the board.
-export function upNext(queue, currentId, n = 5) {
-  return queue.filter((p) => p.id !== currentId).slice(0, n);
 }
 
 // A small static board for the up-next strip.

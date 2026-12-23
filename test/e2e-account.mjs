@@ -59,7 +59,7 @@ try {
   await page.goto(URL0 + '#settings');
   await page.waitForSelector('#acct-sites form[data-site="chesscom"]');
   check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete'), 'signed out, Settings offers an account and no Delete account');
-  check(/Account/.test(await page.textContent('nav a[data-view="account"]')), 'the menu has an Account page');
+  check(await page.textContent('#me-link') === 'Settings' && await page.locator('#me-link.on').count() === 1, 'Settings is in the top corner');
 
   await page.fill('#acct-sites form[data-site="lichess"] input', 'ab cd');
   await page.click('#acct-sites form[data-site="lichess"] button');
@@ -91,7 +91,7 @@ try {
   await page.fill('#c-pass', 'secret1');
   check(await page.inputValue('#c-email-in') === 'ben@example.com', 'the email stays typed');
   await page.click('#c-up');
-  await page.waitForFunction(() => location.hash === '#home');
+  await page.waitForFunction(() => ['', '#home'].includes(location.hash));
   check(true, 'with an account already linked, creating one goes to the site');
   await page.goto(URL0 + '#account');
   await page.waitForFunction(() => location.hash === '#settings');
@@ -119,13 +119,15 @@ try {
   check(true, 'a wrong password is refused');
   await two.page.fill('#c-pass', 'secret1');
   await two.page.click('#c-in');
-  await two.page.waitForFunction(() => location.hash === '#home');
+  await two.page.waitForFunction(() => ['', '#home'].includes(location.hash));
   await two.page.goto(URL0 + '#settings');
   await two.page.waitForSelector('#acct-sites .linked[data-site="chesscom"]');
   check(true, 'the linked Chess.com account came along');
   const n2 = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(n2 === n, `the puzzles came along (${n2})`);
-  check((await two.page.textContent('#n-all')).trim() === String(n), 'the menu counts them');
+  await two.page.goto(URL0 + '#library');
+  check((await two.page.textContent('#l-stats')).includes(String(n)), 'Your puzzles counts them: ' + (await two.page.textContent('#l-stats')).replace(/\s+/g, ' ').trim());
+  await two.page.goto(URL0 + '#settings');
 
   // Solve progress on device 2 reaches device 1.
   await two.page.evaluate(async () => {
@@ -191,7 +193,7 @@ try {
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
 
   /* ---------- The whole first visit, on a phone ---------- */
-  check(await page.$$eval('nav a:not(.nav-extra)', (as) => as.every((a) => a.querySelector('.lbl').getClientRects().length)), 'the phone tab bar has names for screen readers');
+  check(await page.$$eval('nav a', (as) => as.length === 5 && as.every((a) => a.textContent.trim() && a.getClientRects().length)), 'the phone tab bar has its five names');
   await page.fill('#c-email-in', 'new@example.com');
   await page.fill('#c-pass', 'secret2');
   await page.click('#c-up');
@@ -209,7 +211,7 @@ try {
   check(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and fits a phone');
   await page.click('.setup-next a.primary');
   await page.waitForSelector('#p-hint');
-  check(true, 'and the first one opens on the Train page');
+  check(true, 'and the first one opens on Train');
 
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));
 } catch (err) {

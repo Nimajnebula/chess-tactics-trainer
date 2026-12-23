@@ -51,13 +51,13 @@ try {
   };
 
   // The Move of the day, solved with Kd7.
-  await page.goto(URL_ + '#home');
+  await page.goto(URL_ + '#practice');
   await page.click('#potw [data-solve].primary');
   await page.waitForSelector('#puzzle-card .card');
   await move('c6', 'd7');
   await page.waitForSelector('#p-next', { timeout: 60000 });
   await settled();
-  check(/Kd7 works too/.test(await text('#puzzle-card .status')), 'Kd7 is accepted: ' + await text('#puzzle-card .status'));
+  check(/^Kd7/.test(await text('#puzzle-card .say')) && /Be6 was the move we had, and yours is just as good/.test(await text('#puzzle-card .status')), `Kd7 is accepted: ${await text('#puzzle-card .say')}. ${await text('#puzzle-card .status')}`);
   let card = await text('#p-about .explain');
   check(/^Your move, 61\. Kd7, works too\. The puzzle's move is 61\. Be6\. Be6 forces mate in 4\. Full line: Be6/.test(card), 'the text ties mate in 4 to Be6: ' + card);
   check(/^After 61\. Kd7: White mates in \d+ more moves\.$/.test(await text('#p-ex-tools .ex-now')), 'the bar caption names Kd7: ' + await text('#p-ex-tools .ex-now'));

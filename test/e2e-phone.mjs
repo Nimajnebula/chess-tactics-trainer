@@ -44,7 +44,7 @@ try {
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 90000 });
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -57,36 +57,35 @@ try {
   const train = await page.evaluate(() => ({
     board: document.getElementById('board').getBoundingClientRect().top,
     title: document.querySelector('#puzzle-card .title, #puzzle-card h2')?.getBoundingClientRect().bottom,
-    nav: document.querySelector('.side').getBoundingClientRect().top,
-    h1: getComputedStyle(document.querySelector('#view-train .head')).clipPath,
+    nav: document.querySelector('nav').getBoundingClientRect().top,
+    h1: getComputedStyle(document.querySelector('#view-train h1')).clipPath,
     tab: document.querySelector('#f-pick summary').getBoundingClientRect().height }));
   check(train.board < 150, `the Train board starts near the top (${Math.round(train.board)}px)`);
-  check(train.title && train.title < train.nav, `"White to play" shows above the tab bar without scrolling (${Math.round(train.title)} < ${Math.round(train.nav)})`);
+  check(train.title && train.title < train.nav, `"White to move" shows above the tab bar without scrolling (${Math.round(train.title)} < ${Math.round(train.nav)})`);
   check(train.h1 === 'inset(50%)', 'the Train title is kept for screen readers only');
   check(train.tab >= 40, `the picker is at least 40px tall (${train.tab}px)`);
   await page.click('#f-pick summary');
   const tabs = await page.$$eval('.pick-box :is(button, select, a)', (els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.height >= 40 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight));
-  check(tabs.length === 7 && tabs.every(Boolean), 'it opens on the screen, with everything at least 40px tall');
+  check(tabs.length === 4 && tabs.every(Boolean), 'it opens on the screen, with everything at least 40px tall');
   await page.keyboard.press('Escape');
   check(await page.isHidden('.pick-box'), 'Escape closes it');
   const boardW = await page.evaluate(() => document.getElementById('board').getBoundingClientRect().width);
   check(boardW >= 320, `the board is nearly as wide as the screen (${Math.round(boardW)}px of 360)`);
 
-  // The More menu dims the page, and a tap on the dimmed page closes it.
-  await page.click('#nav-more');
-  const dim = await page.evaluate(() => getComputedStyle(document.querySelector('.side'), '::before').backgroundColor);
-  check(/rgba?\(10, 10, 18/.test(dim), `the page behind the More menu is dimmed (${dim})`);
-  await page.mouse.click(180, 40);
-  check(await page.isHidden('#more-sheet'), 'a tap on the dimmed page closes the More menu');
+  // The end of the puzzle: Next puzzle is on the first screen, under the board.
+  await page.click('#p-show');
+  await page.waitForSelector('#p-next');
+  check(await page.evaluate(() => document.getElementById('p-next').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top), 'Next puzzle is on the first screen');
+  check(await page.evaluate(() => [...document.querySelectorAll('#view-train .train button')].filter((b) => b.checkVisibility() && b.offsetWidth > 1).every((b) => b.getBoundingClientRect().height >= 44)), 'every button on Train is at least 44px tall');
 
-  // Collection: the search box has the plain one-pixel border, and fills the row.
+  // Your puzzles: the search box has the plain one-pixel border, and fills the row.
   await page.goto(URL_ + '#library');
   const q = await page.evaluate(() => { const i = document.getElementById('l-q'); const cs = getComputedStyle(i);
     return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .subnav').getBoundingClientRect().top,
       stats: document.getElementById('l-stats').getBoundingClientRect().top }; });
   check(q.border === '2px solid', `the search box has the same 2px border as the other fields, not the sunken one (${q.border})`);
-  check(q.w > 320, `the search box fills the row (${Math.round(q.w)}px)`);
-  check(q.tabs < q.stats, 'the Puzzles tabs come before the counts on Collection');
+  check(q.w >= 320, `the search box fills the row (${Math.round(q.w)}px)`);
+  check(q.tabs < q.stats, 'the Practice tabs come before the counts on Your puzzles');
 
   // Openings: "Playing as" has its own row, so "White and Black" is not cut off.
   await page.goto(URL_ + '#openings');
@@ -96,16 +95,16 @@ try {
   // Analysis: the picker is one column; reviewing, the board comes right under the title.
   await page.goto(URL_ + '#analysis');
   await page.waitForSelector('.rv-pick');
-  const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.rv-pick')).gridTemplateColumns.split(' ').length);
+  const cols = await page.evaluate(() => new Set([...document.querySelectorAll('.rv-pick > *')].filter((e) => e.offsetWidth).map((e) => Math.round(e.getBoundingClientRect().left))).size);
   check(cols === 1, 'the Analysis picker is one column on a phone');
   // The import above already said who you are: your games are listed without typing a name.
   await page.waitForSelector('[data-recent="0"]');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.click('[data-recent="0"]');
   await page.waitForSelector('#rv-main:not([hidden])');
-  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
+  await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 90000 });
   const rv = await page.evaluate(() => ({
-    lede: getComputedStyle(document.querySelector('#view-analysis .head .lede')).display,
+    lede: getComputedStyle(document.querySelector('#view-analysis .head')).display,
     board: document.getElementById('rv-board').getBoundingClientRect().top,
     move: document.querySelector('.rv-say .rv-move, .rv-say .rv-solve')?.getBoundingClientRect().top,
     accs: document.querySelector('.rv-card .rv-accs').getBoundingClientRect().top,
@@ -122,7 +121,7 @@ try {
     board: document.getElementById('eg-board').getBoundingClientRect().top,
     hint: document.getElementById('eg-hint').getBoundingClientRect(),
     story: document.querySelector('.eg-play-card .story-text')?.getBoundingClientRect().top,
-    nav: document.querySelector('.side').getBoundingClientRect().top }));
+    nav: document.querySelector('nav').getBoundingClientRect().top }));
   check(eg.board < 40, `the endgame board is at the top of the screen (${Math.round(eg.board)}px)`);
   check(eg.hint.bottom < eg.nav, 'the Hint button is on the first screen');
   check(!eg.story || eg.hint.top < eg.story, 'the buttons come before the intro story');
@@ -134,7 +133,7 @@ try {
   await page.locator('#m-games .mcard-link').nth(12).click();
   await page.waitForSelector('#m-hint');
   const ms = await page.evaluate(() => ({ board: document.getElementById('m-board').getBoundingClientRect().top,
-    hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('.side').getBoundingClientRect().top }));
+    hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('nav').getBoundingClientRect().top }));
   check(ms.board < 40 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
 
   // Desktop is untouched: the full board frame and the Train title are still there.
@@ -142,12 +141,14 @@ try {
   await deskPage.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await deskPage.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await deskPage.goto(URL_ + '#train');
-  await deskPage.waitForSelector('#view-train .board-wrap');
+  await deskPage.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), await page.evaluate(() => localStorage.getItem('tactics-trainer.v1')));
+  await deskPage.reload();
+  await deskPage.waitForSelector('#puzzle-card .card');
   const desk = await deskPage.evaluate(() => { const w = getComputedStyle(document.querySelector('#view-train .walnut'));
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     return { border: w.borderTopWidth, outline: w.outlineStyle, pick: r('#f-pick summary'), board: r('#board'), btn: r('#puzzle-card') }; });
   check(desk.border === '0px' && desk.outline === 'none', `desktop: the board has no frame (${desk.border}, ${desk.outline})`);
-  check(desk.pick.right < desk.board.left && Math.abs(desk.pick.top - desk.board.top) < 16 && Math.abs(desk.btn.bottom - desk.board.bottom) <= 1, 'desktop: the picker is level with the top of the board, and the buttons with its bottom');
+  check(desk.pick.left > desk.board.right && Math.abs(desk.pick.bottom - desk.board.bottom) <= 2 && Math.abs(desk.btn.bottom - desk.board.bottom) <= 2, 'desktop: the picker and the buttons end level with the board');
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {

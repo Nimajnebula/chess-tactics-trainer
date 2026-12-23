@@ -44,7 +44,7 @@ try {
   check(s.p.join() === basics && s.g === 0, 'the second clears the puzzles and games and adds the five basic ones');
   check(s.n === 0 && s.days === 1, 'the puzzle rating starts again and the streak stays');
   await page.goto(URL_ + '#library');
-  check(await page.locator('#lib-list .pcard').count() === 5, 'the collection shows five boards');
+  check(await page.locator('#lib-list .pcard').count() === 5, 'Your puzzles shows five boards');
   check(!/undefined|NaN|null/.test(await page.textContent('#view-library')), 'with nothing missing on their cards');
   await page.screenshot({ path: '/tmp/e2e-start-over.png', fullPage: true });
   await page.goto(URL_ + '#settings');
@@ -75,11 +75,12 @@ try {
     }
     await page.waitForSelector('#p-next');
     const text = await page.textContent('#view-train .train');
-    check(/Solved!/.test(text) && text.includes(p.idea) && !/undefined|NaN|null/.test(text), `${p.name} plays through and explains itself`);
+    check(/ (wins|is checkmate)/.test(text) && text.includes(p.idea) && !/undefined|NaN|null/.test(text), `${p.name} plays through and explains itself`);
     if (!i) await page.screenshot({ path: '/tmp/e2e-basic.png' });
     await page.click('#p-next');
   }
-  check(/All solved/.test(await page.textContent('#puzzle-card')), 'then all are solved');
+  await page.waitForSelector('#view-done:not([hidden])');
+  check(/^All five\.That's today done\./.test(await page.textContent('#done-body h1')) && await page.locator('.done-list .found').count() === 5, 'then today is done, with all five found: ' + await page.textContent('#done-body h1'));
   check((await saved()).n === 0, 'they did not change the puzzle rating');
 
   // Cleared by the first version, which left the rating counting the old puzzles.
@@ -89,14 +90,14 @@ try {
   check(!/Puzzles rated|1620/.test(await page.textContent('#view-profile')), 'Profile no longer counts puzzles cleared earlier');
 
   // A second tab left open from before a clear must not bring the puzzles and solves back.
-  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, puzzles: Object.fromEntries(Object.entries(puzzles).map(([id, p]) => [id, { ...p, solved: 1 }])) }));
+  await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, puzzles: Object.fromEntries(Object.entries(puzzles).map(([id, p]) => [id, { ...p, solved: 1, box: 1, last: Date.now() }])) }));
   const old = await ctx.newPage();
   old.on('pageerror', (e) => errors.push(e.message));
   await old.goto(URL_ + '#home');
-  check(/Every puzzle is solved/.test(await old.textContent('#t-sub')), 'an open tab says every puzzle is solved');
+  check(/Nothing waiting|today done/.test(await old.textContent('#t-title')), 'an open tab has nothing left to find: ' + await old.textContent('#t-title'));
   await page.goto(URL_ + '#settings'); await page.reload();
   await page.click('#b-clear'); await page.click('#b-clear');
-  await old.waitForFunction(() => /5 new puzzles are ready/.test(document.querySelector('#t-sub').textContent));
+  await old.waitForFunction(() => /^Five moves to find/.test(document.querySelector('#t-title').textContent) && /Basic ones/.test(document.querySelector('#t-sub').textContent));
   check(true, 'clearing in another tab brings the five basics there too');
   await old.evaluate(async () => { (await import('./js/store.js')).setAutoCheck(true); });
   check((await saved()).p.join() === basics, 'and when it saves something, the cleared puzzles stay gone');
@@ -105,9 +106,9 @@ try {
   // A new visitor: nothing saved, and a button for the basics.
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.v1'));
   await page.goto(URL_ + '#home'); await page.reload();
-  await page.click('#home-train [data-basics]');
+  await page.click('#t-acts [data-basics]');
   await page.waitForSelector('#puzzle-card .card[data-id^="basic:"]');
-  check((await saved()).p.join() === basics, 'a new visitor can start with the five from Home');
+  check((await saved()).p.join() === basics, 'a new visitor can start with the five from Today');
   await page.goto(URL_ + '#masters');
   await page.waitForSelector('#view-masters .mcard');
   check(await page.locator('#view-masters .mcard').count() > 5, 'the Masters games are still there');

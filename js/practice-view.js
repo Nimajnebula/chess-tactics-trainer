@@ -1,0 +1,55 @@
+// The Practice page: four squares of a board, one for each way to train beyond today's moves.
+import { miniBoardHtml } from './lounge.js';
+import { isSolved, sortPuzzles } from './library.js';
+import { isBasic } from './basics.js';
+import { CLASSICS } from './masters.js';
+import { thumb } from './masters-view.js';
+import { progressOf } from './study.js';
+import { nextUp, endgameById, sideToPlay, ENDGAMES, totals } from './endgames.js';
+import { BEST_KEY } from './survival-view.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SURVIVAL = { fen: 'r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 w kq - 0 22' };
+const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
+
+// The master game to go on with: one you have started, else the first you haven't.
+export function masterNext(games = CLASSICS, progress = progressOf) {
+  const at = games.map((g) => ({ g, p: progress(g) }));
+  const open = at.find(({ p }) => p.found > 0 && p.found < p.total);
+  if (open) return { game: open.g, started: true };
+  return { game: (at.find(({ p }) => !p.found) || at[0])?.g || null, started: false };
+}
+
+const last = (name) => name.split(' ').pop();
+export function practiceCells({ puzzles = [] } = {}) {
+  const own = puzzles.filter((p) => !isBasic(p));
+  const left = own.filter((p) => !isSolved(p));
+  const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0];
+  const m = masterNext();
+  const eg = nextUp();
+  const t = totals();
+  const score = best();
+  const showEg = eg || endgameById(ENDGAMES[0].id);
+  return [
+    { key: 'mine', dark: true, title: 'Your puzzles',
+      text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : 'The moves you missed, once your games are in.',
+      cta: puzzles.length ? 'Choose one' : 'Find my moves', href: puzzles.length ? '#library' : '#account/link',
+      board: first ? miniBoardHtml(first.fen, first.userColor, first.lastMove) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
+    { key: 'masters', dark: false, title: 'Masters', text: 'Stop at the turning points of famous games and find what the master played.',
+      cta: m.game ? `${m.started ? 'Continue' : 'Start with'} ${m.game.name || `${last(m.game.white)} against ${last(m.game.black)}`}` : 'See the games', href: m.game ? `#masters/${encodeURIComponent(m.game.id)}` : '#masters',
+      all: ['#masters', 'All games'], board: m.game ? thumb(m.game) : '' },
+    { key: 'endgames', dark: false, title: 'Endgames', text: `Play them out against Stockfish. ${t.done} of ${t.total} done.`,
+      cta: eg ? eg.title : 'Play one again', href: eg ? `#endgames/${eg.id}` : '#endgames', all: ['#endgames', 'All endgames'],
+      board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
+    { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
+      cta: 'Start a run', href: '#survival', board: miniBoardHtml(SURVIVAL.fen) },
+  ];
+}
+
+export function renderPractice(opts) {
+  document.getElementById('pr-body').innerHTML = practiceCells(opts).map((c) => `<section class="quad${c.dark ? ' dark' : ''}" data-quad="${c.key}">
+      <div><h2>${c.title}</h2><p>${esc(c.text)}</p>
+        <p class="quad-go"><a class="txt u" href="${c.href}">${esc(c.cta)}</a>${c.all ? `<a class="txt" href="${c.all[0]}">${c.all[1]}</a>` : ''}</p></div>
+      <a class="quad-b" href="${c.href}" tabindex="-1" aria-hidden="true">${c.board}</a>
+    </section>`).join('');
+}

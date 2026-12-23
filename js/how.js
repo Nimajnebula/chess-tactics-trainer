@@ -24,7 +24,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-chances">
   <h2 id="h-chances">Winning chances</h2>
   <p>Every evaluation is turned into <b>winning chances</b> from 0% to 100% for the side to move, with the same curve Lichess uses: 50% is a level game, 75% is roughly a piece up in a quiet position, and a forced mate is 100%. Comparing the best move's winning chances with your move's says how much your move cost.</p>
-  <p><b>The page is the evaluation bar.</b> Behind a board, the white part of the page is White's winning chance and the black part Black's. The score under the menu sits on the edge between them and counts for White, so +1.8 is good for White and -1.8 for Black.</p>
+  <p><b>The page is the evaluation bar.</b> Behind a board, the white part of the page is White's winning chance and the black part Black's. The number on the edge is your own chance, and beside it is Stockfish's score, which counts for White: +1.8 is good for White and -1.8 for Black. Settings can keep both hidden until you have found the move.</p>
 </section>
 
 <section aria-labelledby="h-kinds">
@@ -63,7 +63,8 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-order">
   <h2 id="h-order">Which puzzle you see next</h2>
-  <p>There are no due dates: play as many puzzles as you like, whenever you like. Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
+  <p>There are no due dates. <b>Today</b> picks a few moves from your own games each day: the newest games first, and at most half of them moves you missed before. A move you miss comes back the next day; one you find rests for at least a week. Settings says how many a day.</p>
+  <p>After that, or with another list picked on Train, play as many as you like, whenever you like. There, Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
   <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
 </section>
 
@@ -81,6 +82,6 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-weak">
   <h2 id="h-weak">How the strengths and weaknesses page uses them</h2>
-  <p>The <a href="#weaknesses">Strengths &amp; weaknesses</a> page looks across all your games at once. For strengths, it also notes every time your opponent's move handed you a winning position and you kept it, and names the tactic you played (a knight fork, a free piece, a mate). It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
+  <p>The <a href="#weaknesses">Strengths and weaknesses</a> page looks across all your games at once. For strengths, it also notes every time your opponent's move handed you a winning position and you kept it, and names the tactic you played (a knight fork, a free piece, a mate). It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
 </section>`;
 }

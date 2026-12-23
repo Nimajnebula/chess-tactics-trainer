@@ -1,14 +1,14 @@
 // Browser test for a rating that isn't yours: a player whose old saves include a streamer's
 // games with no names. The site looks the games up once, and the Profile shows only their own.
-// Run: node test/e2e-own-rating.mjs   (needs playwright and Chrome; starts python's http.server on :8791)
+// Run: node test/e2e-own-rating.mjs   (needs playwright and Chrome; starts python's http.server on :8796)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8791', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8791/';
+const URL_ = 'http://127.0.0.1:8796/';
 const T = Date.UTC(2026, 11, 15, 12);
 const link = (n) => `https://www.chess.com/game/live/${n}`;
 const G = (n, o) => [`chesscom:${n}`, { id: `chesscom:${n}`, site: 'Chess.com', url: link(n), date: T + n, timeClass: 'blitz', userColor: 'w', result: 'win', how: '', opponent: `Opp${n}`, curve: [], found: [], chancesMissed: 0, opening: {}, ...o }];
@@ -42,28 +42,28 @@ async function open(accounts) {
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), state(accounts));
   await page.goto(URL_ + '#profile');
   await page.reload();
-  await page.waitForFunction(() => /1403/.test(document.querySelector('.pf-id')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => /1403/.test(document.querySelector('#pf-ratings')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
   return { page, calls: () => calls };
 }
 try {
   const a = await open({ chesscom: { user: 'TestUser', linkedAt: 1, checkedAt: Date.now() } });
-  const card = await a.page.textContent('.pf-id');
-  check(/1403 Chess\.com blitz/.test(card) && !/29\d\d/.test(card), 'linked: your own rating, not the streamer\'s: ' + card.replace(/\s+/g, ' ').trim());
-  check(/3\s*Games/.test(await a.page.textContent('.pf-head')), 'linked: only your 3 games count');
+  const card = await a.page.textContent('#pf-ratings');
+  check(/1403blitz, Chess\.com/.test(card) && !/29\d\d/.test(card), 'linked: your own rating, not the streamer\'s: ' + card.replace(/\s+/g, ' ').trim());
+  check(/last 3 games/.test(await a.page.textContent('#pf-sub')), 'linked: only your 3 games count');
   const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.v1')));
   check(saved.games['chesscom:4'].user === 'Streamer' && saved.puzzles['chesscom:4#10'].user === 'Streamer', 'the streamer\'s game and its puzzle now carry their name');
   check(await a.page.locator('.pf-guess').count() === 0, 'linked: no note about whose games these are');
   const before = a.calls();
   await a.page.reload();
-  await a.page.waitForSelector('.pf-chart');
+  await a.page.waitForSelector('.pf-two');
   await a.page.waitForTimeout(500);
   check(a.calls() === before, `the next visit asks Chess.com nothing (${before} requests the first time)`);
 
   const b = await open({});
-  const card2 = await b.page.textContent('.pf-id');
-  check(/1403 Chess\.com blitz/.test(card2) && !/29\d\d/.test(card2), 'not linked: the first import is yours, not the streamer\'s');
-  check(/Counting TestUser's Chess\.com games as yours/.test(card2), 'not linked: the card says whose games it counts');
-  check(await b.page.textContent('#pf-name') === 'TestUser', 'not linked: your name');
+  const card2 = await b.page.textContent('#pf-ratings');
+  check(/1403blitz, Chess\.com/.test(card2) && !/29\d\d/.test(card2), 'not linked: the first import is yours, not the streamer\'s');
+  check(/Counting TestUser's Chess\.com games as yours/.test(await b.page.textContent('.pf-guess')), 'not linked: the page says whose games it counts');
+  check(await b.page.textContent('#me-link') === 'TestUser', 'not linked: your name');
   check(!errors.length, 'no page errors: ' + errors.join(' | '));
 } finally { await browser.close(); server.kill(); }
 console.log(ok ? '\nAll own-rating checks passed.' : '\nSome own-rating checks FAILED.');
