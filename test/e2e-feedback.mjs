@@ -90,7 +90,7 @@ try {
   { // Between phone and desktop, and phones
     for (const width of [870, 1181, 360]) {
       const { ctx, page } = await open({ width, height: 740 }, { state: STATE });
-      for (const v of ['home', 'practice', 'settings', 'profile', 'train']) {
+      for (const v of ['home', 'practice', 'survival', 'settings', 'profile', 'train']) {
         await page.goto(URL_ + '#' + v);
         const btn = page.locator('[data-feedback]:visible');
         await btn.waitFor();
