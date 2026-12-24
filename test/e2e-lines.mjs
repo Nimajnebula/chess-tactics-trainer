@@ -102,7 +102,7 @@ try {
   await says(/hardly ever play h3/);
   await page.click('#ol-show');
   await page.waitForSelector('#ol-panel .mm');
-  check(await page.$$eval('#ol-panel .mm-san', (b) => b.map((x) => x.textContent).join()) === 'Ba4,Bxc6', 'Show their moves lists what masters play');
+  check(await page.$$eval('#ol-panel .mm-san', (b) => b.map((x) => x.textContent).join()) === 'Ba4,Bxc6', 'Show moves lists what masters play');
   check(await piece('h2') === 'wP' && await page.locator('#ol-board .hint').count() === 2, 'on the position before your move, with the main one marked');
   await page.click('#ol-panel [data-master="b5a4"]');
   await says(/Ba4, like masters in \d+% of games\./);

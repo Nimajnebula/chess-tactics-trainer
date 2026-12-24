@@ -1035,7 +1035,7 @@ function renderCard() {
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
-  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : cur.starter ? 'Find the best move.' : master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
+  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt, beat: !master && !cur.starter && p.playedSan }))}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>

@@ -99,3 +99,4 @@ test('the squares are buttons in a named group, with one stop for Tab and the ar
 test('American spelling on the new pages', () => {
   for (const f of ['you-view', 'settings-view', 'profile-view', 'board']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
 });
+test('the line under "White to move" says what to do, not the same thing again', () => assert.match(app, /p\.category !== 'basic'\) \? 'Find the best move\.'/));

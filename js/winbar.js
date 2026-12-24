@@ -112,15 +112,14 @@ function draw() {
 }
 
 // On a phone the words are under the board, right where the edge of the bar comes down, so it
-// moves a few pixels to the nearest gap. On a computer they stand beside the board and it only does so
-// for a page that asks for it ([data-clear], the panel of an opening lesson).
+// moves a few pixels to the nearest gap. On a computer it does the same for the words beside the board.
 const NARROW = '(max-width: 860px)';
 let ruler = null;
 let due = 0;
 function nudge() {
   const root = document.documentElement;
   const view = document.querySelector('main > .view:not([hidden])');
-  const section = matchMedia(NARROW).matches ? view : view?.querySelector('[data-clear]');
+  const section = matchMedia(NARROW).matches ? view : view?.querySelector('.panel:has(.say-col)');
   if (!page || !section) { root.style.removeProperty('--nudge'); return; }
   if (!ruler) {
     ruler = document.createElement('div');

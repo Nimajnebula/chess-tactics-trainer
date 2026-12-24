@@ -96,7 +96,7 @@ button.link { box-shadow: none; }
 
 /* ---------- Train ---------- */
 .train { display: grid; grid-template-columns: minmax(0, min(640px, max(440px, calc(100vh - 330px)))) minmax(320px, 1fr); align-items: start; }
-@media (max-width: 1080px) { .train { grid-template-columns: minmax(0, 1fr); } .board-wrap { max-width: 640px; } }
+@media (max-width: 1080px) { .train { grid-template-columns: minmax(0, 1fr); } }
 .board-wrap { width: 100%; }
 .board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; user-select: none; touch-action: none; container-type: inline-size; }
@@ -1886,7 +1886,7 @@ button.cm.show { white-space: nowrap; }
 .fp-board { width: 100%; }
 
 /* ---------- Pages with nothing to show yet ---------- */
-[data-empty] > .head :is(.filters, .stats, .site-seg), [data-empty] :is(#lib-summary, .lib-tools) { display: none; }
+[data-empty] > .head :is(.filters, .stats, .site-seg), [data-empty] :is(#lib-summary, .lib-tools) { display: none !important; }
 .empty-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 72px; padding: 16px 0 24px; }
 .empty-page h2 { max-width: 14em; } .empty-page > div > p { max-width: 32em; margin: 14px 0 32px; }
 .empty-page dl { margin: 0; }
@@ -2690,7 +2690,8 @@ button, a, summary, select, label { touch-action: manipulation; }
   :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x) { --o: 9; position: sticky; z-index: 15; bottom: var(--tabs); display: flex; flex: none; flex-wrap: nowrap; align-items: stretch; gap: 0 18px; height: auto; min-height: 0; margin: auto -20px 0; padding: 12px 20px; background: var(--base); color: var(--on-base); }
   :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x) > * { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin: 0; padding: 0; text-align: center; mix-blend-mode: normal !important; }
   :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x) > .btn { flex: 1 1 auto; padding: 0 12px; } :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x) > .txt { flex: none; color: var(--on-base); font-size: var(--t-m); white-space: nowrap; }
-  #t-acts > .btn ~ .txt[href="#practice"] { display: none !important; }
+  #t-acts > .btn ~ .txt[href="#practice"], #fp-acts > .mute { display: none !important; }
+  #t-acts:is(*, #x):has(> :nth-child(3):not([href="#practice"])) { flex-wrap: wrap; } #t-acts:is(*, #x):has(> :nth-child(3):not([href="#practice"])) > .btn { flex: 1 0 100%; } #t-acts:is(*, #x):has(> :nth-child(3)) > .txt { flex: 1; }
   :is(#fp-acts, .say-col .acts):not(:has(.btn)):is(*, #x) { gap: 0; } :is(#fp-acts, .say-col .acts):not(:has(.btn)):is(*, #x) > .txt { flex: 1 1 auto; padding: 0 6px; box-shadow: 0 0 0 1px var(--on-base); margin-left: 1px; }
   :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x)::before { content: ""; position: absolute; inset: -16px 0 100%; background: inherit; mask-image: linear-gradient(transparent, #000); pointer-events: none; }
   :is(.today, .first, .done, .train, .desk, .sv) * { order: var(--o, initial); }
