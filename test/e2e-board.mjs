@@ -127,6 +127,48 @@ try {
   check(label.z > label.pcz, `the Practice label sits above the pieces (z ${label.z} over ${label.pcz})`);
   check(label.color !== label.bg, `and its text color differs from its background (${label.color} on ${label.bg})`);
 
+  // The board's letters and numbers: no piece of any set covers them, on a computer or a phone.
+  // Three pictures (bare board, labels only, pieces only) show which pixels each one draws.
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  for (const [w, h, name] of [[1200, 800, 'computer'], [1600, 1000, 'big screen'], [390, 844, 'phone']]) {
+    const p = await ctx.newPage();
+    await p.setViewportSize({ width: w, height: h });
+    await p.goto(URL_ + '#train');
+    await p.waitForSelector('#board .sq');
+    await p.evaluate(async (fen) => {
+      const { Board } = await import('./js/board.js');
+      const { Chess } = await import('./js/vendor/chess.js');
+      const old = document.querySelector('#board');
+      const el = old.cloneNode(false); // no listeners of the page's own board
+      old.replaceWith(el);
+      new Board(el).set({ chess: new Chess(fen), orientation: 'w' });
+      document.head.insertAdjacentHTML('beforeend', '<style>.no-l :is(.cr,.cf){visibility:hidden}.no-p .pc{visibility:hidden}*{transition:none!important;animation:none!important}</style>');
+    }, START);
+    const covered = {};
+    for (const set of ['staunton', 'classic', 'merida', 'papercut', 'fantasy', 'cartoon']) {
+      const shots = [];
+      for (const cls of ['no-l no-p', 'no-p', 'no-l']) {
+        await p.evaluate(([s, c]) => { document.documentElement.dataset.pieces = s; document.documentElement.classList.remove('no-l', 'no-p'); document.documentElement.classList.add(...c.split(' ')); }, [set, cls]);
+        await p.evaluate(() => Promise.all([...document.querySelectorAll('#board .pc')].map((d) => { const i = new Image(); i.src = getComputedStyle(d).backgroundImage.slice(5, -2); return i.decode(); })));
+        shots.push((await p.locator('#board').screenshot()).toString('base64'));
+      }
+      covered[set] = await p.evaluate(async (pics) => {
+        const [bare, labels, pieces] = await Promise.all(pics.map(async (b64) => {
+          const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
+          const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+          const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data;
+        }));
+        const drawn = (d, i) => Math.abs(d[i] - bare[i]) + Math.abs(d[i + 1] - bare[i + 1]) + Math.abs(d[i + 2] - bare[i + 2]) > 90;
+        let ink = 0, both = 0, piece = 0;
+        for (let i = 0; i < bare.length; i += 4) { const l = drawn(labels, i), q = drawn(pieces, i); ink += l; piece += q; both += l && q; }
+        return { ink, piece, share: both / ink };
+      }, shots);
+    }
+    check(Object.values(covered).every((c) => c.ink > 100 && c.piece > 5000), `${name}: the labels and every set of pieces are drawn`);
+    check(Object.values(covered).every((c) => c.share <= 0.04), `${name}: no set of pieces covers the letters and numbers (${Object.entries(covered).map(([s, c]) => `${s} ${(c.share * 100).toFixed(1)}%`).join(', ')})`);
+    await p.close();
+  }
+
   check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
 } finally {
   await browser.close();
