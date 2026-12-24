@@ -19,7 +19,7 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 Five pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
 
 - **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did, what it did to your puzzle rating, which days of the week you played, and the pattern you miss most (`js/set-end.js`).
-- **Train**: one puzzle at a time. Another list can be picked beside the board. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even.
+- **Train**: one puzzle at a time. Another list can be picked beside the board. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even. *Share* makes a link with the whole puzzle in it (`js/share-link.js`), so a friend can solve it with no account: nothing is stored on a server, and the link names neither the opponent nor the game. Chats show one picture for every link, `img/share.png` (`node tools/share-image.mjs` draws it), because a static site can't make one for each puzzle.
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
 - **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. Openings and Strengths and weaknesses are its other tabs.
@@ -237,6 +237,7 @@ node test/e2e-daily.mjs              # Move of the day, with a mocked shared dat
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
+node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 

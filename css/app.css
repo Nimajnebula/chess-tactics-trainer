@@ -2556,6 +2556,9 @@ button.cm.show { white-space: nowrap; }
 #view-train .card.playing > .po-turn { font-weight: 600; }
 .card.playing .acts > .txt:disabled { opacity: .45; }
 
+.share-url { flex: 1 1 100%; min-height: 44px; }
+#view-train .card > .p-share.up { display: none; }
+
 /* ---------- One menu for the pages of a section, on phones ---------- */
 .submenu { display: none; }
 /* Beside a page's numbers the head is narrow: the tabs still stay on one row. */
@@ -2709,6 +2712,10 @@ button.cm.show { white-space: nowrap; }
   /* A finished puzzle: the explanation comes first, and Next puzzle stays in reach above the pages. */
   #view-train .card:not(.over):not([data-id]) .btn { flex: 1 0 100%; }
   #view-train .card.over > .coach { order: 1; margin-top: 4px; line-height: 1.45; scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); } #view-train .card.over > .status { order: 2; } #view-train .card.over > .gain { order: 3; }
+  /* Share sits beside the headline: the buttons under the board stay on one row. */
+  #view-train .card.over { position: relative; } #view-train .card.over > h2 { padding-right: 84px; }
+  #view-train .card.over > .p-share.up { display: inline-flex; position: absolute; top: -4px; right: 0; margin: 0; } #view-train .card.over .acts > .p-share { display: none; }
+  #view-train .card.over > .acts { column-gap: 20px; } #view-train .card.over > .acts > .btn { padding: 0 18px; }
   #view-train .card.over > .acts { order: 4; position: sticky; z-index: 15; bottom: calc(64px + env(safe-area-inset-bottom)); margin: 10px -20px 0; padding: 8px 20px; background: light-dark(#fff, #08080b); }
   [data-winbar][data-side=b] #view-train .card.over > .acts { background: #08080b; } [data-winbar][data-side=w] #view-train .card.over > .acts { background: var(--side-w); }
 }
