@@ -37,7 +37,12 @@ drop policy if exists "anyone can read" on public.shared_puzzles;
 create policy "anyone can read" on public.shared_puzzles for select to anon, authenticated using (true);
 
 drop policy if exists "anyone can add" on public.shared_puzzles;
-create policy "anyone can add" on public.shared_puzzles for insert to anon, authenticated with check (true);
+do $$ begin
+  -- Once connect.sql has been run, only players with a connected chess account can add.
+  if to_regprocedure('public.has_chess_account()') is null then
+    create policy "anyone can add" on public.shared_puzzles for insert to anon, authenticated with check (true);
+  end if;
+end $$;
 
 -- Only these columns can be written; id and created_at always come from the database.
 revoke all on public.shared_puzzles from anon, authenticated;

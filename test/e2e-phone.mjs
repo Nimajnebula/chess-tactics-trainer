@@ -30,6 +30,9 @@ try {
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.route('https://lichess.org/**', (r) => r.fulfill({ status: 404, body: '' }));
 
@@ -43,8 +46,12 @@ try {
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 90000 });
 
+  // The site as it is online: with accounts.
+  await page.unroute('**/js/config.js*');
+  await page.reload();
+
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'practice', 'profile', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -85,11 +92,11 @@ try {
   // Your puzzles: the search box has the plain one-pixel border, and fills the row.
   await page.goto(URL_ + '#library');
   const q = await page.evaluate(() => { const i = document.getElementById('l-q'); const cs = getComputedStyle(i);
-    return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .subnav').getBoundingClientRect().top,
+    return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .submenu').getBoundingClientRect().top,
       stats: document.getElementById('l-stats').getBoundingClientRect().top }; });
   check(q.border === '2px solid', `the search box has the same 2px border as the other fields, not the sunken one (${q.border})`);
   check(q.w >= 320, `the search box fills the row (${Math.round(q.w)}px)`);
-  check(q.tabs < q.stats, 'the Practice tabs come before the counts on Your puzzles');
+  check(q.tabs < q.stats, 'the Practice menu comes before the counts on Your puzzles');
 
   // Openings: "Playing as" has its own row, so "White and Black" is not cut off.
   await page.goto(URL_ + '#openings');
@@ -143,6 +150,7 @@ try {
   // Desktop is untouched: the full board frame and the Train title are still there.
   const deskPage = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await deskPage.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await deskPage.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await deskPage.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await deskPage.goto(URL_ + '#train');
   await deskPage.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), await page.evaluate(() => localStorage.getItem('tactics-trainer.v1')));

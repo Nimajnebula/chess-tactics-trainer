@@ -57,6 +57,9 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (!SHOTS) await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   // Empty: the page says where the profile comes from.
@@ -113,7 +116,7 @@ try {
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'You*,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
+  check(tabs.join() === 'You*,Your week,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({
@@ -185,6 +188,7 @@ try {
   const p2 = await phone.newPage();
   p2.on('pageerror', (e) => errors.push(e.message));
   if (!SHOTS) await p2.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await p2.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await p2.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await p2.goto(URL_ + '#profile');
   await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);

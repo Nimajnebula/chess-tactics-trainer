@@ -45,6 +45,18 @@ export function cleanUsername(site, raw) {
 
 export const linkedSites = (accounts) => Object.keys(SITES).filter((s) => accounts?.[s]?.user);
 
+// The linked accounts the player has proved are theirs: only these bring in games on a site with
+// sign-in. connections: [{ site, user }] from the database (Cloud.connections).
+export const provenAccounts = (accounts, connections) => Object.fromEntries(connections
+  .filter((c) => SITES[c.site] && c.user)
+  .map((c) => [c.site, accounts?.[c.site]?.user?.toLowerCase() === c.user.toLowerCase() ? accounts[c.site] : { user: c.user }]));
+
+// Whether a puzzle or game is from one of these accounts' own games.
+export const playedBy = (g, accounts) => {
+  const mine = accounts?.[/lichess/i.test(g?.site || '') ? 'lichess' : 'chesscom']?.user;
+  return !!mine && !!g?.user && g.user.toLowerCase() === mine.toLowerCase();
+};
+
 // Where an import takes games from: your linked account, or both when All games is picked on the
 // Chess.com / Lichess switch. Empty with nothing linked. view: 'all', 'chesscom' or 'lichess'.
 export const importSources = (accounts, view = 'all') => linkedSites(accounts)

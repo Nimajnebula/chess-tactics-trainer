@@ -90,8 +90,8 @@ try {
     await page.waitForFunction(() => document.getElementById('fp-title').textContent === 'That was the mate', null, { timeout: 5000 });
     check(true, 'and shown');
     await page.click('#fp-acts .btn.primary');
-    await page.waitForSelector('.setup form[data-site="chesscom"]');
-    check(await page.locator('#c-form').count() === 0, 'Find mine goes to linking, not to a sign-up form');
+    await page.waitForSelector('#c-form'); // adding your own games starts with an account
+    check(await page.isVisible('.setup-skip a[href="#home"]'), 'Find mine asks for an account, with a way to keep playing without one');
     await ctx.close();
   }
 

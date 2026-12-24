@@ -1,6 +1,6 @@
 # Winning Side
 
-A browser app that downloads your games from **Chess.com** or **Lichess**, has Stockfish check every move you made, and turns the important moments into puzzles you can study.
+A browser app that downloads your own games from **Chess.com** or **Lichess**, has Stockfish check every move you made, and turns the important moments into puzzles you can study.
 
 It finds three kinds of puzzles, in this order of priority:
 
@@ -10,7 +10,7 @@ It finds three kinds of puzzles, in this order of priority:
 
 Puzzles come back on a spaced-repetition schedule: solve one cleanly and it waits longer before the next review; miss it and it returns soon.
 
-Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs (no Chess.com or Lichess login), Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup in Settings to move them to another browser.
+Everything runs in your browser. Games are fetched from the public Chess.com and Lichess APIs, Stockfish 19 runs as WebAssembly in a Web Worker, and puzzles are saved in your browser's local storage, and in your account if you sign in (see below). Use the backup in Settings to move them to another browser.
 
 **Start over** (in Settings) clears every puzzle and imported game (also in your account, when signed in) and adds five basic puzzles for trying out the site (`js/basics.js`). The puzzle rating starts again too. Day streak, linked accounts and Masters stay; Undo works until the page is closed or you import again. Basic puzzles count as solved, but never toward reports, your rating or Survival, and are never shared.
 
@@ -19,11 +19,11 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 Five pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
 
 - **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did, what it did to your puzzle rating, which days of the week you played, and the pattern you miss most (`js/set-end.js`).
-- **Train**: one puzzle at a time. Another list can be picked beside the board. The list says whose puzzles they are: *My games*, *Everyone* (puzzles players shared, nearest to your rating first), or *My level*: 2,058 Lichess puzzles from beginner to about 2350, nearest to your puzzle rating first (`js/level.js`, `data/level-puzzles.json`). They never join your collection.
+- **Train**: one puzzle at a time. Another list can be picked beside the board. The list says whose puzzles they are: *My games*, *Everyone* (puzzles players shared, nearest to your rating first), or *My level*: 2,058 Lichess puzzles from beginner to about 2350, nearest to your puzzle rating first (`js/level.js`, `data/level-puzzles.json`). They never join your collection. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even.
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
-- **You**: how many of the points you take, your ratings, and your best and weakest skill. Openings and Strengths and weaknesses are its other tabs.
-- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
+- **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. Openings and Strengths and weaknesses are its other tabs.
+- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
 **The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
 
@@ -48,7 +48,7 @@ Once you have solved a puzzle, its card also links straight to that position on 
 
 ## Going through a game
 
-The **Games** page gives any one game a free, full Stockfish analysis. Your Chess.com and Lichess games are listed by themselves (or paste a PGN). Pick one and step through it:
+The **Games** page gives any one game a free, full Stockfish analysis. Games from the Chess.com and Lichess accounts you have connected are listed by themselves. Pick one and step through it:
 
 - the **page as the evaluation bar** and a **graph** of White's winning chances through the game, like Lichess's (point at it for the move and score, click to jump);
 - every move **graded** like Chess.com's game review: book, brilliant, only good move, best, excellent, good, inaccuracy, mistake, miss or blunder. The cutoffs are Chess.com's published expected-points ranges (best 0, excellent up to 2 points of winning chances, good 5, inaccuracy 10, mistake 20, blunder beyond). Book moves come from Chess.com's opening link in the PGN (or Lichess's opening length), and from the site's own opening book: [Lichess's list of named openings](https://github.com/lichess-org/chess-openings) (CC0), looked up by position in `js/opening-book.js`. `tools/build-openings.mjs` makes `data/openings/book.json` from it, and the idea of each common opening is in `js/opening-ideas.js`. A miss hands back what the opponent's last move gave away (a mistake or worse), or lets a winning position slip. Brilliant is a sound sacrifice (best or nearly best, at least 2 pawns of material given up, not already completely winning). Captures are never the "only good move" (`gradeMove` in `js/review.js`);
@@ -63,13 +63,13 @@ Your missed wins and blunders in that game become puzzles, with the same ids and
 
 ## Masters
 
-The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (filter by Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
+The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (one menu narrows them to Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
 
 There are 19 famous games with 44 moments, in `js/masters.js`.
 
 ### Games from top events
 
-Next to the famous games, each top event has its own tab at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
+Next to the famous games, each top event is in the same menu at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
 
 To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS` in `tools/build-master-library.mjs` and run `node tools/build-master-library.mjs [event ids]` (a few seconds a game). It keeps decisive classical games of 30 plies or more, leaves out rapid, blitz, armageddon and playoff games, and keeps up to four moments a game.
 
@@ -142,17 +142,27 @@ The **How it works** page explains, in plain words, which moves become puzzles, 
 
 ## Sign in and linked accounts
 
-A first visit opens on a position to play: White can mate in two (`js/first-puzzle.js`). Then come two steps (`js/account-view.js`), link Chess.com or Lichess and import the first games, with the puzzles showing up as they are found, and after them the offer of an account to keep everything. After that **Settings** is in the top corner: how you train, light or dark (`js/theme.js`), the account, linked usernames, automatic imports, backup, start over, and deleting the account. The Games page lists the latest games of the linked accounts, with the same Chess.com / Lichess switch as You.
+**Everyone can play; only your own games can be added.** Without an account, visitors can play the opening position, other players' puzzles, Masters, Endgames, Survival and the basic puzzles. Adding games takes an account (email and password) with at least one Chess.com or Lichess account the player has **proved is theirs**. Another player's username and pasted PGNs are not accepted, because neither shows whose games they are. (Masters is separate: adding a top player's games to study there still works, and they never count as yours.) The rule is in `js/connect.js`.
 
-Players link their Chess.com and Lichess usernames (one, or both). Each time the site opens, it downloads the games played since the last check (the newest 25 the first time, then up to 50 new ones), has Stockfish analyze them in the background and adds their puzzles. Games already analyzed are skipped, and an account is not checked again within 10 minutes. Linking only needs the public username: Chess.com and Lichess are never asked for a password. The checks are in `js/accounts.js`, the page in `js/account-view.js`.
+How an account is proved, always checked in the database (`supabase/connect.sql`) and never just in the page:
 
-Players can also **sign in** with an email and a password. Signed in, their puzzles, progress, games, linked accounts and review days are saved to their account in the site's Supabase project and follow them to any device; each row can only be read or changed by its owner. Changes go up a few seconds after they happen; on another device the newer copy of each puzzle wins. Signing out saves the last changes and empties that browser. Signed out, everything works in the browser as before. The code is `js/cloud.js` (Supabase's Auth and REST APIs, no library).
+- **Lichess**: the player signs in on lichess.org and comes back (OAuth with PKCE, no permissions asked for; Lichess needs no registration for this). The database trades in the one-time code, asks Lichess whose it is and throws the key away.
+- **Chess.com**: signing in with Chess.com needs [their approval](https://www.chess.com/blog/CHESScom/chess-com-oauth-login-connected-board-application), so the player pastes a short code into the *Location* field of their Chess.com profile, and the database looks for it there. Each code only works for the player it was made for. They can remove it afterwards.
+
+A first visit opens on a position to play: White can mate in two (`js/first-puzzle.js`). Then come three steps (`js/account-view.js`): create an account, connect Chess.com or Lichess, and import the first games, with the puzzles showing up as they are found. After that **Settings** is in the top corner: how you train, light or dark (`js/theme.js`), the account, connected chess accounts, automatic imports, backup, start over, and deleting the account.
+
+Each time the site opens, it downloads the games played since the last check (the newest 25 the first time, then up to 50 new ones), has Stockfish analyze them in the background and adds their puzzles. Games already analyzed are skipped, and an account is not checked again within 10 minutes. The checks are in `js/accounts.js`.
+
+People from before this rule keep everything: puzzles from a typed username still play, and an account with nothing connected still opens and saves. New games wait until an account is connected.
+
+Signed in, their puzzles, progress, games, linked accounts and review days are saved to their account in the site's Supabase project and follow them to any device; each row can only be read or changed by its owner. Changes go up a few seconds after they happen; on another device the newer copy of each puzzle wins. Signing out saves the last changes and empties that browser. Signed out, puzzles are kept in the browser only. The code is `js/cloud.js` (Supabase's Auth and REST APIs, no library).
 
 To turn on sign-in (same Supabase project as the move of the day, about five minutes):
 
 1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change, and the function behind *Delete my account*. It also keeps, out of everyone's reach, whose account each newly shared puzzle came from (`shared_puzzle_owners`), so deleting an account deletes the puzzles it shared too. Puzzles shared while signed out, or before this was run, have no owner and stay. Run `supabase/setup.sql` first. Running it again is safe; until the current version has been run, deleting an account says it is not turned on yet and deletes nothing.
-2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. (To keep email confirmation, set up your own email service under **Authentication → Emails → SMTP Settings** first.)
-3. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
+2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. To have every email address proved as well, set up your own email service under **Authentication → Emails → SMTP Settings**, then turn **Confirm email** on: the site already handles the confirmation link.
+3. Paste `supabase/connect.sql` into the **SQL Editor** and run it. It must end with **ok** under both Chess.com and Lichess: that is this database reaching the two sites. If the site's address changes, change it in `private.site_address()` there too, or Lichess will refuse. Running it again is safe. Until it is run, nobody can connect an account, so nobody can add games.
+4. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
 
 Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
 
@@ -167,7 +177,7 @@ The Practice page shows a move of the day that every player sees. It comes only 
 
 A plain capture, a simple check or a one-move tactic is never featured. Each day at 7:00 AM Eastern Time (New York, daylight saving time included) every player gets the same new pick: the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared after 7:00 AM join the running the next day.
 
-Players tick "Put my best moves in the running for Move of the day" to share; standout moves are sent first. The position, the answer, both players' names, ratings and titles, the time control and the site are shared, so the puzzle can say who played it (ratings show once it is solved); dates and game links are not. The name columns came later: run `supabase/setup.sql` again on a table made before them. Until then the names travel as tags in the `themes` column (themes are always worked out again on reading, so nothing else uses it). Once it is run, players' browsers also fill in the names on puzzles they shared before names were kept (only on rows with no names). The pick favors positions shared with names. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+Players with a connected chess account tick "Put my best moves in the running for Move of the day" to share moves from their own games (the database refuses anyone else); standout moves are sent first. The position, the answer, both players' names, ratings and titles, the time control and the site are shared, so the puzzle can say who played it (ratings show once it is solved); dates and game links are not. The name columns came later: run `supabase/setup.sql` again on a table made before them. Until then the names travel as tags in the `themes` column (themes are always worked out again on reading, so nothing else uses it). Once it is run, players' browsers also fill in the names on puzzles they shared before names were kept (only on rows with no names). The pick favors positions shared with names. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
 
 The shared puzzles were cleared on December 22, 2026: `SHARED_SINCE` in `js/shared.js` leaves out everything shared before, and `supabase/clear-shared.sql` deletes those rows.
 
@@ -236,6 +246,7 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
+node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 

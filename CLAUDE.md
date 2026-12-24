@@ -9,7 +9,7 @@
   node test/e2e-daily.mjs       # Move of the day, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
   node test/e2e-analysis.mjs    # Games page: grade a game, solve its puzzle
-  node test/e2e-account.mjs     # first visit (account, link, import), sign-in and sync, Settings, delete account (mocked Supabase)
+  node test/e2e-account.mjs     # create an account, connect Chess.com (code) and Lichess (sign-in), import, sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
@@ -27,6 +27,7 @@
   node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
+  node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
