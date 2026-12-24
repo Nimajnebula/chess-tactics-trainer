@@ -115,7 +115,11 @@ A **master** here is a player rated 2300 or higher, which is the rating the FIDE
 
 The **Opening practice** page (`js/opening-practice.js`, `js/opening-practice-view.js`) plays one of your own openings against the replies masters choose most, in the proportion they choose them. When your move is not one masters play, the coach stops, says why and what it costs, and you try again or ask to see their moves. When the book ends, it says how many of your moves were masters' moves and what to play for next. *Look around* walks through the positions without being asked for a move.
 
-As you play, the page says **how many master games you are still following** and names up to three of them, each a link to that position in the game on Lichess. Games played at the board with an hour or more for each player come first, then the highest rated players (`js/master-games.js`). The names are in 256 small files in `data/openings/games/`, about 45 KB each, and only the file with the position on the board is loaded. In a position that one of your unsolved puzzles asks about, the games are counted but not named.
+As you play, the page says **how many master games you are still following** and names up to three of them, each a link that opens the game at that position. Games played at the board with an hour or more for each player come first, then the highest rated players (`js/master-games.js`). The names are in 256 small files in `data/openings/games/`, about 45 KB each, and only the file with the position on the board is loaded. In a position that one of your unsolved puzzles asks about, the games are counted but not named.
+
+### A whole master game on the site
+
+A game named in Opening practice, and every game on the Master games page, opens on its own page (`js/game-view.js`, addresses `#game/...`): the board, every move in a list, the winning chances as the page behind the board and as a graph, and the arrow keys, Home and End. Play a move of your own to try an idea against Stockfish, then go back to the game. Back leads to the position you came from. The moves of a broadcast game come from Lichess when you open it (its public study address, no sign-in), with its score after each move; the famous games and the library are stored on the site.
 
 ### What the studies teach
 
@@ -303,6 +307,7 @@ node test/e2e.mjs                    # full browser run (needs Playwright and Ch
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-lines.mjs              # What masters play here, and practicing an opening against their replies
 node test/e2e-learn.mjs              # Opening lessons: the Sicilian, its sidelines, playing it from memory, phones
+node test/e2e-game.mjs               # A master game played through on the site: from Opening practice and Master games, back again, no connection, phones
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
@@ -339,6 +344,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/master-moves.js`, `js/master-table.js`, `js/master-games.js`, `data/openings/`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
 | `js/opening-practice.js`, `js/opening-practice-view.js` | Opening practice: your openings against the replies masters choose |
 | `js/opening-lessons.js`, `js/lesson-view.js` | Opening lessons: the Sicilian move by move, its sidelines, and playing it from memory |
+| `js/game-view.js` | A whole master game, move by move |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/skills.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |

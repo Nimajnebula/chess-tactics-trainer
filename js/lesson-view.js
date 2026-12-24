@@ -19,6 +19,7 @@ import { LESSON_STUDIES, lessonAt, lessonsOf, nextLesson, learnHref, yourMoves, 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const DEPTH = 12;
+const OTHER = { share: 0.02, games: 20 }; // a move masters choose this often is another way to play, not a mistake
 const STEP_MS = 420; // between White's move and your answer to it
 
 let board = null;
@@ -202,7 +203,7 @@ export function lessonMove(uci) {
   const san = new Chess(want.fen).move(uciToMove(uci)).san;
   const here = mastersAt(db, want.fen), m = here?.moves.find((x) => x.uci === uci);
   // Another good move isn't a mistake: it only isn't this lesson.
-  if (rankOf(here, uci) === 'main') p.say = { cls: '', text: `Masters play ${san} here too, in ${percent(m.share)} of games. This lesson goes another way.` };
+  if (rankOf(here, uci) === 'main' || (m?.share >= OTHER.share && m.games >= OTHER.games)) p.say = { cls: '', text: `Masters play ${san} here too, in ${percent(m.share)} of games. This lesson goes another way.` };
   else { p.missed = true; p.say = { cls: 'no', text: `${san} is not the move here. Try again.` }; }
   draw([], { [uci.slice(2, 4)]: 'tried' });
   render();

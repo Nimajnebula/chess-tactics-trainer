@@ -7,20 +7,20 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const html = read('index.html');
 const css = read('css/app.css');
 
-for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish'], ['th-play', 'threats'], ['ol-play', 'lines']]) {
+for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish'], ['th-play', 'threats'], ['ol-play', 'lines'], ['gm-play', 'game']]) {
   test(`${id} uses the shared layout, with its own chance line and a way back`, () => {
     const at = html.indexOf(`id="${id}" class="desk"`);
     assert.ok(at > 0);
     const part = html.slice(at, html.indexOf('</section>', at));
     assert.match(part, new RegExp(`class="win-now" data-win="${name}"`));
-    assert.match(part, new RegExp(`<a href="#${name}" class="[^"]*back[^"]*">`));
+    assert.match(part, new RegExp(`<a (?:id="gm-back" )?href="#${name === 'game' ? 'masters' : name}" class="[^"]*back[^"]*">`));
     assert.ok(part.indexOf('desk-a') < part.indexOf('desk-b'));
   });
 }
 
 test('on every page with a board the chance heads the column of the words and the buttons', () => {
   const cols = [...html.matchAll(/class="[^"]*\bsay-col\b[^"]*">\s*<p class="win-now" data-win="(\w+)" hidden>.*?<\/p>\s*<div id="([\w-]+)"/g)].map((m) => m.slice(1).join(' '));
-  assert.deepEqual(cols.sort(), ['endgames eg-say', 'finish fs-card', 'lines ol-say', 'masters m-say', 'survival sv-panel', 'threats th-card', 'train puzzle-card']);
+  assert.deepEqual(cols.sort(), ['endgames eg-say', 'finish fs-card', 'game gm-say', 'lines ol-say', 'masters m-say', 'survival sv-panel', 'threats th-card', 'train puzzle-card']);
 });
 
 test('where the words and the buttons go is said once, for all of them', () => {

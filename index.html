@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=e0aeea8e">
+<link rel="stylesheet" href="css/app.css?v=7bd8712a">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -299,6 +299,18 @@
       <aside class="panel" id="ol-panel" aria-label="Opening practice">
         <div class="desk-a"><a href="#lines" class="back">All openings</a><div id="ol-about"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p><div id="ol-say"></div></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="view-game" class="view" hidden>
+    <h1 class="sr">Master game</h1>
+    <div id="gm-play" class="desk">
+      <div class="board-wrap"><div class="walnut"><div id="gm-board" aria-label="Master game"></div></div></div>
+      <aside class="panel" aria-label="Master game">
+        <div class="desk-a"><a id="gm-back" href="#masters" class="back">Back</a><div id="gm-about"></div>
+          <div class="ex-tools" id="gm-moves" hidden><div id="gm-graph"></div><div class="rv-list" id="gm-list" role="group" aria-label="Moves"></div><p class="meta" id="gm-from"></p></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="game" hidden><b></b> <span></span> <small></small></p><div id="gm-say"></div></div>
       </aside>
     </div>
   </section>
@@ -675,7 +687,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=35bf770f",
+  "./js/app.js": "./js/app.js?v=53740c3e",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -705,18 +717,19 @@
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
+  "./js/game-view.js": "./js/game-view.js?v=3b636454",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
   "./js/how.js": "./js/how.js?v=292b05fd",
   "./js/importers.js": "./js/importers.js?v=2f4d5b26",
-  "./js/lesson-view.js": "./js/lesson-view.js?v=77e7dfdc",
+  "./js/lesson-view.js": "./js/lesson-view.js?v=232705c9",
   "./js/level.js": "./js/level.js?v=c6d74fa5",
   "./js/library.js": "./js/library.js?v=6999656a",
   "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
-  "./js/master-games.js": "./js/master-games.js?v=399bb4fd",
+  "./js/master-games.js": "./js/master-games.js?v=835890ca",
   "./js/master-library.js": "./js/master-library.js?v=26d55b59",
   "./js/master-moves.js": "./js/master-moves.js?v=115da18b",
   "./js/master-table.js": "./js/master-table.js?v=27d1ece4",
-  "./js/masters-view.js": "./js/masters-view.js?v=282e555e",
+  "./js/masters-view.js": "./js/masters-view.js?v=6c996395",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/menu.js": "./js/menu.js?v=2208b70a",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
@@ -724,8 +737,8 @@
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
   "./js/opening-lessons.js": "./js/opening-lessons.js?v=691515d0",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=752280eb",
-  "./js/opening-practice.js": "./js/opening-practice.js?v=07491b0a",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=d67877c1",
+  "./js/opening-practice.js": "./js/opening-practice.js?v=bee4464f",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
   "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
   "./js/openings.js": "./js/openings.js?v=c72e40a4",
@@ -779,6 +792,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=35bf770f"></script>
+<script type="module" src="js/app.js?v=53740c3e"></script>
 </body>
 </html>
