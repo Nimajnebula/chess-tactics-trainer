@@ -8,6 +8,8 @@ import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
 import { AT_MOVE, openingStats, explain, highlights, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
 import { ratings, pgnRatings } from './importers.js';
+import { isSolved } from './library.js';
+import { planFor, slipsFor, studyCredit } from './opening-theory.js';
 import { isPlayable } from './analyzer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -128,6 +130,7 @@ function renderOpening(s) {
         <h3>Your winning chances, move by move</h3>
         ${chart(s)}
       </div>
+      ${theoryHtml(s)}
       <div class="op-games">
         <h3>Games</h3>
         <table class="stack"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>After move ${AT_MOVE}</th><th>What decided it</th></tr></thead><tbody>
@@ -141,6 +144,23 @@ function renderOpening(s) {
       </div>
     </div>
   </details>`;
+}
+
+// What strong players teach about this opening: your plan, the well-known mistakes, and whose studies it is from.
+function theoryHtml(s) {
+  const plan = planFor(s.name, s.games.map((g) => g.opening?.name));
+  const slips = slipsFor(s.name, s.color, s.line, { asked: store.all().filter((p) => !isSolved(p)).map((p) => p.fen) });
+  const todo = plan?.[s.color];
+  if (!todo && !slips.length) return '';
+  const from = [...new Set([...(todo ? plan.studies : []), ...slips.map((x) => x.study)])].map(studyCredit);
+  return `<div class="op-theory">
+        ${todo ? `<h3>What to play for as ${sideName(s.color)}${plan.key !== s.name ? ` <span class="meta">${esc(plan.key)}</span>` : ''}</h3><p>${esc(todo)}</p>` : ''}
+        ${slips.length ? `<h3>Well-known mistakes</h3><ul class="slips">${slips.map((x) => {
+          const n = x.moves.length - 1;
+          return `<li><span class="slip-who">${x.color === s.color ? 'Avoid' : 'Punish'}</span> <b>${Math.floor(n / 2) + 1}${n % 2 ? '...' : '.'} ${esc(x.san)}</b> <span class="line">after ${esc(movesText(x.moves.slice(0, -1), 0))}</span><br>${esc(x.why)} ${x.color === s.color ? `${esc(x.better)} is better.` : `${sideName(x.color)} should play ${esc(x.better)}.`}</li>`;
+        }).join('')}</ul>` : ''}
+        <p class="meta">Drawn from Lichess studies, in our own words: ${from.map((c) => `<a href="${c.url}" target="_blank" rel="noopener">${esc(c.about)}</a> by ${titleBadge(c.title)}${esc(c.by)}`).join(', ')}.</p>
+      </div>`;
 }
 
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
