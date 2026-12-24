@@ -331,7 +331,7 @@ export async function fetchGame(game, { user = game?.user, signal, fetchFn = fet
       if (g?.pgn) return { ...chessComGame(g, user), id: game.id };
     }
   }
-  throw new Error('The moves of this game are not saved. Paste its PGN below to go through it.');
+  throw new Error('The moves of this game are not saved, so it can\'t be opened.');
 }
 
 // Look a Lichess game up again, for its accuracy once it has been analyzed on Lichess.

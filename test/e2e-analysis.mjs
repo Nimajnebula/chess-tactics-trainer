@@ -32,6 +32,9 @@ try {
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8768/#analysis');
@@ -39,6 +42,7 @@ try {
   check(await page.isVisible('#rv-pick') && await page.isHidden('#rv-main'), 'the page starts with the game picker');
   // The titled-player lists arrive a moment later: the form you are using must stay as it is.
   const late = await browser.newPage();
+  await late.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await late.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   let answered = 0;
   await late.route('https://api.chess.com/**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); answered++; await r.fulfill({ json: { players: ['Rival'] }, headers: { 'access-control-allow-origin': '*' } }); });
@@ -218,6 +222,7 @@ try {
   // Linked accounts: the page knows whose games to list.
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await fresh.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await fresh.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await fresh.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   let lichessDown = false;
   const li = [1, 2, 3].map((i) => JSON.stringify({ id: `li${i}`, variant: 'standard', speed: 'rapid', createdAt: 1765800000000 - i * 1e7, status: 'mate', winner: 'white',

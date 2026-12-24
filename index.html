@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=15afc0ec">
+<link rel="stylesheet" href="css/app.css?v=2f888fd9">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -102,6 +102,8 @@
     </header>
     <div class="import">
     <div>
+      <div id="i-gate" class="form i-gate" hidden></div>
+      <div id="i-form">
       <form id="import-form" class="form">
         <div id="i-mine" class="i-mine" hidden></div>
         <div id="i-other" class="i-other">
@@ -133,6 +135,7 @@
         <button type="button" class="link" id="i-switch" hidden></button>
       </form>
       <div id="import-status" aria-live="polite"></div>
+      </div>
     </div>
     <aside class="how">
       <h2>What you'll get</h2>
@@ -238,7 +241,7 @@
         <h1>Where your games turned</h1>
         <p class="lede">White's advantage is above the middle, Black's below. The red dot is the move that cost you.</p>
       </div>
-      <p class="head-r">New games arrive by themselves. <a href="#import">Add games or a PGN</a></p>
+      <p class="head-r">New games arrive by themselves. <a href="#import">Add games</a></p>
     </header>
     <div id="rv-pick"></div>
     <div id="rv-main" class="train rv" hidden>
@@ -434,8 +437,8 @@
       <section aria-labelledby="set-sites">
         <h2 id="set-sites">Chess accounts</h2>
         <div><div id="acct-sites" class="acct-sites"></div>
-          <p class="meta">Your games are public on both sites, so only your username is needed, never a password.</p>
-          <div class="srow"><div><b>A file of games</b><p>Add any PGN, from a club or a tournament.</p></div><a class="btn" href="#import">Add a PGN</a></div></div>
+          <p class="meta">Winning Side never sees your Chess.com or Lichess password.</p>
+          <div class="srow" id="set-pgn" hidden><div><b>A file of games</b><p>Add any PGN, from a club or a tournament.</p></div><a class="btn" href="#import">Add a PGN</a></div></div>
       </section>
       <section aria-labelledby="set-import">
         <h2 id="set-import">New games</h2>
@@ -505,17 +508,18 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=86e7c978",
-  "./js/accounts.js": "./js/accounts.js?v=e8f08441",
+  "./js/account-view.js": "./js/account-view.js?v=2fa2a73e",
+  "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=dfd5c06f",
+  "./js/app.js": "./js/app.js?v=72111da0",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
-  "./js/cloud.js": "./js/cloud.js?v=51dcfc1a",
+  "./js/cloud.js": "./js/cloud.js?v=fc7906b4",
   "./js/coach-links.js": "./js/coach-links.js?v=bd2e3a62",
   "./js/coach.js": "./js/coach.js?v=8f47fe7a",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
+  "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/empty.js": "./js/empty.js?v=8fa2975f",
   "./js/endgames-view.js": "./js/endgames-view.js?v=f93e1551",
@@ -526,8 +530,8 @@
   "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
-  "./js/how.js": "./js/how.js?v=f31fe07d",
-  "./js/importers.js": "./js/importers.js?v=2d15e727",
+  "./js/how.js": "./js/how.js?v=8aca2a77",
+  "./js/importers.js": "./js/importers.js?v=6dd6427a",
   "./js/library.js": "./js/library.js?v=6999656a",
   "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
@@ -546,7 +550,7 @@
   "./js/profile.js": "./js/profile.js?v=c8fefb23",
   "./js/rating-view.js": "./js/rating-view.js?v=29b6c605",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=aa32efe8",
+  "./js/review-view.js": "./js/review-view.js?v=7768e083",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=4dc38a83",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
@@ -558,7 +562,7 @@
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=4be32218",
   "./js/sound.js": "./js/sound.js?v=1f228a11",
-  "./js/store.js": "./js/store.js?v=c23744f9",
+  "./js/store.js": "./js/store.js?v=ad6bd25d",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=8ef8e8d4",
@@ -577,6 +581,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=dfd5c06f"></script>
+<script type="module" src="js/app.js?v=72111da0"></script>
 </body>
 </html>

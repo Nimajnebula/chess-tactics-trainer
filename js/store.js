@@ -24,7 +24,8 @@ export function cleanState(s) {
   const out = { ...s, analysed: isObj(s.analysed) ? s.analysed : {}, puzzles: {}, games: {} };
   for (const [id, p] of Object.entries(isObj(s.puzzles) ? s.puzzles : {})) {
     // Master games moved to their own page (js/study.js), so their old puzzles leave the collection.
-    if (isObj(p) && p.category !== 'master') out.puzzles[id] = p;
+    // The move of the day has that category too, and stays: it remembers that you solved it.
+    if (isObj(p) && (p.category !== 'master' || p.daily)) out.puzzles[id] = p;
   }
   for (const [id, g] of Object.entries(isObj(s.games) ? s.games : {})) if (isObj(g)) out.games[id] = g;
   return out;
@@ -311,7 +312,7 @@ export function applyRemote(kind, rows) {
       continue;
     }
     if (local && JSON.stringify(local) === JSON.stringify(data)) continue;
-    if (kind === 'p' && data.category === 'master') continue;
+    if (kind === 'p' && data.category === 'master' && !data.daily) continue;
     coll[id] = data;
     if (kind === 'g') state.analysed[id] = state.analysed[id] || rmt || 1;
     changed++;

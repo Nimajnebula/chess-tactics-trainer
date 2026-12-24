@@ -34,6 +34,16 @@ export function authMessage(status, body = {}) {
   return msg || `Sign-in failed (${status}).`;
 }
 
+// What the database answers when a chess account can't be connected (supabase/connect.sql), in plain words.
+export const CONNECT_ERRORS = {
+  no_player: 'There is no Chess.com player with that name.',
+  no_code: 'Your code is not in that Chess.com profile yet. Check that you saved it. Chess.com can take a few minutes to show the change, so try again shortly.',
+  too_fast: 'One moment, then try again.',
+  unreachable: 'That site did not answer. Try again in a minute.',
+  refused: 'Lichess did not confirm that sign-in. Try connecting again.',
+  last_one: 'Your account needs at least one connected chess account. Connect another one first.',
+};
+
 export function checkCredentials(email, password) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return 'Type your email address.';
   if (String(password || '').length < 6) return 'Passwords are at least 6 characters.';
@@ -58,6 +68,10 @@ export class Cloud {
     else this.storage.removeItem(SESSION_KEY);
   }
   get user() { return this.session?.user || null; }
+  // The chess accounts this player has proved are theirs ([{ site, user }]) and the code for
+  // their Chess.com profile, as the database last said. They go when the session goes.
+  get connections() { return this.session?.chess || []; }
+  get code() { return this.session?.code || ''; }
 
   headers(token, extra = {}) {
     return { apikey: this.cfg.key, Authorization: `Bearer ${token || this.cfg.key}`, ...extra };
@@ -80,7 +94,8 @@ export class Cloud {
 
   keep(data) {
     const expiresAt = data.expires_at ? data.expires_at * 1000 : this.now() + (data.expires_in || 3600) * 1000;
-    const s = { access_token: data.access_token, refresh_token: data.refresh_token, expires_at: expiresAt,
+    const had = this.session;
+    const s = { ...(had?.user?.id === data.user?.id ? { chess: had.chess, code: had.code } : {}), access_token: data.access_token, refresh_token: data.refresh_token, expires_at: expiresAt,
       user: { id: data.user?.id, email: data.user?.email } };
     this.session = s;
     return s;
@@ -103,6 +118,25 @@ export class Cloud {
     this.session = null;
     if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
   }
+
+  // Connected chess accounts (supabase/connect.sql). Each call resolves with the list as it is now.
+  async chess(fn, body = {}) {
+    let r;
+    try {
+      r = await this.rest(`rpc/${fn}`, { method: 'POST', body, answer: true });
+    } catch (err) {
+      if (err.status === 404) err.message = 'Connecting chess accounts is not turned on for this site yet.';
+      else if (err.status) err.message = `The account service answered with an error (${err.status}). Try again in a minute.`;
+      throw err;
+    }
+    if (r?.error) throw Object.assign(new Error(CONNECT_ERRORS[r.error] || 'That did not work. Try again.'), { code: r.error });
+    this.session = { ...this.session, chess: r?.connections || [], code: r?.code || '' };
+    return this.connections;
+  }
+  loadConnections() { return this.chess('my_chess_accounts'); }
+  connectChesscom(username) { return this.chess('connect_chesscom', { username }); }
+  connectLichess(code, verifier) { return this.chess('connect_lichess', { code, verifier }); }
+  disconnect(site) { return this.chess('disconnect_chess', { which: site }); }
 
   // Deletes the account for good. The database function (supabase/accounts.sql) removes the
   // sign-in, every row the player saved and every puzzle they shared while signed in. Only then is the session forgotten.
@@ -133,7 +167,7 @@ export class Cloud {
     }
   }
 
-  async rest(path, { method = 'GET', body, prefer } = {}, retried = false) {
+  async rest(path, { method = 'GET', body, prefer, answer = method === 'GET' } = {}, retried = false) {
     const token = await this.token();
     const res = await this.fetch(`${this.cfg.url}/rest/v1/${path}`, {
       method,
@@ -142,7 +176,7 @@ export class Cloud {
     });
     if (res.status === 401 && !retried) {
       await this.token({ force: true });
-      return this.rest(path, { method, body, prefer }, true);
+      return this.rest(path, { method, body, prefer, answer }, true);
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '');
@@ -151,7 +185,7 @@ export class Cloud {
       err.status = res.status;
       throw err;
     }
-    return res.status === 204 || method !== 'GET' ? null : res.json();
+    return res.status === 204 || !answer ? null : res.json();
   }
 
   // Rows of a table changed since `since` (an ISO time, or null for all), oldest first.

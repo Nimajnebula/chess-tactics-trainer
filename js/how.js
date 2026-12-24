@@ -12,7 +12,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-steps">
   <h2 id="h-steps">From your games to a puzzle</h2>
   <ol class="steps">
-    <li><b>Download.</b> Your newest games (up to ${maxGames}) come from Chess.com or Lichess, or from PGN you paste in.</li>
+    <li><b>Download.</b> Your newest games (up to ${maxGames}) come from the Chess.com or Lichess account you connected.</li>
     <li><b>Which moves are checked.</b> Only your own moves, from move ${cfg.skipMoves} on, so opening book moves are left alone.</li>
     <li><b>A quick screen.</b> Stockfish takes a short look at every position (up to ${cfg.screenNodes.toLocaleString('en')} positions searched). A move gets the full check if your winning chances fell by ${cfg.screenDrop} points or more, or if Stockfish wanted a check, capture or promotion there and you were not already losing. The <i>Deep</i> setting skips the screen and checks every move fully.</li>
     <li><b>The full check.</b> Stockfish searches the position before your move to a depth set by the Analysis choice (Quick 10, Standard 14, Deep 18; Auto picks 8 to 14 so the import finishes in about five minutes), finds its two best moves, and also scores the position after the move you played.</li>

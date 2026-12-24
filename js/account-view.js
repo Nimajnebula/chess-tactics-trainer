@@ -14,7 +14,8 @@ import { Pace, analyzeMany, cfgFor, engineCount, modeOf } from './batch.js';
 import { gameRecord } from './openings-view.js';
 import { refreshTitled } from './titles.js';
 import { findNames } from './names.js';
-import { Cloud, syncOnce, checkCredentials } from './cloud.js';
+import { syncOnce, checkCredentials } from './cloud.js';
+import { cloud, ownGamesOnly, importAccounts, alignAccounts, lichessTrip, lichessReturn } from './connect.js';
 import { miniBoardHtml } from './lounge.js';
 import { FIRST, mountFirst } from './first-puzzle.js';
 
@@ -27,7 +28,10 @@ const MODE = 'auto';
 const MAX_ENGINES = 2;
 
 let hooks = { onPuzzles: () => {}, onNames: () => {}, isBusy: () => false };
-export const cloud = new Cloud();
+export { cloud };
+let changing = null; // the connected site being swapped for another account
+let proving = ''; // the Chess.com username waiting for its code to be found
+try { proving = sessionStorage.getItem('tactics-trainer.proving') || ''; } catch {}
 let cloudMsg = { text: '', cls: '' };
 let syncTimer = null;
 let syncing = null; // the cloud sync in progress (a promise)
@@ -49,6 +53,7 @@ export function initAccount(opts = {}) {
   // Linking and unlinking work the same in the first-visit steps and in Settings.
   $('acct-sites').addEventListener('submit', onLink);
   $('acct-sites').addEventListener('click', unlinkClick);
+  $('set-pgn').hidden = ownGamesOnly();
   $('acct-auto').addEventListener('change', (e) => store.setAutoCheck(e.target.checked));
   $('setup-body').addEventListener('submit', (e) => { if (e.target.id === 'c-form') onSignIn(e); });
   $('setup-body').addEventListener('click', setupClick);
@@ -87,8 +92,9 @@ export function initAccount(opts = {}) {
 }
 
 /* ---------- The first visit: a puzzle, chess accounts, first import, account ---------- */
-export const STEPS = ['link', 'import', 'sign-in'];
-const STEP_NAMES = { link: 'Your chess accounts', import: 'Your first games', 'sign-in': 'Keep your progress' };
+// With sign-in, games only come from accounts the player has proved are theirs, so the account is first.
+export const STEPS = ['sign-in', 'link', 'import'];
+const STEP_NAMES = { link: 'Your chess accounts', import: 'Your first games', 'sign-in': 'Your account' };
 
 // Nothing saved, linked or signed in, and the first-visit page was never skipped.
 export function isNewVisitor() {
@@ -107,6 +113,7 @@ export function showSetup(name) {
   else if (name === 'sign-in') { step = 'sign-in'; mode = 'in'; }
   else step = STEPS.includes(name) ? name : 'play';
   if (step === 'sign-in' && (!cloud.enabled || cloud.user)) step = 'link';
+  if (['link', 'import'].includes(step) && cloud.enabled && !cloud.user) { step = 'sign-in'; mode = 'up'; }
   if (step === 'import' && check.state !== 'running') check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
   // Moving between steps: keyboards and screen readers start at the new heading.
   const moved = !!$('setup-body').dataset.drawn;
@@ -138,11 +145,11 @@ function setupClick(e) {
 }
 
 const stepsHtml = () => {
-  // Signing in is not a step of setting up, and with an account already there is none to make.
-  if (step === 'sign-in' && (mode === 'in' || !linkedSites(store.accounts()).length)) return '';
-  const list = STEPS.filter((s) => s !== 'sign-in' || (cloud.enabled && !cloud.user));
+  // Signing in is not a step of setting up.
+  if (step === 'sign-in' && mode === 'in') return '';
+  const list = STEPS.filter((s) => s !== 'sign-in' || cloud.enabled);
   const at = list.indexOf(step);
-  return `<ol class="setup-steps" aria-label="Setting up">${list.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i + 1}</b><span>${STEP_NAMES[s]}</span></li>`).join('')}</ol>`;
+  return `<ol class="setup-steps" aria-label="Setting up">${list.map((s, i) => `<li class="${i < at ? 'past' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i + 1}</b><span>${STEP_NAMES[s]}</span></li>`).join('')}</ol>`;
 };
 
 const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(FIRST.fen, 'w', FIRST.last)}
@@ -151,7 +158,7 @@ const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(FIRST.fen, 
 const signInHtml = () => {
   const up = mode === 'up';
   return `<h1>${up ? 'Create your account' : 'Welcome back'}</h1>
-    <p class="lede">${up ? 'It keeps your puzzles, ratings and progress, and brings them to every device you use.' : 'Sign in and your puzzles, ratings and linked accounts come with you.'}</p>
+    <p class="lede">${up ? 'Next you connect Chess.com or Lichess, and your own games become puzzles that follow you to every device.' : 'Sign in and your puzzles, ratings and linked accounts come with you.'}</p>
     <div class="seg setup-mode" role="group" aria-label="New or returning">
       <button type="button" data-mode="up" aria-pressed="${up}">Create account</button><button type="button" data-mode="in" aria-pressed="${!up}">Sign in</button>
     </div>
@@ -161,22 +168,22 @@ const signInHtml = () => {
       ${up ? '<p class="meta" id="c-note">At least 6 characters. Use a different one from your Chess.com or Lichess password.</p>' : ''}
       <button type="submit" class="primary" id="${up ? 'c-up' : 'c-in'}">${up ? 'Create account' : 'Sign in'}</button>
     </form>
-    <p class="setup-skip"><a href="${linkedSites(store.accounts()).length ? '#home' : '#account/link'}">Continue without an account</a><span>Everything is then saved in this browser only.</span></p>`;
+    <p class="setup-skip"><a href="#home" data-skip>Keep playing without an account</a><span>Every puzzle here stays open to you. Only adding your own games needs an account.</span></p>`;
 };
 
 const linkHtml = () => {
-  const n = linkedSites(store.accounts()).length;
-  return `<h1>Where do you play?</h1>
-    <p class="lede">Type your username for one site or both. Your games are public there, so no password is needed.</p>
+  const n = linkedSites(importAccounts()).length;
+  return `<h1>${ownGamesOnly() ? 'Connect your chess account' : 'Where do you play?'}</h1>
+    <p class="lede">${ownGamesOnly() ? 'One site or both. You show that the account is yours, and only your own games come in. We never see your password there.' : 'Type your username for one site or both. Your games are public there, so no password is needed.'}</p>
     <div class="acct-sites"></div>
     <div class="row setup-next">${n ? '<a class="btn primary" href="#account/import">Continue</a>' : '<button type="button" class="primary" disabled>Continue</button>'}
       ${n ? '' : '<a class="btn ghost" href="#home" data-skip>Look around first</a>'}</div>`;
 };
 
 const importHtml = () => {
-  const sites = linkedSites(store.accounts());
-  if (!sites.length) return `<h1>Bring in your games</h1><p class="lede">Link Chess.com or Lichess first, so Winning Side knows whose games to look at.</p>
-    <div class="row setup-next"><a class="btn primary" href="#account/link">Link an account</a><a class="btn" href="#import">Paste a PGN instead</a></div>`;
+  const sites = linkedSites(importAccounts());
+  if (!sites.length) return `<h1>Bring in your games</h1><p class="lede">${ownGamesOnly() ? 'Connect' : 'Link'} Chess.com or Lichess first, so Winning Side knows whose games to look at.</p>
+    <div class="row setup-next"><a class="btn primary" href="#account/link">${ownGamesOnly() ? 'Connect' : 'Link'} an account</a>${ownGamesOnly() ? '' : '<a class="btn" href="#import">Paste a PGN instead</a>'}</div>`;
   const names = sites.map((s) => SITES[s].name).join(' and ');
   if (check.state === 'running') {
     const pct = check.total ? Math.round((check.done / check.total) * 100) : 0;
@@ -189,8 +196,7 @@ const importHtml = () => {
   if (check.state === 'done' && !check.error) return `<h1>${check.puzzles ? `${check.puzzles} puzzle${check.puzzles === 1 ? '' : 's'} from your own games` : 'Your games are in'}</h1>
       <p class="lede" id="setup-now" role="status">${esc(check.puzzles && check.done ? `From ${check.done} game${check.done === 1 ? '' : 's'}. The newest are waiting on Today, and You shows how you play.` : check.text)}</p>
       <div class="row setup-next">${check.puzzles ? '<a class="btn primary" href="#train">Solve the first one</a>' : '<a class="btn primary" href="#import">Import more games</a>'}<a class="btn" href="#analysis">Look through a game</a></div>
-      ${cloud.enabled && !cloud.user ? '<p class="setup-keep"><b>Keep them.</b> These are saved in this browser only. <a href="#account/create">Create a free account</a> to have them on every device.</p>' : ''}
-      <p class="meta">For older games, another player or a PGN file, use <a href="#import">Import games</a> at the top of the site. To unlink an account or stop automatic imports, go to <a href="#settings">Settings</a>.</p>`;
+      <p class="meta">For older games${ownGamesOnly() ? '' : ', another player or a PGN file'}, use <a href="#import">Import games</a>. To change your chess accounts or stop automatic imports, go to <a href="#settings">Settings</a>.</p>`;
   return `<h1>Bring in your games</h1>
     <p class="lede">Winning Side downloads your newest games from ${names}, and Stockfish looks for the wins and the mistakes in each one.</p>
     ${check.error ? `<p class="err" role="alert">${esc(check.text)}</p>` : ''}
@@ -255,6 +261,7 @@ function renderSetup() {
 
 // The linked accounts, or a form to link one, on the first visit and in Settings.
 function drawSites(box) {
+  if (ownGamesOnly()) { drawConnect(box); return; }
   const accounts = store.accounts();
   const typed = Object.fromEntries([...box.querySelectorAll('form[data-site]')].map((f) => [f.dataset.site, f.querySelector('input').value]));
   box.innerHTML = Object.entries(SITES).map(([site, info]) => {
@@ -276,9 +283,138 @@ function drawSites(box) {
   }).join('');
 }
 
-function unlinkClick(e) {
+// The same place on a site with sign-in: connect an account by proving it is yours.
+function drawConnect(box) {
+  if (!cloud.user) {
+    const old = linkedSites(store.accounts()).length;
+    box.innerHTML = `<div class="acct-gate"><p>${old ? 'New games now come in only from accounts people have shown are theirs. Your puzzles are still here. To keep adding games, ' : 'To turn your own games into puzzles, '}create an account and connect Chess.com or Lichess.</p>
+      <div class="row"><a class="btn primary" href="#account/create">Create account</a><a class="btn" href="#account/sign-in">Sign in</a></div></div>`;
+    return;
+  }
+  const mine = importAccounts(), n = linkedSites(mine).length;
+  const focus = box.contains(document.activeElement) ? document.activeElement.id || document.activeElement.name : '';
+  const typed = box.querySelector('form[data-site="chesscom"] input[name="user"]')?.value;
+  const err = (site) => (errors[site] ? `<p class="err" role="alert">${esc(errors[site])}</p>` : '');
+  box.innerHTML = Object.entries(SITES).map(([site, info]) => {
+    const a = mine[site];
+    if (a && changing !== site) {
+      return `<div class="acct-site linked" data-site="${site}">
+        <div><span class="acct-name">${info.name}, connected</span>
+          <b><a href="${esc(info.profile(a.user))}" target="_blank" rel="noopener">${esc(a.user)}</a></b>
+          <span class="meta">${a.checkedAt ? `Last checked ${esc(agoText(a.checkedAt))}` : 'No games imported yet'}</span></div>
+        <div class="row"><button type="button" data-change="${site}" aria-label="Use a different ${info.name} account">Change</button>${n > 1 ? `<button type="button" data-unlink="${site}" aria-label="Disconnect ${info.name}">Disconnect</button>` : ''}</div>${err(site)}
+      </div>`;
+    }
+    const back = a ? '<button type="button" class="txt" data-change="">Cancel</button>' : '';
+    if (site === 'lichess') return `<div class="acct-site" data-site="lichess">
+        <div class="acct-what"><span class="acct-name">Lichess</span><span class="meta">Sign in on lichess.org and come straight back.${a ? ' Sign out there first to use a different account.' : ''}</span></div>
+        <div class="row"><button type="button" data-lichess>Connect Lichess</button>${back}</div>${err(site)}</div>`;
+    if (!proving) return `<form class="acct-site" data-site="chesscom">
+        <label><span class="acct-name">Chess.com</span>
+          <input name="user" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Your username" value="${esc(typed ?? store.accounts().chesscom?.user ?? '')}"></label>
+        <button type="submit">Connect Chess.com</button>${back}${err(site)}</form>`;
+    return `<form class="acct-site proving" data-site="chesscom">
+        <div class="acct-what"><span class="acct-name">Chess.com</span><b>Show that ${esc(proving)} is you</b></div>
+        <ol><li>Copy your code: <code id="prove-code">${esc(cloud.code)}</code> <button type="button" data-copy-code>Copy</button></li>
+          <li>Open <a href="https://www.chess.com/settings" target="_blank" rel="noopener">your Chess.com settings</a>, paste it into <b>Location</b> and save.</li>
+          <li>Come back here and check. After that you can put your location back.</li></ol>
+        <div class="row"><button type="submit" class="primary" id="prove-go">Check my profile</button><button type="button" class="txt" data-prove-stop>Use a different name</button></div>${err(site)}</form>`;
+  }).join('');
+  if (focus) (document.getElementById(focus) || box.querySelector(`[name="${CSS.escape(focus)}"]`))?.focus();
+}
+
+function setProving(user) {
+  proving = user;
+  try { if (user) sessionStorage.setItem('tactics-trainer.proving', user); else sessionStorage.removeItem('tactics-trainer.proving'); } catch {}
+}
+
+async function connectClick(e) {
+  const change = e.target.closest('[data-change]');
+  if (change) { changing = change.dataset.change || null; setProving(''); Object.keys(errors).forEach((k) => delete errors[k]); renderAccount(); return; }
+  if (e.target.closest('[data-prove-stop]')) { setProving(''); delete errors.chesscom; renderAccount(); return; }
+  const copy = e.target.closest('[data-copy-code]');
+  if (copy) { try { await navigator.clipboard.writeText(cloud.code); copy.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('prove-code')); } return; }
+  const go = e.target.closest('[data-lichess]');
+  if (go) {
+    go.disabled = true;
+    location.href = await lichessTrip(location.href, { userId: cloud.user.id });
+  }
+}
+
+// An account was just connected: the games and names follow it.
+function connected(site, setup) {
+  changing = null;
+  delete errors[site];
+  alignAccounts();
+  renderAccount();
+  if (!setup) runSync({ loud: true });
+}
+
+const reachText = (err) => (err instanceof TypeError ? 'Could not reach the account service. Check your connection and try again.' : err.message);
+
+async function onProve(form) {
+  const setup = !!form.closest('#setup-body');
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  button.textContent = 'Checking…';
+  try {
+    if (!proving) {
+      const { user, error } = cleanUsername('chesscom', form.user.value);
+      if (error) throw new Error(error);
+      const found = await lookupPlayer('chesscom', user);
+      if (!cloud.code) await cloud.loadConnections();
+      setProving(found.user);
+      delete errors.chesscom;
+      renderAccount();
+    } else {
+      await cloud.connectChesscom(proving);
+      setProving('');
+      connected('chesscom', setup);
+    }
+  } catch (err) {
+    errors.chesscom = reachText(err);
+    renderAccount();
+  }
+}
+
+// Back from lichess.org. Runs before the page is drawn, so the code leaves the address bar at once.
+let lichessAnswer = null;
+export function catchReturn() {
+  lichessAnswer = lichessReturn(location.search, { userId: cloud.user?.id });
+  if (lichessAnswer) history.replaceState(null, '', `${location.pathname}#account/link`);
+  // The link in a confirmation email comes back signed in, on whatever device it was opened.
+  // Following a link should not sign anyone in to an account, so it asks for the password.
+  const mail = new URLSearchParams(location.hash.slice(1));
+  if (mail.get('access_token') || mail.get('error_description')) {
+    cloudMsg = mail.get('access_token') ? { text: 'Your email is confirmed. Sign in to go on.', cls: '' } : { text: `${mail.get('error_description')}. Sign in, or create the account again for a new link.`, cls: 'err' };
+    history.replaceState(null, '', `${location.pathname}#account/sign-in`);
+  }
+}
+async function finishLichess() {
+  const r = lichessAnswer;
+  lichessAnswer = null;
+  if (!r) return;
+  try {
+    if (r.error) throw new Error(r.error);
+    await cloud.connectLichess(r.code, r.verifier);
+    connected('lichess', true);
+  } catch (err) { errors.lichess = reachText(err); renderAccount(); }
+}
+
+// Asks the database which accounts are connected. Offline, the last answer stands.
+async function refreshConnections() {
+  if (!cloud.user) return;
+  try { await cloud.loadConnections(); alignAccounts(); } catch (err) { console.warn('Connected accounts:', err); }
+}
+
+async function unlinkClick(e) {
+  if (ownGamesOnly()) await connectClick(e);
   const site = e.target.closest('[data-unlink]')?.dataset.unlink;
   if (!site) return;
+  if (ownGamesOnly()) {
+    stopSync();
+    try { await cloud.disconnect(site); } catch (err) { errors[site] = reachText(err); renderAccount(); return; }
+  }
   store.setAccount(site, null);
   delete errors[site];
   renderAccount();
@@ -289,7 +425,7 @@ export function renderAccount() {
   renderCloud();
   document.querySelectorAll('.acct-sites').forEach(drawSites);
   $('acct-auto').checked = store.autoCheck();
-  const any = linkedSites(store.accounts()).length > 0;
+  const any = linkedSites(importAccounts()).length > 0;
   $('acct-check').disabled = !any || !!running;
   $('acct-stop').hidden = !running;
   $('acct-status').innerHTML = status.text ? `<p class="${status.cls}">${esc(status.text)}</p>` : '';
@@ -298,6 +434,7 @@ export function renderAccount() {
 async function onLink(e) {
   e.preventDefault();
   const form = e.target.closest('form[data-site]');
+  if (ownGamesOnly()) { onProve(form); return; }
   const site = form.dataset.site;
   const setup = !!form.closest('#setup-body');
   const input = form.querySelector('input');
@@ -334,7 +471,7 @@ function renderCloud() {
         <div class="row"><button type="button" id="c-sync">Sync now</button><button type="button" id="c-signout">Sign out</button></div>
       </div>${msg}`
     : `<div class="signed-in"><div><b>You are not signed in</b>
-          <span class="meta">Your puzzles are saved in this browser only. With an account they follow you to every device.</span></div>
+          <span class="meta">Your puzzles are saved in this browser only. With an account and your own Chess.com or Lichess connected, you can add your games and have them on every device.</span></div>
         <div class="row"><a class="btn primary" href="#account/create">Create account</a><a class="btn" href="#account/sign-in">Sign in</a></div>
       </div>${msg}`;
 }
@@ -368,8 +505,9 @@ async function onSignIn(e) {
     cloudMsg = { text: '', cls: '' };
     button.textContent = creating ? 'Saving your puzzles…' : 'Bringing your puzzles over…';
     await cloudSync({ loud: true });
-    // Straight on: to linking, or with accounts already linked, to the site itself.
-    if (linkedSites(store.accounts()).length) { location.hash = '#home'; runSync(); }
+    await refreshConnections();
+    // Straight on: to connecting a chess account, or with one connected, to the site itself.
+    if (linkedSites(importAccounts()).length) { location.hash = '#home'; runSync(); }
     else location.hash = '#account/link';
   } catch (err) {
     setCloudMsg(err instanceof TypeError ? 'Could not reach the sign-in service. Check your connection and try again.' : err.message, 'err');
@@ -412,6 +550,8 @@ async function onSignOut() {
     return;
   }
   await cloud.signOut();
+  setProving('');
+  changing = null;
   store.resetLocal();
   cloudMsg = { text: 'Signed out. Your puzzles are safe in your account. Sign in to see them again.', cls: '' };
   hooks.onPuzzles({ reset: true });
@@ -425,6 +565,7 @@ export function cloudSync({ loud = false, throws = false } = {}) {
   syncing = (async () => {
     try {
       const r = await syncOnce(cloud, store);
+      alignAccounts(); // an older copy of the profile may name another account
       if (r.down) hooks.onPuzzles({ synced: true });
       if (loud) cloudMsg = { text: '', cls: '' };
       return r;
@@ -445,7 +586,10 @@ export function cloudSync({ loud = false, throws = false } = {}) {
 
 // On opening the site: sync with the account (if signed in), then check linked accounts.
 export async function startAccount() {
-  if (cloud.user) await cloudSync();
+  await finishLichess();
+  if (cloud.user) { await cloudSync(); await refreshConnections(); }
+  if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
+  renderAccount();
   await fillNames();
   if (store.autoCheck()) await runSync();
 }
@@ -477,7 +621,7 @@ export const checking = () => !!running;
 // `loud` shows the toast even when nothing new turns up.
 // `first` imports that many of the newest games instead of only those since the last check.
 export async function runSync({ force = false, loud = false, first = 0 } = {}) {
-  const accounts = store.accounts();
+  const accounts = importAccounts();
   if (running || hooks.isBusy() || !dueSites(accounts, Date.now(), force).length) return null;
   running = new AbortController();
   const signal = running.signal;
@@ -562,12 +706,12 @@ function setStatus(text, cls = '') {
   const el = $('acct-status');
   if (el) el.innerHTML = text ? `<p class="${cls}">${esc(text)}</p>` : '';
   const check = $('acct-check'), stop = $('acct-stop');
-  if (check) check.disabled = !!running || !linkedSites(store.accounts()).length;
+  if (check) check.disabled = !!running || !linkedSites(importAccounts()).length;
   if (stop) stop.hidden = !running;
 }
 
 // A small note in the corner while a check runs on another page. null hides it.
-function toast(text, { train = false } = {}) {
+function toast(text, { train = false, connect = false } = {}) {
   let el = $('sync-toast');
   // The import step already shows all of this.
   if (!text || (step === 'import' && !$('view-account').hidden)) { el?.remove(); return; }
@@ -578,6 +722,6 @@ function toast(text, { train = false } = {}) {
     el.setAttribute('role', 'status');
     document.body.append(el);
   }
-  el.innerHTML = `<span>${esc(text)}</span>${train ? ' <a href="#train" data-toast-close>Train</a>' : ''}
+  el.innerHTML = `<span>${esc(text)}</span>${train ? ' <a href="#train" data-toast-close>Train</a>' : ''}${connect ? ' <a href="#account/link" data-toast-close>Connect</a>' : ''}
     <button type="button" data-toast-close aria-label="Close">×</button>`;
 }
