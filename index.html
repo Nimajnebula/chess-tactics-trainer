@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=429a2675">
+<link rel="stylesheet" href="css/app.css?v=8060524c">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -149,7 +149,7 @@
 
   <section id="view-import" class="view" hidden>
     <header class="head">
-      <div><h1>Import your games</h1><p class="lede">Your recent games download straight from Chess.com or Lichess and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</p></div>
+      <div><h1>Import your games</h1><p class="lede"><span class="wide">Your recent games download straight from Chess.com or Lichess and Stockfish checks them here in your browser. Every missed win, blunder and critical positional move becomes a puzzle.</span><span class="slim">Stockfish checks them here in your browser, and your mistakes become puzzles.</span></p></div>
     </header>
     <div class="import">
     <div>
@@ -290,7 +290,7 @@
     <header class="head hero">
       <div>
         <h1>Opening practice</h1>
-        <p class="lede">Play your side. The replies are the ones masters choose, as often as they choose them, and the coach steps in when you leave the book.</p>
+        <p class="lede"><span class="wide">Play your side. The replies are the ones masters choose, as often as they choose them, and the coach steps in when you leave the book.</span><span class="slim">Play your side against the masters' replies.</span></p>
       </div>
     </header>
     <div id="ol-gallery"></div>
@@ -340,9 +340,9 @@
     <header class="head hero">
       <div>
         <h1>Where your games turned</h1>
-        <p class="lede">White's advantage is above the middle, Black's below. The red dot is the move that cost you.</p>
+        <p class="lede"><span class="wide">White's advantage is above the middle, Black's below. </span>The red dot is the move that cost you.</p>
       </div>
-      <p class="head-r">New games arrive by themselves. <a href="#import">Add games</a></p>
+      <p class="head-r"><span class="wide">New games arrive by themselves. </span><a href="#import">Add games</a></p>
     </header>
     <div id="rv-pick"></div>
     <div id="rv-main" class="train rv" hidden>
@@ -376,7 +376,7 @@
     <header class="head hero">
       <div>
         <h1>Browse puzzles</h1>
-        <p class="lede">Every position you've collected. Pick a board to play it.</p>
+        <p class="lede"><span class="wide">Every position you've collected. Pick a board to play it.</span></p>
         <div class="filters">
           <label><span class="sr">Search puzzles</span><input type="search" id="l-q" placeholder="Search opponent or move" autocomplete="off" spellcheck="false"></label>
         </div>
@@ -431,7 +431,7 @@
     <header class="head hero">
       <div>
         <h1>Tactics score</h1>
-        <p class="lede">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Pick a number to practice those puzzles.</p>
+        <p class="lede"><span class="wide">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Pick a number to practice those puzzles.</span><span class="slim">Tactics you found, missed and allowed.</span></p>
         <div class="filters">
           <label><span class="sr">Playing as</span><select id="sc-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
           <label><span class="sr">Time control</span><select id="sc-tc">
@@ -461,12 +461,12 @@
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Opening results</h1>
-        <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
+        <p class="lede"><span class="wide">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</span><span class="slim">Which ones win, and which cost you.</span></p>
         <div class="filters op-filters">
-          <label>Playing as <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
-          <label>Group by <select id="o-level"><option value="family">Opening</option><option value="variation">Variation</option></select></label>
-          <label>Time control <select id="o-tc">
-            <option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+          <label><span class="lb">Playing as</span> <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
+          <label><span class="lb">List</span> <select id="o-level"><option value="family">Openings</option><option value="variation">Variations</option></select></label>
+          <label><span class="lb">Time control</span> <select id="o-tc">
+            <option value="all">All time controls</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
             <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
           </select></label>
         </div>
@@ -659,7 +659,7 @@
 
   <section id="view-how" class="view" hidden>
     <header class="head">
-      <div><h1>How puzzles are chosen</h1><p class="lede">Which of your moves become puzzles, what each kind means, and the order you see them in.</p></div>
+      <div><h1>How puzzles are chosen</h1><p class="lede"><span class="wide">Which of your moves become puzzles, what each kind means, and the order you see them in.</span><span class="slim">Which of your moves become puzzles, and in what order.</span></p></div>
     </header>
     <div id="how-body" class="how-page"></div>
   </section>
@@ -758,7 +758,7 @@
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
   "./js/theme.js": "./js/theme.js?v=15a699dd",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
-  "./js/threat-view.js": "./js/threat-view.js?v=150e44c5",
+  "./js/threat-view.js": "./js/threat-view.js?v=514f1532",
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/today.js": "./js/today.js?v=9496a953",
