@@ -35,7 +35,7 @@ import { mountExplorer } from './explore.js';
 import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
-import { renderYou, wireYou, youTabs } from './you-view.js';
+import { renderYou, renderHabits, wireYou, youTabs } from './you-view.js';
 import { settingsGroup, wireSettings } from './settings-view.js';
 import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
@@ -84,17 +84,17 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
 // Pages that are a part of another one now: their old addresses open it at that part.
-const PARTS = { weaknesses: 'profile', daily: 'practice' };
-const PART_AT = { weaknesses: 'yo-habits', daily: 'potw' };
-const YOU_VIEWS = ['profile', 'scorecard', 'openings', 'clock'];
+const PARTS = { daily: 'practice' };
+const PART_AT = { daily: 'potw' };
+const YOU_VIEWS = ['profile', 'weaknesses', 'scorecard', 'openings', 'clock'];
 const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', game: 'practice', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'weaknesses', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
 // What the browser's tab and history say, so two open pages can be told apart.
 const PAGE_NAMES = {
   home: 'Today', train: 'Puzzles', done: 'Your session', practice: 'Practice', survival: 'Survival', import: 'Add games', analysis: 'Your games',
   masters: 'Master games', game: 'A master game', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Opening practice', threats: 'Spot the threat', library: 'Browse puzzles',
-  profile: 'You', scorecard: 'Tactics', openings: 'Openings', clock: 'Clock', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
+  profile: 'You', weaknesses: 'Habits', scorecard: 'Tactics', openings: 'Openings', clock: 'Clock', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
 };
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
@@ -139,6 +139,7 @@ function route() {
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
   if (v === 'profile') renderPlay(arg);
+  if (v === 'weaknesses') renderHabits(practiceSet);
   if (v === 'clock') renderClock(practiceSet);
   youTabs(v);
   if (v === 'friends') showFriends();
@@ -177,7 +178,7 @@ function renderPlay(back) {
   if (renderProfile()) renderYou(back, practiceSet);
 }
 // You: a switch between Chess.com and Lichess, shown when your games come from both, plus
-// All games when both accounts are linked. One choice for its four tabs; picking one draws the page again.
+// All games when both accounts are linked. One choice for its five tabs; picking one draws the page again.
 function siteSwitches() {
   const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), store.accounts());
   document.querySelectorAll('.site-seg:not(#rv-site)').forEach((el) => { el.innerHTML = html; el.hidden = !html; });

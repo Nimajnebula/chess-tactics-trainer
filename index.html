@@ -26,7 +26,7 @@
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=29d101ee">
+<link rel="stylesheet" href="css/app.css?v=75d748c1">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -492,14 +492,27 @@
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1 id="pf-name">Your play</h1>
-        <p class="lede" id="pf-sub"></p>
+        <p class="lede" id="pf-lede"></p>
+        <div class="acts" id="pf-acts"></div>
       </div>
-      <div class="pf-now"><div id="pf-ratings" class="nums"></div><div id="pf-chart"></div></div>
+      <div class="pr-boards" id="pf-boards"></div>
     </header>
     <div data-you-tabs></div>
     <div id="pf-body"></div>
     <div id="yo-body"></div>
     <div id="pf-end"></div>
+  </section>
+
+  <section id="view-weaknesses" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
+        <h1>What keeps happening</h1>
+        <p class="lede" id="ha-sub">The habits behind your results, good and bad.</p>
+      </div>
+    </header>
+    <div data-you-tabs></div>
+    <div id="ha-body"></div>
   </section>
 
   <section id="view-clock" class="view" hidden>
@@ -662,7 +675,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=4c020252",
+  "./js/app.js": "./js/app.js?v=06cf286a",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
@@ -678,7 +691,7 @@
   "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
-  "./js/empty.js": "./js/empty.js?v=81887b5e",
+  "./js/empty.js": "./js/empty.js?v=7f566135",
   "./js/endgames-view.js": "./js/endgames-view.js?v=3c06ec38",
   "./js/endgames.js": "./js/endgames.js?v=2d270888",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
@@ -723,7 +736,7 @@
   "./js/practice-log.js": "./js/practice-log.js?v=e7c67f89",
   "./js/practice-view.js": "./js/practice-view.js?v=27f0d0d9",
   "./js/prefs.js": "./js/prefs.js?v=8a99a493",
-  "./js/profile-view.js": "./js/profile-view.js?v=d9cd32f0",
+  "./js/profile-view.js": "./js/profile-view.js?v=6a93f4b0",
   "./js/profile.js": "./js/profile.js?v=9a312ff2",
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=9ee24ecb",
@@ -763,11 +776,11 @@
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=d138903c",
-  "./js/you-view.js": "./js/you-view.js?v=f9d8d0d5",
+  "./js/you-view.js": "./js/you-view.js?v=f71332af",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=4c020252"></script>
+<script type="module" src="js/app.js?v=06cf286a"></script>
 </body>
 </html>
