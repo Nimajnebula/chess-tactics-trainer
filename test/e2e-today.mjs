@@ -116,7 +116,7 @@ try {
   /* ---------- Practice: the four squares ---------- */
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
-  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival', 'Practice is four squares');
+  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,threats', 'Practice is five squares');
   for (const [quad, view] of [['mine', '#library'], ['endgames', '#endgames'], ['survival', '#survival']]) {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);

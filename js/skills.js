@@ -21,7 +21,7 @@ export const AREAS = [
   {
     key: 'safety', name: 'Safety (blunder check)', min: 5,
     check: 'Before you move: what does their last move threaten, and what does my move leave loose?',
-    drill: { href: '#train', label: 'your puzzles' },
+    drill: { href: '#threats', label: 'Spot the threat' },
   },
   {
     key: 'opening', name: 'Openings', min: 5,
@@ -184,6 +184,7 @@ export function trainingPlan(f, { solved = 0 } = {}) {
   } else if (a?.drill && !(a.drill.href === '#train' && ids.length)) {
     const why = {
       tactics: 'Then train the pattern in fresh positions from other players\' games.',
+      safety: 'Go back to the threats you missed, and find them before you move.',
       opening: 'See which of your openings lead to these games.',
       positional: 'Play through master games and guess the quiet moves before you see them.',
       endgame: 'Play endgame positions out against the computer until the technique is automatic.',
