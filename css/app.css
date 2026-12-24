@@ -3367,7 +3367,7 @@ button, a, summary, select, label { touch-action: manipulation; }
 
 /* Opening lessons on tablets and phones, like the Endgames page. */
 @media (min-width: 861px) and (max-width: 1180px) {
-  #ol-gallery[data-lessons] { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
+  #ol-gallery[data-lessons] { --bd: round(down, min(100svh - 160px, 48vw), 8 * var(--px, 1px)); }
   .ll-in .es-head { grid-column: 1; }
 }
 @media (max-width: 860px) {
