@@ -325,10 +325,25 @@ try {
   await late.clock.runFor(61000);
   await late.waitForTimeout(300);
   check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === before + 1 && await late.isVisible('#prove-code'), 'a minute later it looks again, and waits on');
+  await late.goto(URL0 + '#train');
   sb.chesscom.testuser = lateCode;
   await late.clock.runFor(61000);
-  await late.waitForSelector('.setup .linked[data-site="chesscom"]');
-  check(true, 'when Chess.com shows the code, it connects without another click');
+  await late.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.session')).chess?.length === 1);
+  check(await late.evaluate(() => !localStorage.getItem('tactics-trainer.proving')), 'when Chess.com shows the code, it connects by itself, whatever page is open');
+
+  // Or on a later visit.
+  const oldId = sb.users.get('old@example.com').id;
+  sb.connections.splice(sb.connections.findIndex((c) => c.user_id === oldId), 1);
+  await late.evaluate(() => { localStorage.setItem('tactics-trainer.proving', 'testuser'); localStorage.setItem('tactics-trainer.prove-wait', '1'); });
+  await late.reload();
+  await late.waitForFunction(() => !localStorage.getItem('tactics-trainer.proving'));
+  check(sb.connections.some((c) => c.user_id === oldId), 'or the next time the site opens');
+  sb.connections.splice(sb.connections.findIndex((c) => c.user_id === oldId), 1);
+  await late.evaluate(() => localStorage.setItem('tactics-trainer.proving', 'testuser'));
+  const n0 = sb.log.filter((x) => /connect_chesscom/.test(x.path)).length;
+  await late.reload();
+  await late.waitForSelector('#sync-toast a[href="#account/link"]');
+  check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === n0, 'but never before the player says the code is saved');
 
   check(!old.errors.length, 'no page errors for them: ' + old.errors.join(' | '));
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));
