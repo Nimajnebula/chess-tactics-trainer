@@ -59,8 +59,11 @@ test('reviewing a game on a phone drops the long intro and puts the current move
 test('playing an endgame or a master game on a phone starts with the board', () => {
   assert.match(block(), /#view-endgames:has\(#eg-play:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
   assert.match(block(), /#view-masters:has\(#m-study:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
-  // The chance line, the board, what to do, then the story and the extras.
-  assert.match(css, /\.desk \.win-now \{ order: 1;[^}]*\}\s*\.desk > :is\(\.board-wrap, \.ex-col\) \{ order: 2;[^]*?\.desk-b > div \{ order: 3; \} \.desk-a \{ order: 4;/);
+  // The title, the board, what to do, then the story and the extras, and the buttons last, above the menu.
+  const o = (re) => Number(css.match(re)[1]);
+  const order = [o(/\.say-col \.say, [^{]*\{ --o: (\d)/), o(/\.desk, \.sv\) > :is\(\.board-wrap, \.ex-col\) \{ --o: (\d)/), o(/\.card > \*, \.sv-top > \*, \.sv-low > \*\) \{ --o: (\d)/), o(/\.desk-a > div:not\(\.day-line\) \{ --o: (\d)/), o(/\.desk > \.more, #view-train #p-more \{ --o: (\d)/), o(/\.say-col \.acts\):is\(\*, #x\) \{ --o: (\d)/)];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.equal(new Set(order).size, order.length);
 });
 
 test('the Openings filters give "Playing as" its own row on phones', () => {

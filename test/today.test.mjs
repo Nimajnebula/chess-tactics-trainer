@@ -267,19 +267,34 @@ test('a Lichess game is asked for by its id', async () => {
 });
 
 /* ---------- Practice ---------- */
-test('Practice is the squares of a board: dark, light, light, dark, dark, light', async () => {
+test('Practice is three short lists: your games, study, challenges', async () => {
   globalThis.localStorage ??= store();
-  const { practiceCells } = await import('../js/practice-view.js');
-  const cells = practiceCells({ puzzles: [] });
-  assert.deepEqual(cells.map((c) => [c.key, c.dark]), [['mine', true], ['masters', false], ['endgames', false], ['survival', true], ['openings', true], ['threats', false]]);
-  for (const c of cells) assert.match(c.href, /^#/);
-  assert.equal(cells[0].cta, 'Find my moves');
+  const { practiceRows, rowHtml } = await import('../js/practice-view.js');
+  const rows = practiceRows({ puzzles: [] });
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map((c) => c.key)])), { games: ['mine', 'threats', 'finish'], study: ['openings', 'endgames', 'masters'], play: ['survival'] });
+  for (const c of Object.values(rows).flat()) { assert.match(c.href, /^#/); assert.match(c.board, /class="mini/); assert.ok(c.title && c.text); assert.match(rowHtml(c), /^<a class="pr-row"/); }
 });
+const spare = (o) => P({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', userColor: 'w', ...o });
 test('it counts the moves still to find', async () => {
-  const { practiceCells } = await import('../js/practice-view.js');
-  const q = (o) => P({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', userColor: 'w', ...o });
-  assert.match(practiceCells({ puzzles: [q(), q()] })[0].text, /^2 moves still to find, from 2 in your games/);
-  assert.equal(practiceCells({ puzzles: [q()] })[0].href, '#library');
+  const { practiceRows } = await import('../js/practice-view.js');
+  assert.equal(practiceRows({ puzzles: [spare(), spare()] }).games[0].text, '2 to find');
+  assert.equal(practiceRows({ puzzles: [spare({ solved: 1, box: 5, attempts: 1 })] }).games[0].text, 'Every one found');
+});
+test('at the top is one thing to do: find your games, then your own moves, then an endgame', async () => {
+  const { practiceTop } = await import('../js/practice-view.js');
+  assert.equal(practiceTop({}).cta, 'Find my moves');
+  const own = practiceTop({ puzzles: [spare(), spare()] });
+  assert.match(own.title, /^2 moves still to find$/);
+  assert.equal(own.set.ids.length, 2);
+  assert.match(practiceTop({ puzzles: [spare({ solved: 1, box: 5, attempts: 1 })] }).href, /^#endgames\/./);
+});
+test('a kind of move that keeps getting away comes first', async () => {
+  const { practiceTop } = await import('../js/practice-view.js');
+  const list = [1, 2, 3].map(() => spare({ fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], attempts: 1, solved: 0, box: 0 }));
+  const top = practiceTop({ puzzles: list });
+  assert.match(top.title, /^Work on checkmates$/);
+  assert.deepEqual(top.set.ids.sort(), list.map((p) => p.id).sort());
+  assert.equal(top.boards.length, 3);
 });
 test('a master game you have started is the one to go on with', async () => {
   const { masterNext } = await import('../js/practice-view.js');

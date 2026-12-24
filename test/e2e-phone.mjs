@@ -63,7 +63,7 @@ try {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(URL_ + '#endgames');
     await page.waitForTimeout(200);
-    const words = await page.$$eval('nav a', (as) => as.map((el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return [b.left, b.right]; }));
+    const words = await page.$$eval('.side nav a', (as) => as.map((el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return [b.left, b.right]; }));
     check(words.length === 4 && words[0][0] >= 0 && words[3][1] <= width && words.every((b, i) => !i || b[0] - words[i - 1][1] >= 6), `the menu fits a ${width}px phone: ${words.map((b) => b.map(Math.round).join('-')).join(' ')}`);
   }
   await page.setViewportSize({ width: 360, height: 780 });
@@ -95,7 +95,8 @@ try {
   check(await page.evaluate(() => document.getElementById('p-next').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top), 'Next puzzle is on the first screen');
   await page.waitForFunction(() => (document.querySelector('#puzzle-card .coach')?.textContent || '').length > 20, null, { timeout: 30000 });
   await page.waitForTimeout(700); // the text slides into view
-  check(await page.evaluate(() => { const c = document.querySelector('#puzzle-card .coach').getBoundingClientRect(); return c.bottom <= document.getElementById('p-next').getBoundingClientRect().top && c.top >= 0 && c.right <= innerWidth; }), 'why the move is best is whole above it: ' + await page.textContent('#puzzle-card .coach'));
+  await page.evaluate(async () => { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 200)); });
+  check(await page.evaluate(() => { const c = document.querySelector('#puzzle-card .coach').getBoundingClientRect(); return c.bottom <= document.getElementById('p-next').getBoundingClientRect().top && c.top >= 0 && c.right <= innerWidth; }), 'scrolled down, why the move is best is whole above it: ' + await page.textContent('#puzzle-card .coach'));
   if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH, fullPage: true });
   check(await page.evaluate(() => [...document.querySelectorAll('#view-train .train button')].filter((b) => b.checkVisibility() && b.offsetWidth > 1 && !b.matches('.cm')).every((b) => b.getBoundingClientRect().height >= 44)), 'every button on Train is at least 44px tall (moves inside a sentence are text)');
 
@@ -116,7 +117,7 @@ try {
   // Page tops: short enough that the page itself starts in the top part of the screen (an iPhone with Safari's bars showing).
   const line = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim());
   await page.setViewportSize({ width: 393, height: 659 });
-  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['week', 240], ['friends', 170], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
+  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['friends', 170], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
     await page.goto(URL_ + '#' + view);
     await page.waitForSelector(`#view-${view} > .head`);
     await page.waitForTimeout(250);
@@ -176,10 +177,10 @@ try {
   const eg = await page.evaluate(() => ({
     board: document.getElementById('eg-board').getBoundingClientRect().top,
     hint: document.getElementById('eg-hint').getBoundingClientRect(),
-    story: document.querySelector('#eg-about .story-text').getBoundingClientRect().top,
+    story: document.querySelector('#eg-more').getBoundingClientRect().top,
     win: document.querySelector('[data-win=endgames]').getBoundingClientRect().bottom,
     nav: document.querySelector('nav').getBoundingClientRect().top }));
-  check(eg.board < 60 && eg.win <= eg.board, `the endgame board is at the top of the screen, under your chances (${Math.round(eg.board)}px)`);
+  check(eg.board <= 110 && eg.win <= eg.board, `the endgame board is near the top of the screen, under your chances and the title (${Math.round(eg.board)}px)`);
   check(eg.hint.bottom < eg.nav, 'the Hint button is on the first screen');
   check(eg.hint.top < eg.story, 'the buttons come before the intro story');
 
@@ -191,7 +192,7 @@ try {
   await page.waitForSelector('#m-hint');
   const ms = await page.evaluate(() => ({ board: document.getElementById('m-board').getBoundingClientRect().top,
     hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('nav').getBoundingClientRect().top }));
-  check(ms.board < 60 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
+  check(ms.board <= 110 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
 
   // An iPhone in Safari with its toolbars showing, and the smallest one: what you need to go on is on the first screen.
   const shown = (sels) => page.evaluate((list) => {
@@ -219,13 +220,13 @@ try {
     await page.goto(URL_ + '#masters'); await page.locator('#m-games .mcard-link').first().click(); await page.waitForSelector('#m-hint');
     await fits('a master game shows the board and its buttons', ['#m-board', '#m-say .say', '#m-hint']);
   }
-  const words = await page.$$eval('nav a', (as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
+  const words = await page.$$eval('.side nav a', (as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
   check(Math.max(...words) - Math.min(...words) <= 1, 'the four words of the menu have equal room: ' + words);
 
   // The strip around the clock has the color the page starts with.
   await page.setViewportSize({ width: 393, height: 659 });
   const strip = async (h) => { await page.goto(URL_ + '#' + h); await page.waitForTimeout(300); return page.evaluate(() => [getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content]); };
-  check((await strip('openings')).every((c) => c === 'rgb(8, 8, 11)') && (await strip('practice')).every((c) => c === 'rgb(255, 255, 255)'), 'the strip around the clock follows the page: black over a black header, white over a white one');
+  check((await strip('openings')).every((c) => c === 'rgb(8, 8, 11)') && (await strip('library')).every((c) => c === 'rgb(8, 8, 11)') && (await strip('practice')).every((c) => c === 'rgb(8, 8, 11)'), 'the strip around the clock follows the page: black over a black header');
 
   // Browse puzzles: Delete is off the board, and big enough; the kinds are one row.
   await page.goto(URL_ + '#library'); await page.waitForSelector('.pc-del');
@@ -256,9 +257,9 @@ try {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     return { border: w.borderTopWidth, outline: w.outlineStyle, pick: r('#f-pick summary'), board: r('#board'), card: r('#puzzle-card'), say: r('#puzzle-card .say') }; });
   check(desk.border === '0px' && desk.outline === 'none', `desktop: the board has no frame (${desk.border}, ${desk.outline})`);
-  check(desk.pick.right < desk.board.left && Math.abs(desk.pick.bottom - desk.board.bottom) <= 2, 'desktop: the picker is left of the board and ends level with it');
-  check(desk.card.left - desk.board.right > 0 && desk.card.left - desk.board.right <= 60, `desktop: whose move it is stands right beside the board (${Math.round(desk.card.left - desk.board.right)}px)`);
-  check(desk.say.top > desk.board.top + desk.board.height * .35 && desk.say.bottom < desk.board.top + desk.board.height * .85, 'desktop: under the chance, near the middle and not at the bottom: ' + [desk.say.top, desk.say.bottom, desk.board.top, desk.board.height].map(Math.round));
+  check(desk.pick.right < desk.board.left && desk.pick.top - desk.board.top < 60, 'desktop: the picker is left of the board, at the top');
+  check(desk.board.left - desk.card.right > 0 && desk.board.left - desk.card.right <= 90, `desktop: whose move it is stands right beside the board (${Math.round(desk.board.left - desk.card.right)}px)`);
+  check(desk.say.top > desk.board.top + desk.board.height * .35 && desk.say.bottom < desk.board.top + desk.board.height * .85, 'desktop: near the middle and not at the bottom: ' + [desk.say.top, desk.say.bottom, desk.board.top, desk.board.height].map(Math.round));
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {

@@ -51,7 +51,7 @@ try {
   check(/Lichess puzzles/.test(await page.textContent('#f-name')), 'the list says where it is from');
   const before = (await page.textContent('#view-train .train')).replace(/\s+/g, ' ');
   check(!/Nxd5|fork|1012|rated \d/i.test(before), 'nothing tells the answer or how hard it is');
-  check(/\?%/.test(await page.textContent('#view-train .win-now')), 'the bar does not say who is better');
+  check(!/\d/.test(await page.textContent('#view-train .win-now')), 'the bar does not say who is better');
   check(await page.isVisible('#puzzle-card .starter a[href="#account/link"]'), 'adding your own games is one click away');
   check(await page.locator('#puzzle-card .btn.primary').count() === 0, 'and is not a second main button');
   check(await page.isHidden('#f-cat'), 'kinds of mistake are not offered');
@@ -112,7 +112,7 @@ try {
   const tour = await open();
   await tour.goto(`${URL_}#practice`);
   const quad = tour.locator('[data-quad="mine"]');
-  check(await quad.locator('.mini').count() === 1 && await quad.locator('a[href="#account/link"]').count() === 1, 'Practice shows a puzzle and asks for your games');
+  check(await quad.locator('.mini').count() === 1 && await tour.locator('#pr-top a.btn.primary[href="#account/link"]').count() === 1, 'Practice shows a puzzle and asks for your games');
   const shown = await quad.locator('.mini').innerHTML();
   await shot(tour, 'practice');
   await tour.goto(`${URL_}#library`);
@@ -122,12 +122,17 @@ try {
   await tour.click('.ep-board');
   await tour.waitForSelector(card);
   check(await idOf(tour) === OPENER, 'and it is the one on Train');
-  for (const [view, to] of [['week', 'train'], ['openings', 'lines'], ['finish', 'endgames'], ['threats', 'train'], ['scorecard', 'train']]) {
+  for (const [view, to] of [['openings', 'lines'], ['finish', 'endgames'], ['threats', 'train'], ['scorecard', 'train']]) {
     await tour.goto(`${URL_}#${view}`);
     await tour.click(`#view-${view} .empty-page a[href="#${to}"]`);
     await tour.waitForSelector(`#view-${to}:not([hidden])`);
     check(true, `the empty ${view} page leads to ${to}`);
   }
+
+  await tour.goto(`${URL_}#profile`);
+  await tour.click('#view-profile .empty-page a[href="#account/link"]');
+  await tour.waitForSelector('#view-account:not([hidden])');
+  check(true, 'the empty You page leads to adding your games');
 
   // 7. A phone.
   const phone = await open({ size: { width: 360, height: 740 } });

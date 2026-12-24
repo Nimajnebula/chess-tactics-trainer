@@ -327,9 +327,8 @@ function render() {
       <p>${esc(game.white)} vs ${esc(game.black)}, ${esc(placeOf(game))}</p>
       <p><a href="${ownHref(game.id)}">Play through the whole game</a>${game.url && !idIn(game.url) ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it where it was played</a>` : ''}</p>
       <p><span class="found" role="img" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></p>
-      ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>
-      ${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}`;
-  $('m-more').innerHTML = `<details class="mlist"${open ? ' open' : ''}><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>`;
+      ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>`;
+  $('m-more').innerHTML = `${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}<details class="mlist"${open ? ' open' : ''}><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>`;
 }
 
 function setMsg(msg, cls = '') { s.msg = msg; s.cls = cls; render(); }

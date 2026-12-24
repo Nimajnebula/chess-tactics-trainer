@@ -346,7 +346,7 @@ try {
     for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'profile', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
+      const nav = await page.$$eval('.side nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
       // The same four words everywhere: in one row at the top, or along the bottom of a phone.
@@ -354,24 +354,24 @@ try {
       if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header has its four words in one row`);
       else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the four words are along the bottom`);
       const settings = await page.$eval('#me-link', (a) => a.classList.contains('on'));
-      check(nav.filter((n) => n.on).length === (v === 'account' ? 0 : 1) && settings === (v === 'account'), `${w}px ${v}: exactly one page marked as current`);
+      check(nav.filter((n) => n.on).length === (['account', 'how'].includes(v) ? 0 : 1) && settings === ['account', 'how'].includes(v), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
   // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['week', '.menu a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
-    ['library', '.menu a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.menu a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
+  for (const [from, sel, to] of [['practice', 'a[data-quad=mine]', 'train'], ['practice', 'a[href="#library"]', 'library'], ['practice', 'a[data-quad=survival]', 'survival'], ['profile', '.you-tabs a[href="#scorecard"]', 'scorecard'], ['profile', '.you-tabs a[href="#clock"]', 'clock'],
+    ['library', '.menu a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.you-tabs a[href="#openings"]', 'openings'], ['home', '.menu a[data-sub=settings]', 'settings'], ['home', '.menu a[data-sub=how]', 'how'], ['home', '.menu a[data-sub=friends]', 'friends']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
-    if (sel.startsWith('.menu')) await page.click(`[data-menu]:nth-of-type(${to === 'masters' ? 2 : 4})`);
-    await page.click(from === 'home' || sel.startsWith('.menu') ? sel : `#view-${from} ${sel}`);
+    if (sel.startsWith('.menu')) await page.click(`[data-menu=${to === 'masters' ? 'practice' : 'me'}]`);
+    await page.click(sel.startsWith('.menu') ? sel : `#view-${from} ${sel}`);
     await page.waitForSelector(`#view-${to}:not([hidden])`);
     check(true, `${from} leads to ${to}`);
   }
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('http://127.0.0.1:8765/#practice');
-  await page.click('nav a[data-view="you"]'); await page.click('.menu a[data-sub="profile"]');
+  await page.click('nav a[data-view="you"]');
   await page.waitForSelector('#view-profile:not([hidden])');
   check((await page.evaluate(() => location.hash)) === '#profile' && await page.isVisible('#view-profile'), 'phone: the bar opens You');
   // The bottom bar must not cover the end of the page on a phone.
@@ -429,11 +429,11 @@ try {
   check(/to play/.test(nextLabel), 'Today shows the next puzzle: ' + nextLabel);
   check(!(await page.textContent('#view-home')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan), 'Today does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-practice')), 'Move of the day sits on Practice');
-  const links = await page.$$eval('nav a, .menu a', (as) => as.map((a) => a.getAttribute('href')));
+  const links = await page.$$eval('.side nav a, .menu a, .you-tabs a', (as) => as.map((a) => a.getAttribute('href')));
   check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu links to every report');
   await page.setViewportSize({ width: 1440, height: 900 });
-  const first = await page.evaluate(() => ['.ht-board', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
-  check(first.every((b) => b <= 900) && Math.abs(first[0] - first[1]) <= 8, `Today fits one screen at 1440x900, and both columns end on one line (${first.join(', ')}px)`);
+  const first = await page.evaluate(() => ['.ht-board', '#t-acts .btn', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
+  check(first.every((b) => b <= 900) && first[1] <= first[0], `Today fits one screen at 1440x900, with Start beside the board (${first.join(', ')}px)`);
   await page.click('#t-acts a.btn.primary');
   await page.waitForSelector('#puzzle-card .card');
   check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'train', 'Start opens Puzzles');
@@ -448,9 +448,9 @@ try {
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForSelector('#puzzle-card .say');
   await page.setViewportSize({ width: 1400, height: 860 });
-  check(/^(White|Black) to move$/.test(await page.textContent('#puzzle-card .say')), 'the big line says who is to move: ' + await page.textContent('#puzzle-card .say'));
-  check(await page.$$eval('#view-train .more :is(button, a, summary, p)', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).map((e) => e.id || e.tagName).join()) === 'p-details,SUMMARY', 'beside the board only Details and which puzzles these are');
-  check(/^\?%.*chance for (White|Black)/.test(await page.textContent('[data-win=train]')) && await page.isVisible('[data-win=train]'), 'the chance stays hidden until the puzzle is over: ' + await page.textContent('[data-win=train]'));
+  check(/^Beat \S+$/.test(await page.textContent('#puzzle-card .say')) && /^(White|Black) to move\./.test(await page.textContent('#puzzle-card .status')), 'the big line names the move to beat, the next one who is to move: ' + await page.textContent('#puzzle-card .say'));
+  check(await page.$$eval('#view-train .more *', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).length) === 0, 'nothing waits under the buttons before it is solved');
+  check(!/\d/.test(await page.textContent('[data-win=train]')) && await page.isHidden('[data-win=train]'), 'the chance stays hidden until the puzzle is over: ' + await page.textContent('[data-win=train]'));
   check(await page.locator('#p-skip').count() === 0, 'the only puzzle left has no Skip: there is nothing to skip to');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
@@ -491,7 +491,7 @@ try {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Home has no sideways scroll');
   const phoneHome = await page.evaluate(() => ({ btn: document.querySelector('#t-acts .btn').getBoundingClientRect(), board: document.querySelector('.ht-board').getBoundingClientRect(), stats: document.querySelector('#t-stats').getBoundingClientRect(), nav: document.querySelector('nav').getBoundingClientRect().top }));
   check(phoneHome.btn.bottom < phoneHome.nav && phoneHome.btn.top > phoneHome.board.bottom, 'phone: the board and Start are on the first screen');
-  check(phoneHome.btn.width > 300 && phoneHome.stats.right <= 390 && phoneHome.stats.top > phoneHome.btn.bottom, 'phone: Start is as wide as the page, the numbers under it');
+  check(phoneHome.btn.width > 300 && phoneHome.stats.right <= 390 && phoneHome.stats.top > phoneHome.board.bottom, 'phone: Start is as wide as the page, the numbers under the board');
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForTimeout(150);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Train does not scroll sideways');

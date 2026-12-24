@@ -115,8 +115,8 @@ test('the pages have no rows of tabs any more: the menu is the one way around', 
 });
 
 test('Move of the day lives on Practice, not beside the board', () => {
-  const page = html.slice(html.indexOf('id="view-practice"'), html.indexOf('</section>', html.indexOf('id="view-practice"')));
-  assert.match(page, /id="potw"/);
+  const page = html.slice(html.indexOf('id="view-practice"'), html.indexOf('id="view-', html.indexOf('id="view-practice"') + 20));
+  assert.match(page, /<h2>Challenges<\/h2>[^]*id="potw"/);
   assert.equal(html.match(/id="potw"/g).length, 1);
 });
 
@@ -140,7 +140,7 @@ test('the page you are on is the bold word, and underlined in yellow inside its 
 });
 
 test('Train is the puzzle, the board and the evaluation: no strip of other puzzles', () => {
-  const panel = html.slice(html.indexOf('<aside class="panel say-col">'), html.indexOf('</aside>'));
+  const panel = html.slice(html.indexOf('class="train"'), html.indexOf('</aside>', html.indexOf('class="train"')));
   assert.match(panel, /id="puzzle-card"/);
   assert.doesNotMatch(html + css, /\bup-?next/);
 });
@@ -192,12 +192,11 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
   assert.doesNotMatch(card, /siteLinks|playersHtml|ratingLine|class="count"/);
 });
 
-test('the board and both columns share one size, so they end on the same line', () => {
+test('the board is as large as the window allows, and the buttons never go below it', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /--bd: round\(down, min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\), 8 \* var\(--px, 1px\)\);/);
-  assert.match(look, /--foot: max\(var\(--bd\), [^;]*\);/);
-  assert.match(look, /\.say-col:is\(#view-train \*, \.desk \*, \[data-sv=play\] \*\) \{[^}]*height: var\(--foot\);/);
-  assert.match(look, /#view-train \.more \{[^}]*min-height: var\(--bd\);/);
+  assert.match(look, /--bd: round\(down, clamp\(320px, 100vh - 160px, 52vw\), 8 \* var\(--px, 1px\)\);/);
+  assert.match(look, /--foot: min\([^;]*, var\(--bd\)\);/);
+  assert.match(look, /\.say-col, \.today-on \{[^}]*min-height: calc\(var\(--foot\) - var\(--rest\)\);/);
 });
 
 

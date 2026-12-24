@@ -81,7 +81,7 @@ try {
   const a = await open(ann);
   await a.says('#fr-feed', 'No friends here yet');
   check(await a.yellow() === 1 && await a.page.locator('#fr-go.primary').count() === 1, 'with no friends yet, Send request is the one yellow button');
-  check(await a.page.locator('.menu a.on b').textContent() === 'Friends' && await a.page.locator('nav a[data-view=you].on').count() === 1, 'it is in the You menu');
+  check(await a.page.locator('#menu-me a.on b').textContent() === 'Friends' && await a.page.locator('#me-link.on').count() === 1, 'it is in the menu under your name');
   await a.says('#fr-own', '24\\.\\.\\. Rxf4');
   check(a.asked() === 1, 'a brilliant move is found in a game imported before they were kept');
   await a.shot('empty-desktop', true);

@@ -83,7 +83,7 @@ try {
   await page.reload();
   await onBoard(page);
   check(true, 'My level is remembered');
-  await page.goto(`${URL_}#settings`);
+  await page.goto(`${URL_}#settings/training`);
   check(await page.getAttribute('[data-train-src="level"]', 'aria-pressed') === 'true', 'Settings shows it too');
   await page.click('[data-train-src="mine"]');
   await page.goto(`${URL_}#train`);
@@ -121,7 +121,7 @@ try {
   await onBoard(phone);
   check(await phone.evaluate(() => document.documentElement.scrollWidth) <= 360, 'and so does the puzzle');
   await shot(phone, 'phone-puzzle');
-  await phone.goto(`${URL_}#settings`);
+  await phone.goto(`${URL_}#settings/training`);
   check(await phone.evaluate(() => document.documentElement.scrollWidth) <= 360, 'and Settings');
   await phone.locator('#train-prefs').scrollIntoViewIfNeeded();
   await shot(phone, 'phone-settings');

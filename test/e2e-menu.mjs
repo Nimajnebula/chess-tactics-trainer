@@ -33,7 +33,7 @@ async function open(viewport, hash, opts = {}) {
 }
 const at = (page) => page.evaluate(() => ({ open: document.documentElement.dataset.menuOpen || null, shown: [...document.querySelectorAll('.menu:not([hidden])')].map((m) => m.id),
   expanded: [...document.querySelectorAll('[data-menu]')].map((a) => a.getAttribute('aria-expanded')).join(), hash: location.hash, focus: document.activeElement?.textContent.trim().split('  ')[0] || '' }));
-const word = (page, name) => page.click(`nav [data-menu=${name}]`);
+const word = (page, name) => page.click(`.side [data-menu=${name}]`);
 const marked = (page) => page.$$eval('.menu a[aria-current=page]', (as) => as.map((a) => a.dataset.sub).join());
 const SHOTS = process.env.SHOTS;
 
@@ -47,31 +47,31 @@ try {
   check(s.open === 'practice' && s.shown.join() === 'menu-practice' && s.expanded === 'true,false' && s.hash === '#home', 'Practice opens its menu and stays on the page');
   const box = await page.$eval('#menu-practice', (m) => { const r = m.getBoundingClientRect(); return [r.left, r.top, r.width]; });
   check(box.join() === '0,80,1280', `it is as wide as the page, right under the header (${box})`);
-  check(await page.$$eval('#menu-practice > div', (ds) => ds.every((d) => new Set([...d.querySelectorAll('a:not([hidden])')].map((a) => Math.round(a.getBoundingClientRect().top))).size === 1)), 'each group is one row');
+  check(await page.$$eval('#menu-practice > section', (ds) => ds.length === 3 && ds.every((d) => new Set([...d.querySelectorAll('a:not([hidden])')].map((a) => Math.round(a.getBoundingClientRect().left))).size === 1)), 'its three lists are columns');
   check(await page.isHidden('#menu-daily'), 'Move of the day is left out when there is none');
   check(await page.isHidden('.menu-fb'), 'Feedback is in the header here, not twice');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/practice.png` });
-  await word(page, 'you');
+  await word(page, 'me');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/you.png` });
   s = await at(page);
-  check(s.shown.join() === 'menu-you' && s.expanded === 'false,true', 'You takes its place');
-  check(await page.$eval('#menu-site + div', (d) => [...d.querySelectorAll('a b')].map((b) => b.textContent).join()) === 'Friends,Settings,How it works', 'Friends is under The site');
-  await word(page, 'you');
+  check(s.shown.join() === 'menu-me' && s.expanded === 'false,true', 'the menu under your name takes its place');
+  check(await page.$eval('#menu-site + div', (d) => [...d.querySelectorAll('a b')].map((b) => b.textContent).join()) === 'Friends,Settings,How it works', 'it has Friends, Settings and How it works');
+  await word(page, 'me');
   check((await at(page)).open === null, 'a second click closes it');
   await word(page, 'practice');
   await page.mouse.click(640, 700);
   check((await at(page)).open === null && (await at(page)).hash === '#home', 'a click on the page behind only closes it');
 
   // Every page in both menus opens, is marked there, and marks its word.
-  for (const name of ['practice', 'you']) {
+  for (const name of ['practice', 'me']) {
     const subs = await page.$$eval(`#menu-${name} a:not([hidden])`, (as) => as.map((a) => a.dataset.sub));
-    check(subs.length === (name === 'practice' ? 8 : 7), `${name} lists ${subs.length} pages`);
+    check(subs.length === (name === 'practice' ? 7 : 3), `${name} lists ${subs.length} pages`);
     for (const v of subs) {
       await word(page, name);
       await page.click(`#menu-${name} a[data-sub=${v}]`);
       await page.waitForSelector(`#view-${v}:not([hidden])`);
       const on = await page.$$eval('.side a.on', (as) => as.map((a) => a.dataset.view).join());
-      check((await at(page)).open === null && await marked(page) === v && on === (v === 'settings' ? 'settings' : name), `${name}: ${v} opens, closes the menu and is marked (${on})`);
+      check((await at(page)).open === null && await marked(page) === v && on === (name === 'me' ? 'settings' : name), `${name}: ${v} opens, closes the menu and is marked (${on})`);
     }
   }
   await word(page, 'practice');
@@ -82,7 +82,8 @@ try {
 
   // The header stays readable over a split page: white on black while a menu is open.
   await page.goto(URL_ + '#profile');
-  await word(page, 'you');
+  check(await page.$$eval('.you-tabs a:not(#x)', (as) => as.filter((a) => a.offsetWidth).map((a) => a.textContent).join()) === 'Overview,Tactics,Openings,Clock', 'You is one page with four tabs');
+  await word(page, 'practice');
   check(await page.evaluate(() => getComputedStyle(document.querySelector('.side')).backgroundColor === 'rgb(8, 8, 11)' && [...document.querySelectorAll('nav a, .side .me')].every((a) => getComputedStyle(a).color === 'rgb(255, 255, 255)') && getComputedStyle(document.querySelector('nav')).mixBlendMode === 'normal'), 'the header is white on black while a menu is open');
   await page.keyboard.press('Escape');
 
@@ -95,14 +96,14 @@ try {
   await page.keyboard.press('Escape');
   s = await at(page);
   check(s.open === null && s.focus === 'Practice', 'Escape closes it and goes back to the word');
-  for (const name of ['practice', 'you']) {
-    await page.focus(`nav [data-menu=${name}]`);
-    const ring = await page.$eval(`nav [data-menu=${name}]`, (a) => {
+  for (const name of ['practice', 'me']) {
+    await page.focus(`.side [data-menu=${name}]`);
+    const ring = await page.$eval(`.side [data-menu=${name}]`, (a) => {
       const text = document.createRange(); text.selectNodeContents(a);
       const box = a.getBoundingClientRect(), b = getComputedStyle(a, '::before'), next = a.nextElementSibling || a.previousElementSibling, n = next.getBoundingClientRect();
       return { left: -parseFloat(b.left), right: -parseFloat(b.right), line: b.outlineStyle, own: getComputedStyle(a).outlineStyle, start: Math.round(text.getBoundingClientRect().left - box.left), room: next === a.nextElementSibling ? n.left - box.right : box.left - n.right };
     });
-    check(ring.line === 'solid' && ring.own === 'none' && ring.left === ring.right && ring.left >= 8 && ring.start === 0 && ring.room > ring.left + 3, `the outline has even space around ${name} and its arrow: ${JSON.stringify(ring)}`);
+    check((name === 'me' ? ring.own === 'solid' : ring.line === 'solid' && ring.own === 'none' && ring.left === ring.right && ring.left >= 8 && ring.start === 0 && ring.room > ring.left + 3), `the outline has even space around ${name} and its arrow: ${JSON.stringify(ring)}`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ring-${name}.png`, clip: { x: 0, y: 0, width: 900, height: 90 } });
   }
   await page.focus('nav [data-menu=practice]');
@@ -112,12 +113,12 @@ try {
   s = await at(page);
   check(s.open === null && s.focus === 'Practice', 'going back from the first page closes it');
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   check(/^Opening practice/.test((await at(page)).focus), 'Tab walks through the pages');
-  await page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
   s = await at(page);
   check(s.open === null && s.focus === 'Your games', `after the last one it goes on to the next word (${s.focus})`);
-  await word(page, 'you');
+  await word(page, 'me');
   await page.goBack().catch(() => {});
   await page.waitForTimeout(200);
   check((await at(page)).open === null, 'the back button closes the menu');
@@ -127,7 +128,7 @@ try {
   for (const w of [1100, 870]) {
     const t = await open({ width: w, height: 700 }, '#home');
     await t.page.waitForSelector('html.ready');
-    for (const name of ['practice', 'you']) {
+    for (const name of ['practice', 'me']) {
       await word(t.page, name);
       const r = await t.page.$eval(`#menu-${name}`, (m) => ({ bottom: m.getBoundingClientRect().bottom, over: [...m.querySelectorAll('b')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > b.closest('a, button').getBoundingClientRect().right + 1).length }));
       check(r.bottom <= 700 && !r.over && await t.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} fits a ${w}px window (${Math.round(r.bottom)})`);
@@ -137,18 +138,19 @@ try {
 
   /* ---------- Phones ---------- */
   for (const [w, h, dark] of [[390, 844, false], [320, 568, true]]) {
-    const p = await open({ width: w, height: h }, '#train', { dark });
+    const p = await open({ width: w, height: h }, '#practice', { dark });
     await p.page.waitForSelector('html.ready');
-    for (const name of ['practice', 'you']) {
+    for (const name of ['practice', 'me']) {
+      await p.page.keyboard.press('Escape');
       await word(p.page, name);
       const r = await p.page.$eval(`#menu-${name}`, (m) => { const b = m.getBoundingClientRect(), bar = document.querySelector('nav').getBoundingClientRect(); const as = [...m.querySelectorAll('a, button')].filter((a) => a.getClientRects().length).map((a) => a.getBoundingClientRect());
         return { top: b.top, gap: Math.round(bar.top - b.bottom), wide: as.every((a) => a.left >= 0 && a.right <= innerWidth && a.height >= 44), columns: new Set(as.map((a) => Math.round(a.left))).size }; });
-      check(r.top >= 40 && Math.abs(r.gap) <= 1 && r.wide && r.columns === 2, `${w}px: ${name} comes up over the bar, in two columns: ${JSON.stringify(r)}`);
-      check(await p.page.evaluate((n) => { const word = document.querySelector(`nav [data-menu=${n}]`); const lum = (c) => c.match(/[\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0); return Math.abs(lum(getComputedStyle(word).color) - lum(getComputedStyle(word.closest('nav')).backgroundColor)) > 500; }, name), `${w}px: the bar can be read under it`);
+      check(r.top >= 40 && (name === 'me' ? r.top <= 80 && r.gap > 0 : Math.abs(r.gap) <= 1) && r.wide && r.columns === (name === 'me' ? 1 : 2), `${w}px: ${name === 'me' ? 'your menu opens under your name' : 'practice comes up over the bar, in two columns'}: ${JSON.stringify(r)}`);
+      check(await p.page.evaluate((n) => { const word = document.querySelector(`nav [data-menu=practice]`); const lum = (c) => c.match(/[\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0); return Math.abs(lum(getComputedStyle(word).color) - lum(getComputedStyle(word.closest('nav')).backgroundColor)) > 500; }, name), `${w}px: the bar can be read under it`);
       if (SHOTS) await p.page.screenshot({ path: `${SHOTS}/${name}-${w}.png` });
     }
-    await p.page.click('.menu a[data-sub=week]');
-    await p.page.waitForSelector('#view-week:not([hidden])');
+    await p.page.click('.menu a[data-sub=friends]');
+    await p.page.waitForSelector('#view-friends:not([hidden])');
     check((await at(p.page)).open === null && await p.page.$eval('nav a.on', (a) => a.dataset.view) === 'you', `${w}px: a tap opens the page and closes the menu`);
     await p.ctx.close();
   }
@@ -158,10 +160,10 @@ try {
   const f = await online.newPage();
   await f.goto(URL_ + '#endgames');
   await f.waitForSelector('html.ready');
-  await word(f, 'you');
-  check(await f.evaluate(() => { const top = (s) => document.querySelector(s).getBoundingClientRect().top; return Math.abs(top('.menu-fb b') - top('#menu-you a[data-sub=how] b')) <= 1; }), 'on a phone, Feedback lines up with How it works');
+  await word(f, 'me');
+  check(await f.evaluate(() => { const top = (s) => document.querySelector(s).getBoundingClientRect().top; return Math.abs(top('.menu-fb b') - top('#menu-me a[data-sub=how] b')) <= 1; }), 'on a phone, Feedback lines up with How it works');
   await f.click('.menu-fb');
-  check(await f.isVisible('#fb-dialog') && (await at(f)).open === null, 'on a phone, Feedback is in the You menu');
+  check(await f.isVisible('#fb-dialog') && (await at(f)).open === null, 'on a phone, Feedback is in the menu under your name');
   await online.close();
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {

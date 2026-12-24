@@ -833,7 +833,7 @@ function nextPuzzle(id) {
     trainBar();
     return;
   }
-  if (cur?.coachSeen) toTop();
+  if (cur) toTop(); // a phone may have scrolled to the end of the last one
   // On from a friend's puzzle: the address stops pointing to it.
   if (sent && p !== sent.p && p.fen !== sent.p?.fen && location.hash.startsWith('#p/')) { history.replaceState(null, '', '#train'); lastHash = '#train'; }
   withDetails(p);
@@ -852,12 +852,13 @@ function nextPuzzle(id) {
 // that move leaves.
 const trainWin = (win, score) => setWin('train', win, { color: cur.p.userColor, score, hidden: !cur.done });
 function aboutOff() { $('p-more').hidden = true; $('p-facts').innerHTML = ''; setLine(); }
-// Where you are in today's set: a tick for each move and "Second of five".
+// Where you are in today's set: a tick for each move once you started the day, else the picker says
+// "Second of five" and offers the other puzzles.
 function setLine() {
   const set = cur && today();
   const at = set ? set.ids.indexOf(cur.p.id) : -1;
   const show = at >= 0 && onToday();
-  $('p-ticks').innerHTML = show ? pathHtml(session(set), { now: 'moves', marks: set.ids.map((id, i) => (i === at ? 'now' : id in set.res ? 'on' : '')) }) : '';
+  $('p-ticks').innerHTML = show && onDay ? pathHtml(session(set), { now: 'moves', marks: set.ids.map((id, i) => (i === at ? 'now' : id in set.res ? 'on' : '')) }) : '';
   if (show) $('f-name').textContent = placeOf(at + 1, set.ids.length); else if (cur?.p.sent) $('f-name').textContent = 'From a friend'; else pickName();
 }
 // The bar is behind Train only while there is a puzzle on the board.
@@ -976,15 +977,8 @@ async function askCoach(p) {
 // Beside the board a sentence or two, with the moves as buttons. The rest is under Details.
 function drawCoach(p) {
   const el = $('puzzle-card').querySelector('.coach'), more = $('p-about').querySelector('.coach-full');
-  if (el) { el.innerHTML = coachLine(p); coachInView(); }
+  if (el) el.innerHTML = coachLine(p);
   if (more) more.innerHTML = coachMore(p);
-}
-// On a phone the last lines may sit behind Next puzzle: bring them up, once for each puzzle.
-function coachInView() {
-  const el = $('puzzle-card').querySelector('.coach');
-  if (!el?.textContent || !cur || cur.coachSeen || !matchMedia('(max-width: 860px)').matches) return;
-  cur.coachSeen = true;
-  requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 }
 function coachMore(p) {
   const c = coached.get(p.id);
@@ -1067,7 +1061,6 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
     <div class="card-top">${done || p.daily || p.weekly || !CAT_TELLS.includes(p.category) ? `<span class="chip ${p.category}">${chipLabel(p)}</span>` : ''}<span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
     ${ratingLine()}`;
-  if (done) coachInView();
 }
 
 // Details stays open or closed from one puzzle to the next.
@@ -1444,7 +1437,7 @@ function renderImport() {
   const missing = Object.keys(SITES).find((k) => !names[k]);
   $('i-mine').innerHTML = `${choices.length > 1 ? `<div class="seg site-seg" role="group" aria-label="Which account">${SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) => `<button type="button" data-site="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>` : ''}
     <ul class="i-from">${from.map((x) => `<li><b>${esc(x.user)}</b> <span>${SITES[x.site].name}</span></li>`).join('')}</ul>
-    <p class="meta">${missing ? `<a href="#account/link">${ownGamesOnly() ? 'Connect' : 'Link'} ${SITES[missing].name} too</a>` : '<a href="#settings">Change linked accounts</a>'}</p>`;
+    <p class="meta">${missing ? `<a href="#account/link">${ownGamesOnly() ? 'Connect' : 'Link'} ${SITES[missing].name} too</a>` : '<a href="#settings/games">Change linked accounts</a>'}</p>`;
   if (focus) $('i-mine').querySelector(`[data-site="${focus}"]`)?.focus();
 }
 $('i-mine').addEventListener('click', (e) => {

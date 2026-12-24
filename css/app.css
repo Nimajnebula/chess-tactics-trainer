@@ -1995,7 +1995,7 @@ h3 { font-weight: 650; }
 /* Text straight on the bar is white, drawn as the difference from what is behind it: black over
    the white side, white over the black one, and it changes exactly where the edge crosses a
    letter. Nothing between these elements and the page may start a stacking context. */
-[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .side .me, .side .mute, .win-now, .foot, #t-title, #t-sub, .path, #fp-title, #fp-sub, .first .acts > .txt, .set-line .mute, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .side .me, .side .mute, .win-now, .foot, #t-title, #t-sub, .path, #fp-title, #fp-sub, .first .acts > .txt, .set-line .mute, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-tools .txt, #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
 [data-winbar] :is(.win-now, .foot, #t-stats, #puzzle-card .card > p, #p-facts > *, #p-about > :not(.pz-players), #p-ex-tools > :not(.rv-nav), .set-note, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-progress) :is(a, b, em, i, span, small, h2, h3, li, div, td, th, button, .meta, .chip, .tag) { color: inherit; }
 
 /* ---------- Header ---------- */
@@ -2128,7 +2128,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .pick > summary::-webkit-details-marker { display: none; }
 .pick > summary::after { content: ""; margin: 2px 0 0 10px; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
 .pick[open] > summary::after { transform: rotate(180deg); }
-.pick-box { position: absolute; z-index: 10; bottom: 100%; left: 0; display: grid; gap: 14px; width: 288px; padding: 16px; background: var(--n-card); color: #fff; color-scheme: dark; box-shadow: 0 0 0 1px var(--n-line); --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--n-card); --card: var(--n-card); --soft: var(--n-soft); --line: var(--n-line); }
+.pick-box { position: absolute; z-index: 10; top: 100%; left: 0; display: grid; gap: 14px; width: 288px; padding: 16px; background: var(--n-card); color: #fff; color-scheme: dark; box-shadow: 0 0 0 1px var(--n-line); --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--n-card); --card: var(--n-card); --soft: var(--n-soft); --line: var(--n-line); }
 .pick-box .seg { display: grid; grid-template-columns: repeat(3, auto); width: 100%; margin: 0; }
 .pick-box .seg button { padding: 0 6px; }
 .pick-box select { width: 100%; min-height: 44px; }
@@ -2587,7 +2587,6 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   /* Train and a game: the board first, so the header steps aside. */
   :root:is([data-page=train], [data-reviewing]) .side { min-height: 0; } :root:is([data-page=train], [data-reviewing]) .side > :not(nav) { display: none; }
   .ticks i { width: 22px; }
-  .pick-box { bottom: auto; top: 100%; }
   #rv-main .win-now { position: static; order: 2; margin: 2px 0 8px; }
   #done-body .done-list :is(button, a) { padding: 0 14px; gap: 10px; font-size: 16px; }
 
@@ -2702,8 +2701,8 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 }
 @media (max-width: 860px) {
   .side .fb { margin: 0 -12px 0 0; }
-  #view-train .set-line .fb { display: inline-flex; order: -1; margin: 0 0 0 auto; color: inherit; } #view-train .set-line .fb + .mute, #view-train .set-line .mute { order: -2; margin-left: 0; }
-  [data-winbar] .set-line .fb.txt { color: #fff; mix-blend-mode: difference; }
+  #view-train .set-line .fb { display: inline-flex; order: -1; margin: 0 0 0 auto; } #view-train .set-line .fb + .mute, #view-train .set-line .mute { order: -2; margin-left: 0; }
+  [data-winbar] #view-train .set-line .fb.txt { color: #fff; mix-blend-mode: difference; }
 }
 
 /* ---------- Puzzle survival: laid out like Train, on the same bar ---------- */
@@ -2759,8 +2758,8 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .desk .ex-bar { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 .desk-a { display: grid; gap: 14px; align-content: start; }
 .desk-top { display: grid; gap: 12px; align-content: start; } .desk-top > * { margin: 0; }
-[data-winbar] :is(.desk-a > .back, :is(.desk-a, .desk > .more) > div:not(.ex-tools) > :not(.eg-strength), .eg-strength > span, .desk-b > .win-now, .desk .card > :not(.acts, .mm-sheet), .desk .acts > .txt) { color: #fff; mix-blend-mode: difference; }
-[data-winbar] :is(:is(.desk-a, .desk > .more) > div:not(.ex-tools) > :not(.eg-strength), .desk .card > :not(.acts, .mm-sheet)) :is(a, b, i, p, span, summary, .meta) { color: inherit; }
+[data-winbar] :is(.desk-a > .back, :is(.desk-a, .desk > .more) > div:not(.ex-tools) > :not(.eg-strength, .pick), .eg-strength > span, .desk-b > .win-now, .desk .card > :not(.acts, .mm-sheet), .desk .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(:is(.desk-a, .desk > .more) > div:not(.ex-tools) > :not(.eg-strength, .pick), .desk .card > :not(.acts, .mm-sheet)) :is(a, b, i, p, span, summary, .meta) { color: inherit; }
 :is(.desk-a, .desk > .more) > div:not(.ex-tools) { display: grid; gap: 12px; }
 .desk-a > div > *, .desk .card > * { margin: 0; }
 .desk-a h2 { font: 600 24px/1.2 var(--head-font); letter-spacing: -.02em; }
@@ -3039,7 +3038,7 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   .say-col, .today-on { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: calc(var(--foot) - var(--rest)); }
   .say-col > div:not(.win-now), .say-col > div > .card { display: flex; flex: 1; flex-direction: column; gap: 0; margin: 0; }
   /* The chance has a place of its own over the headline, so nothing moves when it comes and goes. */
-  .say-col > .win-now { position: absolute; bottom: calc(100% + 14px); left: 0; } .panel > .desk-a { padding-bottom: 48px; }
+  .say-col > .win-now { position: absolute; bottom: calc(100% + 14px); left: 0; } .panel > .desk-a { padding-bottom: 54px; }
   .say-col .card:is(*, #x) > * { flex: none; margin: 14px 0 0; }
   .say-col .card:is(*, #x) > .say, .today-on > :first-child { margin: 0; }
   .say-col .card:is(*, #x) > :is(p, .status):empty { display: none; }
@@ -3048,7 +3047,9 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   .say-col .acts > :is(.txt, .btn):is(*, #x) { min-height: 56px; }
   .today-on > #t-path { margin: 22px 0 24px; }
 }
+@media (min-width: 861px) and (max-width: 1180px) { .say-col .acts:is(*, #x), .today-on > .acts:is(*, #x) { gap: 0 18px !important; } .say-col .acts .btn:is(*, #x) { padding: 0 18px; } }
 @media (min-width: 861px) {
+  .desk > .more .story-text { flex: 1 0 100%; }
   .desk-a > div, .desk-top { gap: 8px !important; } .desk > .more > div:not(.ex-tools) { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; } .desk > .more .mlist[open] { flex: 1 0 100%; } .desk > .more .ol-follow { flex: 1; }
   #t-stats { margin-top: 28px; }
 }
@@ -3089,7 +3090,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   .app, body { min-height: 100svh; }
   /* Safari paints the strip around the clock in the body's color: the color the page starts with. The page has its own. */
   body { background: var(--side-b); }
-  :root:not([data-winbar]):is([data-page=home], [data-page=train], [data-page=practice]) body { background: var(--bg); }
+  :root:not([data-winbar]):is([data-page=home], [data-page=train]) body { background: var(--bg); }
   [data-winbar][data-side=b] body, [data-page=done] body { background: var(--side-w); }
   :root:not([data-winbar], [data-page=done]) .app { background: var(--bg); }
   [data-page=done] body { background: linear-gradient(to bottom, var(--side-b) calc(52px + var(--notch)), var(--side-w) 0) no-repeat, var(--side-w); }
@@ -3236,11 +3237,12 @@ button, a, summary, select, label { touch-action: manipulation; }
   :root { --play: round(down, 100svh - 60px - env(safe-area-inset-bottom, 0px), 8 * var(--px, 1px)); }
 }
 @media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
-  :is(#view-train, .desk, #rv-main):not([hidden]), #view-survival[data-sv=play]:not([hidden]) { display: grid !important; grid-template-columns: var(--play) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; gap: 0 24px; align-items: start; }
-  :is(#view-train .set-line, #view-train .win-now, #puzzle-card, #p-facts, #p-more, #p-ex-tools, .desk-a, .desk-a > div, .desk-b > *, #rv-head, #rv-main .win-now, #rv-say, #rv-graphbox, #rv-panel, #rv-report, #sv-stats, #view-survival .win-now, #sv-panel):is(*, #x) { grid-column: 2; grid-row: auto; }
-  :is(#view-train .train, .desk, #view-survival .sv) > :is(.board-wrap, .ex-col):is(*, #x), #rv-main .rv-left:is(*, #x) { grid-area: 1 / 1 / span 7; order: 0; position: sticky; top: 4px; align-self: start; justify-self: start; width: var(--play); max-width: none; margin: 0; }
+  #rv-main:not([hidden]), :is(.today, .first, .done, #view-train .train, .desk, .sv):not([hidden]):is(*, #x) { display: grid !important; min-height: 0; grid-template-columns: var(--play) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; gap: 0 24px; align-items: start; }
+  :is(#t-title, #t-sub, #t-path, #t-acts, #t-stats, #fp-title, #fp-sub, #fp-acts, .set-line, .win-now, .card > *, .sv-top > *, .sv-low > *, #p-facts, #p-more, .desk-a > *, .desk > .more, .done-more, #rv-head, #rv-say, #rv-graphbox, #rv-panel, #rv-report, #sv-stats, #sv-missed):is(*, #x) { grid-column: 2; grid-row: auto; }
+  :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x) { margin: 0; padding: 12px 0; } :is(#t-acts, #fp-acts, .say-col .acts):is(*, #x)::before { left: 0; right: 0; } :root:is([data-page=home], [data-page=done], [data-page=survival], [data-first]) .side:is(*, #x) { min-height: 0; padding: 0; } :root:is([data-page=home], [data-page=done], [data-page=survival], [data-first]) .side > :not(nav) { display: none; } .desk:not([data-session]) .win-now:is(*, #x) { left: 44px; }
+  :is(#home-train, .fp-board, .done-board):is(*, #x), :is(#view-train .train, .desk, #view-survival .sv) > :is(.board-wrap, .ex-col):is(*, #x), #rv-main .rv-left:is(*, #x) { grid-area: 1 / 1 / span 7; order: 0; position: sticky; top: 4px; align-self: start; justify-self: start; width: var(--play); max-width: none; margin: 0; }
   #rv-main .board-wrap { width: calc(var(--play) - 44px); }
-  .desk:not([data-session]) .desk-a > .back { left: calc(var(--play) + 12px); }
+  .desk:not([data-session]) .desk-a > .back { justify-self: start; }
   #rv-main #rv-graphbox, #rv-main .rv-panel, #rv-main #rv-report:not([hidden]) { margin-left: 0; margin-right: 0; }
 }
 
@@ -3298,7 +3300,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   .you-tabs { gap: 0; justify-content: space-between; margin: -10px 0 32px; } #view-profile .you-tabs { margin-top: 0; }
   .you-tabs a { min-height: 56px; font-size: 16px; } #view-profile #pf-chart { display: none; }
   .yo-two { grid-template-columns: minmax(0, 1fr); gap: 44px; } .yo-two + .yo-two { margin-top: 48px; }
-  .yo-weeks { gap: 8px; } .yo-weeks i { height: 120px; } .yo-weeks b { font-size: 16px; } .yo-weeks span { font-size: 13px; }
+  .yo-weeks { gap: 6px; } .yo-weeks i { height: 120px; } .yo-weeks b { font-size: 16px; } .yo-weeks span { font-size: 13.5px; letter-spacing: -.01em; }
   .yo-top { display: flex; flex-direction: column; } .yo-work .wr-boards { gap: 10px; } .yo-work .btn { width: 100%; }
   .settings { margin: 0; } .set-nav { float: none; width: auto; }
   #view-settings[data-group=""] .settings { display: none; } #view-settings:not([data-group=""]) .set-nav { display: none; }

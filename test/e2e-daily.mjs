@@ -37,7 +37,7 @@ try {
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.goto(URL0 + '#practice');
-  await page.waitForSelector('.quad');
+  await page.waitForSelector('.pr-row[data-quad]');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'with no imported games there is no move of the day');
   check(!/ vs .*(Morphy|Kasparov|Anderssen)/.test(await page.textContent('#potw')), 'no famous game stands in');
@@ -45,7 +45,7 @@ try {
   // 2. No database, even with a standout move in your own games: only shared moves are featured.
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.reload();
-  await page.waitForSelector('.quad');
+  await page.waitForSelector('.pr-row[data-quad]');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'without the shared database your own games are not featured');
   check(!/SecretRival/.test(await page.textContent('#potw')), 'none of your own game details appear');
@@ -101,12 +101,12 @@ try {
   rows = [masterRow, dull, capture, shared, { ...shared, fen: 'broken' }];
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.daily.v5'));
   await page.reload();
-  await page.waitForFunction(() => /players have shared/.test(document.querySelector('#potw')?.textContent || ''));
+  await page.waitForFunction(() => /White to play/.test(document.querySelector('#potw')?.textContent || ''));
   const t2 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
-  check(/From a player's blitz game · picked from 1 standout move players have shared/.test(t2), 'picks from standout moves players shared: ' + t2.slice(0, 200));
-  check(/Fork/.test(t2) && /2-move combination/.test(t2), 'says why it stands out');
+  check(await page.getAttribute('#potw [data-solve]', 'title') === 'Picked from 1 standout move players have shared', 'picks from standout moves players shared: ' + t2.slice(0, 200));
+  check(!/Fork|combination/.test(t2), 'gives nothing away about the move');
   const today = dayLabel();
-  check(t2.includes(`Move of the day, ${today}`), 'dated today');
+  check(t2.includes('Move of the day') && t2.includes(today), 'dated today');
   check(!/Puzzle of the week|Week of/.test(t2), 'the old weekly name is gone');
   const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v5')));
   const todayKey = dayKey();
@@ -119,9 +119,9 @@ try {
   await page.click('#menu-daily');
   await page.waitForFunction(() => location.hash === '#daily' && document.querySelector('#potw')?.getBoundingClientRect().top < innerHeight - 100);
   // The address changes a moment before the page is drawn.
-  await page.waitForFunction(() => document.querySelector('.menu a.on')?.id === 'menu-daily' && document.querySelector('#potw [data-solve].primary')?.offsetWidth, null, { timeout: 5000 }).catch(() => {});
-  check(await page.isVisible('#potw [data-solve].primary') && await page.$eval('.menu a.on', (a) => a.id) === 'menu-daily', 'Move of the day is in the Practice menu while there is one');
-  await page.click('#potw [data-solve].primary');
+  await page.waitForFunction(() => document.querySelector('.menu a.on')?.id === 'menu-daily' && document.querySelector('#potw [data-solve]')?.offsetWidth, null, { timeout: 5000 }).catch(() => {});
+  check(await page.isVisible('#potw [data-solve]') && await page.$eval('.menu a.on', (a) => a.id) === 'menu-daily', 'Move of the day is in the Practice menu while there is one');
+  await page.click('#potw [data-solve]');
   await page.waitForSelector('#puzzle-card .card');
   check(/Move of the day: find the strongest move/.test(await page.textContent('#p-about')), 'shared pick plays as a puzzle');
   const chip = (await page.textContent('#p-about .card-top .chip')).trim();
@@ -133,7 +133,7 @@ try {
     await page.click(`[data-sq="${from}"]`); await page.click(`[data-sq="${to}"]`);
     await page.waitForTimeout(700);
   }
-  check(await page.isVisible('#p-next') && /^Nc7\+ is the move$/.test(await page.textContent('#puzzle-card .say')), 'solving it works: ' + (await page.textContent('#puzzle-card .say')));
+  check(await page.isVisible('#p-next') && /^Nc7\+ it is$/.test(await page.textContent('#puzzle-card .say')), 'solving it works: ' + (await page.textContent('#puzzle-card .say')));
   const after = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/1812/.test(after) && /1755/.test(after) && /3\+2/.test(after), 'solved: the ratings and time control show: ' + after);
   await page.goto(URL0 + '#practice');
@@ -165,8 +165,8 @@ try {
     localStorage.removeItem('tactics-trainer.daily.v5');
   }, todayKey);
   await page.reload();
-  await page.waitForSelector('#potw [data-solve].primary');
-  await page.click('#potw [data-solve].primary');
+  await page.waitForSelector('#potw [data-solve]');
+  await page.click('#potw [data-solve]');
   await page.waitForSelector('#p-about .pz-players', { state: 'attached' });
   const ownNames = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/SecretRival/.test(ownNames), 'an unnamed share of your own position takes the names from your puzzle: ' + ownNames);
@@ -196,17 +196,17 @@ try {
     await p2.goto(URL0 + '#practice');
     await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
     await p2.reload();
-    await p2.waitForFunction(() => /Move of the day, /.test(document.querySelector('#potw')?.textContent || ''));
-    const a = (await p2.textContent('#potw .eyebrow')).trim();
+    await p2.waitForFunction(() => /Move of the day.*Dec/.test(document.querySelector('#potw')?.textContent || ''));
+    const a = (await p2.textContent('#potw .pr-row small')).trim();
     await p2.clock.runFor(2 * 60 * 1000 + 3000); // past 7:00 AM in New York, page still open
-    await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .eyebrow')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
-    const b = (await p2.textContent('#potw .eyebrow')).trim();
+    await p2.waitForFunction(() => /Dec 17/.test(document.querySelector('#potw .pr-row small')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    const b = (await p2.textContent('#potw .pr-row small')).trim();
     seen[timezoneId] = [a, b, await p2.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v5'))?.day)];
     await ctx.close();
   }
   const [tokyo, la] = [seen['Asia/Tokyo'], seen['America/Los_Angeles']];
-  check(tokyo[0] === 'Move of the day, Dec 16' && la[0] === 'Move of the day, Dec 16', `6:59 AM Eastern is still Dec 16's move everywhere: ${tokyo[0]} / ${la[0]}`);
-  check(tokyo[1] === 'Move of the day, Dec 17' && la[1] === 'Move of the day, Dec 17', `at 7:00 AM Eastern the open page moves to Dec 17: ${tokyo[1]} / ${la[1]}`);
+  check(tokyo[0] .startsWith('Dec 16.') && la[0] .startsWith('Dec 16.'), `6:59 AM Eastern is still Dec 16's move everywhere: ${tokyo[0]} / ${la[0]}`);
+  check(tokyo[1] .startsWith('Dec 17.') && la[1] .startsWith('Dec 17.'), `at 7:00 AM Eastern the open page moves to Dec 17: ${tokyo[1]} / ${la[1]}`);
   check(tokyo[2] === '2026-12-17' && la[2] === '2026-12-17', 'both save the same day');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));

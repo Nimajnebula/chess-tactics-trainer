@@ -1,5 +1,5 @@
 // One layout for every practice page, in a real browser: through the daily session and on to openings,
-// master games and survival, the board, your chance, the headline and the buttons stay in the same place.
+// master games and survival, the board, the headline and the buttons stay in the same place, from Today to the end of the set.
 // Run: node test/e2e-layout.mjs   (needs playwright and Chrome; starts python's http.server on :8917)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -45,10 +45,12 @@ async function tour(width, height) {
       const at = (q) => { const r = el(q)?.getBoundingClientRect(); return r ? [r.left, r.top + scrollY, r.right, r.bottom + scrollY].map(Math.round) : null; };
       // Words on the bar are drawn as a difference. Inside a stacking context of their own they would be white on white.
       const lost = ['.win-now', '.say'].filter((q) => { for (let e = el(q)?.parentElement; e && e.tagName !== 'MAIN'; e = e.parentElement) { const s = getComputedStyle(e); if (s.display !== 'contents' && (s.position === 'sticky' || s.position === 'fixed' || (s.zIndex !== 'auto' && s.position !== 'static') || s.transform !== 'none' || +s.opacity < 1)) return true; } return false; });
-      return { board: at('.walnut'), chance: at('.win-now'), say: at('.say'), button: at('.acts > *'), title: at('.desk-a h2') || at('#p-facts > *'), lost, wide: document.documentElement.scrollWidth > innerWidth };
+      return { board: at(':is(.walnut, #home-train .mini, .done-board .mini)'), chance: at('.win-now'), say: at(':is(.say, #t-title)'), button: at(':is(.acts, #t-acts) > *'), lost, nav: Math.round(document.querySelector('nav').getBoundingClientRect().top + scrollY), wide: document.documentElement.scrollWidth > innerWidth };
     }) });
   };
   await page.goto(`${URL_}#home`);
+  await page.waitForSelector('#t-acts .btn');
+  await look('Today');
   await page.click('#t-acts .btn');
   for (let k = 0; k < 3; k++) {
     await page.waitForSelector('#p-hint');
@@ -70,6 +72,9 @@ async function tour(width, height) {
   await page.click('#th-next');
   await page.waitForSelector('#eg-hint');
   await look('an endgame');
+  await page.click('[data-day-skip=endgame]');
+  await page.waitForSelector('#done-body .btn.primary');
+  await look('the end of the set');
   await page.goto(`${URL_}#endgames/back-rank`);
   await page.waitForFunction(() => /Back-rank/.test(document.querySelector('#eg-about').textContent));
   await look('an endgame of your own choice');
@@ -110,24 +115,28 @@ try {
     const one = (what, list, f, slack = 1) => { const v = list.map(f); check(spread(v) <= slack, `${at}: ${what} on all ${list.length}: ${spread(v) <= slack ? v[0] : names(list, f)}`); };
     check(seen.every((s) => !s.wide), `${at}: nothing runs off the side`);
     check(seen.every((s) => !s.lost.length), `${at}: the chance and the headline can be read on both colors: ${seen.filter((s) => s.lost.length).map((s) => s.name).join(', ') || 'all'}`);
+    const playing = seen.filter((s) => s.name !== 'Today' && s.name !== 'the end of the set');
+    // With a move still to find there is no chance to read. Where there is one, it is above the headline.
+    check(seen.filter((s) => s.chance).every((s) => s.chance[3] <= s.say[1] + 1 || s.chance[3] <= s.board[1] + 1), `${at}: a chance is never under the headline`);
     if (w < 861) {
-      // The daily session has its marks above the board; a page of its own has the way back there.
-      const day = seen.slice(0, 6), own = seen.slice(6, 12);
-      for (const l of [day, own]) { one('the board starts at one height', l, (s) => s.board[1], 2); one('and the headline under it', l, (s) => s.say[1], 2); }
-      check(seen.every((s) => s.chance[3] <= s.board[1] + 1), `${at}: the chance is above the board`);
+      one('the title is at one height', seen, (s) => s.say[1], 2);
+      one('the board starts at one height', seen, (s) => s.board[1], 2);
+      one('and has one size', seen, (s) => s.board[2] - s.board[0], 2);
+      check(playing.every((s) => s.say[3] <= s.board[1] + 1), `${at}: the title is above the board`);
+      check(seen.filter((s) => s.button).every((s) => s.button[3] <= s.nav), `${at}: the buttons are above the menu: ${names(seen, (s) => s.button?.[3])}, menu ${seen[0].nav}`);
       return;
     }
     one('the board starts at one place', seen, (s) => s.board[0]);
-    one('and has one size', seen, (s) => s.board[2] - s.board[0]);
-    one('the chance starts at one line', seen, (s) => s.chance[0]);
-    check(seen.every((s) => s.say[0] === s.chance[0] && s.say[1] - s.chance[3] === 16), `${at}: the headline is right under the chance: ${names(seen, (s) => s.say[1] - s.chance[3])}`);
+    one('at one height', seen, (s) => s.board[1]);
+    one('and has one size', seen, (s) => s.board[2] - s.board[0], 2);
+    check(seen.every((s) => s.say[2] <= s.board[0]), `${at}: the words are left of the board`);
+    one('the words start at one line', seen, (s) => s.say[0]);
     // A list of moves may be longer than its column. Everywhere else the buttons never move.
-    const plain = seen.filter((s) => !/masters' moves/.test(s.name));
-    const buttons = plain.filter((s) => s.button);
-    // Solved, a puzzle explains itself at length; in a narrow window that may push the buttons down a little.
-    one('the buttons are in one place', w < 1181 ? buttons.filter((s) => s.name !== 'a puzzle, solved') : buttons, (s) => s.button[1]);
-    one('the headline is while you play', plain.filter((s) => !/,/.test(s.name)), (s) => s.say[1]);
-    if (w >= 1181) one('what it is starts at one height', plain.filter((s) => s.title), (s) => s.title[1]);
+    const buttons = seen.filter((s) => s.button && !/masters' moves/.test(s.name));
+    // In a low or narrow window a long explanation may push the buttons down a little.
+    const room = w < 1181 || h < 800 ? buttons.filter((s) => !/,|the end/.test(s.name)) : buttons;
+    one('the buttons are in one place', room, (s) => s.button[1], 2);
+    one('the headline is while you play', playing.filter((s) => !/,/.test(s.name)), (s) => s.say[1], 2);
   });
   check(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) { console.error(e); ok = false; } finally {

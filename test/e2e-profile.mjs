@@ -80,41 +80,33 @@ try {
   ]) {
     await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, accounts: acc }));
     await page.reload();
-    await page.waitForSelector('.pf-two');
+    await page.waitForSelector('.yo-two');
     check(await picked() === want && await offered() === sites && new RegExp(`Your last ${n} games`).test(await page.textContent('#pf-sub')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/switch.png`, clip: { x: 0, y: 0, width: 1440, height: 620 } });
   await page.click('#view-profile .site-seg button[data-site="all"]');
   await page.waitForFunction(() => /last 30 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
   await page.reload();
-  await page.waitForSelector('.pf-two');
+  await page.waitForSelector('.yo-two');
   check(await picked() === 'all', 'a pick is kept on the next visit');
   check(await page.textContent('#me-link') === 'Nimajnebula', 'the header carries your username, not the last player imported: ' + await page.textContent('#me-link'));
   check(await page.textContent('#pf-name') === 'You take 55% of the points', 'the headline is your share of the points, 12 wins and 9 draws in 30: ' + await page.textContent('#pf-name'));
   const split = await page.evaluate(() => getComputedStyle(document.querySelector('#view-profile > .head')).backgroundImage);
   check(/55%/.test(split), 'and the page behind it is white that far across: ' + split);
-  const facts = (await page.textContent('.pf-facts')).replace(/\s+/g, ' ');
-  check(/12-9-9\s*won, lost, drawn/.test(facts), 'your record: ' + facts);
+  check(await page.locator('.yo-weeks li').count() === 6, 'the last six weeks are drawn');
   check(/last 30 games, .* together/.test(await page.textContent('#pf-sub')), 'your 30 games, not your brother\'s 12: ' + await page.textContent('#pf-sub'));
   check(!/900|bullet/i.test(await page.textContent('#pf-ratings')), 'his rating and time control are not on your page');
-  check(/1\s*puzzles? solved/.test(facts), 'puzzles solved');
-  check(/\d+\s*the eight areas on average/.test(facts), 'the average of the eight areas');
   const rates = await page.textContent('#pf-ratings');
   check(/1\d{3}rapid, Lichess/.test(rates) && /1\d{3}blitz, Chess\.com/.test(rates), 'latest rating on each site: ' + rates);
-  check(await page.locator('#pf-areas .split-bar').count() === 8, 'eight area bars');
-  check(await page.locator('#pf-ops .split-bar').count() >= 3, 'and a bar for each opening');
-  const areas = await page.$$eval('#pf-areas .split-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent, e.querySelector('[role=img]').title]));
+  check(await page.locator('#yo-areas .split-bar').count() === 8, 'eight area bars');
+  const areas = await page.$$eval('#yo-areas .split-bar', (els) => els.map((e) => [e.dataset.area, +e.querySelector('b').textContent]));
   check(areas.every(([, r]) => r >= 1 && r <= 99), 'every area is rated: ' + areas.map(([k, r]) => `${k} ${r}`).join(', '));
-  check(areas.filter(([, , t]) => /typical/.test(t)).length === 6, 'each says what is typical for players of your rating');
-  check(/50 is level\./.test(await page.textContent('#pf-areas')), 'the scale is explained');
+  check(/50 is level\./.test(await page.textContent('#yo-areas')), 'the scale is explained');
   check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
   check(!/play like|style like|learn from|Bluebaum/i.test(await page.textContent('#view-profile')), 'no comparisons with named players');
   check(await page.$eval('.side .mute', (e) => { const c = getComputedStyle(e); return c.color === 'rgb(255, 255, 255)' && c.mixBlendMode === 'difference'; }), 'the sound button reads on black and on white');
-  const go = await page.$eval('#pf-areas .btn.primary', (e) => [e.textContent, +e.closest('.split-bar')?.querySelector('b').textContent, Math.min(...[...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent))]);
-  check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
-  check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
-  const tabs = await page.$$eval('#menu-you > div a', (as) => as.map((a) => a.querySelector('b').textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Your play*,Your week,Tactics score,Opening results,Friends,Settings,How it works', 'the pages of You: ' + tabs.join());
+  const tabs = await page.$$eval('#view-profile .you-tabs a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
+  check(tabs.join() === 'Overview*,Tactics,Openings,Clock', 'the tabs of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({
@@ -122,7 +114,7 @@ try {
     h1: getComputedStyle(document.getElementById('pf-name')).fontFamily,
     brand: document.querySelector('.brand').getBoundingClientRect(),
     nav: document.querySelector('nav a[data-view="home"]').getBoundingClientRect(),
-    steps: [...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent),
+    steps: [...document.querySelectorAll('#yo-areas .split-bar b')].map((b) => +b.textContent),
   }));
   check(look.bg === 'rgb(255, 255, 255)', 'white background (' + look.bg + ')');
   check(/Zalando Sans Expanded/.test(look.h1), 'wide headline font');
@@ -134,7 +126,7 @@ try {
   check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
   // Every choice can be read without pointing at it, and the one you are on looks different.
   await page.mouse.move(0, 0);
-  for (const v of ['profile', 'week', 'openings']) {
+  for (const v of ['profile', 'scorecard', 'openings']) {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(URL_ + '#' + v);
@@ -156,27 +148,23 @@ try {
   const li = await page.textContent('#pf-ratings');
   check(/rapid, Lichess/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
   check(await page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'the switch marks Lichess');
-  await page.click('.pf-jump a[href="#weaknesses"]');
-  await page.waitForFunction(() => Math.abs(document.getElementById('weaknesses').getBoundingClientRect().top) < 4);
-  check(true, 'the link under the title goes down to Strengths and weaknesses');
-  check(/Games analyzed\s*10/.test(await page.textContent('.wk-tiles')), 'Strengths and weaknesses counts the same 10 Lichess games');
+  check(/In your last 10 games/.test(await page.textContent('#yo-habits')), 'what keeps happening counts the same 10 Lichess games');
   await page.click('#view-profile .site-seg button[data-site="all"]');
-  await page.waitForFunction(() => /Games analyzed\s*30/.test(document.querySelector('.wk-tiles')?.textContent || ''));
+  await page.waitForFunction(() => /In your last 30 games/.test(document.querySelector('#yo-habits')?.textContent || ''));
   check(true, 'All games brings back all 30');
-  await page.waitForSelector('.pf-two');
 
-  // The old pages are sections now; Opening results is in its menu; the bar still marks You.
-  for (const part of ['weaknesses', 'clock']) {
-    await page.goto(URL_ + '#week');
-    await page.goto(URL_ + '#' + part);
-    await page.waitForFunction((id) => { const top = document.getElementById(id).getBoundingClientRect().top; return Math.abs(top) < 4 || (top < innerHeight && scrollY + innerHeight >= document.documentElement.scrollHeight - 2); }, part);
-    check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'profile', `the old address #${part} opens Your play at that section`);
-  }
+  // Old addresses still work.
+  await page.goto(URL_ + '#weaknesses');
+  await page.waitForFunction(() => { const top = document.getElementById('yo-habits').getBoundingClientRect().top; return Math.abs(top) < 120 || (top < innerHeight && scrollY + innerHeight >= document.documentElement.scrollHeight - 2); });
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'the old address #weaknesses opens You at what keeps happening');
+  await page.goto(URL_ + '#week');
+  await page.waitForFunction(() => location.hash === '#profile');
+  check(true, 'and #week opens You');
   await page.click('.pf-behind summary');
   check(await page.locator('.pf-behind dl > div:visible').count() === 8, 'the numbers behind the eight areas open under them');
-  await page.click('nav a[data-menu=you]'); await page.click('.menu a[data-sub="openings"]');
+  await page.click('#view-profile .you-tabs a[href="#openings"]');
   await page.waitForSelector('#view-openings:not([hidden])');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Opening results is in the You menu');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Opening results is a tab of You');
 
   if (SHOTS) {
     for (const v of ['home', 'train']) {
@@ -188,12 +176,12 @@ try {
 
   // The black and white split on You stays below the menu, wherever the score puts its edge.
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('.pf-two');
+  await page.waitForSelector('.yo-two');
   for (const w of [1440, 1200, 900]) {
     await page.setViewportSize({ width: w, height: 800 });
     const m = await page.evaluate(() => {
       const head = document.querySelector('#view-profile > .head');
-      const links = [...document.querySelectorAll('nav a')].map((a) => a.getBoundingClientRect());
+      const links = [...document.querySelectorAll('.side nav a')].map((a) => a.getBoundingClientRect());
       return { side: getComputedStyle(document.querySelector('.side')).backgroundImage, dark: getComputedStyle(document.querySelector('.side')).backgroundColor,
         band: head.getBoundingClientRect().top, bottom: Math.max(...links.map((r) => r.bottom)), rows: new Set(links.map((r) => r.top)).size,
         title: head.querySelector('h1').getBoundingClientRect().top, wide: document.documentElement.scrollWidth - innerWidth };
@@ -214,16 +202,16 @@ try {
   await p2.goto(URL_ + '#profile');
   await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await p2.reload();
-  await p2.waitForSelector('.pf-two');
+  await p2.waitForSelector('.yo-two');
   check(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll on Profile');
-  const order = await p2.evaluate(() => ['#pf-name', '#pf-ratings', '#pf-areas', '#pf-ops'].map((s) => document.querySelector(s).getBoundingClientRect().top));
-  check(order.every((y, i) => !i || y > order[i - 1]), 'phone: the headline, your ratings, the eight areas, then your openings');
+  const order = await p2.evaluate(() => ['#pf-name', '#pf-ratings', '#yo-week', '#yo-work', '#yo-areas', '#yo-habits'].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  check(order.every((y, i) => !i || y > order[i - 1]), 'phone: the headline, your ratings, the week, what to work on, the eight areas, then your habits');
   check(await p2.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'phone: the bar marks You');
   if (SHOTS) {
     await p2.screenshot({ path: `${SHOTS}/profile-phone-1.png` });
-    await p2.evaluate(() => scrollTo(0, document.querySelector('#pf-areas').getBoundingClientRect().top + scrollY - 20));
+    await p2.evaluate(() => scrollTo(0, document.querySelector('#yo-areas').getBoundingClientRect().top + scrollY - 20));
     await p2.screenshot({ path: `${SHOTS}/profile-phone-2.png` });
-    await p2.evaluate(() => scrollTo(0, document.querySelector('.pf-lower').getBoundingClientRect().top + scrollY - 20));
+    await p2.evaluate(() => scrollTo(0, document.querySelector('#yo-habits').getBoundingClientRect().top + scrollY - 20));
     await p2.screenshot({ path: `${SHOTS}/profile-phone-3.png` });
     for (const v of ['home', 'train']) {
       await p2.goto(URL_ + '#' + v);

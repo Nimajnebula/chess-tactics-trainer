@@ -32,13 +32,7 @@ function view() {
 export function renderClock(onPractice) {
   if (onPractice) practice = onPractice;
   draw();
-  if (near) fill();
-}
-
-// Older games are looked up only once you get to this part of the page, not on every visit to it.
-let near = false;
-function watch() {
-  new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near) fill(); }).observe($('clock'));
+  fill(); // older games are looked up once you open this tab, not on every visit to the site
 }
 
 function draw() {
@@ -192,7 +186,6 @@ async function fill() {
 const lost = (n) => `The clock times of ${plural(n, 'game')} could not be looked up. They are tried again the next time you open the site.`;
 
 export function wireClock() {
-  watch();
   $('ck-tc').addEventListener('change', () => renderClock());
   $('ck-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;

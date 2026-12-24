@@ -130,23 +130,24 @@ async function wonOut() {
 
 async function week() {
   const { ctx, page, text, go, shot } = await open(DESK, '#week');
-  await page.waitForSelector('#wr-body [data-fix]');
-  check(/% of the points/.test(await text('#wr-title')), `Your week leads with the points: ${await text('#wr-title')}`);
-  check(/four weeks before/.test(await text('#wr-sub')), 'it compares with the four weeks before');
-  check(/up from 47%/.test(await text('#wr-body')), 'it says what got better');
-  check(/Missing knight forks/.test(await text('#wr-body')) && /3½ points/.test(await text('#wr-body')), 'it names the mistake that cost the most, and how much');
-  check(await page.locator('.menu [aria-current] b').first().textContent() === 'Your week', 'its tab is the current one');
+  await page.waitForSelector('#yo-body [data-you=week]');
+  check(/^This week: \d+%$/.test(await text('#yo-week')), `You leads with the points of the week: ${await text('#yo-week')}`);
+  check(/Up from \d+% in the month before/.test(await text('#yo-body')), 'it compares with the month before');
+  check(/47%/.test(await text('.yo-better')), 'and says what got better: ' + await text('.yo-better'));
+  check(await page.locator('.yo-weeks li').count() === 6 && await page.locator('.yo-weeks li.on').count() === 1, 'the last six weeks are bars, one of them picked');
+  check(/Work on: missing knight forks/.test(await text('#yo-work')) && /They cost you/.test(await text('.yo-work')), 'it names the mistake that cost the most, and how much: ' + await text('.yo-work'));
+  check(await page.locator('#view-profile .you-tabs [aria-current]').textContent() === 'Overview', 'its tab is the current one');
   await shot('desktop-week');
-  await go('#week/1', '#wr-title');
-  check(/0% to|%|No games/.test(await text('#wr-title')), 'the week before has its own page');
-  await go('#week', '#wr-body [data-fix]');
-  await page.locator('#wr-body [data-fix]').first().click();
+  await go('#week/1', '#yo-week');
+  check(!/This week:/.test(await text('#yo-week')), 'the week before has its own page: ' + await text('#yo-week'));
+  await go('#profile', '#yo-body [data-you=week]');
+  await page.locator('#yo-body .btn[data-you=week]').click();
   await page.waitForSelector('#p-hint');
   check(await page.locator('#board [data-sq="d5"] .wN').count() === 1, 'its puzzles open on the board');
   await ctx.close();
   const none = await open(DESK, '#week', JSON.stringify({ puzzles: {}, games: {}, analysed: {} }));
-  await none.page.waitForSelector('#view-week:not([hidden])');
-  check((await none.text('#view-week')).length > 20 && await none.page.locator('#wr-body [data-fix]').count() === 0, 'without games it says what to do instead');
+  await none.page.waitForSelector('#view-profile:not([hidden])');
+  check((await none.text('#view-profile')).length > 20 && await none.page.locator('#yo-body [data-you]').count() === 0, 'without games it says what to do instead');
   await none.ctx.close();
 }
 
@@ -159,18 +160,19 @@ async function menus() {
   await d.ctx.close();
 
   const p = await open(PHONE, '#masters');
-  await p.go('#week', '#wr-title');
-  check(await fits(p.page), 'Your week fits a phone');
+  await p.go('#profile', '#yo-week');
+  check(await fits(p.page), 'You fits a phone');
   await p.shot('phone-week');
   // The speaker button has to stand out from the page behind it.
-  await p.go('#practice', '.side .mute');
+  await p.go('#practice', '#view-practice:not([hidden]) .pr-row');
+  await p.page.waitForTimeout(300);
   const gap = await p.page.evaluate(() => {
     const rgb = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
     const a = rgb(getComputedStyle(document.querySelector('.side .mute')).color), b = rgb(getComputedStyle(document.body).backgroundColor);
     return Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   });
   check(gap > 120, `the speaker button is easy to see on a phone (${gap})`);
-  await p.go('#settings', '#set-app');
+  await p.go('#settings/account', '#set-app');
   check(/opens full screen/i.test(await p.text('#set-app')), 'Settings says how to add the site to a phone');
   const m = await p.page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
   check(m.display === 'standalone', 'the manifest opens it full screen');

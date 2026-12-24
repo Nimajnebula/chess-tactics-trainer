@@ -62,7 +62,7 @@ async function desktop() {
   await page.click('#th-start');
   await says('What is White threatening');
   check(await page.$eval('#th-board [data-sq]', (s) => s.dataset.sq) === 'h1', 'your side is at the bottom');
-  check(await d.resting() && /^\?%/.test(await text('[data-win=threats]')), 'the bar rests while you look');
+  check(await d.resting() && await text('[data-win=threats]') === '', 'the bar rests while you look');
   check(!/Nxe5|Nf8|Qxh7/.test(await text('#th-play')), 'neither the threat nor your move in the game is given away');
   await d.shot('threat-desktop');
   await tap('a1', 'b1');
@@ -114,10 +114,10 @@ async function desktop() {
 
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad=threats]');
-  check(/1 from your games/.test(await text('[data-quad=threats]')), 'Practice says how many are left');
+  check(/1 to find/.test(await text('[data-quad=threats]')), 'Practice says how many are left');
   await page.locator('[data-quad=threats]').scrollIntoViewIfNeeded();
   await d.shot('practice-desktop');
-  await page.click('[data-quad=threats] a.u');
+  await page.click('a[data-quad=threats]');
   await says('What is White threatening');
   check(true, 'and opens the next one');
   await page.goto(URL_ + '#threats/nothing-here');

@@ -59,14 +59,14 @@ const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${pro
 
 try {
   const { page, errors } = await open({ width: 1440, height: 900 }, { deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
-  const panel = () => page.textContent('#ol-panel').then((t) => t.replace(/\s+/g, ' '));
-  const says = (re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#ol-panel').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
+  const panel = () => page.textContent('#ol-play').then((t) => t.replace(/\s+/g, ' '));
+  const says = (re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#ol-play').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
   const move = async (a, b) => { await page.click(`#ol-board [data-sq="${a}"]`); await page.click(`#ol-board [data-sq="${b}"]`); };
   const piece = (sq) => page.$eval(`#ol-board [data-sq="${sq}"]`, (e) => e.querySelector('.pc')?.classList[1] || '');
 
   /* ---------- Picking ---------- */
   await page.goto(URL_ + '#practice');
-  await page.click('[data-quad="openings"] a.u');
+  await page.click('a[data-quad="openings"]');
   await page.waitForSelector('.ol-card');
   check(await page.locator('.ol-card').count() === 10, 'without games of your own there are ten common openings to pick from');
   check(await page.locator('.menu a.on b').textContent() === 'Opening practice', 'Opening practice is in the Practice menu');
@@ -219,11 +219,11 @@ try {
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });
   const p = phone.page;
   await p.goto(URL_ + '#lines/w/e4_e5_Nf3_Nc6_Bb5');
-  await p.waitForFunction(() => /Your move/.test(document.querySelector('#ol-panel').textContent));
+  await p.waitForFunction(() => /Your move/.test(document.querySelector('#ol-play').textContent));
   const box = await p.evaluate(() => ({ top: document.getElementById('ol-board').getBoundingClientRect().top, w: document.getElementById('ol-board').getBoundingClientRect().width, page: document.documentElement.scrollWidth }));
   check(box.top < 120 && box.w >= 380 && box.page <= 390, `on a phone the board comes first and fills the screen (${Math.round(box.top)}px down, ${Math.round(box.w)}px wide)`);
   await p.click('#ol-board [data-sq="h2"]'); await p.click('#ol-board [data-sq="h4"]');
-  await p.waitForFunction(() => /bishop on b5/.test(document.querySelector('#ol-panel').textContent), null, { timeout: 30000 });
+  await p.waitForFunction(() => /bishop on b5/.test(document.querySelector('#ol-play').textContent), null, { timeout: 30000 });
   check(await p.evaluate(() => document.getElementById('ol-try').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top), 'Try again is on the screen without scrolling');
   await shot(p, 'phone-left-the-book');
   await p.click('#ol-show');

@@ -38,7 +38,7 @@ const css = (page, sel, prop) => page.$eval(sel, (e, p) => getComputedStyle(e)[p
 const go = async (page, hash, sel) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForSelector(sel); };
 
 try {
-  const { page, ctx } = await open({ width: 1280, height: 860 }, '#settings');
+  const { page, ctx } = await open({ width: 1280, height: 860 }, '#settings/look');
   await page.waitForSelector('[data-look]');
   for (const [key, { options }] of Object.entries(LOOKS)) {
     check(await page.locator(`[data-look="${key}"]`).count() === options.length, `Settings offers every choice of ${key}`);
@@ -54,7 +54,7 @@ try {
   await go(page, '#train', '#board .wN');
   check(await css(page, '#board .sq.dark:not(.last)', 'backgroundColor') === 'rgb(83, 130, 176)', 'the board matches the site colors');
   check(/staunton\/wN\.svg/.test(await css(page, '#board .wN', 'backgroundImage')), 'Staunton pieces to start with');
-  await go(page, '#settings', '[data-look]');
+  await go(page, '#settings/look', '[data-look]');
   await pick(page, 'board', 'walnut');
   for (const [v] of LOOKS.pieces.options) {
     await pick(page, 'pieces', v);
@@ -71,7 +71,7 @@ try {
   await page.click('#board [data-sq="d5"]'); await page.click('#board [data-sq="c7"]');
   await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .bK'), null, { timeout: 15000 });
   check(true, 'a puzzle plays as before');
-  await go(page, '#settings', '[data-look]');
+  await go(page, '#settings/look', '[data-look]');
   await page.click('[data-theme-pick="dark"]');
   check(await css(page, 'body', 'backgroundColor') === 'rgb(11, 26, 45)', 'dark works with the picked colors');
   await page.click('[data-theme-pick="light"]');
@@ -81,7 +81,7 @@ try {
   check(await page.evaluate(() => document.documentElement.dataset.colors === 'violet' && document.activeElement.dataset.value === 'violet'), 'the keyboard picks too, and stays on the choice');
   await ctx.close();
 
-  const phone = await open({ width: 375, height: 700 }, '#settings');
+  const phone = await open({ width: 375, height: 700 }, '#settings/look');
   await phone.page.waitForSelector('[data-look]');
   check(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'on a phone the choices fit the screen');
   check(await phone.page.$$eval('[data-look]', (l) => l.every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), 'and are big enough to tap');
@@ -98,7 +98,7 @@ try {
       await c.route(/supabase\.co|chess\.com|lichess\.org|googleapis/, (r) => r.fulfill({ status: 404, body: '' }));
       const w = await c.newPage();
       w.on('pageerror', (e) => errors.push(e.message));
-      for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '.quad .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings', '.look-board']]) {
+      for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '.pr-lists .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings/look', '.look-board']]) {
         await w.goto(URL_ + hash);
         await w.waitForSelector(`${sel} :is(.sq, .ms)`);
         // Every square's edges, in screen pixels, after the browser rounds them.

@@ -93,7 +93,7 @@ try {
     await pic('next-key');
 
     /* ---------- Settings: a new key, for accounts from before too ---------- */
-    await g('#settings');
+    await g('#settings/account');
     await p.waitForSelector('#c-newkey');
     check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Settings fits a phone');
     sb.noKeys = true;

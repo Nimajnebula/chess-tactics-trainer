@@ -104,7 +104,7 @@ try {
   await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(await page.getAttribute('#f-src [data-src="community"]', 'aria-pressed') === 'true', 'Other players is remembered');
   await page.click('#f-pick summary'); await page.click('#f-src [data-src="mine"]');
-  await page.waitForFunction(() => /You played .* here/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  await page.waitForFunction(() => /You played .* in this game/.test(document.querySelector('#puzzle-card')?.textContent || ''));
   check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.

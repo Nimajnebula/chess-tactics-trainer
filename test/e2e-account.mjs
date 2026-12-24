@@ -70,8 +70,11 @@ try {
   await page.goto(URL0 + '#analysis');
   await page.waitForSelector('.rv-link a[href="#account/link"]');
   check(await page.locator('#rv-user, #rv-pgn, #rv-form').count() === 0, 'nor does Games');
-  await page.goto(URL0 + '#settings');
+  await page.goto(URL0 + '#settings/games');
   await page.waitForSelector('#acct-sites .acct-gate');
+  check(await page.isHidden('#set-pgn'), 'signed out, Settings has no PGN to add');
+  await page.goto(URL0 + '#settings');
+  await page.waitForSelector('#acct-cloud a[href="#account/create"]');
   check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete') && await page.isHidden('#set-pgn'), 'signed out, Settings offers an account, no PGN and no Delete account');
   check(await page.textContent('#me-link') === 'Settings' && await page.locator('#me-link.on').count() === 1, 'Settings is in the top corner');
 
@@ -126,7 +129,7 @@ try {
   await page.goto(URL0 + '#import');
   await page.waitForSelector('#i-mine .i-from');
   check(/testuser/.test(await page.textContent('#i-mine')) && await page.isVisible('#i-go') && await page.isHidden('#i-user') && await page.isHidden('#i-switch'), 'Import takes games from that account and offers no other player');
-  await page.goto(URL0 + '#settings');
+  await page.goto(URL0 + '#settings/games');
   // When the page connected the account by itself, it has gone on to check its games by itself too,
   // and another check would only say there is nothing new.
   await page.waitForFunction(() => !document.getElementById('acct-check').disabled, null, { timeout: 90000 });
@@ -159,7 +162,7 @@ try {
   await page.goto(`${URL0}?code=liu_theirs&state=made-up`);
   await page.waitForFunction(() => /not started here/.test(document.querySelector('.setup [data-site="lichess"] .err')?.textContent || ''));
   check(!sb.connections.some((c) => c.user === 'Stranger'), 'an answer this browser never asked for is refused');
-  await page.goto(URL0 + '#settings');
+  await page.goto(URL0 + '#settings/games');
   await page.screenshot({ path: '/tmp/e2e-account-linked.png' });
   await page.click('#acct-sites [data-unlink="lichess"]');
   await page.waitForSelector('#acct-sites [data-lichess]');
@@ -193,7 +196,7 @@ try {
   await two.page.fill('#c-pass', 'secret1');
   await two.page.click('#c-in');
   await two.page.waitForFunction(() => ['', '#home'].includes(location.hash));
-  await two.page.goto(URL0 + '#settings');
+  await two.page.goto(URL0 + '#settings/games');
   await two.page.waitForSelector('#acct-sites .linked[data-site="chesscom"]');
   check(true, 'the linked Chess.com account came along');
   const n2 = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
@@ -224,8 +227,8 @@ try {
   await Promise.all([rate(page, true), rate(two.page, true)]);
   await page.waitForTimeout(6000);
   for (let i = 0; i < 2; i++) for (const pg of [page, two.page]) { await pg.evaluate(() => dispatchEvent(new Event('visibilitychange'))); await pg.waitForTimeout(600); }
-  const shown = await Promise.all([page, two.page].map((pg) => pg.textContent('.rt-hero')));
-  check(shown[0] === shown[1] && /Puzzles rated\s*2/.test(shown[0]), `the puzzle rating is the same on both devices, without a reload (${shown.map((t) => t.trim().slice(0, 5)).join(' and ')})`);
+  const shown = await Promise.all([page, two.page].map((pg) => pg.textContent('#pf-ratings')));
+  check(shown[0] === shown[1] && /\d{3,4}\?*puzzles/.test(shown[0]), `the puzzle rating is the same on both devices, without a reload (${shown.map((t) => t.trim()).join(' and ')})`);
   await page.goto(URL0 + '#settings');
   await two.page.goto(URL0 + '#settings');
 
@@ -235,6 +238,8 @@ try {
   check(/Signed out/.test(await two.page.textContent('#acct-cloud')), 'signed out');
   const left = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(left === 0, 'signing out leaves no puzzles in that browser');
+  await two.page.goto(URL0 + '#settings/games');
+  await two.page.waitForSelector('#acct-sites .acct-gate');
   check(await two.page.isVisible('#acct-sites .acct-gate') && await two.page.evaluate(() => !JSON.parse(localStorage.getItem('tactics-trainer.v1')).accounts), 'nor the linked account');
   check(sb.tables.user_puzzles.length === n, 'the account still has them');
 
@@ -251,6 +256,7 @@ try {
   await page.screenshot({ path: '/tmp/e2e-account-phone.png', fullPage: true });
 
   /* ---------- Delete the account ---------- */
+  await page.goto(URL0 + '#settings/look');
   await page.click('[data-theme-pick="dark"]');
   // A puzzle shared while signed in goes up under the account; one another player shared is not theirs.
   sb.shared.push({ id: 900, fen: 'another player', owner: null, created_at: new Date().toISOString() });
@@ -263,7 +269,7 @@ try {
   await page.goto(URL0 + '#home'); await page.reload();
   for (let i = 0; i < 50 && sb.shared.length < 2; i++) await page.waitForTimeout(100);
   check(sb.shared.length > 1 && sb.shared.slice(1).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
-  await page.goto(URL0 + '#settings');
+  await page.goto(URL0 + '#settings/account');
   await page.click('#del-open');
   check(/1 saved game/.test(await page.textContent('#del-what')), 'the dialog says what goes: ' + await page.textContent('#del-what'));
   await page.click('#del-go');
@@ -309,7 +315,7 @@ try {
 
   /* ---------- People from before: puzzles from a typed username, with and without an account ---------- */
   const old = await newDevice(browser);
-  await old.page.goto(URL0 + '#settings');
+  await old.page.goto(URL0 + '#settings/games');
   const saved = { puzzles: { x: { id: 'x', gameId: 'g', category: 'blunder', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], bestSan: 'Ra8#', playedSan: 'Rb1', userColor: 'w', moveNo: 20, bestWin: 100, playedWin: 50, site: 'Chess.com', user: 'TestUser', themes: [], box: 0, due: 0, attempts: 0, solved: 0, added: Date.now() } }, analysed: { g: 1 }, games: {}, accounts: { chesscom: { user: 'TestUser', linkedAt: 1 } } };
   await old.page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', JSON.stringify(s)), saved);
   let games = 0;

@@ -33,7 +33,7 @@ export function initEndgames({ session = null } = {}) {
     else if (id === 'eg-again') start(s.eg.id, s.day);
   });
   for (const type of ['pointerover', 'focusin']) $('eg-groups').addEventListener(type, (e) => preview(e.target));
-  $('eg-panel').addEventListener('change', (e) => {
+  $('eg-more').addEventListener('change', (e) => {
     if (e.target.id === 'eg-strength') { setStrength(e.target.value); render(); }
   });
 }
