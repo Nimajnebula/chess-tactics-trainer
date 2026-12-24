@@ -267,11 +267,11 @@ test('a Lichess game is asked for by its id', async () => {
 });
 
 /* ---------- Practice ---------- */
-test('Practice is the squares of a board: dark, light, light, dark, dark', async () => {
+test('Practice is the squares of a board: dark, light, light, dark, dark, light', async () => {
   globalThis.localStorage ??= store();
   const { practiceCells } = await import('../js/practice-view.js');
   const cells = practiceCells({ puzzles: [] });
-  assert.deepEqual(cells.map((c) => [c.key, c.dark]), [['mine', true], ['masters', false], ['endgames', false], ['survival', true], ['openings', true]]);
+  assert.deepEqual(cells.map((c) => [c.key, c.dark]), [['mine', true], ['masters', false], ['endgames', false], ['survival', true], ['openings', true], ['threats', false]]);
   for (const c of cells) assert.match(c.href, /^#/);
   assert.equal(cells[0].cta, 'Find my moves');
 });

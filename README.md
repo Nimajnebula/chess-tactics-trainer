@@ -79,6 +79,12 @@ To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS`
 
 The **Unfinished wins** page under Practice collects every game where your winning chances reached 80% and you lost or drew. Each one opens at the last position where the win was still there, and you play it against Stockfish until you win it: by checkmate, or by still having at least a 95% chance after 10 moves. You can take back moves and start over. New imports save the position with the game. Games imported before that use their puzzles, or are looked up on Chess.com or Lichess when the page opens, 20 at a time.
 
+## Spot the threat
+
+The **Threats** page under Practice collects the mistakes where your opponent was already threatening something before you moved, and your move let it happen. You play the opponent's move first, then your own answer to it. The background stays neutral until your last move is played.
+
+`js/threat.js` finds them. Stockfish looks at the position before your move as if it were the opponent's turn. Their best move counts as a threat when it mates or wins something, costs you at least 20 points of winning chances, and was still there after the move you played. Any other move that is just as strong has to be a threat too, and is accepted as an answer. In 100 mistakes from 48 club games on Lichess, 16 had one. New imports save the threat with the puzzle; very large imports and older puzzles are looked at while the page's list is open. Asking to be shown the move keeps the position on the list.
+
 ## Endgames
 
 The **Endgames** page has 13 classic endgame positions to play out against Stockfish, in four groups: the basic checkmates (queen, two rooks, rook, two bishops, bishop and knight), pawn endings (king in front, the opposition, stopping the pawn, the breakthrough), rook endings (Lucena and Philidor) and tricks (the wrong bishop, queen against a pawn on the seventh).
@@ -274,6 +280,7 @@ node test/e2e-daily.mjs              # Move of the day, with a mocked shared dat
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
+node test/e2e-threats.mjs            # Spot the threat: find the opponent's move, then your answer
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
