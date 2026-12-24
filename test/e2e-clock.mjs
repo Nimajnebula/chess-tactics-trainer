@@ -1,15 +1,15 @@
 // The Your clock page in a real browser: the headline, the chart, practicing rushed mistakes,
 // looking up the clock times of older games, games without them, and the page on a phone.
-// Run: node test/e2e-clock.mjs   (needs playwright and Chrome; starts python's http.server on :8847)
+// Run: node test/e2e-clock.mjs   (needs playwright and Chrome; starts python's http.server on :8903)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8847', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8903', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8847/';
+const URL_ = 'http://127.0.0.1:8903/';
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
 

@@ -1,15 +1,15 @@
 // The Spot the threat page in a real browser with the real Stockfish: finding threats in older
 // puzzles, the opponent's move and then yours, a bar that gives nothing away, and phones.
-// Run: node test/e2e-threats.mjs   (needs playwright and Chrome; starts python's http.server on :8853)
+// Run: node test/e2e-threats.mjs   (needs playwright and Chrome; starts python's http.server on :8902)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8853', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8902', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8853/';
+const URL_ = 'http://127.0.0.1:8902/';
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
 

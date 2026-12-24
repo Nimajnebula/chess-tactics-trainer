@@ -136,9 +136,9 @@ function route() {
   else if (v === 'train' && !cur) nextPuzzle();
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
-  if (v === 'finish') showFinish(arg); // it shows its own bar once a position is open
+  if (v === 'finish') showFinish(arg); // like Masters and Endgames, it shows its own bar once a position is open
   else if (v === 'threats') showThreats(arg);
-  else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
   if (part && moved) $(part).scrollIntoView();
 }
