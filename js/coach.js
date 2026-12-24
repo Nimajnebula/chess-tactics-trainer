@@ -302,10 +302,11 @@ const sentence = (d, name = d.san) => `${name} ${d.does}.`;
 //   played: { san, fen (after it), line (the best answer), mate, prior } or null, the move played instead
 //   by: who played it ("You" or a name), foe: who answered ("Rival", "your opponent")
 //   bestWin, secondWin: winning chances, when known
+//   book: from bookBest() in opening-book.js, or null; intro: say which opening it is
 //   threat, stopped: from coachFor
 // }
 // Returns { best, played }: a few sentences each, '' when there is nothing sure to say.
-export function coachText({ best = null, played = null, by = 'You', foe = 'your opponent', bestWin = null, secondWin = null, threat = null, stopped = null, famous = false }) {
+export function coachText({ best = null, played = null, by = 'You', foe = 'your opponent', bestWin = null, secondWin = null, threat = null, stopped = null, famous = false, book = null, intro = false }) {
   const out = { best: '', played: '' };
   const d = best && describeMove(best.fen, best.line, best);
   if (d) {
@@ -319,10 +320,13 @@ export function coachText({ best = null, played = null, by = 'You', foe = 'your 
     const only = secondWin != null && bestWin != null && bestWin - secondWin >= 20;
     if (!d.strong && only) lines.push(`It is the only good move: the next best leaves ${Math.round(secondWin)}% winning chances instead of ${Math.round(bestWin)}%.`);
     // A famous move is the one played, not always Stockfish's own choice.
+    // The opening book knows the move: say so, by name when that is new.
+    if (book?.known && !d.strong) lines.push(`${lines.length ? 'It is a book move' : `${d.san} is the book move here`}${book.name ? `, the ${book.name}` : ''}.`);
     if (!lines.length && !famous) {
       const next = playLine(best.fen, best.line).slice(1, 4).map((m) => m.san).join(' ');
       lines.push(`${d.san} is ${/\+$/.test(d.san) ? 'a useful check' : 'a quiet move'}, with no tactic behind it.${next ? ` Stockfish expects ${next} next.` : ''}`);
     }
+    if (intro && book) lines.unshift(`This is from the ${book.opening}.`);
     out.best = lines.join(' ');
   }
   if (played) {
@@ -392,7 +396,7 @@ export async function coachFor(q, engine, { depth = 12, threatDepth = 10 } = {})
       if (l?.mate < 0) mate = mate > 0 ? mate : 1 - l.mate;
     }
   }
-  const input = { best: { fen: q.fen, line, mate, prior: q.prior, unsure: q.unsure }, by: q.by, foe: q.foe, bestWin: q.bestWin, secondWin: q.secondWin, famous: q.famous };
+  const input = { best: { fen: q.fen, line, mate, prior: q.prior, unsure: q.unsure }, by: q.by, foe: q.foe, bestWin: q.bestWin, secondWin: q.secondWin, famous: q.famous, book: q.book, intro: q.intro };
   if (q.playedUci) {
     const fen = after(q.playedUci);
     const r = q.reply || await look(fen);

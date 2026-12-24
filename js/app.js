@@ -20,6 +20,7 @@ import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { coachFor, puzzleQuestion } from './coach.js';
+import { loadBook, bookBest } from './opening-book.js';
 import { mountExplorer } from './explore.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
@@ -610,7 +611,9 @@ const coached = new Map(); // puzzle id -> { best, played }
 async function askCoach(p) {
   if (isBasic(p) || coached.has(p.id)) return;
   try {
-    const text = await coachFor(puzzleQuestion(p), await getEngine());
+    // Without the opening book (offline, say) the coach just doesn't name the opening.
+    const book = await loadBook().catch(() => null);
+    const text = await coachFor({ ...puzzleQuestion(p), book: bookBest(book, p.fen, p.solution[0]), intro: true }, await getEngine());
     coached.set(p.id, text);
     if (cur?.p.id === p.id && cur.done) { const el = $('puzzle-card').querySelector('.coach'); if (el) el.textContent = coachLine(p); }
   } catch (e) { console.warn(e); }
