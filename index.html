@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=36056685">
+<link rel="stylesheet" href="css/app.css?v=d478a102">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -160,9 +160,9 @@
     <aside class="how">
       <h2>What you'll get</h2>
       <ol>
-        <li class="missed_win"><b>Missed wins</b><span>A winning tactic or mate you had and didn't play.</span></li>
-        <li class="blunder"><b>Blunders</b><span>Moves that threw away a good or equal position.</span></li>
-        <li class="positional"><b>Critical positional moves</b><span>Quiet moves that decided whether you won, drew or lost.</span></li>
+        <li><b>Missed wins</b><span>A winning tactic or mate you had and didn't play.</span></li>
+        <li><b>Blunders</b><span>Moves that threw away a good or equal position.</span></li>
+        <li><b>Critical positional moves</b><span>Quiet moves that decided whether you won, drew or lost.</span></li>
       </ol>
       <p>New puzzles and ones you missed turn up first, so there is always something fresh to solve.</p>
     </aside>
@@ -232,9 +232,12 @@
         <div id="m-status" class="status-box" aria-live="polite"></div>
       </details>
     </div>
-    <div id="m-study" class="train" hidden>
+    <div id="m-study" class="desk" hidden>
       <div class="board-wrap"><div class="walnut"><div id="m-board" aria-label="Master game board"></div></div></div>
-      <aside class="panel" id="m-panel"></aside>
+      <aside class="panel mstudy" id="m-panel">
+        <div class="desk-a"><a href="#masters" class="back">All games</a><div id="m-about"></div></div>
+        <div class="desk-b"><p class="win-now" data-win="masters" hidden><b></b> <span></span> <small></small></p><div id="m-say"></div></div>
+      </aside>
     </div>
   </section>
 
@@ -247,9 +250,12 @@
       <div class="stats eg-stats" id="eg-stats" aria-label="Your endgames"></div>
     </header>
     <div id="eg-gallery"><div id="eg-groups"></div></div>
-    <div id="eg-play" class="train" hidden>
+    <div id="eg-play" class="desk" hidden>
       <div class="board-wrap"><div class="walnut"><div id="eg-board" aria-label="Endgame board"></div></div></div>
-      <aside class="panel" id="eg-panel"></aside>
+      <aside class="panel mstudy" id="eg-panel">
+        <div class="desk-a"><a href="#endgames" class="back">All endgames</a><div id="eg-about"></div></div>
+        <div class="desk-b"><p class="win-now" data-win="endgames" hidden><b></b> <span></span> <small></small></p><div id="eg-say"></div></div>
+      </aside>
     </div>
   </section>
 
@@ -278,13 +284,11 @@
       </div>
     </header>
     <div id="fs-list"><div id="fs-body"></div><p id="fs-status" class="meta" aria-live="polite"></p></div>
-    <div id="fs-play" class="train" hidden>
+    <div id="fs-play" class="desk" hidden>
       <div class="board-wrap"><div class="walnut"><div id="fs-board" aria-label="Your unfinished game"></div></div></div>
       <aside class="panel">
-        <a href="#finish" class="fs-back">All positions</a>
-        <p class="win-now" data-win="finish" hidden><b></b> <span></span> <small></small></p>
-        <div id="fs-card"></div>
-        <div id="fs-about"></div>
+        <div class="desk-a"><a href="#finish" class="fs-back back">All positions</a><div id="fs-about"></div></div>
+        <div class="desk-b"><p class="win-now" data-win="finish" hidden><b></b> <span></span> <small></small></p><div id="fs-card"></div></div>
       </aside>
     </div>
   </section>
@@ -299,13 +303,11 @@
       </div>
     </header>
     <div id="th-list"><div id="th-body"></div><p id="th-status" class="meta" aria-live="polite"></p></div>
-    <div id="th-play" class="train" hidden>
+    <div id="th-play" class="desk" hidden>
       <div class="board-wrap"><div class="walnut"><div id="th-board" aria-label="Spot the threat board"></div></div></div>
       <aside class="panel">
-        <a href="#threats" class="fs-back">All threats</a>
-        <p class="win-now" data-win="threats" hidden><b></b> <span></span> <small></small></p>
-        <div id="th-card" aria-live="polite"></div>
-        <div id="th-about"></div>
+        <div class="desk-a"><a href="#threats" class="fs-back back">All threats</a><div id="th-about"></div></div>
+        <div class="desk-b"><p class="win-now" data-win="threats" hidden><b></b> <span></span> <small></small></p><div id="th-card" aria-live="polite"></div></div>
       </aside>
     </div>
   </section>
@@ -658,7 +660,7 @@
   "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=97c5be74",
+  "./js/app.js": "./js/app.js?v=4335bbf8",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -675,8 +677,8 @@
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
   "./js/empty.js": "./js/empty.js?v=b5dbf87f",
-  "./js/endgames-view.js": "./js/endgames-view.js?v=f93e1551",
-  "./js/endgames.js": "./js/endgames.js?v=02d0a309",
+  "./js/endgames-view.js": "./js/endgames-view.js?v=c8bcde4d",
+  "./js/endgames.js": "./js/endgames.js?v=6c8128e0",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=882d0062",
   "./js/export.js": "./js/export.js?v=52372d92",
@@ -696,7 +698,7 @@
   "./js/master-library.js": "./js/master-library.js?v=26d55b59",
   "./js/master-moves.js": "./js/master-moves.js?v=6840c9c9",
   "./js/master-table.js": "./js/master-table.js?v=27d1ece4",
-  "./js/masters-view.js": "./js/masters-view.js?v=4e9f08cf",
+  "./js/masters-view.js": "./js/masters-view.js?v=282e555e",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
@@ -755,6 +757,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=97c5be74"></script>
+<script type="module" src="js/app.js?v=4335bbf8"></script>
 </body>
 </html>

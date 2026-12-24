@@ -141,11 +141,12 @@ try {
   const eg = await page.evaluate(() => ({
     board: document.getElementById('eg-board').getBoundingClientRect().top,
     hint: document.getElementById('eg-hint').getBoundingClientRect(),
-    story: document.querySelector('.eg-play-card .story-text')?.getBoundingClientRect().top,
+    story: document.querySelector('#eg-about .story-text').getBoundingClientRect().top,
+    win: document.querySelector('[data-win=endgames]').getBoundingClientRect().bottom,
     nav: document.querySelector('nav').getBoundingClientRect().top }));
-  check(eg.board < 40, `the endgame board is at the top of the screen (${Math.round(eg.board)}px)`);
+  check(eg.board < 60 && eg.win <= eg.board, `the endgame board is at the top of the screen, under your chances (${Math.round(eg.board)}px)`);
   check(eg.hint.bottom < eg.nav, 'the Hint button is on the first screen');
-  check(!eg.story || eg.hint.top < eg.story, 'the buttons come before the intro story');
+  check(eg.hint.top < eg.story, 'the buttons come before the intro story');
 
   // Masters: the same for a famous game.
   await page.goto(URL_ + '#masters');
@@ -155,7 +156,7 @@ try {
   await page.waitForSelector('#m-hint');
   const ms = await page.evaluate(() => ({ board: document.getElementById('m-board').getBoundingClientRect().top,
     hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('nav').getBoundingClientRect().top }));
-  check(ms.board < 40 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
+  check(ms.board < 60 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
 
   // Desktop is untouched: the full board frame and the Train title are still there.
   const deskPage = await browser.newPage({ viewport: { width: 1280, height: 860 } });

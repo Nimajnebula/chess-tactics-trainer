@@ -1,6 +1,6 @@
 // Browser test: "What masters play here" (Openings page, a game on Games) and practicing an opening
 // against masters' replies, with a small set of master games made up here so the replies are known.
-// Run: node test/e2e-lines.mjs   (needs playwright and Chrome; starts python's http.server on :8797)
+// Run: node test/e2e-lines.mjs   (needs playwright and Chrome; starts python's http.server on :8901)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +9,9 @@ import { positionKey } from '../js/opening-book.js';
 import { packPositions } from '../js/master-moves.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8797', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8901', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8797/';
+const URL_ = 'http://127.0.0.1:8901/';
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
 

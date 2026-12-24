@@ -4,8 +4,11 @@ import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { miniBoardHtml } from './lounge.js';
+import { winPct } from './analyzer.js';
+import { scoreText } from './review.js';
+import { setWin, waitWin, showWinBar } from './winbar.js';
 import {
-  ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, sideToPlay, outcome,
+  ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, endgameWin, sideToPlay, outcome,
   recordWin, resultOf, totals, strength, setStrength, searchFor, JUDGE, nextUp, movesText, goalText, warnText, hintFor,
 } from './endgames.js';
 
@@ -37,6 +40,7 @@ export function showEndgames(arg) {
   $('eg-gallery').hidden = !!eg;
   $('eg-play').hidden = !eg;
   $('eg-lede').hidden = !!eg;
+  showWinBar(eg ? 'endgames' : null);
   renderStats();
   if (eg) { if (s?.eg.id !== eg.id) start(eg.id); else render(); }
   else { if (s) s.token++; s = null; renderGallery(); }
@@ -69,8 +73,8 @@ function cardHtml(e) {
       <div class="mboard" aria-hidden="true">${miniBoardHtml(e.fen, me)}</div>
       <div class="mcard-body">
         <h3>${esc(e.title)}</h3>
-        <p class="meta">${esc(goalText(e))} · You play ${sideName(me)}</p>
-        <p class="mcard-foot">${starRow(r?.stars || 0)}<span class="chip lvl lvl${e.level}">${LEVELS[e.level]}</span></p>
+        <p class="meta">${esc(goalText(e))}. You play ${sideName(me)}.</p>
+        <p class="mcard-foot">${starRow(r?.stars || 0)}<span class="meta">${LEVELS[e.level]}</span></p>
       </div>
     </a>
   </article>`;
@@ -82,6 +86,8 @@ function start(id) {
   const token = (s?.token || 0) + 1;
   s = { eg, chess: new Chess(eg.fen), me: sideToPlay(eg), sans: [], myMoves: 0, helps: 0, ev: null, thinking: false, token, over: null, msg: '', cls: '', warn: '', win: null };
   board.set({ chess: s.chess, orientation: s.me, lastMove: null, marks: {}, locked: false });
+  delete board.el.parentElement.dataset.won;
+  bar();
   render();
   getEngine().catch(() => {}); // warm Stockfish up while the player thinks
 }
@@ -90,35 +96,46 @@ function render() {
   if (!s) return;
   const { eg, over, win } = s;
   const r = resultOf(eg.id);
-  const turn = s.thinking ? 'The computer is thinking…' : over ? '' : `${sideName(s.me)} to move`;
-  const goalLine = eg.goal === 'draw' && !over ? `${GOALS.draw} (${Math.min(s.myMoves, HOLD_MOVES)} of ${HOLD_MOVES} so far)`
-    : eg.mateIn > 1 && !over ? `${goalText(eg)} (${s.myMoves} of ${eg.mateIn} played)` : goalText(eg);
+  const side = sideName(s.me);
+  const count = eg.goal === 'draw' ? `${Math.min(s.myMoves, HOLD_MOVES)} of ${HOLD_MOVES} so far` : eg.mateIn > 1 ? `${s.myMoves} of ${eg.mateIn} played` : '';
+  const turn = s.thinking ? 'The computer is thinking…' : `${side} to move`;
   let body;
   if (over?.state === 'won') {
-    body = `<p class="prompt eg-win">${esc(REASONS[over.reason] || 'Done!')}</p>
-      <p class="eg-earned">${starRow(win.stars)} ${win.stars === 3 ? 'Three stars, no help needed.' : win.stars === 2 ? 'Two stars. Try it without help for three.' : 'One star. Try it with less help for more.'}</p>
-      <p class="meta">Done in ${s.myMoves} move${s.myMoves === 1 ? '' : 's'}.${win.newBest && win.wins > 1 ? ' Your best yet!' : win.best < s.myMoves ? ` Your best: ${win.best}.` : ''}</p>
-      <div class="row"><button type="button" id="eg-again">Play it again</button>${next() ? `<a class="btn primary" href="#endgames/${next().id}">Next: ${esc(next().title)}</a>` : '<a class="btn primary" href="#endgames">All endgames</a>'}</div>`;
+    body = `<h2 class="say prompt eg-win">${esc(REASONS[over.reason] || 'Done!')}</h2>
+      <p class="eg-earned">${starRow(win.stars)}</p>
+      <p>${win.stars === 3 ? 'Three stars, no help needed.' : win.stars === 2 ? 'Two stars. Try it without help for three.' : 'One star. Try it with less help for more.'}</p>
+      <p>Done in ${s.myMoves} move${s.myMoves === 1 ? '' : 's'}.${win.newBest && win.wins > 1 ? ' Your best yet!' : win.best < s.myMoves ? ` Your best: ${win.best}.` : ''}</p>
+      <div class="acts">${next() ? `<a class="btn primary" href="#endgames/${next().id}">Next: ${esc(next().title)}</a>` : '<a class="btn primary" href="#endgames">All endgames</a>'}<button type="button" id="eg-again" class="txt">Play it again</button></div>`;
   } else if (over) {
-    body = `<p class="prompt">${esc(REASONS[over.reason] || 'Game over.')}</p>
+    body = `<h2 class="say prompt">${esc(REASONS[over.reason] || 'Game over.')}</h2>
       <p class="status no">${eg.goal === 'draw' ? 'The draw got away this time.' : eg.mateIn ? 'The mate got away this time.' : 'The win got away this time.'} Take back a move or start over.</p>
-      <div class="row"><button type="button" id="eg-undo" class="primary">Take back</button><button type="button" id="eg-again">Start over</button></div>`;
+      <div class="acts"><button type="button" id="eg-undo" class="btn primary">Take back</button><button type="button" id="eg-again" class="txt">Start over</button></div>`;
   } else {
-    body = `<p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
+    body = `<h2 class="say eg-goal">${esc(goalText(eg))}</h2>
+      <p class="eg-turn" aria-live="polite">${esc([turn, count].filter(Boolean).join(', '))}</p>
+      ${s.msg ? `<p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>` : ''}
       ${s.warn ? `<p class="status no eg-warn">${esc(s.warn)}</p>` : ''}
-      <div class="row"><button type="button" id="eg-hint"${s.thinking ? ' disabled' : ''}>Hint</button><button type="button" id="eg-undo"${s.thinking || !s.myMoves ? ' disabled' : ''}>Take back</button><button type="button" id="eg-again">Start over</button></div>`;
+      <div class="acts"><button type="button" id="eg-hint" class="txt"${s.thinking ? ' disabled' : ''}>Hint</button><button type="button" id="eg-undo" class="txt"${s.thinking || !s.myMoves ? ' disabled' : ''}>Take back</button><button type="button" id="eg-again" class="txt">Start over</button></div>`;
   }
-  $('eg-panel').innerHTML = `<div class="card mstudy eg-play-card">
-      <div class="card-top"><a href="#endgames" class="back">All endgames</a>${starRow(r?.stars || 0)}</div>
-      <div><p class="eyebrow">${esc(GROUPS.find((g) => g.id === eg.group).name)} · ${LEVELS[eg.level]}</p><h2>${esc(eg.title)}</h2></div>
-      <p class="eg-goal"><b>Goal:</b> ${esc(goalLine)}. You play ${sideName(s.me)}.</p>
-      ${!s.myMoves && !over ? `<p class="story-text">${esc(eg.intro)}</p>` : ''}
-      ${!over ? `<p class="eg-turn">${esc(turn)}</p>` : ''}
-      ${body}
+  $('eg-say').innerHTML = `<div class="card eg-play-card">${body}</div>`;
+  // The words on the other side stay as they are while you play, so an open list stays open.
+  const open = [...$('eg-about').querySelectorAll('details')].map((d) => d.open && $('eg-about').dataset.id === eg.id);
+  $('eg-about').dataset.id = eg.id;
+  $('eg-about').innerHTML = `<h2>${esc(eg.title)}</h2>
+      <p class="eyebrow">${esc(GROUPS.find((g) => g.id === eg.group).name)}, ${LEVELS[eg.level].toLowerCase()}. You play ${side}.</p>
+      ${r ? `<p>${starRow(r.stars)}</p>` : ''}
+      <p class="story-text">${esc(eg.intro)}</p>
       <details class="mlist"><summary>The idea</summary><p>${esc(eg.hint)}</p></details>
       <details class="mlist"><summary>Moves so far</summary><p>${esc(movesText(eg.fen, s.sans)) || 'None yet.'}</p></details>
-      <label class="eg-strength">Computer <select id="eg-strength">${Object.entries(STRENGTHS).map(([k, v]) => `<option value="${k}"${k === strength() ? ' selected' : ''}>${v.label}</option>`).join('')}</select></label>
-    </div>`;
+      <label class="eg-strength"><span>Computer</span> <select id="eg-strength">${Object.entries(STRENGTHS).map(([k, v]) => `<option value="${k}"${k === strength() ? ' selected' : ''}>${v.label}</option>`).join('')}</select></label>`;
+  open.forEach((o, i) => { $('eg-about').querySelectorAll('details')[i].open = o; });
+}
+
+// The page behind the board: your chances, from the computer's own search. The goal says from the
+// start whether the position is won or level, so the bar gives nothing away.
+function bar() {
+  const win = endgameWin(s.eg, s.chess, s.me, s.ev ? 100 - winPct(s.ev) : null);
+  setWin('endgames', win, { color: s.me, score: s.ev && !s.chess.isGameOver() ? scoreText({ lines: [s.ev] }, s.me === 'w' ? 'b' : 'w') : null });
 }
 
 function next() {
@@ -137,8 +154,9 @@ function check() {
   const o = outcome(s.eg, s.chess, s.me, s.myMoves, s.ev);
   if (o.state === 'playing') return false;
   s.over = o;
+  bar();
   board.set({ locked: true });
-  if (o.state === 'won') playSound('solved');
+  if (o.state === 'won') { playSound('solved'); board.el.parentElement.dataset.won = ''; }
   if (o.state === 'won') s.win = recordWin(s.eg.id, { helps: s.helps, moves: s.myMoves });
   renderStats();
   render();
@@ -157,6 +175,7 @@ async function userMove(uci) {
 async function reply() {
   const token = s.token;
   s.thinking = true;
+  waitWin('endgames');
   board.set({ locked: true });
   render();
   try {
@@ -175,12 +194,14 @@ async function reply() {
     if (!s || s.token !== token) return;
     s.thinking = false;
     board.set({ locked: false });
+    bar();
     s.msg = 'The computer could not move. Try Start over.'; s.cls = 'no';
     console.warn(e);
     return render();
   }
   s.thinking = false;
   board.set({ locked: false });
+  bar();
   s.warn = warnText(s.eg, s.ev, s.sans.at(-2));
   if (check()) return;
   render();
@@ -194,9 +215,11 @@ function takeBack() {
   if (s.sans.length) { s.chess.undo(); s.sans.pop(); }
   s.myMoves--;
   s.helps++;
-  Object.assign(s, { over: null, win: null, warn: '', msg: 'Move taken back.', cls: '' });
+  Object.assign(s, { over: null, win: null, ev: null, warn: '', msg: 'Move taken back.', cls: '' });
   const last = s.chess.history({ verbose: true }).at(-1);
   board.set({ chess: s.chess, lastMove: last ? last.lan : null, marks: {}, locked: false });
+  delete board.el.parentElement.dataset.won;
+  bar();
   render();
 }
 
