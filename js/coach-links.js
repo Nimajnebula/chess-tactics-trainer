@@ -58,3 +58,6 @@ export function coachTarget(el, c) {
   const line = b && c?.lines?.[b.dataset.line];
   return line ? { part: b.dataset.line, line, ply: +b.dataset.at } : null;
 }
+
+// The same words where there is no line to step through: moves are plain text, and "show" buttons are gone.
+export const plainWords = (html) => html.replace(/<button[^>]*class="cm show"[^>]*>.*?<\/button>/g, '').replace(/<\/?button[^>]*>/g, '');

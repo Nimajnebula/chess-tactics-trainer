@@ -13,6 +13,7 @@ import { movesText } from './openings.js';
 import { loadBook, bookAt } from './opening-book.js';
 import { resultText } from './study.js';
 import * as masters from './masters-view.js'; // whole, so a fault there can't stop this page
+import { readLearn } from './opening-lessons.js';
 import { setWin, waitWin, showWinBar, winFor } from './winbar.js';
 import { readGameHref, readPgn, loadPgn, gameUrl, idIn, sayName, sayEvent } from './master-games.js';
 
@@ -94,13 +95,20 @@ export async function showGame(hash, from) {
     const pgn = own ? (id && await loadPgn(id).catch(() => null)) || own.pgn : await loadPgn(id);
     if (!book) book = await loadBook().catch(() => null); // only for the opening's name
     if (mine !== token || $('view-game').hidden) return;
-    open(want, own, readPgn(pgn), /^#lines\/(?:see-|learn-)?b\b/.test(back) ? 'b' : 'w');
+    open(want, own, readPgn(pgn), sideOf(back));
   } catch (e) {
     console.warn(e);
     if (mine !== token) return;
     say('The game did not load', e.status === 429 ? 'Lichess asks for a short break. Try again in a minute.' : want ? 'Check your connection and try again.' : 'There is no game at this address.',
       want?.id ? `<a class="btn primary" href="${gameUrl(want, want.ply)}" target="_blank" rel="noopener">Open it on Lichess</a>` : '');
   }
+}
+
+// The board is seen from the side you were learning or practicing.
+function sideOf(back) {
+  const [view, arg, rest] = back.slice(1).split('/');
+  if (view !== 'lines') return 'w';
+  return readLearn(arg, rest)?.lesson?.color || (/^(?:see-)?b$/.test(arg) ? 'b' : 'w');
 }
 
 function say(head, text = '', acts = '') {

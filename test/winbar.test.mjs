@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, clearOf } from '../js/winbar.js';
+import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, clearOf, clearOfBoth } from '../js/winbar.js';
 import { importSources } from '../js/accounts.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -236,4 +236,11 @@ test('the edge of the bar moves to the nearest gap between lines, never through 
   assert.equal(clearOf(110, [[100, 118], [112, 140]], 40), -11); // lines that touch count as one
   assert.equal(clearOf(300, [[200, 400]]), 0); // nothing close by: it stays
   assert.equal(clearOf(50, []), 0);
+});
+test('between two columns the edge clears both when it can, and the words before the rest', () => {
+  assert.equal(clearOfBoth(100, [], []), 0);
+  assert.equal(clearOfBoth(130, [[126, 146]], []), -5); // like clearOf
+  assert.equal(clearOfBoth(130, [[126, 146]], [[115, 128]]), -16); // the gap above is taken on the other side, so further up
+  assert.equal(clearOfBoth(130, [[126, 146]], [[90, 200]]), -5); // no way round the other column: the words count
+  assert.equal(clearOfBoth(300, [[200, 400]], []), 0); // nothing close by: it stays
 });
