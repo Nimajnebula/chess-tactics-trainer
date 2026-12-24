@@ -69,15 +69,15 @@ try {
   });
   const move = async (board, uci) => { await page.click(`${board} [data-sq="${uci.slice(0, 2)}"]`); await page.click(`${board} [data-sq="${uci.slice(2, 4)}"]`); };
 
-  // 1. Train: Your games by default, then Other players.
+  // 1. Train: My games by default, then Everyone.
   await page.goto(URL0 + '#train');
   await page.reload();
   await page.waitForSelector('#puzzle-card .card');
-  check(await page.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Train starts on Your games');
+  check(await page.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Train starts on My games');
   await page.click('#f-pick summary'); await page.click('#f-src [data-src="community"]');
   await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   const card = (await page.textContent('#p-about')).replace(/\s+/g, ' ');
-  check(/A player (had a winning move|went wrong)/.test(card), 'other players\' puzzles say "a player": ' + card.slice(0, 140));
+  check(/A player missed something here/.test(card), 'other players\' puzzles say "a player": ' + card.slice(0, 140));
   check(!/Rival|You vs|vs Opponent/.test(card), 'no names on other players\' puzzles');
   check(/rating \d+/.test(card), 'the card shows a difficulty rating');
   check(asked.some((u) => /order=created_at.desc/.test(u)), 'downloads every shared puzzle');
@@ -89,7 +89,7 @@ try {
   const p1 = known.get(fen1);
   check(!!p1 && p1.fen !== MINE, 'the board shows a shared puzzle');
   for (let i = 0; i < p1.solution.length; i += 2) { await move('#board', p1.solution[i]); await page.waitForTimeout(650); }
-  await page.waitForFunction(() => /Solved/.test(document.querySelector('#puzzle-card .status')?.textContent || ''));
+  await page.waitForFunction(() => !!document.querySelector('#p-next'));
   check(/The best move is/.test(await page.textContent('#p-about')), 'after solving it explains the answer');
   const st = await page.evaluate(() => ({ coll: Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles), prog: JSON.parse(localStorage.getItem('tactics-trainer.community') || '{}') }));
   check(st.coll.length === 1 && st.coll[0] === own.id, 'it is not added to your collection');
@@ -103,13 +103,13 @@ try {
   await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(await page.getAttribute('#f-src [data-src="community"]', 'aria-pressed') === 'true', 'Other players is remembered');
   await page.click('#f-pick summary'); await page.click('#f-src [data-src="mine"]');
-  await page.waitForFunction(() => /In the game you played/.test(document.querySelector('#view-train .train')?.textContent || ''));
-  check(true, 'Your games shows your own puzzle again');
+  await page.waitForFunction(() => /You played .* here/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.
-  await page.click('#f-pick summary'); await page.click('#view-train .subnav a[data-sub="survival"]');
+  await page.click('nav a[data-view="practice"]'); await page.click('[data-quad=survival] a.u');
   await page.waitForSelector('#sv-start');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles', 'Survival sits in the Puzzles section');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'Survival is one of the Practice pages');
   await page.waitForFunction(() => /\d+ puzzles:/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
   check(/2 from other players/.test(pool) && /1 from your games/.test(pool) && /famous combinations/.test(pool), 'the pool counts every source: ' + pool);

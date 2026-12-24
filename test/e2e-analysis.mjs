@@ -35,19 +35,24 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8768/#analysis');
-  check(await page.isVisible('nav a[data-view="analysis"].on'), 'the menu has an Analysis page and it is highlighted');
+  check(await page.isVisible('nav a[data-view="analysis"].on'), 'the menu has a Games page and it is highlighted');
   check(await page.isVisible('#rv-pick') && await page.isHidden('#rv-main'), 'the page starts with the game picker');
   await page.fill('#rv-user', 'TestUser');
   await page.selectOption('#rv-depth', 'quick');
   await page.click('#rv-load');
   await page.waitForSelector('[data-recent="0"]');
-  check(/against (GM )?Rival/.test(await page.textContent('.rv-last')), 'recent games are listed: ' + (await page.textContent('.rv-last h3')).replace(/\s+/g, ' ').trim());
-  check(/Lost by resignation/.test(await page.textContent('.rv-last h3')), 'the last game shows the result');
-  check(await page.getAttribute('.rv-last abbr.ttl-gm', 'title') === 'Grandmaster', 'the game list shows the opponent\'s GM title');
-  await page.click('.rv-last .primary');
+  const row = (await page.textContent('.gl-row')).replace(/\s+/g, ' ').trim();
+  check(/Lost against (GM )?Rival/.test(row), 'recent games are listed, with the result: ' + row);
+  check(/Blitz, /.test(row), 'and the kind of game and the day');
+  check(await page.getAttribute('.gl-row abbr.ttl-gm', 'title') === 'Grandmaster', 'the game list shows the opponent\'s GM title');
+  await page.click('.gl-row');
   await page.waitForSelector('#rv-main:not([hidden])');
   check(await page.locator('#rv-board .sq').count() === 64, 'the analysis board is drawn');
-  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 90000 });
+  await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 90000 });
+  await page.waitForSelector('.rv-puzzles [data-solve]', { state: 'attached', timeout: 30000 }).catch(() => {});
+  // It opens at the move that cost the most, with the puzzle one click away.
+  check(/^7\. a3, a missed chance/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('.rv-say [data-solve]'), 'the game opens at the move that cost the most: ' + (await page.textContent('.rv-grade')).trim());
+  await page.click('.rv-more summary');
   check(true, 'analysis finished');
   check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
   const accs = await page.locator('.rv-acc b').allTextContents();
@@ -55,7 +60,7 @@ try {
   const shown = await page.locator('.rv-acc').allTextContents();
   check(/71\.0/.test(shown[0]) && /Chess\.com accuracy/.test(shown[0]) && /Lichess formula \d/.test(shown[0]) && !/ACPL/.test(shown.join(' ')) && /64\.4/.test(shown[1]),
     'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
-  check(await page.locator('.rv-title abbr.ttl-gm').count() === 1 && /GM\s*Rival/.test(await page.textContent('.rv-title')), 'the game title shows "GM Rival"');
+  check(await page.locator('.rv-title abbr.ttl-gm').count() === 1 && /against GM\s*Rival/.test(await page.textContent('.rv-title')), 'the game title shows "GM Rival"');
   check(await page.locator('.rv-acc.b abbr.ttl-gm').count() === 1 && await page.locator('.rv-acc.w abbr').count() === 0, 'the accuracy tile shows the GM badge for Rival only');
   check(await page.locator('.rv-counts thead abbr.ttl-gm').count() === 1, 'the breakdown\'s player names show the title too');
   const firstRow = page.locator('.rv-counts tbody tr').first();
@@ -66,13 +71,16 @@ try {
   check(await page.locator('.rv-counts tbody tr').nth(2).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
   check(await page.locator('.rv-acc').count() === 2 && !/Centipawn/.test(await page.locator('.rv-accs').textContent()), 'the accuracy tiles no longer hold the centipawn loss');
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
-  check(await page.locator('.rv-graph path.rv-g-area').count() === 1, 'the evaluation graph is drawn');
+  check(await page.locator('#rv-graph .gg-w, #rv-graph .gg-b, #rv-graph .gg-line').count() === 3 && await page.locator('#rv-graph .gg-turn').count() === 1, 'the graph of the game is drawn, with a dot at the move that cost it');
+  await page.hover('#rv-graph', { position: { x: 6, y: 20 } });
+  check(/^Start /.test(await page.textContent('#rv-graph .gg-tip')) && await page.isVisible('#rv-graph .gg-tip'), 'pointing at the graph names the move and its score: ' + await page.textContent('#rv-graph .gg-tip'));
   check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
 
   // Step to Black's 6...Bxd1 (ply 12): a blunder, and the arrow shows White's best reply.
+  await page.click('.rv-more summary'); // Details takes the place of the moves; close it to get them back
   await page.click('.rv-mv[data-ply="12"]');
-  check(/Blunder/.test(await page.textContent('.rv-move')), '6...Bxd1 is graded a blunder: ' + (await page.textContent('.rv-grade')).trim());
-  check(/Bxf7\+/.test(await page.textContent('.rv-move')), 'the engine line from here starts with Bxf7+');
+  check(/a blunder/.test(await page.textContent('.rv-grade')), '6...Bxd1 is graded a blunder: ' + (await page.textContent('.rv-grade')).trim());
+  check(/Engine line from here: Bxf7\+/.test(await page.textContent('.rv-more')), 'the engine line from here starts with Bxf7+');
   check(await page.getAttribute('#rv-arrows line.best', 'data-uci') === 'c4f7', 'the best-move arrow points from c4 to f7');
   const fill = await page.evaluate(() => parseFloat(document.getElementById('rv-bar-fill').style.height));
   check(fill > 80, `the evaluation bar favors White (${fill}%)`);
@@ -80,7 +88,7 @@ try {
 
   // Keyboard: the right arrow goes to 7. a3, the missed win.
   await page.keyboard.press('ArrowRight');
-  check(/Miss/.test(await page.textContent('.rv-grade')) && /gave back/.test(await page.textContent('.rv-move')), '7. a3 is graded a miss: it gave back what 6...Bxd1 handed over');
+  check(/a missed chance/.test(await page.textContent('.rv-grade')) && /gave back/.test(await page.textContent('.rv-move')), '7. a3 is graded a miss: it gave back what 6...Bxd1 handed over');
   await page.screenshot({ path: '/tmp/e2e-analysis.png' });
 
   // Try your own move: the board leaves the game and Stockfish evaluates the new line.
@@ -96,13 +104,15 @@ try {
   check(await page.locator('.rv-puzzles [data-solve]').count() >= 1, 'the missed win became a puzzle');
   const id = await page.getAttribute('.rv-puzzles [data-solve]', 'data-solve');
   check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);
+  await page.click('.rv-more summary');
   await page.click('.rv-puzzles [data-solve]');
-  check(/White to play/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
+  check(/^\?%/.test((await page.textContent('[data-win=analysis]')).trim()) && await page.locator('#rv-graph').count() === 0, 'the bar and the graph give nothing away while you solve');
+  check(/White to move/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
   await page.click('[data-sq="c4"]'); await page.click('[data-sq="f7"]');
   await page.waitForTimeout(900);
   await page.click('[data-sq="c3"]'); await page.click('[data-sq="d5"]');
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.rv-solve .status')?.textContent || ''));
-  check(/solved puzzles/.test(await page.textContent('.rv-solve .status')), 'solving it says it moves to the solved puzzles');
+  check(/It rests for a week now/.test(await page.textContent('.rv-solve .status')), 'solving it says when it comes back');
   const stored = await page.evaluate((pid) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[pid], id);
   check(stored?.solved === 1, 'the puzzle is saved as solved');
   await page.waitForFunction(() => document.getElementById('rv-bar-score')?.textContent === '1-0', null, { timeout: 10000 });
@@ -114,7 +124,7 @@ try {
   // Solved here means solved everywhere: it shows under Solved and leaves the Train queue.
   await page.goto('http://127.0.0.1:8768/#library');
   await page.click('#lib-summary [data-cat="solved"]');
-  check(await page.locator('#lib-list .pcard').count() === 1, 'the puzzle is under Solved on the Puzzles page');
+  check(await page.locator('#lib-list .pcard').count() === 1, 'the puzzle is under Solved in Your puzzles');
   await page.goto('http://127.0.0.1:8768/#train');
   await page.waitForTimeout(300);
   const trainId = await page.getAttribute('#puzzle-card [data-id]', 'data-id').catch(() => null);
@@ -123,8 +133,8 @@ try {
 
   // Reopening the game is instant: the review was kept.
   await page.click('[data-act="pick"]');
-  check(/Open the analysis/.test(await page.textContent('.rv-last .primary')), 'the list says the game was analyzed');
-  await page.click('.rv-last .primary');
+  check(/7\. a3/.test(await page.textContent('.gl-row .gl-cost')) && await page.locator('.gl-row svg').count() === 1, 'the list shows the game\'s graph and the move that cost it: ' + (await page.textContent('.gl-row .gl-cost')).trim());
+  await page.click('.gl-row');
   check(await page.locator('.rv-progress').count() === 0 && await page.locator('.rv-mv').count() === 14, 'a game analyzed before opens without waiting');
 
   // Paste a PGN with Black as the user.
@@ -133,14 +143,15 @@ try {
   await page.fill('#rv-pgn', '[White "Someone"]\n[Black "Me"]\n[Result "*"]\n[ECOUrl "https://www.chess.com/openings/Kings-Pawn-Opening-1...e5-2.Qh5"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 *');
   await page.fill('#rv-me', 'Me');
   await page.click('#rv-load');
-  await page.waitForSelector('.rv-puzzles, .rv-none', { timeout: 60000 });
+  await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
   const pasted = await page.textContent('.rv-acc');
-  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Lichess formula/.test(pasted) && /Chess\.com-style estimate \d/.test(pasted),
+  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /By Lichess's formula/.test(pasted) && /Chess\.com-style estimate \d/.test(pasted),
     'a pasted game shows Lichess\'s formula and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
   check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
+  await page.click('.rv-more summary');
   await page.click('.rv-mv[data-ply="2"]');
-  check(/Book move/.test(await page.textContent('.rv-grade')), 'a book move says so');
+  check(/a book move/i.test(await page.textContent('.rv-grade')), 'a book move says so');
   check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
 
   // Phone size: the page still fits.
@@ -167,24 +178,23 @@ try {
   await fresh.evaluate(() => localStorage.setItem('tactics-trainer.v1', JSON.stringify({ puzzles: {}, analysed: {}, games: {}, autoCheck: false, accounts: { lichess: { user: 'LinkedLi', linkedAt: 1 } } })));
   await fresh.goto('http://127.0.0.1:8768/#analysis');
   await fresh.reload();
-  await fresh.waitForSelector('.rv-last');
-  check(/against Foe1/.test(await fresh.textContent('.rv-last h3')) && await fresh.locator('.rv-cards li').count() === 2, 'a linked Lichess account lists its games by itself: ' + await fresh.textContent('.rv-last h3'));
+  await fresh.waitForSelector('.gl-row');
+  check(/against Foe1/.test(await fresh.textContent('.gl-row')) && await fresh.locator('.gl li').count() === 3, 'a linked Lichess account lists its games by itself: ' + (await fresh.textContent('.gl-row')).trim());
   check(await fresh.locator('#rv-site').count() === 0 && await fresh.isHidden('#rv-user'), 'with one account there is no switch, and no username to type');
-  check(await fresh.locator('.rv-sheet tbody tr').count() === 2 && /Nf3/.test(await fresh.textContent('.rv-sheet')), 'the last game shows its last moves');
   await fresh.click('.rv-other summary');
   check(await fresh.isVisible('#rv-user'), 'another player can still be looked up');
 
-  // Both linked: the same switch as Your play, opening on Chess.com.
+  // Both linked: the same switch as You, opening on Chess.com.
   await fresh.evaluate(() => { const s = JSON.parse(localStorage.getItem('tactics-trainer.v1')); s.accounts.chesscom = { user: 'TestUser', linkedAt: 1 }; localStorage.setItem('tactics-trainer.v1', JSON.stringify(s)); });
   await fresh.reload();
-  await fresh.waitForSelector('.rv-last');
+  await fresh.waitForSelector('.gl-row');
   const pressed = () => fresh.getAttribute('#rv-site [aria-pressed="true"]', 'data-site');
-  check(await pressed() === 'chesscom' && /against (GM )?Rival/.test(await fresh.textContent('.rv-last h3')), 'with both linked it opens on Chess.com');
+  check(await pressed() === 'chesscom' && /against (GM )?Rival/.test(await fresh.textContent('.gl-row')), 'with both linked it opens on Chess.com');
   await fresh.click('#rv-site [data-site="all"]');
-  await fresh.waitForFunction(() => document.querySelectorAll('.rv-cards li').length === 3);
+  await fresh.waitForFunction(() => document.querySelectorAll('.gl li').length === 4);
   check(true, 'All games mixes both accounts');
   await fresh.click('#rv-site [data-site="lichess"]');
-  await fresh.waitForFunction(() => /Foe1/.test(document.querySelector('.rv-last h3').textContent));
+  await fresh.waitForFunction(() => /Foe1/.test(document.querySelector('.gl-row').textContent));
   await fresh.goto('http://127.0.0.1:8768/#home');
   await fresh.goto('http://127.0.0.1:8768/#analysis');
   check(await pressed() === 'lichess', 'the pick is remembered');

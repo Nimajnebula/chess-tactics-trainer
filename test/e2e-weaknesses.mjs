@@ -61,7 +61,7 @@ try {
   check(await page.locator('#wk-body table.score').count() === 0 && await page.isVisible('#wk-body .tactics-link a[href="#scorecard"]'), 'the scorecard has its own page, linked from here');
   check(/Most costly/.test(await page.textContent('#wk-body .tactics-link')), 'the link card names the most costly tactic: ' + (await page.textContent('#wk-body .tactics-link')).replace(/\s+/g, ' '));
   // Lounge layout: hero with stats, two columns, badge cards with tips, phase bars, scorecard.
-  check(/Strengths & weaknesses/.test(await page.textContent('#view-weaknesses h1')) && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'hero title under the Your play tabs');
+  check(/Strengths (&|and) weaknesses/.test(await page.textContent('#view-weaknesses h1')) && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'hero title under the tabs of You');
   check(await page.locator('#view-weaknesses header #w-stats .stat').count() === 4, 'stat cards sit in the hero');
   check(/What's working/.test(await page.textContent('.sw-col.good h2')) && /What to fix/.test(await page.textContent('.sw-col.bad h2')), 'two columns: working and to fix');
   check(await page.locator('.sw-col.good .wk.core').count() >= 1 && await page.locator('.sw-col.bad .wk.core').count() >= 1, 'core cards in each column');
@@ -144,9 +144,9 @@ try {
   check(await page.locator('#p-about .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
   // The Tactics scorecard page, under Puzzles.
-  await page.click('#f-pick summary'); await page.click('#view-train .subnav a[data-sub="scorecard"]');
+  await page.goto('http://127.0.0.1:8767/#practice'); await page.click('.pr-more a[href="#scorecard"]');
   await page.waitForSelector('#sc-body table.score');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'puzzles' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'scorecard sits in the Puzzles section');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'the scorecard is one of the Practice pages');
   check(/Knight forks/.test(await page.textContent('#sc-body table')), 'pattern table lists knight forks');
   check(/You found it/.test(await page.textContent('#sc-body table')), 'pattern table has a found column');
   const rows = await page.locator('#sc-body table.score tbody tr').count();
@@ -189,11 +189,11 @@ try {
   check(/It let your opponent play Rxd5/.test(await page.textContent('#p-about .explain')), 'the answer shows the capture it allowed');
   await page.click('#f-set-clear');
 
-  await page.click('#nav-more'); await page.click('#more-sheet a[data-view="how"]');
+  await page.goto('http://127.0.0.1:8767/#practice'); await page.click('.pr-more a[href="#how"]');
   await page.waitForSelector('#how-body h2');
   const how = await page.textContent('#how-body');
   check(/1\. Missed win/.test(how) && /at least 75% winning chances/.test(how), 'how page states the rules');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'how', 'nav marks the page');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'the menu marks Practice, where the page belongs');
   await page.screenshot({ path: '/tmp/how.png', fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 800 });

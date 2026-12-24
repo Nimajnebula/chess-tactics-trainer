@@ -19,6 +19,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // The most games one import takes: the newest 500 (some players have tens of thousands).
 export const MAX_GAMES = 500;
 
+// One game from Chess.com's archive in this site's form, seen from `username`'s side.
+function chessComGame(g, username, titled = new Map()) {
+  const isWhite = lower(g.white?.username) === lower(username);
+  const mine = (isWhite ? g.white : g.black)?.result;
+  const theirs = (isWhite ? g.black : g.white)?.result;
+  return {
+    id: `chesscom:${g.uuid || g.url}`,
+    site: 'Chess.com',
+    url: g.url,
+    pgn: g.pgn,
+    date: g.end_time ? g.end_time * 1000 : null,
+    timeClass: g.time_class,
+    ...(g.time_control ? { timeControl: String(g.time_control) } : {}),
+    userColor: isWhite ? 'w' : 'b',
+    user: (isWhite ? g.white?.username : g.black?.username) || username,
+    opponent: isWhite ? g.black?.username : g.white?.username,
+    opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
+    ...titleField('userTitle', titled.get(lower(isWhite ? g.white?.username : g.black?.username))),
+    ...ratings((isWhite ? g.white : g.black)?.rating, (isWhite ? g.black : g.white)?.rating),
+    result: mine,
+    how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
+    opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
+    ...accuraciesOf(g),
+  };
+}
+
 // Chess.com: list monthly archives, then walk back from the newest month. For big imports
 // (over 100 games) a few months download at once. `onGames(batch)`
 // receives each month's games as soon as they arrive, so analysis can start early.
@@ -55,27 +81,7 @@ export async function chessComGames(username, { max = 10, timeClass = 'all', sig
         const isWhite = lower(g.white?.username) === user;
         // Neither name matches: taking a side would save someone else's moves and rating as theirs.
         if (!isWhite && lower(g.black?.username) !== user) continue;
-        const mine = (isWhite ? g.white : g.black)?.result;
-        const theirs = (isWhite ? g.black : g.white)?.result;
-        const game = {
-          id: `chesscom:${g.uuid || g.url}`,
-          site: 'Chess.com',
-          url: g.url,
-          pgn: g.pgn,
-          date: g.end_time ? g.end_time * 1000 : null,
-          timeClass: g.time_class,
-          ...(g.time_control ? { timeControl: String(g.time_control) } : {}),
-          userColor: isWhite ? 'w' : 'b',
-          user: (isWhite ? g.white?.username : g.black?.username) || username,
-          opponent: isWhite ? g.black?.username : g.white?.username,
-          opponentTitle: cleanTitle(titled.get(lower(isWhite ? g.black?.username : g.white?.username))),
-          ...titleField('userTitle', titled.get(lower(isWhite ? g.white?.username : g.black?.username))),
-          ...ratings((isWhite ? g.white : g.black)?.rating, (isWhite ? g.black : g.white)?.rating),
-          result: mine,
-          how: mine === 'win' ? theirs : mine, // checkmated, resigned, timeout, agreed, ...
-          opening: { url: g.eco || '', eco: (g.pgn.match(/\[ECO "([^"]*)"\]/) || [])[1] || '' },
-          ...accuraciesOf(g),
-        };
+        const game = chessComGame(g, username, titled);
         games.push(game);
         batch.push(game);
       }
@@ -300,6 +306,32 @@ export async function lookupGameDetails(p, { user = '', signal, fetchFn = fetch 
     }
   }
   return null;
+}
+
+// One of your analyzed games again with its moves, so it can be gone through. The saved record has
+// no PGN: they would fill the browser's storage. game: { id, url, date, user, userColor }.
+export async function fetchGame(game, { user = game?.user, signal, fetchFn = fetch } = {}) {
+  const ok = async (res) => {
+    if (!res.ok) throw new Error(res.status === 429 ? 'The site is busy. Wait a minute and try again.' : 'That game could not be found on its site.');
+    return res.json();
+  };
+  const li = game?.id?.startsWith('lichess:') ? game.id.slice(8) : (game?.url?.match(/lichess\.org\/(\w{8})/) || [])[1];
+  if (li) {
+    const g = await ok(await fetchFn(`https://lichess.org/game/export/${li}?pgnInJson=true&clocks=true&evals=true&opening=true&accuracy=true`, { signal, headers: { Accept: 'application/json' } }));
+    const side = game.userColor === 'b' ? g.players?.black : g.players?.white;
+    const found = lichessGame(g, lower(side?.user?.name));
+    if (found) return { ...found, id: game.id };
+  } else if (/chess\.com\//.test(game?.url || '') && user && game.date) {
+    const d = new Date(game.date);
+    for (const k of [0, 1]) {
+      const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1));
+      if (m > Date.now()) break;
+      const { games = [] } = await ok(await fetchFn(`https://api.chess.com/pub/player/${encodeURIComponent(lower(user))}/games/${m.getUTCFullYear()}/${String(m.getUTCMonth() + 1).padStart(2, '0')}`, { signal }));
+      const g = games.find((x) => x.url === game.url);
+      if (g?.pgn) return { ...chessComGame(g, user), id: game.id };
+    }
+  }
+  throw new Error('The moves of this game are not saved. Paste its PGN below to go through it.');
 }
 
 // Look a Lichess game up again, for its accuracy once it has been analyzed on Lichess.

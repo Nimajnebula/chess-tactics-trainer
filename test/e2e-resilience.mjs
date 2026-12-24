@@ -42,7 +42,8 @@ try {
   const len2 = (await page2.innerHTML('#view-home')).length;
   check(await page2.isVisible('#view-home') && len2 > homeLen * 0.8, `home is still drawn (${len2} of ${homeLen} characters)`);
   check(logged.some((t) => /Could not start Masters/.test(t)), 'the failure is logged by name');
-  await page2.click('a[href="#endgames"][data-view="endgames"]');
+  await page2.click('nav a[data-view="practice"]');
+  await page2.click('[data-quad=endgames] a[href="#endgames"]');
   await page2.waitForSelector('#view-endgames:not([hidden]) .eg-card, #view-endgames:not([hidden]) [data-eg]');
   check(true, 'another page still opens from the menu');
 } finally {

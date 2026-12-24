@@ -8,21 +8,22 @@
   node test/e2e-weaknesses.mjs  # Weaknesses and How it works pages
   node test/e2e-daily.mjs       # Move of the day, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
-  node test/e2e-analysis.mjs    # Analysis page: grade a game, solve its puzzle
+  node test/e2e-analysis.mjs    # Games page: grade a game, solve its puzzle
   node test/e2e-account.mjs     # first visit (account, link, import), sign-in and sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
-  node test/e2e-profile.mjs     # Profile player card, the Chess.com / Lichess switch, the Winning side look
+  node test/e2e-profile.mjs     # You page, the Chess.com / Lichess switch
   node test/e2e-board.mjs       # board: promotion choice, dragging, Train keyboard shortcuts
-  node test/e2e-rating.mjs      # your puzzle rating: Train, Home and the Profile chart
-  node test/e2e-own-rating.mjs  # Profile rating: another player's old games never count as yours
+  node test/e2e-rating.mjs      # your puzzle rating: Train, Today and the chart on You
+  node test/e2e-own-rating.mjs  # rating on You: another player's old games never count as yours
   node test/e2e-mates.mjs       # solved with another good move: each mate count names its move
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
-  node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Analysis, phones
+  node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Games, phones
   node test/e2e-import.mjs      # Import: games from the linked accounts, the switch, another player
+  node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```

@@ -191,7 +191,7 @@ test('Train rates only first tries, and a skip after a wrong move counts as a mi
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(src, /rated: isRated\(p\)/);
   assert.match(src, /ratePuzzleTry\(correct && cur\.clean\)/);
-  assert.match(src, /id === 'p-skip' && !cur\.done && !cur\.clean\) \{ ratePuzzleTry\(false\)/);
+  assert.match(src, /id === 'p-skip' && !cur\.done && !cur\.clean\) \{ markToday\(cur\.p\.id, false\); ratePuzzleTry\(false\)/);
 });
 test('one puzzle moves a new rating at most 60 points', () => {
   assert.equal(ratePuzzle(null, 400, false, 'd').diff, -MAX_CHANGE.provisional);

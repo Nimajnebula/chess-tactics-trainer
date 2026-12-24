@@ -1,6 +1,5 @@
-// Your chess profile, laid out like a player card: the eight skill areas (skills.js) as wedges
-// around one overall rating, a headline row of numbers from your games, and the players to learn
-// from. Pure, no DOM: profile-view.js draws it.
+// Your chess profile: the share of the points you take, the numbers from your games, and the
+// players to learn from. Pure, no DOM: profile-view.js draws it.
 import { openingLabel } from './openings.js';
 
 // The overall rating: the average of the rated areas, or null before any area has enough games.
@@ -22,28 +21,11 @@ export const bandOf = (rating) => (rating == null ? 'none' : (BANDS.find((b) => 
 const STYLE = { tactics: 'Tactician', safety: 'Solid player', opening: 'Opening expert', positional: 'Positional player', endgame: 'Endgame player', converting: 'Closer', defense: 'Defender', time: 'Fast player' };
 export const styleOf = (prof) => (prof?.strongest && prof.strongest.rating >= 55 ? STYLE[prof.strongest.key] : null);
 
-const round = (n) => Math.round(n * 100) / 100;
-const pt = (r, a) => [round(r * Math.cos(a)), round(r * Math.sin(a))];
-
-// The wedges as SVG path data, clockwise from the top, one per area, in the given order.
-// inner and outer are radii; a rating of 100 reaches outer, 0 stays at inner. An area with no
-// rating gets a full-length outline (empty: true) so the chart keeps its shape.
-export function wedges(areas, { inner = 48, outer = 150, gap = 0.015 } = {}) {
-  const n = areas.length || 1;
-  const step = (2 * Math.PI) / n;
-  return areas.map((a, i) => {
-    const a0 = -Math.PI / 2 + i * step + gap, a1 = a0 + step - 2 * gap;
-    const empty = a.rating == null;
-    const r = empty ? outer : inner + ((outer - inner) * Math.max(0, Math.min(100, a.rating))) / 100;
-    const [x0, y0] = pt(inner, a0), [x1, y1] = pt(r, a0), [x2, y2] = pt(r, a1), [x3, y3] = pt(inner, a1);
-    const mid = (a0 + a1) / 2;
-    const [lx, ly] = pt(outer + 20, mid);
-    return {
-      key: a.key, name: a.name, rating: a.rating, band: bandOf(a.rating), empty,
-      d: `M${x0},${y0} L${x1},${y1} A${round(r)},${round(r)} 0 0 1 ${x2},${y2} L${x3},${y3} A${inner},${inner} 0 0 0 ${x0},${y0}Z`,
-      label: { x: lx, y: ly, anchor: Math.abs(lx) < 20 ? 'middle' : lx > 0 ? 'start' : 'end' },
-    };
-  });
+// The share of the points you take, 0 to 100: a win is one, a draw a half. null without results.
+export function pointsShare(games = []) {
+  const done = games.filter((g) => ['win', 'loss', 'draw'].includes(g.result));
+  if (!done.length) return null;
+  return Math.round((100 * done.reduce((s, g) => s + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0)) / done.length);
 }
 
 // The headline row: numbers from your own games and puzzles.

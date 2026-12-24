@@ -389,25 +389,6 @@ export function arrowCoords(uci, orientation = 'w') {
   return { x1, y1, x2, y2 };
 }
 
-// Points for the evaluation graph: White's winning chances after each position.
-export function graphPoints(evals, fens, width = 100, height = 40) {
-  const n = Math.max(fens.length - 1, 1);
-  return fens.map((f, k) => {
-    const ev = evals[k];
-    if (!ev) return null;
-    const w = whiteWin(ev, f.split(' ')[1]);
-    return [Math.round((k / n) * width * 100) / 100, Math.round((1 - w / 100) * height * 100) / 100];
-  });
-}
-
-// A whole game as one shape: your winning chance after every move, 0 to 100 from the bottom, as
-// the outline of the white side in a box of W by H. '' until at least two positions are known.
-export function curveArea(evals, fens, color = 'w', W = 100, H = 100) {
-  const pts = graphPoints(evals, fens, W, H).filter(Boolean).map(([x, y]) => [x, color === 'b' ? Math.round((H - y) * 100) / 100 : y]);
-  if (pts.length < 2) return '';
-  return `M0 ${H} L0 ${pts[0][1]} ${pts.map(([x, y]) => `L${x} ${y}`).join(' ')} L${pts.at(-1)[0]} ${H} Z`;
-}
-
 /* ---------- Saved reviews: the last few games, so reopening one is instant ---------- */
 const KEY = 'tactics-trainer.reviews';
 export const KEEP_REVIEWS = 12;

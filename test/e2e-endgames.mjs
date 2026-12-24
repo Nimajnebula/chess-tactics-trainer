@@ -1,17 +1,17 @@
 // Browser test for the Endgames page: the gallery, playing a position against Stockfish,
 // hints, take backs, finishing one for stars, and the phone layout.
-// Run: node test/e2e-endgames.mjs   (needs playwright and Chrome; starts python's http.server on :8769)
+// Run: node test/e2e-endgames.mjs   (needs playwright and Chrome; starts python's http.server on :8773)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8769', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8773', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
-const URL_ = 'http://127.0.0.1:8769/';
+const URL_ = 'http://127.0.0.1:8773/';
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
@@ -28,8 +28,8 @@ try {
   // Gallery
   await page.goto(URL_ + '#endgames');
   await page.waitForSelector('.eg-card');
-  check(await page.locator('nav a[data-view="endgames"]').count() === 1, 'Endgames is in the menu');
-  check(await page.locator('nav a[data-view="endgames"].on').count() === 1, 'menu marks Endgames as open');
+  check(await page.locator('#view-endgames .subnav a[data-sub="endgames"].on').count() === 1, 'Endgames is one of the Practice tabs, and marked as open');
+  check(await page.locator('nav a[data-view="practice"].on').count() === 1, 'the menu marks Practice');
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
   const cards = await page.locator('.eg-card').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);

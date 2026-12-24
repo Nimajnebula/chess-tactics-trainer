@@ -1,4 +1,4 @@
-# Tactics from your games
+# Winning Side
 
 A browser app that downloads your games from **Chess.com** or **Lichess**, has Stockfish check every move you made, and turns the important moments into puzzles you can study.
 
@@ -16,24 +16,31 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 ## Pages
 
-- **Home**: a greeting, your stats, the next puzzle to play, the move of the day, and a way into every report.
-- **Puzzles**: one section with three tabs. **Train** plays your puzzles one at a time, **Collection** shows them all as boards, and the **Tactics scorecard** counts every fork, pin, skewer and mate you found, missed or allowed, with practice buttons for each.
-- **Analysis**, **Openings**, **Strengths & weaknesses**, **Masters**, **Import games**, **Account** and **How it works**. On phones the bottom bar holds Home, Puzzles, Analyze and You; the rest are under More. On a phone, the pages with a board (Train, a game under review, an endgame, a master game) put the board at the top with the next step right under it, and every page opens scrolled to its top.
+Five pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
+
+- **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did.
+- **Train**: one puzzle at a time. Another list can be picked beside the board.
+- **Games**: every game as one row with its graph, drawn like Lichess's, a yellow dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
+- **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
+- **You**: how many of the points you take, your ratings, and your best and weakest skill. Openings and Strengths and weaknesses are its other tabs.
+- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
+
+**The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
 
 ## Study your puzzles on Lichess or Chess.com
 
-The **Puzzles** page can save your puzzles as a PGN file (or copy it), for your own games, one kind of puzzle, master games, or everything. Each puzzle is one game in the file: it starts at the position before your move, the best line is the main line, and the move you played is a side line with both moves' winning chances in comments.
+**Your puzzles**, under Practice, can save your puzzles as a PGN file (or copy it), for your own games, one kind of puzzle, master games, or everything. Each puzzle is one game in the file: it starts at the position before your move, the best line is the main line, and the move you played is a side line with both moves' winning chances in comments.
 
 - **Lichess**: create a study at lichess.org/study, choose *Add chapter*, then the *PGN* tab, and paste or upload. Each puzzle becomes a chapter. A study holds 64 chapters, so bigger sets are offered in parts of 64.
 - **Chess.com**: paste a puzzle's PGN into the analysis board (*Load PGN*), or add the file to a collection in your Chess.com Library.
 
 Once you have solved a puzzle, its card also links straight to that position on the Lichess and Chess.com analysis boards, and can copy that one puzzle's PGN. The code is in `js/export.js`.
 
-## Analysis board
+## Going through a game
 
-The **Analysis** page gives any one game a free, full Stockfish analysis. List your recent Chess.com or Lichess games (or paste a PGN), pick one, and step through it:
+The **Games** page gives any one game a free, full Stockfish analysis. Your Chess.com and Lichess games are listed by themselves (or paste a PGN). Pick one and step through it:
 
-- an **evaluation bar** beside the board and a **graph** of White's winning chances through the game (click it to jump);
+- the **page as the evaluation bar** and a **graph** of White's winning chances through the game, like Lichess's (point at it for the move and score, click to jump);
 - every move **graded** like Chess.com's game review: book, brilliant, only good move, best, excellent, good, inaccuracy, mistake, miss or blunder. The cutoffs are Chess.com's published expected-points ranges (best 0, excellent up to 2 points of winning chances, good 5, inaccuracy 10, mistake 20, blunder beyond). Book moves come from Chess.com's opening link in the PGN (or Lichess's opening length). A miss hands back what the opponent's last move gave away (a mistake or worse), or lets a winning position slip. Brilliant is a sound sacrifice (best or nearly best, at least 2 pawns of material given up, not already completely winning). Captures are never the "only good move" (`gradeMove` in `js/review.js`);
 - a **Chess.com-style estimate** of accuracy, shown under the main number when neither site has its own, calibrated against Chess.com. Chess.com's formula isn't public, so the settings (`ACCURACY` in `js/review.js`) were fitted to the accuracies Chess.com gave 307 real games: each move scores 100·e^(−0.1 × winning chances lost) on a flatter winning-chances curve, combined with a 0.25 power mean so bad moves weigh more. On those games it lands within about 3.4 points of Chess.com on average (half of them within 3), where the plain Lichess average was 11 points too high;
 - **which accuracy is shown**: Chess.com's own number when the game has been through Chess.com's Game Review, or Lichess's own number when the game has Lichess's server analysis. Both come with the game download, and when a game is opened without one, the site looks it up again in case it was analyzed there since (`chessComAccuracies` and `lichessGameStats` in `js/importers.js`). Otherwise it is **Lichess's open formula** on our analysis, ported from Lichess's source (`AccuracyPercent.scala`): a mean of a volatility-weighted mean and a harmonic mean of the move accuracies. Every tile is labeled with where its number came from;
@@ -42,7 +49,7 @@ The **Analysis** page gives any one game a free, full Stockfish analysis. List y
 - the **best move as an arrow**, the best line, and for a mistake the move played next to the better one;
 - **your own lines**: move a piece and Stockfish evaluates the new position.
 
-Your missed wins and blunders in that game become puzzles, with the same ids and rules as the import, and you can solve them right on the board. Solve one cleanly and it counts as solved, so it leaves the Train queue and shows under Solved on the Puzzles page. The last 12 analyzed games are kept, so reopening one is instant. The code is in `js/review.js` (grading, pure) and `js/review-view.js` (the page).
+Your missed wins and blunders in that game become puzzles, with the same ids and rules as the import, and you can solve them right on the board. Solve one cleanly and it counts as solved, so it leaves the Train queue and shows under Solved in Your puzzles. The last 12 analyzed games are kept, so reopening one is instant. The code is in `js/review.js` (grading, pure) and `js/review-view.js` (the page).
 
 ## Masters
 
@@ -125,7 +132,7 @@ The **How it works** page explains, in plain words, which moves become puzzles, 
 
 ## Sign in and linked accounts
 
-A first visit goes through three steps (`js/account-view.js`): create an account or sign in (it can be skipped), link Chess.com and Lichess, and import the first games, with the puzzles showing up as they are found. After that the account button opens **Settings**, a tab next to the Profile: light or dark (`js/theme.js`), the account, linked usernames, automatic imports, backup, start over, and deleting the account. The Analysis page lists the latest games of the linked accounts, with the same Chess.com / Lichess switch as Your play.
+A first visit goes through three steps (`js/account-view.js`): create an account or sign in (it can be skipped), link Chess.com and Lichess, and import the first games, with the puzzles showing up as they are found. After that **Settings** is in the top corner: how you train, light or dark (`js/theme.js`), the account, linked usernames, automatic imports, backup, start over, and deleting the account. The Games page lists the latest games of the linked accounts, with the same Chess.com / Lichess switch as You.
 
 Players link their Chess.com and Lichess usernames (one, or both). Each time the site opens, it downloads the games played since the last check (the newest 25 the first time, then up to 50 new ones), has Stockfish analyze them in the background and adds their puzzles. Games already analyzed are skipped, and an account is not checked again within 10 minutes. Linking only needs the public username: Chess.com and Lichess are never asked for a password. The checks are in `js/accounts.js`, the page in `js/account-view.js`.
 
@@ -141,7 +148,7 @@ Until step 1 is done, signing in works but saving says the account tables are no
 
 ## Move of the day
 
-The Home page shows a move of the day that every player sees. It comes only from positions players have shared from their own imported games (never the built-in master games, and not just your own games), and only flashy or hard-to-spot moves are featured (`standout()` in `js/daily.js`):
+The Practice page shows a move of the day that every player sees. It comes only from positions players have shared from their own imported games (never the built-in master games, and not just your own games), and only flashy or hard-to-spot moves are featured (`standout()` in `js/daily.js`):
 
 - **Sacrifice**: the first move gives up material, and it still wins.
 - **Mate in N**: a forced mate in two or more. A mate in one never counts.
@@ -217,7 +224,8 @@ node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
-node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the puzzle it finds
+node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
+node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 ```
 
 ## Code
@@ -238,8 +246,11 @@ node test/e2e-analysis.mjs           # Analysis page: grade a game, solve the pu
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
-| `js/app.js` | The Home, Train, Import and Puzzles screens |
-| `js/scorecard.js`, `js/scorecard-view.js` | The Tactics scorecard (under Puzzles): each tactic found, missed and allowed, spot rates and what to practice first |
+| `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
+| `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |
+| `js/practice-view.js`, `js/profile-view.js` | The Practice and You pages |
+| `js/app.js` | The Today, Train, Import and Your puzzles screens |
+| `js/scorecard.js`, `js/scorecard-view.js` | The Tactics scorecard (under Practice): each tactic found, missed and allowed, spot rates and what to practice first |
 | `js/masters.js`, `js/study.js`, `js/masters-view.js` | Famous games, the find-the-move logic and progress, and the Masters page |
 | `js/master-library.js`, `data/masters/`, `tools/build-master-library.mjs` | Games from top events: loading them one event at a time, the data, and the script that builds it |
 

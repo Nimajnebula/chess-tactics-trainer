@@ -1,16 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayKey, partOfDay, eyebrow, streak, stats, headline, titleFor, upNext, miniBoardHtml } from '../js/lounge.js';
+import { dayKey, streak, stats, titleFor, dayText, miniBoardHtml } from '../js/lounge.js';
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
 const NOW = at(2026, 12, 15, 19); // a Tuesday evening
 
 test('dayKey is the local calendar day', () => assert.equal(dayKey(at(2026, 3, 7, 23)), '2026-03-07'));
-test('part of day: morning', () => assert.equal(partOfDay(at(2026, 1, 1, 8)), 'morning'));
-test('part of day: afternoon', () => assert.equal(partOfDay(at(2026, 1, 1, 13)), 'afternoon'));
-test('part of day: evening', () => assert.equal(partOfDay(at(2026, 1, 1, 21)), 'evening'));
-test('part of day: small hours count as evening', () => assert.equal(partOfDay(at(2026, 1, 1, 2)), 'evening'));
-test('eyebrow names the weekday and time of day', () => assert.equal(eyebrow(NOW), 'Tuesday evening'));
+
+test('a day is written out in full', () => assert.equal(dayText(at(2026, 12, 23, 20), NOW), 'December 23'));
+test('a day of another year names the year', () => assert.equal(dayText(at(2025, 3, 4, 9), NOW), 'March 4, 2025'));
+test('no date, no text', () => { assert.equal(dayText(null, NOW), ''); assert.equal(dayText(0, NOW), ''); });
+test('a day around midnight is the local one', () => {
+  assert.equal(dayText(at(2026, 5, 1, 0), NOW), 'May 1');
+  assert.equal(dayText(at(2026, 4, 30, 23), NOW), 'April 30');
+});
 
 test('streak: none without reviews', () => assert.equal(streak([], NOW), 0));
 test('streak: today only', () => assert.equal(streak(['2026-12-15'], NOW), 1));
@@ -34,21 +37,10 @@ test('stats: streak also uses each puzzle\'s last review', () => {
   assert.equal(stats([P({ last: at(2026, 12, 15, 9) }), P({ last: at(2026, 12, 14, 9) })], [], NOW).streak, 2);
 });
 
-test('headline: new puzzles with a name', () => assert.equal(headline({ fresh: 12, total: 63 }, 'Ben', NOW), 'Good evening, Ben. 12 new puzzles are ready.'));
-test('headline: one new puzzle', () => assert.equal(headline({ fresh: 1, total: 5 }, '', NOW), 'Good evening. 1 new puzzle is ready.'));
-test('headline: nothing new still invites you to play', () => assert.equal(headline({ fresh: 0, total: 5 }, '', NOW), 'Good evening. Ready for a puzzle?'));
-test('headline: no puzzles yet', () => assert.match(headline({ fresh: 0, total: 0 }, '', NOW), /find the tactics/));
-
-test('title: missed win', () => assert.equal(titleFor({ category: 'missed_win', userColor: 'w' }), 'White to play and win'));
-test('title: blunder as Black', () => assert.equal(titleFor({ category: 'blunder', userColor: 'b' }), 'Black to play: find a better move'));
-test('title: positional', () => assert.equal(titleFor({ category: 'positional', userColor: 'w' }), 'White to play: find the quiet move'));
+test('title: missed win', () => assert.equal(titleFor({ category: 'missed_win', userColor: 'w' }), 'White to play'));
+test('title: blunder as Black', () => assert.equal(titleFor({ category: 'blunder', userColor: 'b' }), 'Black to play'));
+test('title: positional', () => assert.equal(titleFor({ category: 'positional', userColor: 'w' }), 'White to play'));
 test('title: master game names the player', () => assert.equal(titleFor({ category: 'master', userColor: 'w', player: 'Réti' }), 'Réti to play'));
-
-test('up next skips the puzzle on the board', () => {
-  const q = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-  assert.deepEqual(upNext(q, 'b').map((p) => p.id), ['a', 'c']);
-});
-test('up next stops at n', () => assert.equal(upNext(Array.from({ length: 9 }, (_, i) => ({ id: i })), null, 5).length, 5));
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const cells = (html) => [...html.matchAll(/<i class="ms([^"]*)">(.*?)<\/i>/g)].map((m) => ({ cls: m[1], pc: (m[2].match(/pc (\w+)/) || [])[1] }));

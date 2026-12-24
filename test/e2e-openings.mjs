@@ -1,11 +1,11 @@
 // Browser test for the Openings page: imports three fake Chess.com games and checks the report.
-// Run: node test/e2e-openings.mjs   (needs playwright and Chrome; starts python's http.server on :8766)
+// Run: node test/e2e-openings.mjs   (needs playwright and Chrome; starts python's http.server on :8771)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8766', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8771', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 
 const ruy = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 c4 17. Bg5 h6 18. Be3 Nc5';
@@ -40,10 +40,10 @@ try {
   // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
-  await page.goto('http://127.0.0.1:8766/#openings');
+  await page.goto('http://127.0.0.1:8771/#openings');
   check(/Import your games/.test(await page.textContent('#op-list')), 'empty state points to import');
 
-  await page.goto('http://127.0.0.1:8766/#import');
+  await page.goto('http://127.0.0.1:8771/#import');
   await page.fill('#i-user', 'TestUser');
   await page.selectOption('#i-depth', 'quick');
   await page.click('#i-go');
@@ -108,7 +108,7 @@ try {
   } else check(false, 'Italian loss lists a mistake to practice');
 
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('http://127.0.0.1:8766/#openings');
+  await page.goto('http://127.0.0.1:8771/#openings');
   await page.click('details.op >> nth=0 >> summary');
   await page.screenshot({ path: '/tmp/openings-phone.png', fullPage: true });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone (report open)');
@@ -117,7 +117,7 @@ try {
   await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
   await mobile.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
-  await mobile.goto('http://127.0.0.1:8766/#openings');
+  await mobile.goto('http://127.0.0.1:8771/#openings');
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone (empty)');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));

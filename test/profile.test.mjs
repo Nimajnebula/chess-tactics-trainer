@@ -1,9 +1,9 @@
-// Your chess profile: the overall rating, the wedge chart, the headline numbers and the style
+// Your chess profile: the overall rating, your share of the points, the headline numbers and the style
 // matches with modern players (js/profile.js), and the page wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { overallOf, bandOf, BANDS, styleOf, wedges, headline, bestOpening, latestRatings, learnFrom, styleMatches, MODERN, DRAWS } from '../js/profile.js';
+import { overallOf, bandOf, BANDS, styleOf, pointsShare, headline, bestOpening, latestRatings, learnFrom, styleMatches, MODERN, DRAWS } from '../js/profile.js';
 import { AREAS } from '../js/skills.js';
 
 const areaList = (ratings) => AREAS.map((a, i) => ({ key: a.key, name: a.name, rating: ratings[i], level: null, model: a.model, known: a.known, line: '' }));
@@ -41,45 +41,26 @@ test('the style label comes from the strongest area, once it is at least 55', ()
   assert.equal(styleOf(prof(Array(8).fill(null))), null);
 });
 
-/* ---------- Wedge chart ---------- */
-test('one wedge per area, clockwise from the top, each a closed path', () => {
-  const ws = wedges(areaList(SAMPLE));
-  assert.equal(ws.length, 8);
-  assert.deepEqual(ws.map((w) => w.key), AREAS.map((a) => a.key));
-  for (const w of ws) assert.match(w.d, /^M[-\d.]+,[-\d.]+ L.* A.* L.* A.*Z$/);
-  // The first wedge starts just right of straight up.
-  const [x, y] = ws[0].d.slice(1).split(' ')[0].split(',').map(Number);
-  assert.ok(x > 0 && x < 5 && y < -40, `${x},${y}`);
+/* ---------- Your share of the points ---------- */
+const results = (...r) => r.map((result) => ({ result }));
+test('a win counts one point and a draw a half', () => {
+  assert.equal(pointsShare(results('win', 'loss')), 50);
+  assert.equal(pointsShare(results('win', 'draw')), 75);
+  assert.equal(pointsShare(results('draw', 'draw', 'draw')), 50);
 });
-
-test('a wedge reaches further out the higher the rating', () => {
-  const radius = (w) => Number(w.d.match(/ A([\d.]+),/)[1]);
-  const ws = wedges(areaList([100, 0, 50, 50, 50, 50, 50, 50]), { inner: 40, outer: 140 });
-  assert.equal(radius(ws[0]), 140);
-  assert.equal(radius(ws[1]), 40);
-  assert.equal(radius(ws[2]), 90);
+test('the share is a whole number of percent', () => {
+  assert.equal(pointsShare(results('win', 'loss', 'loss')), 33);
+  assert.equal(pointsShare(results('win', 'win', 'loss')), 67);
 });
-
-test('an unrated area draws as an empty outline at full length, so the chart keeps its shape', () => {
-  const ws = wedges(areaList([null, 50, 50, 50, 50, 50, 50, 50]), { inner: 40, outer: 140 });
-  assert.equal(ws[0].empty, true);
-  assert.equal(ws[0].band, 'none');
-  assert.equal(Number(ws[0].d.match(/ A([\d.]+),/)[1]), 140);
-  assert.equal(ws[1].empty, false);
+test('all won is 100 and all lost is 0', () => {
+  assert.equal(pointsShare(results('win', 'win')), 100);
+  assert.equal(pointsShare(results('loss')), 0);
 });
-
-test('labels sit outside the chart, anchored away from the middle', () => {
-  const ws = wedges(areaList(SAMPLE), { outer: 150 });
-  for (const w of ws) assert.ok(Math.hypot(w.label.x, w.label.y) > 160);
-  assert.equal(ws[1].label.anchor, 'start'); // right side
-  assert.equal(ws[6].label.anchor, 'end'); // left side
-});
-
-test('ratings outside 0 to 100 are clamped', () => {
-  const radius = (w) => Number(w.d.match(/ A([\d.]+),/)[1]);
-  const ws = wedges(areaList([140, -20, 50, 50, 50, 50, 50, 50]), { inner: 40, outer: 140 });
-  assert.equal(radius(ws[0]), 140);
-  assert.equal(radius(ws[1]), 40);
+test('games without a result are left out', () => assert.equal(pointsShare(results('win', 'aborted', undefined)), 100));
+test('without a finished game there is no share', () => {
+  assert.equal(pointsShare([]), null);
+  assert.equal(pointsShare(), null);
+  assert.equal(pointsShare(results('aborted')), null);
 });
 
 /* ---------- Headline numbers ---------- */
@@ -169,14 +150,14 @@ test('every trait has one modern player, and every skill area is covered', () =>
 });
 
 /* ---------- Page wiring ---------- */
-test('the Profile page has its own view in the Your play section', () => {
+test('the Profile page has its own view, first of the You pages', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
   assert.match(html, /id="pf-body"/);
   assert.match(html, /<a href="#profile" data-view="you">/);
-  assert.equal([...html.matchAll(/aria-label="Your play">/g)].length, 4, 'Profile, Strengths & weaknesses, Openings and Settings share one set of tabs');
-  assert.match(app, /const YOU_VIEWS = \['profile', 'weaknesses', 'openings', 'settings'\];/);
+  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 3, 'You, Strengths and weaknesses, and Openings share one set of tabs');
+  assert.match(app, /const YOU_VIEWS = \['profile', 'weaknesses', 'openings'\];/);
   assert.match(app, /if \(v === 'profile'\) renderProfile\(\);/);
 });
 
