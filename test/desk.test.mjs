@@ -1,4 +1,4 @@
-// One layout for every board you play on: Masters, Endgames and Unfinished wins look like Train.
+// One layout for every board you play on: Masters, Endgames, Unfinished wins and Spot the threat look like Train.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const html = read('index.html');
 const css = read('css/app.css');
 
-for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish']]) {
+for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish'], ['th-play', 'threats']]) {
   test(`${id} uses the shared layout, with its own chance line and a way back`, () => {
     const at = html.indexOf(`id="${id}" class="desk"`);
     assert.ok(at > 0);

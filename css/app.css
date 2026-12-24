@@ -2427,8 +2427,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-steps b { font: 700 15px/1 var(--body-font); }
 .setup-count span, .switch input { border-width: 2px; }
 
-/* ---------- Boards to play on: Masters, Endgames, Unfinished wins ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
+/* ---------- Boards to play on: Masters, Endgames, Unfinished wins, Spot the threat ---------- */
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2608,7 +2608,7 @@ button.cm.show { white-space: nowrap; }
   .ticks i { width: 22px; }
   .pick-box { bottom: auto; top: 100%; }
   #view-train > .win-now, #rv-main .win-now { position: static; order: 2; margin: 2px 0 8px; }
-  #view-train .train > :is(.board-wrap, .ex-col) { order: 3; align-self: center; width: min(100vw, 100vh - 330px); min-width: min(100vw, 300px); margin: 0 -20px; }
+  #view-train .train > :is(.board-wrap, .ex-col) { order: 3; align-self: center; width: min(100vw, 100vh - 320px); min-width: min(100vw, 300px); margin: 0 -20px; }
   #view-train :is(.walnut, .board-wrap) { width: 100%; margin: 0; }
   #view-train #puzzle-card { order: 4; margin-top: 18px; }
   #view-train .card { display: flex; flex-direction: column; } #view-train .card > .gain { order: 1; }
@@ -2655,8 +2655,8 @@ button.cm.show { white-space: nowrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2701,8 +2701,21 @@ button.cm.show { white-space: nowrap; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
 
-/* ---------- Unfinished wins ---------- */
+/* ---------- Unfinished wins, Spot the threat ---------- */
 .fs-none { max-width: 34em; }
+/* Said about each step: the threat on the board, then your answer. */
+#th-play .th-step { font-weight: 600; }
+#th-about a { color: inherit; }
+@media (min-width: 861px) { #th-play .card { min-height: 230px; align-content: start; } }
+#th-play .th-msg { min-height: 1.5em; font-weight: 600; }
+.th-go { margin: 20px 0 0; }
+/* A last square with no neighbor takes the whole row. */
+.quad:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  .quad:nth-child(5) { background: var(--side-b); color: #fff; }
+}
+/* Eight or more tabs still fit in one row beside a small window's edge. */
+@media (min-width: 861px) and (max-width: 1060px) { .head .subnav { gap: 4px 16px; } #view-survival > .head .subnav { gap: 0 14px; margin-bottom: 12px; } #view-survival > .head .subnav a { min-height: 32px; } .head .subnav a, .head .subnav a.on { font-size: 15px; } }
 
 /* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
 .fb.txt { flex: none; color: var(--ink); font-weight: 500; }
@@ -2810,7 +2823,7 @@ button.cm.show { white-space: nowrap; }
   [data-sv=play] #sv-panel { order: 4; }
 }
 
-/* ---------- A desk: playing on Masters, Endgames and Unfinished wins, laid out like Train ---------- */
+/* ---------- A desk: playing on Masters, Endgames, Unfinished wins and Spot the threat, laid out like Train ---------- */
 /* About the game on the left, the board, then what to do. The words stay where they are and the
    edge of the bar moves behind them. */
 :root:has(.desk:not([hidden])) main { padding: 24px var(--pad) 40px; }
@@ -2866,7 +2879,7 @@ button.cm.show { white-space: nowrap; }
   .desk:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; }
   .desk-b { display: contents; }
   .desk .win-now { order: 1; margin: 0 0 8px; }
-  .desk > :is(.board-wrap, .ex-col) { order: 2; align-self: center; width: min(100vw, 100vh - 330px); min-width: min(100vw, 300px); margin: 0 -20px; }
+  .desk > :is(.board-wrap, .ex-col) { order: 2; align-self: center; width: min(100vw, 100vh - 320px); min-width: min(100vw, 300px); margin: 0 -20px; }
   .desk .walnut { width: 100%; margin: 0; }
   .desk-b > div { order: 3; } .desk-a { order: 4; min-height: 0; margin-top: 28px; }
   .desk .card { gap: 8px; } .desk .card > .say { font-size: 26px; }
