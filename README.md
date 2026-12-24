@@ -207,6 +207,18 @@ To turn on sharing (free Supabase project, about five minutes):
 
 Note: Supabase pauses free projects after a week with no traffic; the move of the day is hidden until it is woken up in the dashboard.
 
+## Friends
+
+The **Friends** page under You is a friends list and a feed of friends' brilliant moves, each one a puzzle: you get the position and look for the move. It needs an account with a connected Chess.com or Lichess account; everything else on the site works without it.
+
+- **Adding a friend**: by Chess.com or Lichess name. Nothing is shown until they accept, and either of you can end it at any time. A declined request isn't told to the one who asked.
+- **What counts as brilliant** (`js/brilliant.js`): the grade on the Games page (a sound sacrifice, close to the best move, in a position that wasn't already won), and on top of that the piece that moved is the one given up, and it still holds after a longer look by Stockfish. So a move marked brilliant on the Games page is sometimes left out. New games are checked as they are imported, and older ones 20 at a time while the Friends page is open.
+- **What a friend sees**: your connected names, and for each brilliant move the position, the move, both players' names, ratings and titles, the time control and the date. Only from your own games on accounts you connected. Never your email, the result or a link to the game, or your other puzzles. The database decides this (`private.friends_page` in `supabase/friends.sql`), not the page.
+
+Solving a friend's move doesn't change your puzzle rating, and friends are never ranked or compared.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`, `accounts.sql` and `connect.sql`), paste `supabase/friends.sql` and run it. It must end with **ready**. Running it again is safe. Until it is run, the page says friends are not turned on yet and the rest of the site is unchanged.
+
 ## Feedback
 
 **Feedback** in the header (a speech bubble on phones, beside the board on Train) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
@@ -275,6 +287,7 @@ node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the sec
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
 node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
+node test/e2e-friends.mjs            # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database)
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
@@ -300,6 +313,8 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/feedback.js`, `supabase/feedback.sql` | The Feedback button and form, and the table messages go to |
+| `js/brilliant.js` | Finds the brilliant moves in your games |
+| `js/friends.js`, `js/friends-view.js`, `supabase/friends.sql` | The Friends page: its wording and checks, its screen, and who can see what |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
 | `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |
