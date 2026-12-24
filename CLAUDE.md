@@ -30,6 +30,7 @@
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
+  node test/e2e-clock.mjs       # Your clock: rushed mistakes, time trouble, looking up older games, phones
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.

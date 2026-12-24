@@ -33,6 +33,7 @@ import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
 import { renderWeek, wireWeek } from './week-view.js';
+import { renderClock, wireClock } from './clock-view.js';
 import { initSubmenus } from './submenu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -71,10 +72,10 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 // Five pages in the header; every other page belongs to one of them.
-const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings'];
+const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'clock', 'openings'];
 const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'clock', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -109,6 +110,7 @@ function route() {
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'profile') renderProfile();
   if (v === 'week') renderWeek(arg, practiceSet);
+  if (v === 'clock') renderClock(practiceSet);
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
@@ -1661,6 +1663,7 @@ safely('Openings', wireOpenings);
 safely('Weaknesses', wireWeaknesses);
 safely('Scorecard', wireScorecard);
 safely('Your week', wireWeek);
+safely('Your clock', wireClock);
 safely('Section menus', initSubmenus);
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
 catchReturn();

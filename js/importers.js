@@ -334,6 +334,39 @@ export async function fetchGame(game, { user = game?.user, signal, fetchFn = fet
   throw new Error('The moves of this game are not saved, so it can\'t be opened.');
 }
 
+// The moves and clock times of many saved games at once, for games imported before clock times were
+// kept. Lichess answers a hundred games in one request; Chess.com answers a month at a time.
+// userOf(game): whose game list to ask Chess.com for. onGame(game, { pgn, timeControl }) for each
+// one found, onMiss(game) for each one that wasn't.
+export async function fetchClocks(games, { userOf = (g) => g.user, onGame, onMiss = () => {}, keepGoing = () => true, fetchFn = fetch } = {}) {
+  const liId = (g) => (g.id?.startsWith('lichess:') ? g.id.slice(8) : (g.url?.match(/lichess\.org\/(\w{8})/) || [])[1]);
+  const li = games.filter(liId), cc = games.filter((g) => !liId(g));
+  for (let k = 0; k < li.length && keepGoing(); k += 100) {
+    const part = li.slice(k, k + 100);
+    let found = new Map();
+    try {
+      const res = await fetchFn('https://lichess.org/api/games/export/_ids?pgnInJson=true&clocks=true', { method: 'POST', body: part.map(liId).join(','), headers: { Accept: 'application/x-ndjson', 'Content-Type': 'text/plain' } });
+      if (!res.ok) throw new Error(`Lichess answered ${res.status}`);
+      found = new Map((await res.text()).split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x)).map((g) => [g.id, g]));
+    } catch (err) { console.warn(err); }
+    for (const g of part) {
+      const x = found.get(liId(g));
+      if (x?.pgn) onGame(g, { pgn: x.pgn, ...lichessClock(x) }); else onMiss(g);
+    }
+  }
+  const months = new Map(); // one month answers for every game in it
+  const once = (url, opts) => {
+    if (!months.has(url)) months.set(url, fetchFn(url, opts).then(async (r) => ({ ok: r.ok, status: r.status, body: r.ok ? await r.json() : null })));
+    return months.get(url).then((r) => ({ ok: r.ok, status: r.status, json: async () => r.body }));
+  };
+  for (const g of cc) {
+    if (!keepGoing()) return;
+    let x;
+    try { x = await fetchGame(g, { user: userOf(g), fetchFn: once }); } catch (err) { console.warn(err); onMiss(g); continue; }
+    onGame(g, x);
+  }
+}
+
 // Look a Lichess game up again, for its accuracy once it has been analyzed on Lichess.
 // Returns { accuracies, acpl } (either may be missing) or null.
 export async function lichessGameStats(game, { signal } = {}) {

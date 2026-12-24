@@ -5,6 +5,7 @@ import { INTERVALS } from './store.js';
 import { MAX_GAMES } from './importers.js';
 import { AT_MOVE } from './openings.js';
 import { START, MAX_CHANGE } from './rating.js';
+import { CLOCK } from './clock.js';
 
 export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = INTERVALS, maxGames = MAX_GAMES) {
   const mw = cfg.missedWin, bl = cfg.blunder, po = cfg.positional;
@@ -84,5 +85,6 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-weak">
   <h2 id="h-weak">How the strengths and weaknesses page uses them</h2>
   <p>The <a href="#weaknesses">Strengths and weaknesses</a> page looks across all your games at once. For strengths, it also notes every time your opponent's move handed you a winning position and you kept it, and names the tactic you played (a knight fork, a free piece, a mate). It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
+  <p>On <a href="#clock">Your clock</a> the usual pace is your time shared out over ${CLOCK.moves} moves: 15 seconds a move in a 10-minute game. A mistake in a third of that or less was rushed. With a tenth of your time left, it was time trouble. Easy moves are recaptures, forced moves, and any move with a ${CLOCK.won}% chance or better.</p>
 </section>`;
 }
