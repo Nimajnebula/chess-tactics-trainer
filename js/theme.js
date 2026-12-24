@@ -30,7 +30,10 @@ export const LOOKS = {
   colors: { label: 'Site colors', note: 'The two sides of the page, and the main button.',
     options: [['mono', 'Black and white'], ['forest', 'Forest'], ['ocean', 'Ocean'], ['rosewood', 'Rosewood'], ['violet', 'Violet']] },
   board: { label: 'Board', note: 'Match follows the site colors.',
-    options: [['match', 'Match'], ['slate', 'Slate'], ['walnut', 'Walnut'], ['green', 'Green'], ['blue', 'Blue'], ['gray', 'Gray'], ['rosewood', 'Rosewood'], ['purple', 'Purple']] },
+    options: [['match', 'Match'], ['slate', 'Slate'], ['walnut', 'Walnut'], ['green', 'Green'], ['blue', 'Blue'], ['gray', 'Gray'], ['rosewood', 'Rosewood'], ['purple', 'Purple'],
+      ['sand', 'Sand'], ['teal', 'Teal'], ['pink', 'Pink'], ['night', 'Night'],
+      ['wood-walnut', 'Walnut wood'], ['wood-rosewood', 'Rosewood wood'], ['wood-green', 'Green wood'], ['wood-blue', 'Blue wood'], ['marble', 'Marble'], ['stone', 'Slate stone']],
+    kinds: [['Plain', 0], ['Wood and stone', 12]] }, // where each kind starts in the options
   pieces: { label: 'Pieces', note: 'Drawn sharp at any size.',
     options: [['staunton', 'Staunton'], ['merida', 'Merida'], ['papercut', 'Paper Cut'], ['fantasy', 'Fantasy'], ['cartoon', 'Cartoon'], ['classic', 'Classic']] },
 };
@@ -60,10 +63,16 @@ export function setLook(key, value, { storage = globalThis.localStorage, root = 
   return now;
 }
 
-// The choices as buttons, each drawn in its own colors.
+// The choices as buttons, each drawn in its own colors. Boards show two rows of real squares.
+const squares = (men) => men.map((m, i) => `<i class="ms${(i + (i >> 2)) % 2 ? ' dark' : ''}">${m ? `<b class="pc ${m}"></b>` : ''}</i>`).join('');
 const picture = {
   colors: (v) => `<i class="look-colors" data-colors="${v}"></i>`,
-  board: (v) => `<i class="look-board" data-board="${v}"></i>`,
-  pieces: (v) => `<i class="look-pieces" data-pieces="${v}"><b class="pc wN"></b><b class="pc bQ"></b></i>`,
+  board: (v) => `<i class="look-board" data-board="${v}">${squares(['', 'bN', '', 'bQ', 'wK', '', 'wP', ''])}</i>`,
+  pieces: (v) => `<i class="look-pieces" data-pieces="${v}">${squares(['wK', 'bN', 'wQ', 'bR'])}</i>`,
 };
-export const lookHtml = (key, now) => `<div class="lookrow"><b>${LOOKS[key].label}</b><p>${LOOKS[key].note}</p><div class="looks" role="group" aria-label="${LOOKS[key].label}">${LOOKS[key].options.map(([v, label]) => `<button type="button" class="look" data-look="${key}" data-value="${v}" aria-pressed="${v === now}">${picture[key](v)}${label}</button>`).join('')}</div></div>`;
+export function lookHtml(key, now) {
+  const { label, note, options, kinds = [['', 0]] } = LOOKS[key];
+  const button = ([v, name]) => `<button type="button" class="look" data-look="${key}" data-value="${v}" aria-pressed="${v === now}">${picture[key](v)}${name}</button>`;
+  const group = ([kind, from], i) => `${kind ? `<p class="look-kind">${kind}</p>` : ''}<div class="looks" data-of="${key}" role="group" aria-label="${kind ? `${label}: ${kind}` : label}">${options.slice(from, kinds[i + 1]?.[1]).map(button).join('')}</div>`;
+  return `<div class="lookrow"><b>${label}</b><p>${note}</p>${kinds.map(group).join('')}</div>`;
+}

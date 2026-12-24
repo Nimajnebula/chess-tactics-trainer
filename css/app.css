@@ -149,8 +149,8 @@ button.link:hover { background: none; }
 .walnut { padding: 6px; border-radius: 12px; background: var(--walnut); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12); }
 .board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; user-select: none; touch-action: none; container-type: inline-size; }
-.sq { position: relative; background: var(--light-sq); cursor: pointer; overflow: hidden; }
-.sq.dark { background: var(--dark-sq); }
+.sq { position: relative; background: var(--light-sq); cursor: pointer; }
+.sq.dark { background-color: var(--dark-sq); }
 .sq.last::before, .sq.sel::before, .sq.hint::before, .sq.good::before, .sq.bad::before, .sq.check::before { content: ""; position: absolute; inset: 0; }
 .sq.last::before { background: rgb(232 197 71 / .5); }
 .sq.sel::before { background: rgb(15 107 75 / .5); }
@@ -162,6 +162,17 @@ button.link:hover { background: none; }
 .sq.cap::after { content: ""; position: absolute; inset: 3%; border-radius: 50%; border: 0.9cqi solid rgb(20 20 20 / .26); }
 .pc { position: absolute; inset: 4%; z-index: 1; background: center / contain no-repeat; pointer-events: none;
   filter: drop-shadow(0 0.25cqi 0.2cqi rgb(0 0 0 / .28)); }
+/* ---------- Does practice carry over? (Tactics scorecard) ---------- */
+.co { margin-top: 22px; } .co-line { margin: 0; } .co p, .co h3 { margin: 0; } .co-intro, .co-row p { max-width: 60ch; }
+.co h3 { font: 600 17px/1.35 var(--body-font); }
+.co-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 28px 48px; margin: 8px 0; }
+.co-row { display: grid; gap: 12px; align-content: start; }
+.co .bars { gap: 6px; } .co .split-bar { grid-template-columns: 80px minmax(0, 1fr); gap: 12px; }
+.co .split-bar small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.co-wait { display: grid; gap: 0 48px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin: 0; }
+.co-wait > div { padding: 12px 0; border-top: 1px solid var(--line); } .co-wait dt { font-weight: 600; } .co-wait dd { margin: 2px 0 0; }
+.co .how-calc { margin-top: 0; }
+
 /* The pictures come from the piece set: see "Colors, boards and pieces" at the end. */
 .cr, .cf { position: absolute; z-index: 2; font-style: normal; font-size: max(10px, 2.2cqi); font-weight: 700; line-height: 1; }
 .cr { top: 4%; left: 5%; }
@@ -238,7 +249,7 @@ button.link:hover { background: none; }
 
 .mini { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); aspect-ratio: 1; padding: 3px; border-radius: 8px; background: var(--walnut); }
 .ms { position: relative; background: var(--light-sq); aspect-ratio: 1; }
-.ms.dark { background: var(--dark-sq); }
+.ms.dark { background-color: var(--dark-sq); }
 .ms.last::before { content: ""; position: absolute; inset: 0; background: rgb(232 197 71 / .5); }
 .ms .pc { inset: 2%; filter: none; }
 
@@ -637,7 +648,7 @@ table.lib td { padding: 6px 16px; vertical-align: middle; }
 table.lib tbody tr { transition: background .12s; }
 table.lib tbody tr:hover { background: color-mix(in srgb, var(--soft) 70%, transparent); }
 .pz { display: flex; align-items: center; gap: 14px; }
-.pz .mini { width: 42px; flex: none; padding: 2px; border-radius: 5px; }
+.pz .mini { --mini: 42px; flex: none; padding: 2px; border-radius: 5px; }
 .pz-text { display: grid; grid-template-columns: auto auto; column-gap: 10px; row-gap: 1px; justify-content: start; align-items: center; }
 .pz-text .meta { grid-column: 1 / -1; }
 .pz-text .chip { font-size: 11px; padding: 1px 8px 1px 7px; gap: 5px; }
@@ -694,7 +705,7 @@ table.lib .acts button { border-radius: 99px; }
 .hl.best::before { background: var(--accent); }
 .hl.worst::before { background: var(--blunder); }
 .hl-top { display: flex; gap: 14px; align-items: center; }
-.hl-top .mini { width: 72px; flex: none; }
+.hl-top .mini { --mini: 72px; flex: none; }
 .hl-name { display: grid; gap: 2px; }
 .hl-kind { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: light-dark(#a87408, #e8b84a); }
 .hl.best .hl-kind { color: var(--accent); }
@@ -713,7 +724,7 @@ table.lib .acts button { border-radius: 99px; }
 .op summary { grid-template-columns: minmax(240px, 2.4fr) .7fr 1.5fr .8fr 1.3fr; padding: 12px 18px; gap: 8px 18px; }
 .op-name { display: flex; align-items: center; gap: 14px; font-weight: 400; }
 .op-name::before { display: none; }
-.op-name .mini { width: 52px; flex: none; padding: 2px; border-radius: 6px; }
+.op-name .mini { --mini: 52px; flex: none; padding: 2px; border-radius: 6px; }
 .op-name > span { display: grid; gap: 1px; }
 .op-name b { font: 650 15.5px/1.3 var(--head-font); }
 .op-line { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1383,7 +1394,7 @@ main { padding-top: 30px; }
 :root:not(.ready) #view-home > :not(.head), :root:not(.ready) #t-stats, :root:not(.ready) #view-home:not([hidden]) ~ .foot { visibility: hidden; animation: tt-reveal 0s 3s forwards; }
 @keyframes tt-reveal { to { visibility: visible; } }
 /* Masters: an empty board holds each card's place until its position is drawn. */
-.mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }
+.mini.mwait { background: color-mix(in srgb, var(--light-sq), var(--dark-sq)); box-shadow: 0 0 0 3px #5a3a25; }
 
 /* =======================================================}
    Phone polish: on a board page the board and the next step come first,
@@ -1986,7 +1997,7 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
   --mine: 50;
   --share: 50;
   /* A board's side: it fits under the header and leaves room for the words. */
-  --bd: min(100vh - 160px, 100vw - 2 * var(--pad) - 660px);
+  --bd: round(down, min(100vh - 160px, 100vw - 2 * var(--pad) - 660px), 8 * var(--px, 1px));
   /* Where the edge of the bar is, from the top. It stays under the header until the game is won. */
   --edge: max(calc((100 - var(--mine)) * 1vh), 96px);
 }
@@ -2288,7 +2299,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 
 /* ---------- One game ---------- */
 [data-reviewing] #view-analysis > .head { display: none; }
-#rv-main:not([hidden]) { --bd: min(100vh - 190px, 100vw - 2 * var(--pad) - 690px); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 330px; gap: 24px 48px; align-items: start; }
+#rv-main:not([hidden]) { --bd: round(down, min(100vh - 190px, 100vw - 2 * var(--pad) - 690px), 8 * var(--px, 1px)); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 330px; gap: 24px 48px; align-items: start; }
 #rv-main .say-side { display: flex; flex-direction: column; min-height: var(--bd); }
 /* From the top down, and every part keeps its place from move to move: the bar moves behind them. */
 #rv-main .win-now { flex: none; display: flex; align-items: flex-end; min-height: 32px; margin-top: 32px; }
@@ -2424,7 +2435,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 
 /* ---------- Boards to play on: Masters, Endgames ---------- */
 :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
-:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: round(down, min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px), 8 * var(--px, 1px)); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
 :is(#m-study, #eg-play, #fs-play, #th-play) > .panel > .card { padding: 0; background: none; }
 :is(#m-study, #eg-play, #fs-play, #th-play) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
@@ -2594,7 +2605,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 /* ---------- Practice your openings ---------- */
 .ol-free { margin: 0; }
 :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
-#ol-play:not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 660px); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 400px; gap: 24px 48px; align-items: start; }
+#ol-play:not([hidden]) { --bd: round(down, min(100vh - 170px, 100vw - 2 * var(--pad) - 660px), 8 * var(--px, 1px)); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 400px; gap: 24px 48px; align-items: start; }
 #ol-play .board-wrap { grid-column: 2; width: var(--bd); max-width: none; }
 #ol-play > .win-now { grid-area: 1 / 1; margin-top: calc(var(--bd) / 2 + 12px); white-space: normal; }
 #ol-play > .win-now[hidden] { display: none; }
@@ -2610,17 +2621,17 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 
 /* ---------- Smaller laptops and tablets ---------- */
 @media (min-width: 861px) and (max-width: 1180px) {
-  #ol-play:not([hidden]) { --bd: min(100vh - 240px, 100vw - 2 * var(--pad) - 340px); grid-template-columns: var(--bd) minmax(0, 1fr); gap: 16px 28px; }
+  #ol-play:not([hidden]) { --bd: round(down, min(100vh - 240px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); grid-template-columns: var(--bd) minmax(0, 1fr); gap: 16px 28px; }
   #ol-play > .win-now { grid-area: 1 / 1 / auto / -1; margin: 0; } #ol-play .board-wrap { grid-area: 2 / 1; } #ol-panel { grid-area: 2 / 2; }
 }
 @media (min-width: 861px) and (max-width: 1180px) {
-  :root { --bd: min(100vh - 240px, 100vw - 2 * var(--pad) - 340px); }
+  :root { --bd: round(down, min(100vh - 240px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); }
   .side { gap: 24px; } nav { gap: 22px; } .head .subnav { gap: 4px 16px; } .head .subnav a, .head .subnav a.on { font-size: 14.5px; }
   .today { gap: 40px; --today-bd: min(100vh - 160px, 48vw); }
   #view-train .train { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 20px 36px; }
   #view-train .more { grid-column: 2; min-height: 0; }
   #p-facts { margin-top: 0; grid-auto-flow: column; justify-content: start; gap: 28px; }
-  #rv-main:not([hidden]) { --bd: min(100vh - 290px, 100vw - 2 * var(--pad) - 340px); grid-template-columns: minmax(0, 1fr) var(--bd); gap: 24px 36px; }
+  #rv-main:not([hidden]) { --bd: round(down, min(100vh - 290px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); grid-template-columns: minmax(0, 1fr) var(--bd); gap: 24px 36px; }
   .rv-side { display: contents; } #rv-graphbox { grid-area: 2 / 2; } #rv-graph { height: 80px; } #rv-main .rv-panel { grid-area: 4 / 1 / auto / -1; height: 340px; }
   /* The words may be longer than the board: only the last, empty row grows with them. */
   #rv-main:not([hidden]) { grid-template-rows: auto auto 1fr; } #rv-main .say-side { grid-area: 1 / 1 / span 3; } #rv-main .rv-left { grid-area: 1 / 2; } #rv-report:not([hidden]) { order: 3; }
@@ -2885,13 +2896,13 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .sv-lives i.on { opacity: 1; }
 .sv-runlog { flex-wrap: wrap; margin-top: 28px; } .sv-runlog i { width: 18px; height: 12px; }
 .sv-miss { display: flex; align-items: flex-end; gap: 24px; }
-.sv-miss .mini { flex: none; width: var(--miss); }
+.sv-miss .mini { flex: none; --mini: var(--miss); }
 .sv-miss p { margin: 0; line-height: 1.5; } .sv-miss b { display: block; font: 600 22px/1.2 var(--head-font); letter-spacing: -.02em; margin-bottom: 8px; } .sv-miss span { display: block; }
 @media (prefers-reduced-motion: reduce) { #sv-panel .card > .say { animation: none !important; } }
 
 /* Before a run and after it: words on the left, a large board or the missed ones on the right. */
 @media (min-width: 861px) {
-  #view-survival:not([data-sv=play]) { --bd: min(100vh - 160px, 50vw); }
+  #view-survival:not([data-sv=play]) { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); }
   #view-survival:not([data-sv=play]) .board-wrap { position: absolute; top: 104px; right: var(--pad); width: var(--bd); max-width: none; }
   #view-survival:not([data-sv=play]) :is(#sv-panel, .head) { max-width: calc(100vw - 2 * var(--pad) - var(--bd) - 40px); }
   #view-survival[data-sv=intro] > .win-now { display: none; }
@@ -2917,7 +2928,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 }
 @media (min-width: 861px) and (max-width: 1180px) {
   #view-survival > .head .subnav { gap: 0 16px; margin-bottom: 10px; }
-  #view-survival:not([data-sv=play]) { --bd: min(100vh - 160px, 48vw); }
+  #view-survival:not([data-sv=play]) { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
   [data-sv=play] .sv { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 0 36px; align-items: start; }
   [data-sv=play] #sv-stats { grid-area: 1 / 1; flex-flow: row wrap; justify-content: space-between; min-height: 0; gap: 8px 16px; }
   [data-sv=play] #sv-stats .solved b { font-size: 30px; line-height: 1.2; } [data-sv=play] #sv-stats .total { display: none; }
@@ -2976,6 +2987,16 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 [data-board=gray] { --light-sq: #e9e9e9; --dark-sq: #929292; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; }
 [data-board=rosewood] { --light-sq: #f3e2d6; --dark-sq: #b0705f; --last-l: #c3cdf0; --last-d: #8093d6; --pick: #4a6be0; }
 [data-board=purple] { --light-sq: #ece7f5; --dark-sq: #9b86c6; --last-l: #aee2c8; --last-d: #55b195; --pick: #1b8560; }
+[data-board=sand] { --light-sq: #f5eedd; --dark-sq: #bb9c6b; --last-l: #c3cff0; --last-d: #8397d3; --pick: #4a6be0; }
+[data-board=teal] { --light-sq: #e2efec; --dark-sq: #5d9c96; --last-l: #c2caf5; --last-d: #7d8fdb; --pick: #4a5fd6; }
+[data-board=pink] { --light-sq: #fae9ec; --dark-sq: #d48c9f; --last-l: #c3cdf5; --last-d: #8496e0; --pick: #4a6be0; }
+[data-board=night] { --light-sq: #a3adc0; --dark-sq: #56627b; --last-l: #8fb3e8; --last-d: #3f74c4; --pick: #1f4fae; }
+[data-board=wood-walnut] { --light-sq: #e9cda0; --dark-sq: #9e704e; --last-l: #c3cdea; --last-d: #7f93d2; --pick: #4a6be0; --tex-l: url(../img/boards/wood-walnut-light.webp); --tex-d: url(../img/boards/wood-walnut-dark.webp); --last-a: .84; }
+[data-board=wood-rosewood] { --light-sq: #ecd3b8; --dark-sq: #9b5540; --last-l: #c3cdf0; --last-d: #7f93d8; --pick: #4a6be0; --tex-l: url(../img/boards/wood-rosewood-light.webp); --tex-d: url(../img/boards/wood-rosewood-dark.webp); --last-a: .84; }
+[data-board=wood-green] { --light-sq: #eae2c7; --dark-sq: #6c8e67; --last-l: #bccff0; --last-d: #6f92cf; --pick: #4a6be0; --tex-l: url(../img/boards/wood-green-light.webp); --tex-d: url(../img/boards/wood-green-dark.webp); --last-a: .84; }
+[data-board=wood-blue] { --light-sq: #e3e8e7; --dark-sq: #6c8dab; --last-l: #aee2c8; --last-d: #4eab8b; --pick: #1b8560; --tex-l: url(../img/boards/wood-blue-light.webp); --tex-d: url(../img/boards/wood-blue-dark.webp); --last-a: .84; }
+[data-board=marble] { --light-sq: #eaeaea; --dark-sq: #898b8f; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; --tex-l: url(../img/boards/marble-light.webp); --tex-d: url(../img/boards/marble-dark.webp); --last-a: .84; }
+[data-board=stone] { --light-sq: #e2e6ee; --dark-sq: #8b98b4; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; --tex-l: url(../img/boards/stone-light.webp); --tex-d: url(../img/boards/stone-dark.webp); --last-a: .84; }
 :root, [data-pieces=staunton] { --wK: url(../img/pieces/staunton/wK.svg); --wQ: url(../img/pieces/staunton/wQ.svg); --wR: url(../img/pieces/staunton/wR.svg); --wB: url(../img/pieces/staunton/wB.svg); --wN: url(../img/pieces/staunton/wN.svg); --wP: url(../img/pieces/staunton/wP.svg); --bK: url(../img/pieces/staunton/bK.svg); --bQ: url(../img/pieces/staunton/bQ.svg); --bR: url(../img/pieces/staunton/bR.svg); --bB: url(../img/pieces/staunton/bB.svg); --bN: url(../img/pieces/staunton/bN.svg); --bP: url(../img/pieces/staunton/bP.svg); }
 [data-pieces=classic] { --wK: url(../img/pieces/wK.svg); --wQ: url(../img/pieces/wQ.svg); --wR: url(../img/pieces/wR.svg); --wB: url(../img/pieces/wB.svg); --wN: url(../img/pieces/wN.svg); --wP: url(../img/pieces/wP.svg); --bK: url(../img/pieces/bK.svg); --bQ: url(../img/pieces/bQ.svg); --bR: url(../img/pieces/bR.svg); --bB: url(../img/pieces/bB.svg); --bN: url(../img/pieces/bN.svg); --bP: url(../img/pieces/bP.svg); }
 [data-pieces=merida] { --wK: url(../img/pieces/merida/wK.svg); --wQ: url(../img/pieces/merida/wQ.svg); --wR: url(../img/pieces/merida/wR.svg); --wB: url(../img/pieces/merida/wB.svg); --wN: url(../img/pieces/merida/wN.svg); --wP: url(../img/pieces/merida/wP.svg); --bK: url(../img/pieces/merida/bK.svg); --bQ: url(../img/pieces/merida/bQ.svg); --bR: url(../img/pieces/merida/bR.svg); --bB: url(../img/pieces/merida/bB.svg); --bN: url(../img/pieces/merida/bN.svg); --bP: url(../img/pieces/merida/bP.svg); }
@@ -2984,29 +3005,46 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 [data-pieces=cartoon] { --wK: url(../img/pieces/cartoon/wK.svg); --wQ: url(../img/pieces/cartoon/wQ.svg); --wR: url(../img/pieces/cartoon/wR.svg); --wB: url(../img/pieces/cartoon/wB.svg); --wN: url(../img/pieces/cartoon/wN.svg); --wP: url(../img/pieces/cartoon/wP.svg); --bK: url(../img/pieces/cartoon/bK.svg); --bQ: url(../img/pieces/cartoon/bQ.svg); --bR: url(../img/pieces/cartoon/bR.svg); --bB: url(../img/pieces/cartoon/bB.svg); --bN: url(../img/pieces/cartoon/bN.svg); --bP: url(../img/pieces/cartoon/bP.svg); }
 .pc.wK { background-image: var(--wK); } .pc.wQ { background-image: var(--wQ); } .pc.wR { background-image: var(--wR); } .pc.wB { background-image: var(--wB); } .pc.wN { background-image: var(--wN); } .pc.wP { background-image: var(--wP); }
 .pc.bK { background-image: var(--bK); } .pc.bQ { background-image: var(--bQ); } .pc.bR { background-image: var(--bR); } .pc.bB { background-image: var(--bB); } .pc.bN { background-image: var(--bN); } .pc.bP { background-image: var(--bP); }
+/* Sharp squares. Windows often shows a page at 125% or 150%, where a board's width is rarely a
+   whole number of screen pixels for each square, so some squares came out a pixel wider than others
+   and the lines looked crooked. A board's side is therefore rounded down to eight whole screen
+   pixels at a time (--px is one of them, kept by index.html). Never draw a checkerboard as a
+   gradient: its edges don't land on whole pixels. */
+.mini { width: round(down, var(--mini, 100%) + .1px, 8 * var(--px, 1px)) !important; }
+@media (min-width: 861px) { .walnut { width: round(down, 100% + .1px, 8 * var(--px, 1px)) !important; } }
+@media (max-width: 860px) { #home-train .mini { width: 100% !important; } }
+/* Wood, marble and stone: a picture holds 32 squares, 4 across and 8 down, and each square of the
+   board shows its own (tools/board-textures.py). Plain boards have no picture. */
+:is(.sq, .ms) { background-image: var(--tex-l, none); background-size: 400% 800%; background-position: var(--tx, 0) var(--ty, 0); }
+:is(.sq, .ms).dark { background-image: var(--tex-d, none); }
+:is(.sq, .ms).last::before { opacity: var(--last-a, 1); }
+:is(.sq, .ms):is(:nth-child(8n+1), :nth-child(8n+2)) { --tx: 0; }
+:is(.sq, .ms):is(:nth-child(8n+3), :nth-child(8n+4)) { --tx: 33.333%; }
+:is(.sq, .ms):is(:nth-child(8n+5), :nth-child(8n+6)) { --tx: 66.667%; }
+:is(.sq, .ms):is(:nth-child(8n+7), :nth-child(8n+8)) { --tx: 100%; }
+:is(.sq, .ms):nth-child(n+9) { --ty: 14.286%; }
+:is(.sq, .ms):nth-child(n+17) { --ty: 28.571%; }
+:is(.sq, .ms):nth-child(n+25) { --ty: 42.857%; }
+:is(.sq, .ms):nth-child(n+33) { --ty: 57.143%; }
+:is(.sq, .ms):nth-child(n+41) { --ty: 71.429%; }
+:is(.sq, .ms):nth-child(n+49) { --ty: 85.714%; }
+:is(.sq, .ms):nth-child(n+57) { --ty: 100%; }
 /* Settings: every choice is a small picture of itself. */
-@media (max-width: 860px) { #theme-seg { display: grid; width: 100%; grid-template-columns: auto auto auto; } }
-.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 16px 12px; padding: 4px 0 0; }
+.looks { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 18px 14px; padding: 4px 0 0; }
+.looks[data-of=colors] { --n: 5; } .looks[data-of=pieces] { --n: 3; }
 .lookrow { padding: 16px 0; border-top: 1px solid var(--line); } .lookrow > p { margin: 2px 0 12px; color: var(--muted); font-size: 16px; line-height: 1.4; }
+.lookrow > .look-kind { margin: 0 0 8px; color: var(--ink); font-weight: 600; font-size: 15px; } .looks + .look-kind { margin-top: 22px; }
 #set-looks .srow { flex-wrap: wrap; border-top: 0; padding-top: 0; }
 .settings button.look, .settings button.look:hover { display: grid; gap: 8px; align-content: start; min-height: 0; padding: 0; border: 0 !important; background: none; color: var(--ink); font: 500 15px/1.25 var(--body-font); text-align: left; }
-.look > i { position: relative; display: block; height: 68px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.look > i { position: relative; display: grid; }
+.look > .look-colors { height: 68px; }
+.look > :is(.look-board, .look-pieces) { grid-template-columns: repeat(4, minmax(0, 1fr)); width: round(down, 100%, 4 * var(--px, 1px)); }
+.look-colors { box-shadow: 0 0 0 1px var(--line); background: linear-gradient(var(--side-b) 50%, var(--paper) 0); }
+.look-colors::after { content: ""; position: absolute; left: 12px; bottom: 9px; width: 34px; height: 16px; background: var(--signal); }
 .look:hover > i { box-shadow: 0 0 0 2px var(--muted); }
 .look[aria-pressed=true] { font-weight: 700; } .look[aria-pressed=true] > i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--ink); }
-.look-colors { background: linear-gradient(var(--side-b) 50%, var(--paper) 0); }
-.look-colors::after { content: ""; position: absolute; left: 12px; bottom: 9px; width: 34px; height: 16px; background: var(--signal); }
-.look-board { background: repeating-conic-gradient(var(--dark-sq) 0 25%, var(--light-sq) 0 50%) 0 0 / 34px 34px; }
-.look > .look-pieces { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--light-sq) 50%, var(--dark-sq) 0); }
-.look-pieces .pc { position: static; margin: 5px; }
 .look-credit { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
-
-/* ---------- Does practice carry over? (Tactics scorecard) ---------- */
-.co { margin-top: 22px; } .co-line { margin: 0; } .co p, .co h3 { margin: 0; } .co-intro, .co-row p { max-width: 60ch; }
-.co h3 { font: 600 17px/1.35 var(--body-font); }
-.co-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 28px 48px; margin: 8px 0; }
-.co-row { display: grid; gap: 12px; align-content: start; }
-.co .bars { gap: 6px; } .co .split-bar { grid-template-columns: 80px minmax(0, 1fr); gap: 12px; }
-.co .split-bar small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
-.co-wait { display: grid; gap: 0 48px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin: 0; }
-.co-wait > div { padding: 12px 0; border-top: 1px solid var(--line); } .co-wait dt { font-weight: 600; } .co-wait dd { margin: 2px 0 0; }
-.co .how-calc { margin-top: 0; }
+@media (max-width: 860px) {
+  .looks, .looks[data-of=colors] { --n: 3; gap: 16px 12px; } .looks[data-of=pieces] { --n: 2; }
+  #theme-seg { display: grid; width: 100%; grid-template-columns: auto auto auto; }
+}

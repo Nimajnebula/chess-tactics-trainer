@@ -180,7 +180,7 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
 
 test('the board and both columns share one size, so they end on the same line', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /--bd: min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\);/);
+  assert.match(look, /--bd: round\(down, min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\), 8 \* var\(--px, 1px\)\);/);
   assert.match(look, /#view-train \.panel \{[^}]*min-height: var\(--bd\); \}/);
   assert.match(look, /#view-train \.more \{[^}]*min-height: var\(--bd\);/);
 });
@@ -194,7 +194,7 @@ test('the Masters gallery draws its first boards at once and the rest over the n
   // Both the famous games and the games from top events draw their boards this way.
   assert.match(js, /fillThumbs\(later, \(\) => gen === galleryGen, '#m-games'\)/);
   assert.match(js, /fillThumbs\(later, \(\) => gen === lib\.gen, '#m-lib-games'\)/);
-  assert.match(css, /\.mini\.mwait \{ background: repeating-conic-gradient/);
+  assert.match(css, /\.mini\.mwait \{ background: color-mix\(in srgb, var\(--light-sq\), var\(--dark-sq\)\)/);
 });
 
 // Two browser tests on one port share a server when they run at once, and the first to finish stops it for both.

@@ -22,11 +22,12 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08080b">
 <script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
-    try { const l = JSON.parse(localStorage.getItem('tactics-trainer.look')) || {}; for (const k of ['colors', 'board', 'pieces']) if (typeof l[k] === 'string') document.documentElement.dataset[k] = l[k]; } catch {}</script>
+    try { const l = JSON.parse(localStorage.getItem('tactics-trainer.look')) || {}; for (const k of ['colors', 'board', 'pieces']) if (typeof l[k] === 'string') document.documentElement.dataset[k] = l[k]; } catch {}
+    { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=e159f7ce">
+<link rel="stylesheet" href="css/app.css?v=e220c930">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -732,7 +733,7 @@
   "./js/submenu.js": "./js/submenu.js?v=58b854e3",
   "./js/survival-view.js": "./js/survival-view.js?v=ea9112bd",
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
-  "./js/theme.js": "./js/theme.js?v=3da1b6f6",
+  "./js/theme.js": "./js/theme.js?v=212034e3",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
   "./js/threat-view.js": "./js/threat-view.js?v=f69a52d8",
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
