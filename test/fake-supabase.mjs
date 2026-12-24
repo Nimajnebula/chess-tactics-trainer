@@ -18,6 +18,38 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
     connections.push({ user_id: uid, site, user });
     return mine(uid);
   };
+  // supabase/friends.sql, in short: the same answers for the same calls.
+  const friendships = []; // { id, asker, asked, site, user, state }
+  const namesOf = (uid) => connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user }));
+  const other = (f, uid) => (f.asker === uid ? f.asked : f.asker);
+  function friendsPage(uid) {
+    const pals = friendships.filter((f) => f.state === 'friends' && [f.asker, f.asked].includes(uid));
+    const moves = pals.flatMap((f) => tables.user_games.filter((g) => g.user_id === other(f, uid) && Array.isArray(g.data.brilliant))
+      .filter((g) => namesOf(g.user_id).some((n) => n.user.toLowerCase() === g.data.user?.toLowerCase()))
+      .flatMap(({ data: g }) => g.brilliant.map((b) => ({ friend: f.id, site: g.site, date: g.date, side: g.userColor, user: g.user, user_elo: g.myRating, opponent: g.opponent, opponent_elo: g.oppRating,
+        time_class: g.timeClass, time_control: g.timeControl, fen: b.fen, solution: b.solution, last_move: b.lastMove, move_no: b.moveNo, win: b.win, mate: b.mate }))));
+    return {
+      friends: pals.map((f) => ({ id: f.id, names: namesOf(other(f, uid)) })), moves: moves.sort((a, b) => b.date - a.date),
+      asking: friendships.filter((f) => f.asked === uid && f.state === 'pending').map((f) => ({ id: f.id, names: namesOf(f.asker) })),
+      sent: friendships.filter((f) => f.asker === uid && ['pending', 'declined'].includes(f.state)).map((f) => ({ id: f.id, names: [{ site: f.site, user: f.user }] })),
+    };
+  }
+  function friendCall(uid, fn, body) {
+    const at = friendships.findIndex((f) => f.id === body.which), f = friendships[at];
+    if (fn === 'ask_friend') {
+      if (!namesOf(uid).length) return { error: 'no_account' };
+      const them = connections.find((c) => c.site === body.which && c.user.toLowerCase() === body.player.toLowerCase());
+      if (!them) return { error: 'no_player' };
+      if (them.user_id === uid) return { error: 'yourself' };
+      const pair = friendships.find((x) => [x.asker, x.asked].includes(uid) && [x.asker, x.asked].includes(them.user_id));
+      if (pair?.state === 'friends') return { error: 'already' };
+      if (!pair) friendships.push({ id: `f${++n}`, asker: uid, asked: them.user_id, site: them.site, user: them.user, state: 'pending' });
+      else if (pair.asked === uid) pair.state = 'friends';
+    }
+    if (fn === 'answer_friend' && f?.asked === uid && f.state === 'pending') f.state = body.yes ? 'friends' : 'declined';
+    if (fn === 'remove_friend' && f && [f.asker, f.asked].includes(uid)) friendships.splice(at, 1);
+    return friendsPage(uid);
+  }
   let clock = Date.UTC(2026, 11, 17, 12);
   let n = 0;
   const now = () => new Date((clock += 1000)).toISOString();
@@ -100,6 +132,14 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       return reply(200, mine(uid));
     }
 
+    const friendFn = u.pathname.match(/^\/rest\/v1\/rpc\/(my_friends|ask_friend|answer_friend|remove_friend)$/)?.[1];
+    if (friendFn) {
+      if (api.noFriends) return reply(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      return reply(200, friendCall(uid, friendFn, body));
+    }
+
     if (u.pathname === '/rest/v1/shared_puzzles') {
       const bearer = String(headers.authorization || '').replace('Bearer ', '');
       if (bearer && !tokens.has(bearer)) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
@@ -142,7 +182,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false, noConnect: false, chesscom: {}, lichess: {}, connections, connect,
+    noDelete: false, noConnect: false, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.
