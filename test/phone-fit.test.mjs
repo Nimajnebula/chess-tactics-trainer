@@ -39,3 +39,13 @@ test('a board left open on another page does not hide the site\'s name on this o
   for (const m of css.matchAll(/:root:has\(([^{]*?):not\(\[hidden\]\)\)[^{,]*(\.side| main)\b/g)) assert.match(m[1], /^(\.view:not\(\[hidden\]\) > |#view-)/, m[0]);
   assert.match(phones, /\.view:not\(\[hidden\]\) > :is\(#m-study, #eg-play, #fs-play, #th-play, #ol-play\):not\(\[hidden\]\)\) \.side/);
 });
+test('Your games: a game that is not analyzed yet is one row with its button on a phone', () => {
+  const view = readFileSync(new URL('../js/review-view.js', import.meta.url), 'utf8');
+  assert.match(view, /gl-new/);
+  assert.match(phones, /\.gl-row:has\(\.gl-new\) \{ grid-template-columns: 58px minmax\(0, 1fr\) auto; \}/);
+  assert.match(phones, /\.gl-row \.gl-new \{ display: none; \}/);
+});
+test('what was just tapped is not underlined on a phone, but a link that always is stays so', () => {
+  const touch = phones.slice(phones.indexOf('@media (hover: none)'), phones.indexOf('@media (max-width: 860px)'));
+  assert.match(touch, /\.txt:not\(\.u\)[^{]*:hover[^{]*\{ text-decoration: none; \}/);
+});

@@ -13,6 +13,7 @@
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
+  node test/e2e-iphone.mjs      # what Ben's iPhone recording showed: page tops after a game, the bar's edge between lines, long names
   node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)

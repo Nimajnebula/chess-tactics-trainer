@@ -1981,7 +1981,7 @@ h3 { font-weight: 650; }
 /* ---------- The bar behind the page ---------- */
 .winbar { display: none; }
 [data-winbar] .winbar { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.winbar i { position: absolute; inset: 0; transform: translateY(var(--edge)); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.winbar i { position: absolute; inset: 0; transform: translateY(var(--edge)); transition: transform .7s cubic-bezier(.2, .8, .2, 1), translate .3s; }
 [data-jump] .winbar i { transition: none !important; }
 [data-side=w] .winbar { background: var(--side-b); } [data-side=w] .winbar i { background: var(--side-w); }
 [data-side=b] .winbar { background: var(--side-w); } [data-side=b] .winbar i { background: var(--side-b); }
@@ -2160,6 +2160,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #p-more .rv-nav { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; }
 [data-winbar] .rv-nav > button, .rv-nav > button { min-width: 44px; min-height: 44px; padding: 0; border: 0 !important; background: none !important; box-shadow: none; font: 600 16px/1 var(--body-font); }
 [data-winbar] .rv-nav > button { color: #fff !important; }
+.rv-nav svg { width: 22px; height: 22px; fill: currentColor; vertical-align: middle; }
 .rv-nav > button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 5px; }
 .rv-nav > button:disabled { opacity: .4; background: none; }
 .rv-nav > [data-nav=flip] { margin-left: 10px; }
@@ -3194,6 +3195,9 @@ button, a, summary, select, label { touch-action: manipulation; }
   :is(.pc-board, .mcard-link, .quad-b, .ht-board, .potw-board, .eh-board, .es-board):hover .mini { box-shadow: none; }
   :is(button, a.btn, .txt, .mcard-link, .ht-board, .gl-row):active { opacity: .65; }
   .pc-play { display: none; }
+  /* After a tap an iPhone keeps :hover on what you tapped, so nothing is underlined for it. */
+  :is(nav a, .side .me, .txt:not(.u), #p-details, .rv-nav > button, #rv-say .row > button, .nums a):is(*, #x):hover, :is(.gl-row, .menu a, .menu .menu-fb, .es-row a, .ck-easy a, .done-list button, .done-list a):is(*, #x):hover b { text-decoration: none; }
+  .gl-row:is(*, #x):hover .gg { outline: 0; }
 }
 @media (max-width: 860px) {
   :root { --tabs: calc(52px + env(safe-area-inset-bottom, 0px)); --notch: env(safe-area-inset-top, 0px); --scr: calc(100svh - var(--tabs) - var(--notch));
@@ -3234,6 +3238,17 @@ button, a, summary, select, label { touch-action: manipulation; }
   .op-filters .lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .op-filters label:is(*, #x) { gap: 0; }
 
+  /* The edge of the bar goes between two lines of text, never through one (js/winbar.js). */
+  .winbar i { translate: 0 var(--nudge, 0px); }
+  /* A long name ends in …, inside the screen. */
+  .side .me { display: block; flex: 0 1 auto; min-width: 0; line-height: 44px; }
+  /* Your games: one that isn't analyzed yet is a single row with its button. */
+  .gl-row:has(.gl-new) { grid-template-columns: 58px minmax(0, 1fr) auto; } .gl-row .gl-new { display: none; }
+  .gl-row:has(.gl-new) .gg { grid-column: auto; height: 44px; padding: 0 16px; }
+  .rv-tools { justify-content: space-between; } .rv-tools :is(label, select) { flex: none; } .rv-tools select { min-width: 8em; }
+  /* The words behind the buttons fade out instead of being cut in half. */
+  #view-train .card.over > .acts::before, .desk .card.over > .acts::before { content: ""; position: absolute; inset: -12px 0 100%; background: inherit; mask-image: linear-gradient(transparent, #000); pointer-events: none; }
+
   /* Nothing on a phone is set smaller than 14px, and what you read is 15px or more. */
   main :is(.meta, .chip, .tag, .pill, .trend) { font-size: 14px; }
   main label { font-size: 15px; }
@@ -3262,7 +3277,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   .desk .card > .acts { margin-top: 0; } #th-play .th-msg { min-height: 0; } #th-play .th-msg:empty { display: none; }
   /* Once it is over, the next one stays in reach above the menu. (Before that the buttons are plain
      words on the bar: sticky would start a stacking context, and they would lose their color.) */
-  #view-train .card.over > .acts, .desk .card.over > .acts { position: sticky; z-index: 15; bottom: calc(var(--tabs) - 1px); margin: 4px -20px 0; padding: 4px 20px; }
+  #view-train .card.over > .acts, .desk .card.over > .acts { position: sticky; z-index: 15; bottom: calc(var(--tabs) - 1px); margin: 12px -20px 0; padding: 4px 20px; }
   .desk .card.over > .acts { background: light-dark(var(--paper), var(--side-b)); }
   [data-winbar][data-side=b] .desk .card.over > .acts { background: var(--side-b); } [data-winbar][data-side=w] .desk .card.over > .acts { background: var(--side-w); }
   #view-train .card.over > .coach { margin-top: 2px; scroll-margin-bottom: calc(var(--tabs) + 58px); }

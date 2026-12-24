@@ -30,6 +30,7 @@ import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
 import { loadMasters, mastersAt, moveWords } from './master-moves.js';
 import { mastersHtml, isAsked } from './master-table.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
+import { toTop } from './to-top.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -210,7 +211,7 @@ function renderMine() {
       ${rows.length ? `<ul class="gl">${rows.map((g, i) => rowHtml(g, i)).join('')}</ul>${recent.length > rows.length ? `<p class="gl-more"><button type="button" class="txt" data-more>Show more games</button> <span class="meta">${rows.length} of ${recent.length}</span></p>` : ''}`
         : loading ? `<p class="rv-wait" role="status">Getting your latest games from ${sites.map((s) => SITES[s].name).join(' and ')}…</p>`
         : errors.length ? '' : `<p class="empty">No standard chess games found for ${sites.map((s) => `${esc(names[s])} on ${SITES[s].name}`).join(' or ')} yet. Play one and it shows up here.</p>`}
-      ${view && !other ? `<div class="rv-tools">${depthHtml()}<button type="button" class="txt" data-refresh${loading ? ' disabled' : ''}>${loading ? 'Checking for new games…' : 'Check for new games'}</button></div>` : ''}`;
+      ${view && !other && (rows.length || !loading) ? `<div class="rv-tools">${depthHtml()}<button type="button" class="txt" data-refresh${loading ? ' disabled' : ''}>${loading ? 'Checking for new games…' : 'Check for new games'}</button></div>` : ''}`;
     if (back) box.querySelector(back)?.focus();
   }
   // Games analyzed before that are not already on screen.
@@ -282,8 +283,8 @@ function rowHtml(g, i) {
   return `<li><button type="button" class="gl-row ${resultOf(g) || ''}" data-recent="${i}">
     <span class="gl-res">${res || 'Open'}</span>
     <span class="gl-who"><b><span class="sr">against </span>${versusName(g)}</b>${esc(whenText(g))}</span>
-    ${graph || `<span class="gg none">${known ? '' : 'Analyze this game'}</span>`}
-    <span class="gl-cost">${cost}</span>
+    ${graph || `<span class="gg none">${known ? '' : '<span class="wide">Analyze this game</span><span class="slim">Analyze</span>'}</span>`}
+    <span class="gl-cost${known || opening === g.id ? '' : ' gl-new'}">${cost}</span>
   </button></li>`;
 }
 
@@ -400,7 +401,7 @@ export async function openGame(game, saved = null, { atTurn = false } = {}) {
   nameOpening(rv);
   showReview();
   // The game list can be long: open the review at the top, with the board in view.
-  scrollTo(0, 0);
+  toTop();
   if (!game.accuracies) lookUpSiteAccuracy(rv);
   // Chess.com's titled-player lists (refreshed weekly), so title badges can show.
   if (/chess\.com/i.test(`${game.site} ${game.url} ${headers.Site}`)) refreshTitled().then(() => { if (rv?.game === game || rv?.game.id === game.id) render(); }).catch(() => {});
@@ -617,7 +618,7 @@ function startSolving(id) {
   const p = store.get(id);
   if (!p) return;
   rv.explore = null;
-  if ($('rv-main').getBoundingClientRect().top < 0) scrollTo(0, 0); // from the report, back up to the board
+  if ($('rv-main').getBoundingClientRect().top < 0) toTop(); // from the report, back up to the board
   rv.ply = p.ply;
   rv.solving = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: 'Find the better move.', cls: '', last: p.lastMove, marks: {} };
   render();
@@ -876,7 +877,7 @@ function renderPanel(cur) {
   const accs = { w: shownAccuracy(formula.w, game.accuracies, 'w'), b: shownAccuracy(formula.b, game.accuracies, 'b') };
   const acc = (p, c) => `<div class="rv-acc ${c}" data-source="${accs[c].source}"><span title="${esc(p.name)}">${named(p, c)}</span><b>${accs[c].value == null ? '–' : accs[c].value.toFixed(1)}</b></div>`;
   const status = rv.running
-    ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
+    ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total}</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
     : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
 
   // What worked in a game you won, best first: each line goes to its place in the game.
@@ -928,7 +929,7 @@ function renderPanel(cur) {
     focus = `<div class="rv-move rv-won"><h2>What worked</h2>${workedList}
       ${cost ? `<p>One to fix: ${esc(moveText(cost))} ${costWords(cost)}.</p><div class="row"><button type="button" class="primary" data-solve="${esc(cost.id)}">Try it yourself</button></div>` : ''}</div>`;
   } else if (rv.ply === 0) {
-    focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through it with the arrows, or click a move or the graph. Move a piece yourself to try another line.'}</p></div>`;
+    focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through it with the arrows, or pick a move or a point on the graph. Move a piece yourself to try another line.'}</p></div>`;
   } else {
     focus = `<div class="rv-move"><p class="meta">Checking this move…</p></div>`;
   }
@@ -1058,7 +1059,7 @@ function panelClick(e) {
     return goPly(Math.round(((e.clientX - r.left) / r.width) * (rv.fens.length - 1)));
   }
   const act = t.closest('[data-act]')?.dataset.act;
-  if (act === 'pick') { abort?.abort(); picking = true; showReview(); scrollTo(0, 0); }
+  if (act === 'pick') { abort?.abort(); picking = true; showReview(); toTop(); }
   else if (act === 'back') { rv.explore = null; render(); }
   else if (act === 'unsolve') { stopSolving(); render(); }
   else if (act === 'answer') showAnswer();

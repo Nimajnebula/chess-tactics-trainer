@@ -55,6 +55,20 @@ export function sayFor(p, { done = false, cls = '', mate = false, step = 0, move
 // The number on its way from one chance to another, t from 0 to 1.
 export const between = (from, to, t) => Math.round(from + (to - from) * (1 - (1 - Math.max(0, Math.min(1, t))) ** 3));
 
+// Where the edge of the bar goes so that it never cuts through words: between two lines, or just
+// above or below the text. edge is where the number puts it, lines are [top, bottom] of every line
+// of text around it. Returns how far to move it, or 0 when there is no gap close by.
+export function clearOf(edge, lines, most = 26) {
+  const at = [];
+  for (const [t, b] of [...lines].sort((x, y) => x[0] - y[0])) {
+    if (at.length && t <= at.at(-1)[1] + 1) at.at(-1)[1] = Math.max(at.at(-1)[1], b); else at.push([t, b]);
+  }
+  const hit = at.find(([t, b]) => edge > t - 1 && edge < b + 1);
+  if (!hit) return 0;
+  const by = edge - hit[0] < hit[1] - edge ? hit[0] - 1 - edge : hit[1] + 1 - edge;
+  return Math.abs(by) <= most ? Math.round(by) : 0;
+}
+
 /* ---------- On the page ---------- */
 const state = {}; // page name -> { win, color, score, hidden }
 let page = null;
@@ -73,6 +87,7 @@ function draw() {
   const shown = hidden ? null : win;
   if (hidden) root.dataset.rest = ''; else delete root.dataset.rest;
   root.style.setProperty('--mine', shown ?? 50);
+  if (ruler || globalThis.MutationObserver) nudgeSoon();
   const box = document.querySelector(`[data-win="${page}"]`);
   if (!box) return;
   const [num, text, sf] = hidden ? ['?%', `chance for ${SIDE[color] || 'White'}`, ''] : edgeText(win, color, score);
@@ -83,8 +98,43 @@ function draw() {
   box.querySelector('small').textContent = sf;
 }
 
+// On a phone the words are under the board, right where the edge of the bar comes down, so it
+// moves a few pixels to the nearest gap. On a computer they stand beside the board and it doesn't.
+const NARROW = '(max-width: 860px)';
+let ruler = null;
+let due = 0;
+function nudge() {
+  const root = document.documentElement;
+  const section = document.querySelector('main > .view:not([hidden])');
+  if (!page || !section || !matchMedia(NARROW).matches) { root.style.removeProperty('--nudge'); return; }
+  if (!ruler) {
+    ruler = document.createElement('div');
+    ruler.style.cssText = 'position:absolute;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+    document.body.append(ruler);
+  }
+  const { win = null, hidden = false } = state[page] || {};
+  const edge = Math.max(((100 - (hidden ? 50 : win ?? 50)) / 100) * ruler.offsetHeight, 48); // like --edge in css/app.css
+  const lines = [];
+  const add = (r) => { const t = r.top + scrollY, h = r.height; if (h && r.width > 1 && t < edge + 60 && t + h > edge - 60) lines.push([t + h * 0.1, t + h * 0.9]); };
+  const walk = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let n; (n = walk.nextNode());) {
+    if (!n.data.trim() || n.parentElement.closest('.board, .sr')) continue;
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) add(r);
+  }
+  for (const s of section.querySelectorAll('button svg')) add(s.getBoundingClientRect());
+  root.style.setProperty('--nudge', `${clearOf(edge, lines)}px`);
+}
+const nudgeSoon = () => { if (!page) return; clearTimeout(due); due = setTimeout(nudge, 80); };
+if (globalThis.MutationObserver && globalThis.document?.querySelector('main')) {
+  new MutationObserver(nudgeSoon).observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true });
+  addEventListener('resize', nudgeSoon);
+  document.fonts?.ready.then(nudgeSoon);
+}
+
 // Which page's bar is behind everything; null for the pages without a board to play on.
-export function showWinBar(name) { page = name; draw(); }
+export function showWinBar(name) { page = name; draw(); if (!name) globalThis.document?.documentElement.style.removeProperty?.('--nudge'); }
 
 // A new chance for one page, for the player of `color`. It is kept while another page is open.
 // score: Stockfish's score, when it has just been asked; hidden: a puzzle is being solved, so the

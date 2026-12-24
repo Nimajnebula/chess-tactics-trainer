@@ -4,7 +4,7 @@ const KEY = 'tactics-trainer.prefs';
 export const CHOICES = {
   moves: { label: 'Moves a day', note: 'How many are waiting on Today.', options: [[3, '3'], [5, '5'], [10, '10']] },
   hint: { label: 'Hints', note: 'Point at the piece, or name the idea first.', options: [['piece', 'Piece'], ['idea', 'Idea']] },
-  sound: { label: 'Sounds', note: 'A soft tap for each move. M turns them on and off.', options: [['on', 'On'], ['off', 'Off']] },
+  sound: { label: 'Sounds', note: 'A soft tap for each move.<span class="wide"> M turns them on and off.</span>', options: [['on', 'On'], ['off', 'Off']] },
 };
 const DEFAULTS = { moves: 5, hint: 'piece', sound: 'on' };
 

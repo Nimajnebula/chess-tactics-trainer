@@ -9,6 +9,7 @@ import { getEngine } from './engine.js';
 import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { miniBoardHtml } from './lounge.js';
 import { setWin, swingWin, puzzleWin, sayFor } from './winbar.js';
+import { toTop } from './to-top.js';
 import { titleFor } from './lounge.js';
 import { notePractice } from './carry-over-view.js';
 import { withDetails } from './level.js';
@@ -275,7 +276,7 @@ function gameOver() {
   $('sv-missed').innerHTML = wrong.length ? `<h3 class="sr">The ones that got away</h3>${wrong.map(({ rating, miss: m }) => `<div class="sv-miss">${miniBoardHtml(m.at, m.color, m.uci)}
     <p><b>It was ${esc(m.best)}</b><span>You played ${esc(m.tried)}</span><span>Rated ${rating}</span></p></div>`).join('')}` : '';
   stage('over');
-  scrollTo(0, 0);
+  toTop();
   run = null;
   cur = null;
 }

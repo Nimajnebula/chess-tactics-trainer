@@ -44,6 +44,7 @@ import { initFeedback } from './feedback.js';
 import { closeMenu, initMenus, markMenu } from './menu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
+import { toTop, stayHere } from './to-top.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
@@ -97,7 +98,7 @@ function route() {
   if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   const moved = location.hash !== lastHash;
-  if (lastHash !== null && moved) scrollTo(0, 0);
+  if (lastHash !== null && moved) toTop();
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
   const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
@@ -107,6 +108,7 @@ function route() {
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   const section = SECTION[v] || v;
   document.documentElement.dataset.page = v;
+  if (v !== 'analysis') document.documentElement.removeAttribute('data-reviewing'); // a game left open there must not hide the top of this page
   document.querySelectorAll('.side a[data-view]').forEach((a) => {
     a.classList.toggle('on', a.dataset.view === section);
     if (a.dataset.view === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -145,6 +147,7 @@ function route() {
   else if (v === 'threats') showThreats(arg);
   else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
+  if (part && moved) stayHere();
   if (part && moved) $(part === 'daily' ? 'potw' : part).scrollIntoView();
 }
 addEventListener('hashchange', route);
@@ -670,7 +673,7 @@ function startPlayout() {
   $('p-facts').innerHTML = '';
   playout.begin(cur.p, moves);
   trainWin(puzzleWin(cur.p));
-  scrollTo(0, 0);
+  toTop();
 }
 function stopPlayout() {
   playout.stop();
@@ -813,11 +816,12 @@ function nextPuzzle(id) {
     trainBar();
     return;
   }
-  if (cur?.coachSeen) scrollTo(0, 0);
+  if (cur?.coachSeen) toTop();
   // On from a friend's puzzle: the address stops pointing to it.
   if (sent && p !== sent.p && p.fen !== sent.p?.fen && location.hash.startsWith('#p/')) { history.replaceState(null, '', '#train'); lastHash = '#train'; }
   withDetails(p);
   cur = { p, level: puzzleDifficulty(p), chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null, starter: !!p.level && isStarter() };
+  if (matchMedia('(max-width: 860px)').matches) showDetails(false); // on a phone they are a box under the next puzzle
   delete $('board').parentElement.dataset.won;
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   trainWin(puzzleWin(p));
@@ -1088,7 +1092,7 @@ async function showWhy() {
   const mv = probe.move(uciToMove(uci));
   board.set({ chess: probe, lastMove: mv.lan, marks: { [mv.to]: 'bad tried' }, locked: true, arrows: [] });
   setMsg('Stockfish is looking for the answer…', 'no');
-  scrollTo(0, 0);
+  toTop();
   let line = null;
   try {
     const wait = new Promise((r) => setTimeout(r, 600)); // time to see your own move first
