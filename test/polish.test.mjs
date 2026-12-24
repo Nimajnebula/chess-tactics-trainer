@@ -75,11 +75,11 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-test('Your puzzles, Unfinished wins, Masters, Endgames, Survival and the Scorecard are the Practice pages', () => {
+test('Your puzzles, Unfinished wins, Threats, Masters, Endgames, Survival and the Scorecard are the Practice pages', () => {
   const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Practice">(.*?)<\/div>/g)];
-  assert.equal(subs.length, 6);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'masters', 'endgames', 'survival', 'scorecard']);
-  assert.match(app, /library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice'/);
+  assert.equal(subs.length, 7);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'threats', 'masters', 'endgames', 'survival', 'scorecard']);
+  assert.match(app, /library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', threats: 'practice'/);
 });
 
 test('Move of the day lives on Practice, not beside the board', () => {

@@ -7,6 +7,7 @@ import { userResult, lostOnTime } from './openings.js';
 import { PEER_NODES } from './skill-score.js';
 import { findLead } from './finish.js';
 import { findBrilliant } from './brilliant.js';
+import { findThreat, threatLook } from './threat.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -254,7 +255,14 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
     let puzzle = puzzleFor(game, moves, i, before, after, cfg);
     if (puzzle) puzzle = await confirmPuzzle(puzzle, game, moves, engine, { cfg, signal });
-    if (puzzle) puzzles.push(puzzle);
+    if (!puzzle) continue;
+    // Was the opponent threatening something you didn't see (js/threat.js)? A quick import leaves
+    // it to the Spot the threat page.
+    if (cfg.confirmNodes >= THREAT_NODES) puzzle.threat = await findThreat(puzzle, (fen, o) => {
+      if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+      return threatLook(engine)(fen, o);
+    }) || false;
+    puzzles.push(puzzle);
   }
   // Winning chances once both sides have played `atMove` moves (white to move).
   let at15 = null;
@@ -391,6 +399,7 @@ export function endgameStart(fens) {
 }
 
 const SKILL_NODES = PEER_NODES;
+const THREAT_NODES = 150000;
 // Days per move: the clock says nothing about time management.
 const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
 

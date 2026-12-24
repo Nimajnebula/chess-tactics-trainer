@@ -12,6 +12,8 @@ export const EMPTY = {
     rows: [['Your score', 'How many points you take with it.'], ['After 15 moves', 'Whether you leave the opening better or worse.'], ['What decided it', 'The move each game turned on.']] },
   finish: { title: 'The wins that got away', text: 'Games you were winning and didn\'t win collect here.',
     rows: [['The position', 'The last moment the win was still there.'], ['Stockfish defends', 'You play your side until you win.'], ['No clock', 'Take back a move or start over as often as you like.']] },
+  threats: { title: 'See it coming next time', text: 'Moments from your games where your opponent was threatening something and you didn\'t stop it.',
+    rows: [['Find the threat', 'Play the move your opponent wants to make.'], ['Deal with it', 'Then find your own best move.'], ['See what happened', 'Last, what you played in the game.']] },
   scorecard: { title: 'Every tactic, counted', text: 'Forks, pins, skewers and mates from your games, side by side.',
     rows: [['Found', 'The ones you saw and played.'], ['Missed', 'The ones that were there for you.'], ['Allowed', 'The ones you let your opponent have.']] },
 };
