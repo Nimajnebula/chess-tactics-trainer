@@ -71,9 +71,9 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-// Five pages in the header; every other page belongs to one of them.
+// Seven pages in the header; every other page belongs to one of them.
 const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings'];
-const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', import: 'analysis', account: 'settings', how: 'practice',
+const SECTION = { done: 'home', library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
 const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames

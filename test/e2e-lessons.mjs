@@ -141,10 +141,10 @@ async function week() {
   check(/0% to|%|No games/.test(await text('#wr-title')), 'the week before has its own page');
   for (const w of [1200, 1000, 870]) {
     await page.setViewportSize({ width: w, height: 860 });
-    for (const v of ['profile', 'week', 'weaknesses', 'openings']) {
+    for (const v of ['profile', 'week', 'weaknesses', 'scorecard', 'openings']) {
       await go(`#${v}`, `#view-${v} .subnav a`);
       const box = await page.evaluate((id) => { const a = [...document.querySelectorAll(`#view-${id} .subnav a`)].map((e) => e.getBoundingClientRect()); return { rows: new Set(a.map((r) => Math.round(r.top))).size, right: Math.max(...a.map((r) => r.right)) }; }, v);
-      check(box.rows === 1 && box.right <= w, `${v}: the four tabs stay on one row at ${w}px`);
+      check(box.rows === 1 && box.right <= w, `${v}: the five tabs stay on one row at ${w}px`);
     }
   }
   await page.setViewportSize(DESK);
@@ -177,9 +177,9 @@ async function menus() {
   await p.page.keyboard.press('Escape');
   check(!await p.page.locator('#view-masters .submenu').evaluate((e) => e.open), 'Escape closes the menu');
   await p.page.click('#view-masters .submenu summary');
-  await p.page.locator('#view-masters .submenu a', { hasText: 'Endgames' }).click();
-  await p.page.waitForSelector('#view-endgames:not([hidden])');
-  check(!await p.page.locator('#view-endgames .submenu').evaluate((e) => e.open), 'a pick opens its page with the menu closed');
+  await p.page.locator('#view-masters .submenu a', { hasText: 'Unfinished wins' }).click();
+  await p.page.waitForSelector('#view-finish:not([hidden])');
+  check(!await p.page.locator('#view-finish .submenu').evaluate((e) => e.open), 'a pick opens its page with the menu closed');
   await p.go('#week', '#wr-title');
   check(await fits(p.page), 'Your week fits a phone');
   await p.shot('phone-week');
