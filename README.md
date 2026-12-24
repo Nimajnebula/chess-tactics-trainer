@@ -75,6 +75,10 @@ To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS`
 
  Under "Add more games" you can also add a top player's online games or any PGN: Stockfish picks the moments where one move keeps a clear advantage (at least 65% winning chances) and the next-best move is at least 20 points worse, or where the move starts a mate in five or fewer (`MASTER_DEFAULTS` in `js/analyzer.js`).
 
+## Unfinished wins
+
+The **Unfinished wins** page under Practice collects every game where your winning chances reached 80% and you lost or drew. Each one opens at the last position where the win was still there, and you play it against Stockfish until you win it: by checkmate, or by still having at least a 95% chance after 10 moves. You can take back moves and start over. New imports save the position with the game. Games imported before that use their puzzles, or are looked up on Chess.com or Lichess when the page opens, 20 at a time.
+
 ## Endgames
 
 The **Endgames** page has 13 classic endgame positions to play out against Stockfish, in four groups: the basic checkmates (queen, two rooks, rook, two bishops, bishop and knight), pawn endings (king in front, the opposition, stopping the pawn, the breakthrough), rook endings (Lucena and Philidor) and tricks (the wrong bishop, queen against a pawn on the seventh).
@@ -252,6 +256,7 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
+node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set

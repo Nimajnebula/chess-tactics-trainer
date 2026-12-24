@@ -2452,11 +2452,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-count span, .switch input { border-width: 2px; }
 
 /* ---------- Boards to play on: Masters, Endgames, Survival ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head { display: none; }
-:is(#m-study, #eg-play, #view-survival > .train):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
 #view-survival > .train:not([hidden]) { --bd: clamp(440px, 100vh - 350px, 640px); }
-:is(#m-study, #eg-play, #view-survival > .train) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #view-survival > .train) .board-wrap { max-width: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train) > .panel > .card { padding: 0; background: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2681,11 +2681,11 @@ button.cm.show { white-space: nowrap; }
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #view-survival > .train):not([hidden]), #view-survival > .train:not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]), #view-survival > .train:not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2729,3 +2729,23 @@ button.cm.show { white-space: nowrap; }
 .slips .line { overflow-wrap: anywhere; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
+
+/* ---------- Unfinished wins ---------- */
+/* The words are straight on the bar, so they are drawn like the ones on Train. They stay where
+   they are while the edge moves behind them. */
+#fs-play > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
+#fs-play :is(.fs-back, #fs-about > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+#fs-play .card, #fs-about { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+#fs-play .card > *, #fs-about > * { margin: 0; }
+#fs-play .po-turn { font-weight: 600; min-height: 3em; }
+#fs-play .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+#fs-about h2 { font-size: 20px; }
+.fs-back { align-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.fs-back::before { content: "\2190"; margin-right: 8px; }
+.fs-none { max-width: 34em; }
+@media (max-width: 860px) {
+  #fs-play > .panel { gap: 12px; }
+  #fs-play .card { gap: 6px; }
+  #fs-play .po-turn { min-height: 0; }
+  #fs-play .fs-back { order: 1; }
+}
