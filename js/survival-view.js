@@ -9,6 +9,8 @@ import { getEngine } from './engine.js';
 import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { miniBoardHtml } from './lounge.js';
 import { setWin, swingWin, puzzleWin, sayFor } from './winbar.js';
+import { titleFor } from './lounge.js';
+import { notePractice } from './carry-over-view.js';
 import { withDetails } from './level.js';
 import { LIVES, OPENER, survivalPool, poolText, pickNext, newRun, scoreRun, topRating, better, livesLeft } from './survival.js';
 
@@ -200,6 +202,7 @@ function solved(san, mate = false, last = san) {
   if (mate) cur.best = 100;
   playSound('solved');
   $('sv-board').parentElement.dataset.won = ''; // the ring around the board (css/app.css)
+  notePractice(cur.p);
   run = scoreRun(run, cur.p, true);
   saveBest();
   board.set({ locked: true });
@@ -219,6 +222,7 @@ function missed(mv, after, left) {
   const right = new Chess(before.fen());
   try { bestSan = right.move(uciToMove(best)).san; } catch {}
   Object.assign(cur, { done: true, up: false, tried: mv.san, alt: bestSan });
+  notePractice(cur.p);
   run = scoreRun(run, cur.p, false, { tried: mv.san, best: bestSan, uci: best, at: before.fen(), color: cur.p.userColor });
   saveBest();
   board.set({ chess: after, locked: true, lastMove: mv.lan, marks: { [mv.to]: 'bad tried' } });

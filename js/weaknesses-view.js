@@ -10,6 +10,7 @@ import { AT_MOVE } from './openings.js';
 import { statBadge, phaseTip } from './lounge.js';
 import { scorecard, rateText } from './scorecard.js';
 import { skillProfile, scaleText, trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
+import { carryLine } from './carry-over-view.js';
 import { isSolved } from './library.js';
 import { yourPlay } from './your-play.js';
 
@@ -131,6 +132,7 @@ export function renderWeaknesses(onPractice) {
         ${sc.rows.length ? `<p class="sc-mini"><b>${rateText(sc.totals)}</b><span>of the tactics you had, you found (${sc.totals.found} of ${sc.totals.found + sc.totals.missed})</span></p>
           ${sc.focus[0] ? `<p class="tip">Most costly: <b>${esc(sc.focus[0].name)}</b>, ${[sc.focus[0].missed ? `missed ${sc.focus[0].missed}` : '', sc.focus[0].allowed ? `allowed ${sc.focus[0].allowed}` : ''].filter(Boolean).join(' and ')}.</p>` : ''}`
           : '<p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
+        ${carryLine(games, all, filters)}
         <a class="btn" href="#scorecard">Open the full scorecard</a>
       </section>
     </div>

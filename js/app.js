@@ -23,6 +23,7 @@ import { todaySet, markToday, noteGain, todayTitle, todayLine, doneText, placeOf
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
 import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
+import { notePractice } from './carry-over-view.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
@@ -1100,6 +1101,7 @@ function ratePuzzleTry(solved) {
 }
 
 function recordPuzzle(p, correct) {
+  notePractice(p);
   if (!p.community) return store.record(p.id, correct);
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
   const fresh = (p.level ? levelList() : p.friend ? friendMoves() : communityList()).find((x) => x.id === p.id);
