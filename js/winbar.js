@@ -59,8 +59,6 @@ const state = {}; // page name -> { win, color, score, hidden }
 let page = null;
 let run = null; // a swing under way: { name, from, at }
 const RUN_MS = 700; // as long as the page takes to move (css/app.css)
-// Above this the edge is near the top of the screen, so Today's headline goes under it.
-export const HIGH = 66;
 
 const now = () => globalThis.performance?.now?.() ?? Date.now();
 
@@ -73,7 +71,6 @@ function draw() {
   // Hidden, the bar rests in the middle and says nothing about the position.
   const shown = hidden ? null : win;
   if (hidden) root.dataset.rest = ''; else delete root.dataset.rest;
-  root.dataset.high = String((shown ?? 50) > HIGH);
   root.style.setProperty('--mine', shown ?? 50);
   const box = document.querySelector(`[data-win="${page}"]`);
   if (!box) return;

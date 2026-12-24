@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, HIGH } from '../js/winbar.js';
+import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText } from '../js/winbar.js';
 import { importSources } from '../js/accounts.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -137,7 +137,7 @@ test('an unknown chance is the middle, without words', () => page(({ vars, label
 test('while a puzzle is being solved the bar rests in the middle and gives nothing away', () => page(({ vars, dataset, label, text }) => {
   showWinBar('train');
   setWin('train', 98, { color: 'b', hidden: true });
-  assert.deepEqual([vars['--mine'], dataset.winbar, dataset.high], [50, 'train', 'false']);
+  assert.deepEqual([vars['--mine'], dataset.winbar], [50, 'train']);
   assert.deepEqual(text(), ['?%', 'chance for Black', '']);
   setWin('train', 98, { color: 'b' });
   assert.deepEqual([vars['--mine'], label.hidden, text()[0]], [98, false, '98%']);
@@ -185,13 +185,12 @@ test('pages without a board of their own have no bar', () => page(({ dataset }) 
   assert.equal(dataset.winbar, undefined);
 }));
 
-test('a high edge puts the words of Today under it', () => page(({ dataset }) => {
-  showWinBar('home');
-  setWin('home', HIGH + 1);
-  assert.equal(dataset.high, 'true');
-  setWin('home', HIGH);
-  assert.equal(dataset.high, 'false');
-}));
+test('no words follow the bar: only the bar itself is placed by the edge', () => {
+  const css = read('css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const users = [...css.matchAll(/([^{}]+)\{[^{}]*var\(--edge\)/g)].map((m) => m[1].trim());
+  assert.deepEqual(users, ['.winbar i']);
+  assert.doesNotMatch(css, /data-high/);
+});
 
 test('the words on the edge', () => {
   assert.deepEqual(edgeText(66, 'w'), ['66%', 'chance for White', '']);
