@@ -16,8 +16,9 @@ import { loadBook, bookAt, bookBest } from './opening-book.js';
 import { openingPlan } from './opening-theory.js';
 import { loadMasters, mastersAt } from './master-moves.js';
 import { mastersHtml, creditHtml, isAsked } from './master-table.js';
+import { loadGames } from './master-games.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
-import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
+import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -97,7 +98,7 @@ function start({ color, line, see = false }) {
   const chess = new Chess();
   for (const san of line) chess.move(san);
   // say: { cls, text, coach } about your last move. tried: a move out of the book, still on the board.
-  s = { color, line, see, chess, run: newRun(), say: null, tried: null, shown: false, over: false, win: null, saved: null };
+  s = { color, line, see, chess, run: newRun(), say: null, tried: null, shown: false, over: false, win: null, saved: null, follow: null };
   delete $('ol-board').parentElement.dataset.won;
   setWin('lines', null, { color });
   showWinBar('lines');
@@ -119,6 +120,7 @@ function go() {
   const fen = s.chess.fen();
   const state = s.see ? 'see' : stateOf(data.db, fen, s.color);
   if (state === 'end') return end();
+  follow(fen);
   draw();
   render();
   rate(fen);
@@ -132,6 +134,17 @@ function go() {
     go();
   }, REPLY_MS);
 }
+
+// The master games that went through this position: how many, and the names of a few. The names come
+// a moment later; until then the ones from the move before stay.
+function follow(fen) {
+  const here = mastersAt(data.db, fen);
+  const mine = (s.follow = { fen, count: here?.games || 0, ply: s.chess.history().length, games: here ? s.follow?.games || [] : [] });
+  if (!here) return;
+  loadGames(fen).catch((e) => { console.warn(e); return []; }).then((games) => { mine.games = games; if (s?.follow === mine) render(); });
+}
+// Where a game goes next would answer a puzzle you haven't solved, so then only the count is shown.
+const following = (how) => followHtml(s.follow && isAsked(s.follow.fen) ? { ...s.follow, games: [] } : s.follow, how);
 
 // Stockfish's number for the bar. Resolves to your winning chances, or null.
 async function rate(fen) {
@@ -255,7 +268,7 @@ function render() {
   let body;
   if (s.see) {
     body = `<h3>What masters play here</h3>${mastersHtml(data.db, fen)}
-      <div class="acts"><button type="button" id="ol-from" class="btn primary">Practice from here</button><button type="button" id="ol-back" class="txt"${s.chess.history().length ? '' : ' disabled'}>Take back</button></div>`;
+      <div class="acts"><button type="button" id="ol-from" class="btn primary">Practice from here</button><button type="button" id="ol-back" class="txt"${s.chess.history().length ? '' : ' disabled'}>Take back</button></div>${following('see')}`;
   } else if (s.over) {
     const [head, line] = endWords(s.run);
     const now = last();
@@ -264,7 +277,7 @@ function render() {
       ${were ? `<p>Masters scored ${s.color === now.color ? were.points : 100 - were.points}% from here with your side.</p>` : ''}
       ${plan ? `<p><b>What to play for:</b> ${esc(plan)}</p>` : ''}
       <div class="acts"><button type="button" id="ol-again" class="btn primary">Play it again</button><button type="button" id="ol-look" class="txt">Look around</button></div>
-      ${s.saved ? `<p class="meta">${runText(s.saved)}. The replies change each time, the way masters vary them.</p>` : ''}`;
+      ${s.saved ? `<p class="meta">${runText(s.saved)}. The replies change each time, the way masters vary them.</p>` : ''}${now && s.follow ? following({ until: movesText([now.san], s.follow.ply) }) : ''}`;
   } else if (s.tried) {
     const said = s.tried.words && coachWords(s.tried.words, s.tried.fen, { best: false });
     body = `<div class="ol-say no" aria-live="polite"><h3>${esc(s.say.text)}</h3><p>${said ? plain(said) : ''}</p><p>${esc(s.say.cost || 'Stockfish is checking what it costs…')}</p></div>
@@ -274,7 +287,7 @@ function render() {
     const said = s.shown && s.say?.words ? coachWords(s.say.words, fen, { played: false }) : '';
     body = `<div class="ol-say ${s.say?.cls || ''}" aria-live="polite">${s.say?.text ? `<p>${esc(s.say.text)}</p>` : ''}<h3>${yours ? 'Your move' : 'Their move…'}</h3>${!s.run.asked && !s.run.tries && yours ? '<p>Play what you would play in a game.</p>' : ''}</div>
       ${s.shown ? `${mastersHtml(data.db, fen)}${said ? `<p class="coach">${plain(said)}</p>` : ''}` : ''}
-      <div class="acts">${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show their moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button></div>`;
+      <div class="acts">${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show their moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button></div>${following('play')}`;
   }
   $('ol-panel').innerHTML = `<div class="ol-card-in">${top}${body}</div>`;
 }

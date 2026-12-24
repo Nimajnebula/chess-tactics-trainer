@@ -118,7 +118,7 @@ try {
   await page.waitForSelector('#prove-code');
   check(await page.textContent('#prove-code') === code, 'the code is still there after a reload');
   sb.chesscom.testuser = `Ohio ${code}`;
-  await page.click('#prove-go');
+  await page.click('#prove-go', { timeout: 3000 }).catch(() => {}); // the page keeps checking by itself, and may have connected it before the click
   await page.waitForSelector('.setup .linked[data-site="chesscom"]');
   check((await page.textContent('.setup .linked[data-site="chesscom"] b')).trim() === 'testuser' && sb.connections[0]?.user === 'testuser', 'with the code in the profile, it is connected');
 

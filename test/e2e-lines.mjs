@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
 import { positionKey } from '../js/opening-book.js';
 import { packPositions } from '../js/master-moves.js';
+import { fileOf, packGames } from '../js/master-games.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8901', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
@@ -25,6 +26,11 @@ const masters = {
     ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4', { g8f6: [18, 20, 8] }], ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6', { e1g1: [15, 18, 7] }],
   ].map(([l, m]) => [at(l), new Map(Object.entries(m))]))).packed,
 };
+// The games named along the way. The second one leaves with Black's fourth move.
+const named = (white, black, id) => ({ white, black, year: 2024, result: 1, event: 'Test Cup', round: 'round123', id });
+const [first, second] = [named('Ana Alpha', 'Bo Beta', 'gameone1'), named('Cy Gamma', 'Di Delta', 'gametwo2')];
+const examples = new Map([['e4 e5 Nf3 Nc6 Bb5', [first, second]], ['e4 e5 Nf3 Nc6 Bb5 a6', [first, second]], ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4', [first, second]], ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6', [first]]].map(([l, g]) => [at(l), g]));
+const gamesFile = (name) => packGames(new Map([...examples].filter(([key]) => fileOf(key) === name)));
 const ruy = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bc4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7';
 const game = (n, moves, result) => ({ url: `https://www.chess.com/game/live/${n}`, uuid: `u${n}`, rules: 'chess', time_class: 'blitz', end_time: 1765900000 + n,
   pgn: `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "TestUser"]\n[Black "Rival"]\n[Result "${result}"]\n[ECOUrl "https://www.chess.com/openings/Ruy-Lopez-Opening-Morphy-Defense"]\n\n${moves} ${result}`,
@@ -40,6 +46,7 @@ async function open(viewport, more = {}) {
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('**/data/openings/masters.json', (r) => r.fulfill({ json: masters }));
+  await page.route('**/data/openings/games/*.json', (r) => r.fulfill({ json: gamesFile(r.request().url().match(/(\w+)\.json/)[1]) }));
   await page.route('https://lichess.org/**', (r) => r.fulfill({ status: 404, body: '' }));
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
@@ -73,6 +80,9 @@ try {
   check(await piece('a6') === 'bP', 'the opponent answers first, with the move masters play');
   check(/Ruy Lopez/.test(await panel()) && /3\. Bb5 a6/.test(await panel()), 'the opening is named, with the moves so far');
   check(!await page.locator('#ol-panel .mm').count() && !/Ba4|Bxc6/.test(await panel()), 'masters\' moves stay hidden while it is your turn to find one');
+  await says(/You're following 62 master games.*Ana Alpha – Bo Beta.*½-½, Test Cup, 2024.*Cy Gamma – Di Delta/);
+  check(true, 'it says how many master games you are following, and names some');
+  check(await page.getAttribute('.ol-follow a', 'href') === 'https://lichess.org/broadcast/-/-/round123/gameone1#6', 'each opens at the position on the board');
   check(await page.evaluate(() => document.documentElement.dataset.winbar) === 'lines', 'the page behind the board is the evaluation bar');
   await page.waitForFunction(() => /^\d+%$/.test(document.querySelector('[data-win=lines] b').textContent), null, { timeout: 20000 });
   check(true, 'and it shows your winning chance: ' + await page.textContent('[data-win=lines]'));
@@ -98,11 +108,14 @@ try {
   await says(/Ba4, like masters in \d+% of games\./);
   await says(/Your move/);
   check(await piece('f6') === 'bN', 'a move from the list is played, and the answer comes');
+  await page.waitForFunction(() => /following 40 master games/.test(document.querySelector('.ol-follow')?.textContent) && document.querySelectorAll('.ol-follow li').length === 1);
+  check(/Ana Alpha/.test(await panel()), 'the count goes down with each move, and a game that went another way is gone');
   await move('e1', 'g1');
   await says(/The end of the book/);
   check(/You found 1 of 2 moves at the first try/.test(await panel()), 'at the end it counts what you found yourself');
   check(/What to play for:/.test(await panel()), 'and says what to play for from here');
   check(/Best run: 1 of 2/.test(await panel()), 'the run is saved');
+  check(/You followed 40 master games until 5\. O-O.*Ana Alpha/.test(await panel()), 'and which games you followed to the end');
   await shot(page, 'end-of-book');
 
   // A clean run beats it.
@@ -186,6 +199,7 @@ try {
   check(!/Ba4|Bxc6/.test(await panel()), 'looking around does not give away a puzzle you have not solved');
   await page.evaluate(() => { location.hash = '#lines/w/e4_e5_Nf3_Nc6_Bb5'; });
   await says(/Your move/);
+  check(/following 62 master games/.test(await panel()) && await page.locator('.ol-follow a').count() === 0, 'in such a position the games are counted, but not named: they would show the answer');
   await page.click('#ol-show');
   await says(/You have an unsolved puzzle/);
   check(!/Ba4|Bxc6/.test(await panel()) && await page.locator('#ol-board .hint').count() === 0, 'and neither does practicing');
