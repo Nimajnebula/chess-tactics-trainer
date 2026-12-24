@@ -113,8 +113,8 @@ try {
   const go = await page.$eval('#pf-areas .btn.primary', (e) => [e.textContent, +e.closest('.split-bar')?.querySelector('b').textContent, Math.min(...[...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent))]);
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
-  const tabs = await page.$$eval('#menu-play + div a', (as) => as.map((a) => a.querySelector('b').textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Your play*,Your week,Tactics score,Opening results,Friends', 'the pages of You: ' + tabs.join());
+  const tabs = await page.$$eval('#menu-you > div a', (as) => as.map((a) => a.querySelector('b').textContent + (a.classList.contains('on') ? '*' : '')));
+  check(tabs.join() === 'Your play*,Your week,Tactics score,Opening results,Friends,Settings,How it works', 'the pages of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({

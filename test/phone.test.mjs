@@ -40,6 +40,7 @@ test('the More menu dims the page behind it on phones', () => {
 
 test('the pages in the menus are at least 44px tall to tap on phones', () => {
   assert.match(css, /\.menu :is\(a, \.menu-fb\) \{ min-height: 58px;/);
+  assert.match(css, /\.menu > div > \.menu-fb \{ min-height: 48px; \}/);
 });
 
 test('boards get a slimmer wood frame on phones so the squares get the room', () => {
