@@ -30,6 +30,9 @@ async function open(accounts, { lichessDown = false } = {}) {
   const asked = [];
   await ctx.addInitScript((s) => { if (!localStorage.getItem('tactics-trainer.v1')) localStorage.setItem('tactics-trainer.v1', s); }, JSON.stringify({ puzzles: {}, analysed: {}, games: {}, autoCheck: false, accounts }));
   await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await ctx.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await ctx.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await ctx.route('https://api.chess.com/**', (r) => {
     const u = r.request().url();

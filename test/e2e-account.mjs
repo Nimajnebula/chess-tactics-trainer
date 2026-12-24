@@ -52,36 +52,30 @@ try {
   await page.goto(URL0);
   await page.waitForSelector('#fp-board [data-sq="c4"]');
   check(page.url().endsWith('#account') && await page.locator('#c-form').count() === 0, 'a first visit opens on a position to play, not on a form');
+  /* ---------- Signed out: everything to play, nothing to add ---------- */
   await page.click('#fp-acts a[href="#account/link"]');
-  await page.waitForSelector('.setup .acct-sites form');
+  await page.waitForSelector('#c-form');
   check(await page.evaluate(() => document.activeElement?.tagName) === 'H1', 'a new step moves the focus to its heading');
-  check(await page.isDisabled('.setup-next button'), 'Skip to my games goes to linking without an account, and Continue waits for a username');
+  check(/Create your account/.test(await page.textContent('.setup h1')), 'adding your own games starts with an account');
+  await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-create.png' });
+  await page.click('.setup-skip a');
+  await page.waitForSelector('#t-title');
+  check(true, 'or go on playing without one');
+  await page.goto(URL0 + '#masters');
+  await page.waitForSelector('#m-games button, #m-games a');
+  check(true, 'Masters is open to everyone');
+  await page.goto(URL0 + '#import');
+  check(await page.isVisible('#i-gate a[href="#account/link"]') && await page.isHidden('#i-user') && await page.isHidden('#i-go') && await page.isHidden('#i-switch'), 'Import has no username or PGN to fill in, only the way to an account');
+  await page.screenshot({ path: '/tmp/e2e-account-gate.png' });
+  await page.goto(URL0 + '#analysis');
+  await page.waitForSelector('.rv-link a[href="#account/link"]');
+  check(await page.locator('#rv-user, #rv-pgn, #rv-form').count() === 0, 'nor does Games');
   await page.goto(URL0 + '#settings');
-  await page.waitForSelector('#acct-sites form[data-site="chesscom"]');
-  check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete'), 'signed out, Settings offers an account and no Delete account');
+  await page.waitForSelector('#acct-sites .acct-gate');
+  check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete') && await page.isHidden('#set-pgn'), 'signed out, Settings offers an account, no PGN and no Delete account');
   check(await page.textContent('#me-link') === 'Settings' && await page.locator('#me-link.on').count() === 1, 'Settings is in the top corner');
 
-  await page.fill('#acct-sites form[data-site="lichess"] input', 'ab cd');
-  await page.click('#acct-sites form[data-site="lichess"] button');
-  await page.waitForSelector('#acct-sites form[data-site="lichess"] .err');
-  check(/2 to 30/.test(await page.textContent('#acct-sites form[data-site="lichess"] .err')), 'a username with a space is refused');
-  await page.fill('#acct-sites form[data-site="lichess"] input', 'nobody');
-  await page.click('#acct-sites form[data-site="lichess"] button');
-  await page.waitForFunction(() => /No Lichess player/.test(document.querySelector('#acct-sites form[data-site="lichess"] .err')?.textContent || ''));
-  check(true, 'an unknown Lichess player is refused');
-
-  await page.fill('#acct-sites form[data-site="chesscom"] input', 'https://www.chess.com/member/TestUser');
-  await page.click('#acct-sites form[data-site="chesscom"] button');
-  await page.waitForSelector('#acct-sites .linked[data-site="chesscom"]');
-  check((await page.textContent('#acct-sites .linked[data-site="chesscom"] b')).trim() === 'testuser', 'a profile link links the Chess.com account');
-  await page.waitForFunction(() => /1 new game analyzed/.test(document.getElementById('acct-status')?.textContent || ''), null, { timeout: 90000 });
-  check(true, 'the new game was checked: ' + (await page.textContent('#acct-status')).trim());
-  const n = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
-  check(n >= 1, `its puzzles were saved (${n})`);
-  check(await page.isVisible('#sync-toast'), 'a note offers to train them');
-  await page.screenshot({ path: '/tmp/e2e-account-linked.png' });
-
-  /* ---------- Create an account: the puzzles go up ---------- */
+  /* ---------- Create an account, then prove which chess account is yours ---------- */
   await page.click('#acct-cloud a[href="#account/create"]');
   await page.fill('#c-email-in', 'ben@example.com');
   await page.fill('#c-pass', '123');
@@ -91,14 +85,83 @@ try {
   await page.fill('#c-pass', 'secret1');
   check(await page.inputValue('#c-email-in') === 'ben@example.com', 'the email stays typed');
   await page.click('#c-up');
-  await page.waitForFunction(() => ['', '#home'].includes(location.hash));
-  check(true, 'with an account already linked, creating one goes to the site');
+  await page.waitForSelector('.setup form[data-site="chesscom"]');
+  check(await page.isDisabled('.setup-next button'), 'a new account connects a chess account next, and Continue waits for it');
+  await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-connect.png' });
+  const cc = '.setup form[data-site="chesscom"]';
+  await page.fill(`${cc} input`, 'ab cd');
+  await page.click(`${cc} button[type=submit]`);
+  await page.waitForSelector(`${cc} .err`);
+  check(/3 to 25/.test(await page.textContent(`${cc} .err`)), 'a username with a space is refused');
+  await page.fill(`${cc} input`, 'nobody');
+  await page.click(`${cc} button[type=submit]`);
+  await page.waitForFunction(() => /No Chess.com player/.test(document.querySelector('.setup form[data-site="chesscom"] .err')?.textContent || ''));
+  check(true, 'an unknown player is refused');
+  await page.fill(`${cc} input`, 'https://www.chess.com/member/TestUser');
+  await page.click(`${cc} button[type=submit]`);
+  await page.waitForSelector('#prove-code');
+  const code = await page.textContent('#prove-code');
+  check(/^WS-/.test(code) && await page.locator('.setup .linked').count() === 0, 'typing a name connects nothing: it asks for a code in that profile');
+  await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-code.png' });
+  sb.chesscom.testuser = 'Ohio';
+  await page.click('#prove-go');
+  await page.waitForFunction(() => /not in that Chess.com profile yet/.test(document.querySelector('.setup .proving .err')?.textContent || ''));
+  check(sb.connections.length === 0, 'without the code, the account is not connected');
+  await page.reload();
+  await page.waitForSelector('#prove-code');
+  check(await page.textContent('#prove-code') === code, 'the code is still there after a reload');
+  sb.chesscom.testuser = `Ohio ${code}`;
+  await page.click('#prove-go');
+  await page.waitForSelector('.setup .linked[data-site="chesscom"]');
+  check((await page.textContent('.setup .linked[data-site="chesscom"] b')).trim() === 'testuser' && sb.connections[0]?.user === 'testuser', 'with the code in the profile, it is connected');
+
+  // Now its games can come in.
+  await page.goto(URL0 + '#import');
+  await page.waitForSelector('#i-mine .i-from');
+  check(/testuser/.test(await page.textContent('#i-mine')) && await page.isVisible('#i-go') && await page.isHidden('#i-user') && await page.isHidden('#i-switch'), 'Import takes games from that account and offers no other player');
+  await page.goto(URL0 + '#settings');
+  await page.click('#acct-check');
+  await page.waitForFunction(() => /1 new game analyzed/.test(document.getElementById('acct-status')?.textContent || ''), null, { timeout: 90000 });
+  check(true, 'the new game was checked: ' + (await page.textContent('#acct-status')).trim());
+  const n = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
+  check(n >= 1, `its puzzles were saved (${n})`);
+  check(await page.isVisible('#sync-toast'), 'a note offers to train them');
+  check(await page.locator('#acct-sites [data-unlink]').count() === 0, 'the only connected account can be changed but not removed');
+
+  /* ---------- Lichess: sign in there and come back ---------- */
+  let asked = null;
+  const lichess = (answer) => page.route('https://lichess.org/oauth?**', (r) => {
+    asked = new URL(r.request().url()).searchParams;
+    return r.fulfill({ status: 302, headers: { location: `${asked.get('redirect_uri')}?${answer(asked)}` } });
+  });
+  await lichess((q) => `error=access_denied&state=${q.get('state')}`);
+  await page.click('#acct-sites [data-lichess]');
+  await page.waitForFunction(() => /canceled/.test(document.querySelector('.setup [data-site="lichess"] .err')?.textContent || ''));
+  check(!page.url().includes('?') && sb.connections.length === 1, 'canceled on Lichess: it says so and connects nothing');
+  await page.unroute('https://lichess.org/oauth?**');
+  sb.lichess.liu_good = 'LichessMe';
+  await lichess((q) => `code=liu_good&state=${q.get('state')}`);
+  await page.click('.setup [data-lichess]');
+  await page.waitForSelector('.setup .linked[data-site="lichess"]');
+  check((await page.textContent('.setup .linked[data-site="lichess"] b')).trim() === 'LichessMe' && !page.url().includes('liu_good'), 'signed in on Lichess, it is connected, and the code is gone from the address');
+  check(asked.get('redirect_uri') === URL0 && asked.get('code_challenge_method') === 'S256' && !asked.get('scope'), 'Lichess is asked who you are and for no permissions');
+  sb.lichess.liu_theirs = 'Stranger';
+  await page.goto(`${URL0}?code=liu_theirs&state=made-up`);
+  await page.waitForFunction(() => /not started here/.test(document.querySelector('.setup [data-site="lichess"] .err')?.textContent || ''));
+  check(!sb.connections.some((c) => c.user === 'Stranger'), 'an answer this browser never asked for is refused');
+  await page.goto(URL0 + '#settings');
+  await page.screenshot({ path: '/tmp/e2e-account-linked.png' });
+  await page.click('#acct-sites [data-unlink="lichess"]');
+  await page.waitForSelector('#acct-sites [data-lichess]');
+  check(sb.connections.length === 1, 'with two connected, one can be disconnected');
+
   await page.goto(URL0 + '#account');
   await page.waitForFunction(() => location.hash === '#settings');
   check(true, 'from then on the account button opens Settings');
   await page.waitForSelector('#c-email');
   check((await page.textContent('#c-email')) === 'ben@example.com', 'signed in after creating the account');
-  await page.waitForFunction(() => /Last saved (just now|1 minute ago)/.test(document.getElementById('acct-cloud').textContent));
+  await page.click('#c-sync');
+  await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('tactics-trainer.v1')).dirty; return d && !Object.keys(d.p).length && !d.profile; });
   const uid = [...sb.users.values()][0].id;
   check(sb.tables.user_puzzles.filter((r) => r.user_id === uid).length === n, 'every puzzle is saved to the account');
   check(sb.tables.user_profiles[0]?.data.accounts?.chesscom?.user === 'testuser', 'the linked account is saved to the account');
@@ -146,7 +209,7 @@ try {
   check(/Signed out/.test(await two.page.textContent('#acct-cloud')), 'signed out');
   const left = await two.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(left === 0, 'signing out leaves no puzzles in that browser');
-  check(await two.page.isVisible('#acct-sites form[data-site="chesscom"]'), 'nor the linked account');
+  check(await two.page.isVisible('#acct-sites .acct-gate') && await two.page.evaluate(() => !JSON.parse(localStorage.getItem('tactics-trainer.v1')).accounts), 'nor the linked account');
   check(sb.tables.user_puzzles.length === n, 'the account still has them');
 
   // Reopening device 1 later: still signed in, nothing new to check yet.
@@ -200,6 +263,10 @@ try {
   await page.waitForSelector('.setup form[data-site="chesscom"]');
   await page.fill('.setup form[data-site="chesscom"] input', 'TestUser');
   await page.click('.setup form[data-site="chesscom"] button');
+  sb.chesscom.testuser = await page.textContent('#prove-code');
+  check(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'the code step fits a phone');
+  await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-code-phone.png' });
+  await page.click('#prove-go');
   await page.waitForSelector('.setup .linked');
   await page.click('.setup-next a.primary');
   await page.waitForSelector('#setup-go');
@@ -213,6 +280,32 @@ try {
   await page.waitForSelector('#p-hint');
   check(true, 'and the first one opens on Train');
 
+  /* ---------- People from before: puzzles from a typed username, with and without an account ---------- */
+  const old = await newDevice(browser);
+  await old.page.goto(URL0 + '#settings');
+  const saved = { puzzles: { x: { id: 'x', gameId: 'g', category: 'blunder', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], bestSan: 'Ra8#', playedSan: 'Rb1', userColor: 'w', moveNo: 20, bestWin: 100, playedWin: 50, site: 'Chess.com', user: 'TestUser', themes: [], box: 0, due: 0, attempts: 0, solved: 0, added: Date.now() } }, analysed: { g: 1 }, games: {}, accounts: { chesscom: { user: 'TestUser', linkedAt: 1 } } };
+  await old.page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', JSON.stringify(s)), saved);
+  let games = 0;
+  old.page.on('request', (r) => { if (/\/games\//.test(r.url())) games++; });
+  await old.page.reload();
+  await old.page.waitForSelector('#acct-sites .acct-gate');
+  check(/Your puzzles are still here/.test(await old.page.textContent('#acct-sites')), 'a browser with a typed username is told what changed');
+  await old.page.goto(URL0 + '#train');
+  await old.page.waitForSelector('#p-hint');
+  await old.page.waitForTimeout(500);
+  check(games === 0, 'its puzzles still play, and no new games are downloaded for a typed name');
+  await old.page.goto(URL0 + '#account/create');
+  await old.page.fill('#c-email-in', 'old@example.com');
+  await old.page.fill('#c-pass', 'secret3');
+  await old.page.click('#c-up');
+  await old.page.waitForSelector('.setup form[data-site="chesscom"]');
+  check(await old.page.inputValue('.setup form[data-site="chesscom"] input') === 'TestUser', 'making an account fills in the name used before');
+  check(sb.tables.user_puzzles.some((r) => r.id === 'x'), 'and saves the puzzles, connected or not');
+  await old.page.goto(URL0 + '#home'); await old.page.reload();
+  await old.page.waitForSelector('#sync-toast a[href="#account/link"]');
+  check(true, 'an account with nothing connected is reminded when the site opens');
+
+  check(!old.errors.length, 'no page errors for them: ' + old.errors.join(' | '));
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));
 } catch (err) {
   console.error(err);

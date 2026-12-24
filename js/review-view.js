@@ -9,6 +9,7 @@ import { uciToMove, winPct, confirmPuzzle, endgameStart, DEFAULTS } from './anal
 import { chessComGames, lichessGames, pgnGames, fetchGame, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
+import { ownGamesOnly, importAccounts } from './connect.js';
 import { SITE_VIEWS, nameChoices, nameView, bySite } from './sites.js';
 import { dayText } from './lounge.js';
 import { costly, costWords, dotAt, fromRecord, graphHtml } from './game-graph.js';
@@ -95,7 +96,8 @@ let otherOpen = false;
 const DEPTH_NAMES = [['quick', 'Quick'], ['standard', 'Standard'], ['deep', 'Deep, slower']];
 
 // Your usernames: linked accounts, else whoever played the first games you imported.
-const myNames = () => Object.fromEntries(Object.keys(SITES).map((site) => [site, playerOn(site, store.accounts(), store.games(), store.analysedAt)]));
+// With sign-in, only the accounts you have connected: new games are listed for nobody else.
+const myNames = () => Object.fromEntries(Object.keys(SITES).map((site) => [site, ownGamesOnly() ? importAccounts()[site]?.user || '' : playerOn(site, store.accounts(), store.games(), store.analysedAt)]));
 
 // Your latest games on one site, asked for once and kept for a few minutes.
 async function loadMine(site, user, { force = false } = {}) {
@@ -142,8 +144,9 @@ function renderPick() {
   const changed = chosen !== src;
   src = chosen;
   $('rv-pick').innerHTML = `<div id="rv-recent"></div>
-    ${view || store.games().length ? '' : `<p class="rv-link">To see your own games here each time, <a href="#account/link">link Chess.com or Lichess</a>.</p>`}
-    <div class="rv-pick${view ? ' known' : ''}"><details class="rv-other" id="rv-other"${!view || otherOpen ? ' open' : ''}>
+    ${ownGamesOnly() ? view ? '' : '<p class="rv-link">To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>'
+      : view || store.games().length ? '' : `<p class="rv-link">To see your own games here each time, <a href="#account/link">link Chess.com or Lichess</a>.</p>`}
+    <div class="rv-pick${view ? ' known' : ''}">${ownGamesOnly() ? '' : `<details class="rv-other" id="rv-other"${!view || otherOpen ? ' open' : ''}>
       <summary>${view ? 'Analyze another player\'s game or a PGN' : 'Find a game'}</summary>
       <form class="form" id="rv-form">
         <fieldset class="sites">
@@ -159,7 +162,7 @@ function renderPick() {
         <div class="row">${view ? '' : depthHtml()}<button type="submit"${view ? '' : ' class="primary"'} id="rv-load">${chosen === 'pgn' ? 'Analyze this game' : 'Show recent games'}</button></div>
         <p class="meta" id="rv-msg" aria-live="polite"></p>
       </form>
-    </details>
+    </details>`}
     ${view || loadReviews().length ? '' : introHtml}</div>
     <div id="rv-saved"></div>`;
   renderMine();

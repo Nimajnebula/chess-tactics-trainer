@@ -115,9 +115,12 @@ const puzzle = (fen) => ({ fen, solution: ['a1a8'], category: 'blunder', themes:
 const cfgOf = { url: 'https://demo.supabase.co', key: 'sb_publishable_x' };
 test('deleting also removes the puzzles shared while signed in, and nobody else\'s', async () => {
   const sb = fakeSupabase(), a = await device(sb), b = await device(sb, 'b@b.co');
+  await assert.rejects(share(cfgOf, [puzzle('one')], sb.fetch, await a.token()), /401/, 'nothing goes up without a connected chess account');
+  for (const c of [a, b]) sb.connect(c.user.id, 'chesscom', 'me');
   await share(cfgOf, [puzzle('one'), puzzle('two')], sb.fetch, await a.token());
   await share(cfgOf, [puzzle('two'), puzzle('three')], sb.fetch, await b.token());
-  await share(cfgOf, [puzzle('four')], sb.fetch);
+  await assert.rejects(share(cfgOf, [puzzle('four')], sb.fetch), /401/, 'or signed out');
+  sb.shared.push({ id: 4, ...puzzle('four'), owner: null }); // shared signed out, before accounts had to be connected
   assert.deepEqual((await fetchAllShared(cfgOf, sb.fetch)).map((r) => r.fen), ['one', 'two', 'three', 'four']);
   await a.deleteAccount();
   assert.deepEqual((await fetchAllShared(cfgOf, sb.fetch)).map((r) => r.fen), ['three', 'four']);

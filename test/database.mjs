@@ -1,4 +1,4 @@
-// Runs supabase/setup.sql and supabase/accounts.sql on a real, throwaway PostgreSQL (with a small
+// Runs supabase/setup.sql, accounts.sql and connect.sql on a real, throwaway PostgreSQL (with a small
 // stand-in for Supabase's roles and auth.uid()) and checks who can see, claim and delete what.
 // Run: node test/database.mjs   (needs PostgreSQL 14 or newer installed; as root it runs as "postgres")
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -65,6 +65,79 @@ try {
   check(left() === '1,4', 'the site owner can still delete puzzles by hand');
   sql(`delete from auth.users where id = '${B}';`);
   check(left() === '1', 'an account deleted from the Supabase dashboard takes its shared puzzles too');
+
+  /* ---------- connect.sql: proving whose chess account it is ----------
+     Supabase's http extension is not in a plain PostgreSQL, so a stand-in with the same types
+     answers from a table and notes what was asked. */
+  sql(`create schema extensions; grant usage on schema extensions to anon, authenticated;
+    create type extensions.http_header as (field varchar, value varchar);
+    create type extensions.http_request as (method text, uri varchar, headers extensions.http_header[], content_type varchar, content varchar);
+    create type extensions.http_response as (status int, content_type varchar, headers extensions.http_header[], content varchar);
+    create table extensions.answers (method text, uri text, status int, content text, primary key (method, uri));
+    create table extensions.asked (n serial, method text, uri text, headers text, content text);
+    create function extensions.http_set_curlopt(varchar, varchar) returns boolean language sql as 'select true';
+    create function extensions.urlencode(s varchar) returns text language sql as $f$ select replace(replace(s, ':', '%3A'), '/', '%2F') $f$;
+    create function extensions.http(r extensions.http_request) returns extensions.http_response language plpgsql as $f$
+    declare a extensions.answers;
+    begin
+      insert into extensions.asked (method, uri, headers, content) values (r.method, r.uri, r.headers::text, r.content);
+      select * into a from extensions.answers x where x.method = r.method and x.uri = r.uri;
+      if not found then raise exception 'Could not resolve host'; end if;
+      return row(a.status, 'application/json', null, a.content)::extensions.http_response;
+    end $f$;`);
+  const connect = file('connect.sql').replace(/^create extension.*$/m, '');
+  const answer = (method, uri, status, body) => sql(`insert into extensions.answers values ('${method}', '${uri}', ${status}, '${typeof body === 'string' ? body : JSON.stringify(body)}')
+    on conflict (method, uri) do update set status = excluded.status, content = excluded.content;`);
+  const player = (n) => `https://api.chess.com/pub/player/${n}`;
+  check(sql(connect).endsWith('NOT REACHABLE|NOT REACHABLE'), 'the script says so when the chess sites can not be reached');
+  answer('GET', player('erik'), 200, { username: 'erik' });
+  answer('GET', 'https://lichess.org/api/account', 401, { error: 'No such token' });
+  check(sql(connect).endsWith('ok|ok'), 'and prints ok for both when they can');
+  sql(file('setup.sql')); sql(file('accounts.sql')); sql(connect);
+  check(refused(as(null, add(9))), 'running setup.sql again does not reopen sharing to everyone');
+
+  const C = '00000000-0000-4000-8000-00000000000c', D = '00000000-0000-4000-8000-00000000000d';
+  sql(`insert into auth.users values ('${C}'), ('${D}');`);
+  const call = (uid, fn) => JSON.parse(sql(as(uid, `select public.${fn};`)));
+  const rested = () => sql("update public.chess_codes set tried_at = null;");
+  check(['my_chess_accounts()', "connect_chesscom('x')", "connect_lichess('a','b')", "disconnect_chess('lichess')"].every((f) => refused(as(null, `select public.${f};`))), 'signed out, nothing can be connected');
+  check(['chess_connections', 'chess_codes'].every((t) => refused(as(C, `select * from public.${t};`)) && refused(as(C, `delete from public.${t};`))) && refused(as(C, `insert into public.chess_connections (user_id, site, username) values ('${C}', 'chesscom', 'hikaru');`)), 'nobody can write a connection, or read a code, directly');
+  check(refused(as(C, "select private.ask('GET', 'https://example.com');")), 'or use the database to call other addresses');
+  const codeC = call(C, 'my_chess_accounts()').code, codeD = call(D, 'my_chess_accounts()').code;
+  check(/^WS-[0-9A-F]{8}$/.test(codeC) && codeC !== codeD && call(C, 'my_chess_accounts()').code === codeC, `each player has a code of their own that stays the same (${codeC})`);
+  check(refused(as(C, add(9))), 'signed in without a connected account, nothing can be shared');
+
+  answer('GET', player('testuser'), 200, { username: 'testuser', location: 'Ohio' });
+  check(call(C, "connect_chesscom('TestUser')").error === 'no_code', 'a profile without the code is not yours');
+  check(call(C, "connect_chesscom('TestUser')").error === 'too_fast', 'and tries are spaced out');
+  rested(); answer('GET', player('testuser'), 200, { username: 'testuser', location: `Ohio ${codeD}` });
+  check(call(C, "connect_chesscom('testuser')").error === 'no_code', "another player's code does not count");
+  rested(); answer('GET', player('testuser'), 200, { username: 'testuser', location: `ohio ${codeC.toLowerCase()}` });
+  check(call(C, "connect_chesscom('TestUser')").connections[0].user === 'testuser', 'with the code in it, the account is connected');
+  rested(); check(call(C, "connect_chesscom('../titled/GM')").error === 'no_player', 'only a username can be asked about');
+  answer('GET', player('nobody'), 404, { code: 0 });
+  rested(); check(call(C, "connect_chesscom('nobody')").error === 'no_player', 'an unknown player is said to be one');
+  rested(); check(call(C, "connect_chesscom('timeout')").error === 'unreachable', 'and a site that does not answer too');
+  check(call(C, 'my_chess_accounts()').connections.length === 1 && call(D, 'my_chess_accounts()').connections.length === 0, 'none of that loses the connection, or gives it to anyone else');
+
+  const verifier = 'v'.repeat(43), lichess = `connect_lichess('liu_abc', '${verifier}')`;
+  answer('POST', 'https://lichess.org/api/token', 400, { error: 'invalid_grant' });
+  rested(); check(call(C, lichess).error === 'refused', 'a code Lichess refuses connects nothing');
+  answer('POST', 'https://lichess.org/api/token', 200, { access_token: 'lio_secret' });
+  answer('GET', 'https://lichess.org/api/account', 200, { id: 'lichessme', username: 'LichessMe' });
+  answer('DELETE', 'https://lichess.org/api/token', 204, '');
+  rested(); check(JSON.stringify(call(C, lichess).connections) === '[{"site":"chesscom","user":"testuser"},{"site":"lichess","user":"LichessMe"}]', 'one Lichess accepts connects the account it is for');
+  const asked = sql('select method, headers, content from extensions.asked order by n desc limit 3;');
+  check(/^DELETE.*Bearer lio_secret/.test(asked) && /redirect_uri=https%3A%2F%2Fnimajnebula\.github\.io%2Fchess-tactics-trainer%2F/.test(asked), 'for this site only, and the key is thrown away');
+  check(!sql('select string_agg(c::text, \'\') from public.chess_connections c;').includes('lio_secret'), 'and never stored');
+  rested(); check(call(C, "connect_lichess('a&client_id=other', 'x')").error === 'refused', 'nothing else can be slipped into the request');
+
+  sql(as(C, add(9)));
+  check(left().endsWith('9'), 'a connected player can share');
+  check(call(C, "disconnect_chess('chesscom')").connections.length === 1 && call(C, "disconnect_chess('lichess')").error === 'last_one', 'one of two can be removed, the last can not');
+  check(sql(as(D, `insert into public.user_puzzles (id, data) values ('p', '{}'); select count(*) from public.user_puzzles;`)) === '1', 'an account with nothing connected still reaches its saved puzzles');
+  sql(as(C, 'select public.delete_my_account();'));
+  check(sql('select count(*) from public.chess_connections;') === '0' && sql('select count(*) from public.chess_codes;') === '1', 'deleting the account deletes its connections and code');
 } catch (e) { check(false, e.stack); } finally {
   try { asPg(bin('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']); } catch {}
   rmSync(dir, { recursive: true, force: true });
