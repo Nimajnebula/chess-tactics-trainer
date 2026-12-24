@@ -127,7 +127,10 @@ try {
   await page.waitForSelector('#i-mine .i-from');
   check(/testuser/.test(await page.textContent('#i-mine')) && await page.isVisible('#i-go') && await page.isHidden('#i-user') && await page.isHidden('#i-switch'), 'Import takes games from that account and offers no other player');
   await page.goto(URL0 + '#settings');
-  await page.click('#acct-check');
+  // When the page connected the account by itself, it has gone on to check its games by itself too,
+  // and another check would only say there is nothing new.
+  await page.waitForFunction(() => !document.getElementById('acct-check').disabled, null, { timeout: 90000 });
+  if (!/1 new game analyzed/.test(await page.textContent('#acct-status'))) await page.click('#acct-check');
   await page.waitForFunction(() => /1 new game analyzed/.test(document.getElementById('acct-status')?.textContent || ''), null, { timeout: 90000 });
   check(true, 'the new game was checked: ' + (await page.textContent('#acct-status')).trim());
   const n = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);

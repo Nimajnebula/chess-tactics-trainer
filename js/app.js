@@ -52,6 +52,7 @@ import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
 import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails, dayRows } from './level.js';
 import { OPENER, needsStarter, starterQueue, opener } from './starter.js';
+import { initFresh } from './fresh.js';
 import { counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { basicPuzzles, isBasic, isOwn } from './basics.js';
@@ -59,7 +60,7 @@ import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
-import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
+import { cloud, initAccount, renderAccount, startAccount, stopSync, isChecking, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
 import { THEMES, theme, setTheme, LOOKS, looks, setLook, lookHtml, followTop } from './theme.js';
 import { yourPlay } from './your-play.js';
@@ -1826,6 +1827,7 @@ safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solv
 // Move of the day is only there when players have shared one.
 safely('Menus', () => initMenus({ before: () => { $('menu-daily').hidden = !dailyPick().puzzle; } }));
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
+safely('Updates', () => initFresh({ page: () => document.documentElement.dataset.page, isBusy: () => !!abort || isChecking() }));
 catchReturn();
 route();
 // Today is drawn by script: show it once it is filled in, so nothing jumps on a slow phone.
