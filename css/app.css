@@ -2103,12 +2103,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 
 /* ---------- Train and going through a game: words, board, what is next ---------- */
 #view-train .train { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; align-items: start; }
-#view-train { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 330px))); }
-#view-train > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); transition: top .7s cubic-bezier(.2, .8, .2, 1); }
-/* The words never follow the bar: it moves behind them. The chance waits under the resting edge
-   while you solve, and heads the column once the puzzle is over. */
-#view-train:has(#puzzle-card .card.over) { --label: 104px; }
-#view-train .panel { position: static; display: flex; flex-direction: column; justify-content: flex-end; min-height: var(--bd); }
+#view-train .panel { position: static; } /* sticky would start a stacking context, and the words would lose their color */
 #view-train :is(.board-wrap, .ex-col) { width: var(--bd); max-width: none; }
 #view-train .card { padding: 0; background: none; }
 #view-train .card > h2 { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -2122,23 +2117,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #view-train .card.over.ok > .say { animation: say .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes say { from { transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { #view-train .card > .say { animation: none !important; } }
-/* The words sit right of the board, at eye level: under the resting edge while you solve, in the
-   middle once it is over. The number on the edge and the set are on the other side. */
+/* The words sit right of the board. Where, and where the buttons are, is the same for every page
+   with a board: see "One place for everything". */
 @media (min-width: 1181px) {
-  #view-train .more { order: 1; } #view-train .train > :is(.board-wrap, .ex-col) { order: 2; } #view-train .panel { order: 3; justify-content: center; }
-  #view-train .panel:not(:has(.card.over)) { justify-content: flex-start; padding-top: calc(50vh - 84px); }
-  #view-train .panel:not(:has(.card.over)) .card > .say { font-size: clamp(28px, 2.25vw, 44px); }
-  #p-facts { margin-top: 56px; }
-  /* What is at the foot of this column starts below the chance, even in a narrow, tall window where
-     the board ends just under the middle: the facts above it reach at least that far down. */
-  #view-train:has(> .win-now:not([hidden])):not(:has(#p-more.open)) #p-facts { display: grid; align-content: start; min-height: max(0px, var(--label) - 104px - 56px + 36px); }
-  /* Open, Details fills this column: the chance moves to the top of it and Details starts below. */
-  #view-train:has(#p-more.open) { --label: 104px; }
-  #view-train:has(> .win-now:not([hidden])) .more:has(> #p-more.open) { padding-top: 56px; }
-}
-/* Here the chance shares its column with the words, which start below it however short the window. */
-@media (min-width: 861px) and (max-width: 1180px) {
-  #view-train:has(> .win-now:not([hidden])) .panel { padding-top: calc(var(--label) - 104px + 44px); }
+  #view-train .more { order: 1; } #view-train .train > :is(.board-wrap, .ex-col) { order: 2; } #view-train .panel { order: 3; }
+  #p-facts { margin-top: 58px; }
 }
 .set-line { display: grid; justify-items: start; gap: 6px; margin-top: auto; }
 #p-facts { display: grid; gap: 22px; }
@@ -2408,7 +2391,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-count span, .switch input { border-width: 2px; }
 
 /* ---------- Boards to play on: Masters, Endgames, Unfinished wins, Spot the threat ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head, :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2574,37 +2557,22 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 
 /* ---------- Practice your openings ---------- */
 .ol-free { margin: 0; }
-:root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
-#ol-play:not([hidden]) { --bd: round(down, min(100vh - 170px, 100vw - 2 * var(--pad) - 660px), 8 * var(--px, 1px)); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 400px; gap: 24px 48px; align-items: start; }
-#ol-play .board-wrap { grid-column: 2; width: var(--bd); max-width: none; }
-#ol-play > .win-now { grid-area: 1 / 1; margin-top: calc(var(--bd) / 2 + 12px); white-space: normal; }
-#ol-play > .win-now[hidden] { display: none; }
-#ol-panel { grid-column: 3; max-height: var(--bd); overflow-y: auto; padding: 20px; background: var(--side-b); color: #fff; color-scheme: dark; box-shadow: 0 0 0 1px var(--n-line); --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--side-b); --card: var(--side-b); --soft: var(--n-soft); --line: var(--n-line); }
-.ol-card-in { display: grid; gap: 14px; } .ol-card-in :is(p, h2, h3) { margin: 0; }
-.ol-card-in h2 { font-size: 24px; overflow-wrap: anywhere; } .ol-card-in h3 { font: 600 20px/1.25 var(--head-font); letter-spacing: -.02em; }
-.ol-card-in .card-top { display: flex; justify-content: space-between; gap: 16px; } .ol-card-in .back { color: inherit; font-weight: 500; text-underline-offset: 5px; }
 #ol-panel .nb { white-space: nowrap; }
-.ol-moves { color: var(--ink2); font-size: 16px; }
-.ol-say { display: grid; gap: 6px; } .ol-say p:empty { display: none; }
-.ol-say.ok > p:first-child::before { content: "✓ "; color: #7fd19c; font-weight: 700; }
-#ol-panel .acts { gap: 4px 24px; }
-.ol-follow { display: grid; gap: 6px; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); } #ol-panel .ol-follow h3 { font-size: 17px; } @media (max-width: 1180px) { #ol-panel .ol-follow h3 { font-size: 15.5px; } }
+/* The table brings its own dark sheet: it reads on the white and the black side alike. */
+.mm-sheet { padding: 12px 10px; background: var(--side-b); color: #fff; color-scheme: dark; box-shadow: 0 0 0 1px var(--n-line); --ink: #fff; --muted: var(--n-muted); --line: var(--n-line); }
+.mm-sheet :is(.mm-n, .mm-none) { color: inherit; }
+@media (min-width: 1181px) { .mm-sheet .mm-san { min-height: 30px; } .mm-sheet .mm tbody :is(th, td) { padding: 2px 0; } }
+@media (min-width: 861px) { .mm-sheet .mm :is(th, td) { font-size: 15px; } .mm-sheet .mm :is(th, td):nth-child(1) { width: 54px; } .mm-sheet .mm :is(th, td):nth-child(2) { width: 70px; white-space: nowrap; word-spacing: 0; } }
+.ol-follow { display: grid; gap: 6px; } .ol-follow h3 { margin: 0; font: 600 17px/1.3 var(--body-font); }
 .ol-follow ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .ol-follow a { display: grid; gap: 2px; padding: 8px 0; color: inherit; font-size: 16px; line-height: 1.3; text-decoration: none; } .ol-follow a b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.ol-follow a:hover b { text-decoration-thickness: 2px; } .ol-follow a span { color: var(--muted); font-size: 14px; }
+.ol-follow a:hover b { text-decoration-thickness: 2px; } .ol-follow a span { font-size: 14px; }
 
 /* ---------- Smaller laptops and tablets ---------- */
-@media (min-width: 861px) and (max-width: 1180px) {
-  #ol-play:not([hidden]) { --bd: round(down, min(100vh - 240px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); grid-template-columns: var(--bd) minmax(0, 1fr); gap: 16px 28px; }
-  #ol-play > .win-now { grid-area: 1 / 1 / auto / -1; margin: 0; } #ol-play .board-wrap { grid-area: 2 / 1; } #ol-panel { grid-area: 2 / 2; }
-}
 @media (min-width: 861px) and (max-width: 1180px) {
   :root { --bd: round(down, min(100vh - 240px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); }
   .side { gap: 24px; } nav { gap: 22px; }
   .today { gap: 40px; --today-bd: min(100vh - 160px, 48vw); }
-  #view-train .train { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 20px 36px; }
-  #view-train .more { grid-column: 2; min-height: 0; }
-  #p-facts { margin-top: 0; grid-auto-flow: column; justify-content: start; gap: 28px; }
   #rv-main:not([hidden]) { --bd: round(down, min(100vh - 290px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); grid-template-columns: minmax(0, 1fr) var(--bd); gap: 24px 36px; }
   .rv-side { display: contents; } #rv-graphbox { grid-area: 2 / 2; } #rv-graph { height: 80px; } #rv-main .rv-panel { grid-area: 4 / 1 / auto / -1; height: 340px; }
   /* The words may be longer than the board: only the last, empty row grows with them. */
@@ -2664,7 +2632,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   #view-train .set-line { order: 1; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 44px; margin: 0; }
   .ticks i { width: 22px; }
   .pick-box { bottom: auto; top: 100%; }
-  #view-train > .win-now, #rv-main .win-now { position: static; order: 2; margin: 2px 0 8px; }
+  #view-train .win-now, #rv-main .win-now { position: static; order: 2; margin: 2px 0 8px; }
   #view-train .train > :is(.board-wrap, .ex-col) { order: 3; align-self: center; width: min(100vw, round(down, 100vh - 320px, 8 * var(--px, 1px))); min-width: min(100vw, 300px); margin: 0 -20px; }
   #view-train :is(.walnut, .board-wrap) { width: 100%; margin: 0; }
   #view-train #puzzle-card { order: 4; margin-top: 18px; }
@@ -2713,13 +2681,9 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head, :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side > :not(nav) { display: none; }
 
-  #ol-play:not([hidden]) { --bd: 100vw; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-  :root:has(#ol-play:not([hidden])) .side { min-height: 0; } :root:has(#ol-play:not([hidden])) .side > :not(nav) { display: none; }
-  #ol-play > .win-now { margin: 0 0 8px; } #ol-play .board-wrap { width: min(100vw, 100vh - 330px); min-width: min(100vw, 300px); margin: 0 -20px; align-self: center; } #ol-play .walnut { margin: 0; }
-  #ol-panel { max-height: none; margin: 12px -20px 0; padding-top: 14px; } .ol-card-in { gap: 10px; } .ol-card-in .card-top { order: 9; } .ol-card-in h2 { font-size: 21px; }
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
   [data-first] #setup-body { display: flex; flex-direction: column; } [data-first] main { padding: 8px 20px 96px; }
@@ -2768,7 +2732,6 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 /* Said about each step: the threat on the board, then your answer. */
 #th-play .th-step { font-weight: 600; }
 #th-about a { color: inherit; }
-@media (min-width: 861px) { #th-play .card { min-height: 230px; align-content: start; } }
 #th-play .th-msg { min-height: 1.5em; font-weight: 600; }
 .th-go { margin: 20px 0 0; }
 /* A last square with no neighbor takes the whole row. */
@@ -2821,12 +2784,10 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 /* ---------- Puzzle survival: laid out like Train, on the same bar ---------- */
 [data-page=survival] main { padding: 24px var(--pad) 40px; }
 [data-page=survival] .foot { display: none; }
-#view-survival { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 286px))); }
 [data-winbar=survival] :is(#view-survival > .head > h1, #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
 [data-winbar=survival] :is(.sv-about a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
 #view-survival > .head { display: block; margin: 0; padding: 0; background: none; }
 #view-survival > .head h1 { font-size: clamp(38px, 4.45vw, 64px); max-width: 9em; }
-#view-survival > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); }
 #sv-panel .card { padding: 0; background: none; }
 #sv-panel .say { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 #sv-panel .card p { margin: 14px 0 0; font: 400 17px/1.5 var(--body-font); max-width: 27em; }
@@ -2851,12 +2812,12 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   #view-survival:not([data-sv=play]) { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); }
   #view-survival:not([data-sv=play]) .board-wrap { position: absolute; top: 104px; right: var(--pad); width: var(--bd); max-width: none; }
   #view-survival:not([data-sv=play]) :is(#sv-panel, .head) { max-width: calc(100vw - 2 * var(--pad) - var(--bd) - 40px); }
-  #view-survival[data-sv=intro] > .win-now { display: none; }
+  #view-survival[data-sv=intro] .win-now { display: none; }
   #sv-missed { --miss: min((100vh - 208px) / 3, 24vw); position: absolute; top: 104px; right: var(--pad); display: grid; gap: 24px; width: var(--bd); }
   .sv-low { position: absolute; top: max(calc(50vh + 24px), 350px); }
   #view-survival[data-sv=over] .say { font-size: clamp(38px, 4.45vw, 64px); }
 }
-#view-survival[data-sv=over]:has(#sv-missed:not(:empty)) .board-wrap, #view-survival[data-sv=over] > .win-now { display: none; }
+#view-survival[data-sv=over]:has(#sv-missed:not(:empty)) .board-wrap, #view-survival[data-sv=over] .win-now { display: none; }
 
 /* A run: the score and lives, the board, then what to do. The words never follow the bar. */
 #view-survival[data-sv=play] > .head, #view-survival[data-sv=over] > .head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -2866,7 +2827,6 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   [data-sv=play] #sv-stats { display: flex; flex-flow: column; flex-wrap: nowrap; align-items: flex-start; gap: 20px; min-height: var(--bd); }
   [data-sv=play] #sv-stats .solved b { font-size: clamp(48px, 5vw, 76px); line-height: 1; }
   [data-sv=play] #sv-stats .total { margin-top: auto; }
-  [data-sv=play] #sv-panel { margin-top: calc(var(--label) - 104px); }
 }
 @media (min-width: 861px) and (max-height: 700px) {
   [data-sv=play] #sv-stats { gap: 6px; } [data-sv=play] #sv-stats .solved b { font-size: 40px; }
@@ -2875,21 +2835,20 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 @media (min-width: 861px) and (max-width: 1180px) {
   #view-survival:not([data-sv=play]) { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
   [data-sv=play] .sv { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 0 36px; align-items: start; }
-  [data-sv=play] #sv-stats { grid-area: 1 / 1; flex-flow: row wrap; justify-content: space-between; min-height: 0; gap: 8px 16px; }
+  [data-sv=play] #sv-stats { grid-area: 2 / 1; flex-flow: row wrap; justify-content: space-between; min-height: 0; gap: 8px 16px; }
   [data-sv=play] #sv-stats .solved b { font-size: 30px; line-height: 1.2; } [data-sv=play] #sv-stats .total { display: none; }
-  [data-sv=play] .board-wrap { grid-area: 1 / 2; }
-  [data-sv=play] #sv-panel { grid-area: 1 / 1; margin-top: calc(var(--label) - 104px + 52px); }
+  [data-sv=play] .sv { grid-template-rows: auto 1fr; } [data-sv=play] .board-wrap { grid-area: 1 / 2 / span 2; } [data-sv=play] .sv-say { grid-area: 1 / 1; }
 }
 @media (max-width: 860px) {
   [data-page=survival] main { padding: 16px 20px 96px; }
-  #view-survival:not([hidden]) { display: flex; flex-direction: column; } #view-survival .sv { display: contents; }
+  #view-survival:not([hidden]) { display: flex; flex-direction: column; } #view-survival :is(.sv, .sv-say) { display: contents; }
   #view-survival[data-sv=intro] > .head { min-height: 0; }
   #view-survival > .head h1 { font-size: 34px; max-width: none; }
   #view-survival .board-wrap { align-self: center; width: min(100vw, 100vh - 420px); min-width: min(100vw, 280px); max-width: none; margin: 16px -20px 0; }
   #view-survival .walnut { width: 100%; }
   #sv-panel { margin-top: 18px; } #sv-panel .say { font-size: 28px; } #sv-panel .card > p { margin-top: 8px; } #sv-panel .card > .acts { margin-top: 16px; }
   #sv-panel .acts .btn { flex: 1 0 100%; }
-  #view-survival[data-sv=intro] > .win-now { display: none; }
+  #view-survival[data-sv=intro] .win-now { display: none; }
   #view-survival[data-sv=over] .board-wrap { order: 3; } #view-survival[data-sv=over] .say { font-size: 34px; } #view-survival[data-sv=over] #sv-panel { margin-top: 8px; }
   .sv-top { min-height: calc(50vh - 142px); } .sv-low { padding-top: 24px; }
   #sv-missed { --miss: 124px; display: grid; gap: 18px; margin-top: 32px; }
@@ -2897,7 +2856,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; } :root:has(#view-survival[data-sv=play]:not([hidden])) .side > :not(nav) { display: none; }
   [data-sv=play] #sv-stats { order: 1; align-items: center; justify-content: space-between; min-height: 44px; gap: 16px; } [data-sv=play] #sv-stats .total { display: none; }
   [data-sv=play] #sv-stats .stat:not(.total) { display: flex; align-items: baseline; gap: 8px; } [data-sv=play] #sv-stats .streak span:not(.sv-lives) { display: none; } [data-sv=play] #sv-stats b { line-height: 1; }
-  #view-survival[data-sv=play] > .win-now { position: static; order: 2; margin: 2px 0 8px; }
+  #view-survival[data-sv=play] .win-now { position: static; order: 2; margin: 2px 0 8px; }
   #view-survival[data-sv=play] .board-wrap { order: 3; width: min(100vw, 100vh - 330px); margin-top: 0; }
   [data-sv=play] #sv-panel { order: 4; }
 }
@@ -2913,12 +2872,11 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .desk .ex-wrap, .desk .ex-wrap.exploring { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: none; }
 .desk .ex-bar { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 .desk-a { grid-area: 1 / 1; display: grid; gap: 14px; align-content: start; min-height: var(--bd); }
-.desk { --rest: calc(clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 340px))) - 104px); } /* from the top of the board to the bar's edge at rest */
-.desk-b { grid-area: 1 / 3; padding-top: var(--rest); }
+.desk-b { grid-area: 1 / 3; }
 .desk-top { display: grid; gap: 12px; align-content: start; } .desk-top > * { margin: 0; }
 @media (min-width: 1181px) { .desk-top.rest { min-height: calc(var(--rest) - 66px); } } /* the story starts under the edge, not across it */
-[data-winbar] :is(.desk-a > .back, .desk-a > div:not(.ex-tools) > :not(.eg-strength), .eg-strength > span, .desk-b > .win-now, .desk .card > :not(.acts), .desk .acts > .txt) { color: #fff; mix-blend-mode: difference; }
-[data-winbar] :is(.desk-a > div:not(.ex-tools) > :not(.eg-strength), .desk .card > :not(.acts)) :is(a, b, i, p, span, summary, .meta) { color: inherit; }
+[data-winbar] :is(.desk-a > .back, .desk-a > div:not(.ex-tools) > :not(.eg-strength), .eg-strength > span, .desk-b > .win-now, .desk .card > :not(.acts, .mm-sheet), .desk .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(.desk-a > div:not(.ex-tools) > :not(.eg-strength), .desk .card > :not(.acts, .mm-sheet)) :is(a, b, i, p, span, summary, .meta) { color: inherit; }
 .desk-a > div:not(.ex-tools) { display: grid; gap: 12px; }
 .desk-a > div > *, .desk .card > * { margin: 0; }
 .desk-a h2 { font: 600 24px/1.2 var(--head-font); letter-spacing: -.02em; }
@@ -2934,9 +2892,8 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .desk .card > .say { font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .desk .card > .status:empty { display: none; }
 .desk .card > .explain { display: grid; gap: 10px; padding: 0; border: 0; background: none; }
-.desk .card > .acts { margin-top: 8px; }
 .desk .acts .btn { white-space: normal; }
-.desk .po-turn { font-weight: 600; min-height: 3em; }
+.desk .po-turn { font-weight: 600; }
 .eg-strength { font-size: 17px; color: inherit; } .eg-strength select { min-height: 44px; }
 /* Once a moment is over: step through it, or try a move of your own. */
 .desk .ex-tools:not([hidden]) { display: grid; gap: 12px; padding: 18px 20px; border: 0; background: var(--side-b); box-shadow: 0 0 0 1px var(--n-line); color: #fff; color-scheme: dark; --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--side-b); --card: var(--n-card); --soft: var(--n-soft); --line: var(--n-line); }
@@ -2951,7 +2908,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 @media (min-width: 861px) and (max-width: 1180px) {
   .desk:not([hidden]) { grid-template-columns: minmax(0, 1fr) var(--bd); grid-template-rows: auto 1fr; gap: 0 36px; }
   .desk > :is(.board-wrap, .ex-col) { grid-area: 1 / 2 / span 2; }
-  .desk-b { grid-area: 1 / 1; padding: 0; } .desk-a { grid-area: 2 / 1; min-height: 0; margin-top: 28px; }
+  .desk-b { grid-area: 1 / 1; } .desk-a { grid-area: 2 / 1; min-height: 0; }
 }
 @media (max-width: 860px) {
   :root:has(.desk:not([hidden])) main { padding: 16px 20px 96px; }
@@ -2962,7 +2919,6 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .desk .walnut { width: 100%; margin: 0; }
   .desk-b > div { order: 3; } .desk-a { order: 4; min-height: 0; margin-top: 28px; }
   .desk .card { gap: 8px; } .desk .card > .say { font-size: 26px; }
-  .desk .po-turn { min-height: 0; }
   .desk-a > .back { order: 1; }
 }
 
@@ -2994,7 +2950,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 /* ---------- Endgames: the next one on a big board, then the five sets ---------- */
 /* The first screen is split like the evaluation bar at rest: the headline above the edge, the next
    endgame below it. The sets under it take turns being the dark and the light side. */
-#view-endgames { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); --mid: max(50vh, 330px); }
+#view-endgames:has(#eg-play[hidden]) { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); --mid: max(50vh, 330px); }
 main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd); align-items: start; gap: 0 56px; margin-bottom: 0; padding: 0 var(--pad) 56px; color-scheme: inherit; background: linear-gradient(var(--side-b) calc(var(--mid) - var(--top, 80px)), var(--side-w) 0); }
 #view-endgames > .head h1 { grid-area: 1 / 1; margin: 24px 0 0; font-size: clamp(38px, 4.45vw, 64px); max-width: 8em; }
 #eg-hero { display: contents; }
@@ -3014,7 +2970,7 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
 :is(.eh-board, .es-board):hover .mini { box-shadow: 0 0 0 4px var(--pick); }
 :root:has(#view-endgames:not([hidden]) #eg-gallery:not([hidden])) .foot { padding-top: 0; }
 @media (min-width: 861px) and (max-width: 1180px) {
-  #view-endgames { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
+  #view-endgames:has(#eg-play[hidden]) { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
   .es { grid-template-columns: minmax(0, 1fr) 240px; gap: 28px 36px; } .es-list { grid-column: 1; margin: 0; } .es-board { grid-area: 1 / 2 / span 2; } .es p { max-width: 30em; }
 }
 @media (max-width: 860px) {
@@ -3188,6 +3144,39 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   :root[data-menu-open][data-page] .side nav a[aria-expanded=true] { font-weight: 700; box-shadow: inset 0 3px 0 light-dark(var(--side-b), #fff); }
 }
 
+/* ---------- One place for everything ---------- */
+/* Puzzles, threats, endgames, openings, master games, unfinished wins and survival share one layout.
+   Left of the board: what this is, and your place in the day at the foot. Right of it (.say-col): the
+   chance, the headline, the words and the buttons. The buttons never move: their first row ends level
+   with --foot. The words start at the bar's resting edge, and only a long text makes them start higher. */
+:root {
+  --rest: calc(50vh - 90px); /* from the top of the board to just under the resting edge */
+  --foot: max(var(--bd), min(var(--rest) + 290px, 100vh - 168px));
+}
+@media (min-width: 861px) {
+  .say-col:is(#view-train *, .desk *, [data-sv=play] *) { display: flex; flex-direction: column; gap: 0; min-width: 0; height: var(--foot); min-height: 0; padding: 0; }
+  .say-col:is(#view-train *, .desk *, [data-sv=play] *)::before { content: ""; flex: 0 1 var(--rest); }
+  .say-col > .win-now { flex: none; min-height: 31px; margin: 0 0 16px; }
+  .say-col:is(#view-train *, .desk *, [data-sv=play] *) > div, .say-col > div > .card:is(#view-train *, .desk *, [data-sv=play] *) { display: flex; flex-direction: column; flex: 1 0 auto; gap: 0; margin: 0; }
+  .say-col .card:is(#view-train *, .desk *, [data-sv=play] *) > * { flex: none; margin: 14px 0 0; }
+  .say-col .card:is(#view-train *, .desk *, [data-sv=play] *) > .say { margin: 0; }
+  .say-col .card:is(#view-train *, .desk *, [data-sv=play] *) > :is(p, .status):empty { display: none; }
+  /* One row high, whatever is in it: a second row of buttons hangs below. What a page adds stays above. */
+  .say-col .card:is(#view-train *, .desk *, [data-sv=play] *) > .acts:is(*, #x) { order: 2; height: 56px; min-height: 0; margin-top: auto; padding: 0; gap: 0 28px; align-content: flex-start; }
+  .say-col .card:is(#view-train *, .desk *, [data-sv=play] *) > :nth-last-child(1 of :not(.acts, :empty)) { margin-bottom: 16px; }
+  .say-col .acts:is(#view-train *, .desk *, [data-sv=play] *) > :is(.txt, .btn):is(*, #x) { min-height: 56px; }
+}
+/* What a page is starts at one height too: under the way back, or where it would be. */
+@media (min-width: 1181px) { .desk[data-session] .desk-a { padding-top: 58px; } .desk .desk-a { box-sizing: border-box; } }
+/* Not enough room for three columns: the words, then the rest under them, all left of the board. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .say-col:is(#view-train *, .desk *, [data-sv=play] *) { height: auto; min-height: 320px; margin-bottom: 72px; }
+  .say-col:is(#view-train *, .desk *, [data-sv=play] *)::before { display: none; }
+  #view-train .train { grid-template-columns: minmax(0, 1fr) var(--bd); grid-template-rows: auto 1fr; gap: 0 36px; }
+  #view-train .train > :is(.board-wrap, .ex-col) { grid-area: 1 / 2 / span 2; }
+  #view-train .panel { grid-area: 1 / 1; } #view-train .more { grid-area: 2 / 1; min-height: 0; } #view-train .more:has(> #p-more.open) { height: auto; }
+}
+
 /* ---------- Phones: fitted to the screen you can see ----------
    Sizes come from svh, the height left while Safari shows its toolbars. (vh is the height without
    them, so boards sized with it pushed the words and buttons under the menu.) env() is the room the
@@ -3243,10 +3232,10 @@ button, a, summary, select, label { touch-action: manipulation; }
   #t-acts { margin-top: 14px; } #t-acts .btn { min-height: 52px; } #t-stats { margin-top: 14px; }
 
   /* Playing: where you are, the board, whose move it is and the buttons, all without scrolling. */
-  :root:is([data-page=train], [data-reviewing]) main, :root:has(:is(.desk, #ol-play):not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
+  :root:is([data-page=train], [data-reviewing]) main, :root:has(.desk:not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
   :root:is([data-page=train], [data-reviewing]) .side, :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
-  :is(#view-train, .desk, #view-survival, #ol-play, #rv-main) .win-now b { font-size: 19px; }
-  #view-train > .win-now, .desk .win-now, #ol-play > .win-now, #view-survival[data-sv=play] > .win-now { min-height: 26px; margin: 0 0 6px; }
+  :is(#view-train, .desk, #view-survival, #rv-main) .win-now b { font-size: 19px; }
+  #view-train .win-now, .desk .win-now, #view-survival[data-sv=play] .win-now { min-height: 26px; margin: 0 0 6px; }
   #view-train .train > :is(.board-wrap, .ex-col), .desk > :is(.board-wrap, .ex-col), #view-survival[data-sv=play] .board-wrap { width: var(--play); min-width: 0; }
   #view-train #puzzle-card, [data-sv=play] #sv-panel { margin-top: 8px; }
   #view-train .card > h2, .desk .card > .say, #sv-panel .say { font-size: 24px; line-height: 1.12; }
@@ -3256,7 +3245,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   [data-winbar] #view-train .card.over > .p-share.up { color: #fff; mix-blend-mode: difference; }
   #view-train .set-line :is(.fb, .fb.txt) { color: #fff; }
   .desk .card { gap: 3px; margin-top: 8px; } .desk .card > :is(p, .status) { font-size: 16px; line-height: 1.4; }
-  .desk .card > .acts { margin-top: 0; } #th-play .th-msg { min-height: 0; } #th-play .th-msg:empty { display: none; } #th-play .th-step { font-size: 15px; }
+  .desk .card > .acts { margin-top: 0; } #th-play .th-msg { min-height: 0; } #th-play .th-msg:empty { display: none; }
   /* Once it is over, the next one stays in reach above the menu. (Before that the buttons are plain
      words on the bar: sticky would start a stacking context, and they would lose their color.) */
   #view-train .card.over > .acts, .desk .card.over > .acts { position: sticky; z-index: 15; bottom: calc(var(--tabs) - 1px); margin: 4px -20px 0; padding: 4px 20px; }
@@ -3270,9 +3259,6 @@ button, a, summary, select, label { touch-action: manipulation; }
   .desk .desk-a > .back::before { margin: 0; font-size: 24px; line-height: 1; }
   .desk-a { margin-top: 22px; }
 
-  /* Opening practice: the board, then the words on their dark field. */
-  #ol-play .board-wrap { width: var(--play); min-width: 0; }
-  #ol-panel { margin-top: 0; } .ol-card-in { gap: 6px; }
 
   /* A game: its name, the board, the buttons, then what this move was. */
   #rv-main .rv-left { width: auto; } #rv-main .board-wrap { width: min(100vw, max(256px, round(down, var(--scr) - 196px, 8 * var(--px, 1px)))); margin: 0 auto; }
@@ -3320,10 +3306,10 @@ button, a, summary, select, label { touch-action: manipulation; }
   :root { --play: round(down, 100svh - 60px - env(safe-area-inset-bottom, 0px), 8 * var(--px, 1px)); }
 }
 @media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
-  :is(#view-train, .desk, #ol-play, #rv-main):not([hidden]), #view-survival[data-sv=play]:not([hidden]) { display: grid !important; grid-template-columns: var(--play) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; gap: 0 24px; align-items: start; }
-  :is(#view-train .set-line, #view-train > .win-now, #puzzle-card, #p-facts, #p-more, #p-ex-tools, .desk-a, .desk-a > div, .desk-b > *, #ol-play > .win-now, #ol-panel, #rv-head, #rv-main .win-now, #rv-say, #rv-graphbox, #rv-panel, #rv-report, #sv-stats, #view-survival > .win-now, #sv-panel):is(*, #x) { grid-column: 2; grid-row: auto; }
-  :is(#view-train .train, .desk, #ol-play, #view-survival .sv) > :is(.board-wrap, .ex-col):is(*, #x), #rv-main .rv-left:is(*, #x) { grid-area: 1 / 1 / span 7; order: 0; position: sticky; top: 4px; align-self: start; justify-self: start; width: var(--play); max-width: none; margin: 0; }
+  :is(#view-train, .desk, #rv-main):not([hidden]), #view-survival[data-sv=play]:not([hidden]) { display: grid !important; grid-template-columns: var(--play) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; gap: 0 24px; align-items: start; }
+  :is(#view-train .set-line, #view-train .win-now, #puzzle-card, #p-facts, #p-more, #p-ex-tools, .desk-a, .desk-a > div, .desk-b > *, #rv-head, #rv-main .win-now, #rv-say, #rv-graphbox, #rv-panel, #rv-report, #sv-stats, #view-survival .win-now, #sv-panel):is(*, #x) { grid-column: 2; grid-row: auto; }
+  :is(#view-train .train, .desk, #view-survival .sv) > :is(.board-wrap, .ex-col):is(*, #x), #rv-main .rv-left:is(*, #x) { grid-area: 1 / 1 / span 7; order: 0; position: sticky; top: 4px; align-self: start; justify-self: start; width: var(--play); max-width: none; margin: 0; }
   #rv-main .board-wrap { width: calc(var(--play) - 44px); }
   .desk:not([data-session]) .desk-a > .back { left: calc(var(--play) + 12px); }
-  #ol-panel, #rv-main #rv-graphbox, #rv-main .rv-panel, #rv-main #rv-report:not([hidden]) { margin-left: 0; margin-right: 0; }
+  #rv-main #rv-graphbox, #rv-main .rv-panel, #rv-main #rv-report:not([hidden]) { margin-left: 0; margin-right: 0; }
 }

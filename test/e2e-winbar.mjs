@@ -103,12 +103,18 @@ try {
   await pick('missed_win', 'Missed wins');
   check(await yellow() === 0, 'and on Train nothing on the board is');
   check(near((await bar()).h, 50) && (await bar()).w === 100 && (await bar()).color === 'white', 'while you solve the bar rests in the middle: ' + (await bar()).h);
-  for (const [width, height] of [[1280, 720], [1100, 800], [1440, 900]]) {
+  for (const [width, height] of [[1280, 720], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(800);
     const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); const label = y('[data-win=train]'), say = y('#puzzle-card .say'); return [label.top - y('.winbar i').top, Math.max(say.top - label.bottom, say.left - label.right)].map(Math.round); });
     check(g[0] >= 4 && g[1] >= 16, `${width}x${height}: the label sits under the edge, clear of the headline (${g})`);
   }
+  // With two columns the chance heads the words, level with the top of the board.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.waitForTimeout(800);
+  const two = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); const label = y('[data-win=train]'); return [label.top - y('#board').top, y('#puzzle-card .say').top - label.bottom].map(Math.round); });
+  check(two[0] === 0 && two[1] === 16, `1100x800: the label starts level with the board, the headline under it (${two})`);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await clear('while you solve');
   check(await words() === '?% chance for White', 'and the edge gives nothing away: ' + await words());
   check(!/\d+%|missed a win|to play and win/i.test(await page.textContent('#view-train')), 'nor do the words, Details included');

@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=429a2675">
+<link rel="stylesheet" href="css/app.css?v=04d8ec92">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -96,9 +96,9 @@
 
   <section id="view-train" class="view" hidden>
     <h1 class="sr">Puzzles</h1>
-    <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
     <div class="train">
-      <aside class="panel">
+      <aside class="panel say-col">
+        <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
         <div id="puzzle-card"></div>
       </aside>
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
@@ -266,7 +266,7 @@
       <div class="board-wrap"><div class="walnut"><div id="m-board" aria-label="Master game board"></div></div></div>
       <aside class="panel mstudy" id="m-panel">
         <div class="desk-a"><a href="#masters" class="back">All games</a><div id="m-about"></div></div>
-        <div class="desk-b"><p class="win-now" data-win="masters" hidden><b></b> <span></span> <small></small></p><div id="m-say"></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="masters" hidden><b></b> <span></span> <small></small></p><div id="m-say"></div></div>
       </aside>
     </div>
   </section>
@@ -281,7 +281,7 @@
       <div class="board-wrap"><div class="walnut"><div id="eg-board" aria-label="Endgame board"></div></div></div>
       <aside class="panel mstudy" id="eg-panel">
         <div class="desk-a"><a href="#endgames" class="back">All endgames</a><div id="eg-about"></div><div id="eg-day" class="day-line"></div></div>
-        <div class="desk-b"><p class="win-now" data-win="endgames" hidden><b></b> <span></span> <small></small></p><div id="eg-say"></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="endgames" hidden><b></b> <span></span> <small></small></p><div id="eg-say"></div></div>
       </aside>
     </div>
   </section>
@@ -294,10 +294,12 @@
       </div>
     </header>
     <div id="ol-gallery"></div>
-    <div id="ol-play" hidden>
-      <p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p>
+    <div id="ol-play" class="desk" hidden>
       <div class="board-wrap"><div class="walnut"><div id="ol-board" aria-label="Opening board"></div></div></div>
-      <aside id="ol-panel" aria-label="Opening practice"></aside>
+      <aside class="panel" id="ol-panel" aria-label="Opening practice">
+        <div class="desk-a"><a href="#lines" class="back">All openings</a><div id="ol-about"></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p><div id="ol-say"></div></div>
+      </aside>
     </div>
   </section>
 
@@ -313,7 +315,7 @@
       <div class="board-wrap"><div class="walnut"><div id="fs-board" aria-label="Your unfinished game"></div></div></div>
       <aside class="panel">
         <div class="desk-a"><a href="#finish" class="fs-back back">All positions</a><div id="fs-about"></div></div>
-        <div class="desk-b"><p class="win-now" data-win="finish" hidden><b></b> <span></span> <small></small></p><div id="fs-card"></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="finish" hidden><b></b> <span></span> <small></small></p><div id="fs-card"></div></div>
       </aside>
     </div>
   </section>
@@ -331,7 +333,7 @@
       <div class="board-wrap"><div class="walnut"><div id="th-board" aria-label="Spot the threat board"></div></div></div>
       <aside class="panel">
         <div class="desk-a"><a href="#threats" class="fs-back back">All threats</a><div id="th-about"></div><div id="th-day" class="day-line"></div></div>
-        <div class="desk-b"><p class="win-now" data-win="threats" hidden><b></b> <span></span> <small></small></p><div id="th-card" aria-live="polite"></div></div>
+        <div class="desk-b say-col"><p class="win-now" data-win="threats" hidden><b></b> <span></span> <small></small></p><div id="th-card" aria-live="polite"></div></div>
       </aside>
     </div>
   </section>
@@ -448,11 +450,10 @@
     <header class="head">
       <h1>Puzzle survival</h1>
     </header>
-    <p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p>
     <div class="sv">
       <div class="stats" id="sv-stats" aria-label="This run"></div>
       <div class="board-wrap"><div class="walnut"><div id="sv-board" aria-label="Survival board"></div></div></div>
-      <div id="sv-panel"></div>
+      <div class="sv-say say-col"><p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p><div id="sv-panel"></div></div>
       <div id="sv-missed"></div>
     </div>
   </section>
@@ -720,7 +721,7 @@
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=3be65d93",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=6c065f36",
   "./js/opening-practice.js": "./js/opening-practice.js?v=07491b0a",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
   "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
@@ -758,7 +759,7 @@
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
   "./js/theme.js": "./js/theme.js?v=15a699dd",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
-  "./js/threat-view.js": "./js/threat-view.js?v=150e44c5",
+  "./js/threat-view.js": "./js/threat-view.js?v=7534afe1",
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/today.js": "./js/today.js?v=9496a953",

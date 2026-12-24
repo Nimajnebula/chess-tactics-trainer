@@ -126,7 +126,7 @@ try {
   await a.page.waitForSelector('#p-hint');
   check(/FinnChess found a brilliant move here\. Can you\?/.test(await a.text('#puzzle-card')), 'it opens on Train under Finn\'s name');
   check(!/Nxe5|88|1510/.test(await a.text('#view-train .train')) && await a.page.evaluate(() => 'rest' in document.documentElement.dataset), 'where the answer, the ratings and the bar stay hidden');
-  const boxes = await a.page.evaluate(() => ['#view-train > .win-now', '#p-details'].map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height]));
+  const boxes = await a.page.evaluate(() => ['#view-train .win-now', '#p-details'].map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height]));
   check(!boxes[0][2] || !boxes[1][2] || boxes[0][1] <= boxes[1][0], `the chance and Details don't overlap (${JSON.stringify(boxes.map((b) => b.map(Math.round)))})`);
   await a.shot('solve-desktop');
   await a.tap('f3', 'e5');
