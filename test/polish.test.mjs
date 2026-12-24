@@ -82,6 +82,7 @@ const menu = (name) => {
 test('Practice and You open a menu with every page that has no word of its own', () => {
   assert.deepEqual(menu('practice').map((m) => m[2]), ['Puzzles', 'Browse puzzles', 'Spot the threat', 'Unfinished wins', 'Survival', 'Endgames', 'Master games', 'Opening practice', 'Move of the day']);
   assert.deepEqual(menu('you').map((m) => m[2]), ['Your play', 'Your week', 'Tactics score', 'Opening results', 'Friends', 'Settings', 'How it works']);
+  assert.ok(html.indexOf('data-sub="friends"') > html.indexOf('id="menu-site"'), 'Friends is under The site');
   for (const name of ['practice', 'you']) {
     assert.match(html, new RegExp(`data-menu="${name}" role="button" aria-expanded="false" aria-controls="menu-${name}"`));
     for (const [href, sub] of menu(name)) assert.equal(href, sub);
