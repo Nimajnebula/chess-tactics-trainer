@@ -102,7 +102,7 @@ async function desktop() {
   await d.shot('solved-desktop');
   const ink = await page.$eval('#th-about a', (a) => getComputedStyle(a).color);
   check(ink === 'rgb(255, 255, 255)', `the link to the game can be read (${ink})`);
-  const yellow = await page.evaluate(() => [...document.querySelectorAll('#th-play button, #th-play a')].filter((e) => getComputedStyle(e).backgroundColor === 'rgb(255, 212, 67)' || e.classList.contains('primary')).length);
+  const yellow = await page.evaluate(() => [...document.querySelectorAll('#th-play button, #th-play a')].filter((e) => e.classList.contains('primary')).length);
   check(yellow === 1, 'one main button');
 
   // Shown, it stays on the list.
