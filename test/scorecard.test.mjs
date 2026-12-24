@@ -47,3 +47,9 @@ test('rateText', () => {
   assert.equal(rateText({ rate: null }), '–');
   assert.equal(rateText({ rate: 2 / 3 }), '67%');
 });
+
+test('a tactic you mostly miss is not called your best', () => {
+  const s = scorecard([P('hanging', 'Free pieces', 7, 4)], [{ key: 'hanging', found: 2 }]);
+  assert.equal(s.focus[0].key, 'hanging');
+  assert.equal(s.best, null);
+});

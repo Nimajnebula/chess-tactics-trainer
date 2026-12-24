@@ -24,8 +24,8 @@ export function scorecard(patterns = [], tactics = []) {
   const focus = rows.filter((r) => r.missed + r.allowed > 0)
     .sort((a, b) => (b.missed + b.allowed) - (a.missed + a.allowed) || (a.rate ?? 1) - (b.rate ?? 1) || a.name.localeCompare(b.name))
     .slice(0, 3);
-  // Your best tactic: found at least twice, with the highest spot rate.
-  const best = rows.filter((r) => r.found >= 2).sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || b.found - a.found)[0] || null;
+  // Your best tactic: found at least twice, with the highest spot rate, and spotted at least half the time.
+  const best = rows.filter((r) => r.found >= 2 && r.rate >= 0.5).sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || b.found - a.found)[0] || null;
   return { rows, totals, focus, best };
 }
 

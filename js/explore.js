@@ -285,10 +285,10 @@ export function mountExplorer({ boardEl, board, prefix, getEngine, isShown, onWi
   <p class="ex-title"><b>Analysis board</b> <span class="meta">Step through the line, or play any move to try your own.</span></p>
   <p class="ex-now" aria-live="polite"></p>
   <div class="row rv-nav">
-    <button type="button" data-nav="first" aria-label="Start of the line">⏮</button>
-    <button type="button" data-nav="prev" aria-label="Previous move">◀</button>
-    <button type="button" data-nav="next" aria-label="Next move" class="primary">▶</button>
-    <button type="button" data-nav="last" aria-label="End of the line">⏭</button>
+    <button type="button" data-nav="first" aria-label="Start of the line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.6v14H6zM19 5v14l-9.4-7z"/></svg></button>
+    <button type="button" data-nav="prev" aria-label="Previous move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 4.5v15L6.5 12z"/></svg></button>
+    <button type="button" data-nav="next" aria-label="Next move" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5v15l11-7.5z"/></svg></button>
+    <button type="button" data-nav="last" aria-label="End of the line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5H18v14h-2.6zM5 5v14l9.4-7z"/></svg></button>
     <button type="button" data-nav="flip" class="ghost">Flip board</button>
   </div>
   <p class="ex-line"></p>

@@ -80,7 +80,7 @@ export function renderScorecard(onPractice) {
         <td data-l="You found it">${pill('found', row.found)}</td><td data-l="You missed it">${pill('missed', row.missed, 'missed', row)}</td>
         <td data-l="You allowed it">${pill('allowed', row.allowed, 'allowed', row)}</td>
         <td data-l="Spot rate" class="sc-rate">${meter(row)}<b>${rateText(row)}</b></td></tr>`).join('')}</tbody></table>
-      <p class="meta">Click a missed or allowed number to practice those puzzles.</p>
+      <p class="meta">Pick a missed or allowed number to practice those puzzles.</p>
     </section>
     <details class="how-calc"><summary>How this is worked out</summary>
       <p class="meta">"Found" counts the times your opponent's mistake gave you this tactic and you played it. "Missed" and "allowed" count games: "missed" means the best line had this tactic and you played something else; "allowed" means your move let the opponent use it. The spot rate is found out of found plus missed.</p>

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText } from '../js/winbar.js';
+import { between, swingWin, clampWin, winFor, puzzleWin, sayFor, setWin, waitWin, showWinBar, edgeText, clearOf } from '../js/winbar.js';
 import { importSources } from '../js/accounts.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -219,4 +219,15 @@ test('an import takes games from the accounts you linked, and the switch narrows
   assert.deepEqual(importSources({ chesscom: { user: 'Ann' } }), [{ site: 'chesscom', user: 'Ann' }]);
   assert.deepEqual(importSources({ chesscom: { user: '' } }), []);
   assert.deepEqual(importSources(undefined), []);
+});
+
+test('the edge of the bar moves to the nearest gap between lines, never through one', () => {
+  const lines = [[100, 120], [126, 146], [152, 172]];
+  assert.equal(clearOf(123, lines), 0); // already between two lines
+  assert.equal(clearOf(130, lines), -5); // up, above the second line
+  assert.equal(clearOf(142, lines), 5); // down, below it
+  assert.equal(clearOf(90, lines), 0);
+  assert.equal(clearOf(110, [[100, 118], [112, 140]], 40), -11); // lines that touch count as one
+  assert.equal(clearOf(300, [[200, 400]]), 0); // nothing close by: it stays
+  assert.equal(clearOf(50, []), 0);
 });
