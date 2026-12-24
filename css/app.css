@@ -2809,7 +2809,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 [data-page=survival] .foot { display: none; }
 #view-survival { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 286px))); }
 [data-winbar=survival] :is(#view-survival > .head > :is(h1, .subnav), #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
-[data-winbar=survival] :is(.subnav a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
+[data-winbar=survival] :is(.subnav a, .sv-about a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
 #view-survival > .head { display: block; margin: 0; padding: 0; background: none; }
 #view-survival > .head h1 { font-size: clamp(38px, 4.45vw, 64px); max-width: 9em; }
 #view-survival > .head .subnav { flex-wrap: wrap; gap: 0 22px; margin: 0 0 28px; }
