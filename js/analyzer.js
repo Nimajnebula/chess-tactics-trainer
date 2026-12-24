@@ -6,6 +6,7 @@ import { gameSkills, pgnClocks, SKILL_RULES } from './skill-stats.js';
 import { userResult, lostOnTime } from './openings.js';
 import { PEER_NODES } from './skill-score.js';
 import { findLead } from './finish.js';
+import { clockRecord } from './clock.js';
 import { findBrilliant } from './brilliant.js';
 import { findThreat, threatLook } from './threat.js';
 
@@ -287,7 +288,7 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
   // Your brilliant moves, for your friends to find (js/brilliant.js). false: looked for, none there.
   const brilliant = all ? await findBrilliant(moves, game.userColor, all, look, { headers: chess.getHeaders(), openingPly: game.opening?.ply }) : [];
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}), ...(lead ? { lead } : {}), brilliant: brilliant.length ? brilliant : false };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}), ...(lead ? { lead } : {}), brilliant: brilliant.length ? brilliant : false, tm: clockRecord(game, moves, curve) };
   return { puzzles, summary };
 }
 
@@ -401,7 +402,7 @@ export function endgameStart(fens) {
 const SKILL_NODES = PEER_NODES;
 const THREAT_NODES = 150000;
 // Days per move: the clock says nothing about time management.
-const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
+export const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
 
 export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };
 
