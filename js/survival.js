@@ -15,6 +15,7 @@ import { CLASSICS, classicPgn } from './masters.js';
 export { difficulty, MIN_RATING, MAX_RATING };
 export const LIVES = 3;
 export const START_RATING = 800; // the first puzzle of a run
+export const OPENER = 'r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 w kq - 0 22'; // on the board before a run: Anderssen's Immortal Game
 export const STEP = 60; // how much harder each solved puzzle makes the next one
 // The id a shared puzzle is known by here: the same position always gets the same id.
 export const communityId = (fen) => `community:${hash(fen).toString(36)}`;
@@ -109,23 +110,27 @@ export function pickNext(pool, used, solved, rand = Math.random) {
   return near[Math.floor(rand() * near.length) % near.length].p;
 }
 
-// A run: { solved, lives, used: Set of positions, history: [{ fen, rating, ok }] }.
+// A run: { solved, lives, used: Set of positions, history: [{ fen, rating, ok, miss }] }.
 export const newRun = () => ({ solved: 0, lives: LIVES, used: new Set(), history: [], over: false });
 
 // After a puzzle: solved or a life lost. Returns a new run.
-export function scoreRun(run, p, ok) {
+// miss: for a mistake, what was played and what was right, to look back at when the run is over.
+export function scoreRun(run, p, ok, miss = null) {
   const used = new Set(run.used);
   used.add(p.fen);
   const lives = ok ? run.lives : run.lives - 1;
   return {
     solved: run.solved + (ok ? 1 : 0), lives, used,
-    history: [...run.history, { fen: p.fen, rating: p.rating, ok }],
+    history: [...run.history, { fen: p.fen, rating: p.rating, ok, ...(miss ? { miss } : {}) }],
     over: lives <= 0,
   };
 }
 
 // The highest rating solved in a run (0 when none).
 export const topRating = (run) => run.history.reduce((m, h) => (h.ok && h.rating > m ? h.rating : m), 0);
+
+// What a mistake leaves you with.
+export const livesLeft = (n) => (n > 1 ? `${n === 2 ? 'Two' : n} lives left.` : n === 1 ? 'One life left.' : 'That was your last life.');
 
 // Best scores, kept in this browser: { score, rating, at }.
 export function better(best, run, now = Date.now()) {
