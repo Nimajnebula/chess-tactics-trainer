@@ -86,13 +86,13 @@ try {
   await page.waitForSelector('#t-stats a[href="#profile"]');
   check(/^\d{3,4}\?$/.test((await page.textContent('#t-stats a b')).trim()), `Today shows the rating: ${(await page.textContent('#t-stats a b')).trim()}`);
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('.pf-rating svg');
+  await page.waitForSelector('#pf-chart svg');
   check(/Puzzles rated\s*2/.test(await page.textContent('.pf-rating')), 'Profile counts the rated puzzles');
-  const box = await (await page.$('.pf-rating .rt-hit')).boundingBox();
+  const box = await (await page.$('#pf-chart .rt-hit')).boundingBox();
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2);
-  await page.waitForSelector('.pf-rating .rt-tip:not([hidden])');
-  check(await page.$eval('.pf-rating .rt-cross', (el) => el.getBoundingClientRect().height > 20), 'and a crosshair on that day');
-  check(/\d{3,4}/.test(await page.textContent('.pf-rating .rt-tip')), `hovering the chart shows a rating: "${await page.textContent('.pf-rating .rt-tip')}"`);
+  await page.waitForSelector('#pf-chart .rt-tip:not([hidden])');
+  check(await page.$eval('#pf-chart .rt-cross', (el) => el.getBoundingClientRect().height > 20), 'and a crosshair on that day');
+  check(/\d{3,4}/.test(await page.textContent('#pf-chart .rt-tip')), `hovering the chart shows a rating: "${await page.textContent('#pf-chart .rt-tip')}"`);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   await page.click('.rt-table summary');
   check(await page.locator('.rt-table tbody tr').count() >= 2, 'the chart can be read as a table');

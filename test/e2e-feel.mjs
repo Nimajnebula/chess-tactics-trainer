@@ -1,0 +1,242 @@
+// What a visitor feels, in a real browser: the first position played before anything is asked, pieces
+// that slide, the speaker button, the coach's moves and arrows on the board, how today's set ends, and
+// the same on a phone.
+// Run: node test/e2e-feel.mjs   (needs playwright and Chrome; starts python's http.server on :8797)
+// SHOTS=dir also saves screenshots there.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn('python3', ['-m', 'http.server', '8797', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const URL_ = 'http://127.0.0.1:8797/';
+
+let ok = true;
+const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
+
+const NOW = Date.now();
+const POS = [
+  ['q3k3/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', ['d5c7', 'e8d7', 'c7a8'], 'Nc7+', 'Nf4', null],
+  ['6k1/5ppp/8/8/8/8/r4PPP/3R2K1 w - - 0 1', ['d1d8'], 'Rd8#', 'h3', 1],
+  ['q3k3/5ppp/8/3N4/8/8/5PP1/6K1 w - - 0 1', ['d5c7', 'e8d7', 'c7a8'], 'Nc7+', 'Nf4', null],
+  ['q3k3/6pp/8/3N4/8/8/5PPP/6K1 w - - 0 1', ['d5c7', 'e8d7', 'c7a8'], 'Nc7+', 'Nf4', null],
+  ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', ['d1d8'], 'Rd8#', 'h3', 1],
+];
+const puzzles = {}, games = {};
+POS.forEach(([fen, solution, bestSan, playedSan, mate], i) => {
+  const gameId = `chesscom:g${i}`, date = NOW - (i + 1) * 3600000, id = `${gameId}#13`;
+  puzzles[id] = { id, gameId, site: 'Chess.com', date, user: 'TestUser', opponent: `Rival${i}`, userColor: 'w', ply: 12, moveNo: 7, fen, solution, bestSan, playedSan, lastMove: null, category: 'missed_win',
+    themes: [], playedWin: 40, bestWin: 98, mate, box: 0, due: 0, attempts: 0, solved: 0, added: NOW };
+  games[gameId] = { id: gameId, site: 'Chess.com', user: 'TestUser', opponent: `Rival${i}`, result: 'loss', userColor: 'w', date, timeClass: 'blitz', found: [], curve: [[1, 50], [2, 52], [7, 90], [8, 38], [10, 8]] };
+});
+const day = (n) => new Date(NOW - n * 86400000).toISOString().slice(0, 10);
+const rating = { r: 1530, rd: 90, vol: 0.06, n: 12, wins: 8, hist: [['start', 1500], [day(3), 1512], [day(2), 1498], [day(1), 1530]], mt: NOW };
+const state = { puzzles, games, analysed: {}, lastImport: null, autoCheck: false, rating };
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const errors = [];
+async function open(viewport, saved, hash = '', opts = {}) {
+  const ctx = await browser.newContext({ viewport, ...(opts.phone ? { isMobile: true, hasTouch: true } : {}), ...(opts.still ? { reducedMotion: 'reduce' } : {}) });
+  await ctx.addInitScript((s) => {
+    if (s && !localStorage.getItem('tactics-trainer.v1')) localStorage.setItem('tactics-trainer.v1', s);
+    // Counts the sounds: each tone starts one oscillator.
+    window.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a) { window.tones++; return start.apply(this, a); };
+  }, saved ? JSON.stringify(saved) : '');
+  await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await ctx.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  await ctx.route(/api\.chess\.com|lichess\.org/, (r) => r.fulfill({ status: 404, body: '' }));
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL_ + hash);
+  const tap = async (from, to, bd = '#board') => { await page.click(`${bd} [data-sq="${from}"]`); await page.click(`${bd} [data-sq="${to}"]`); };
+  const text = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
+  const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+  return { ctx, page, tap, text, shot };
+}
+const DESK = { width: 1280, height: 860 }, PHONE = { width: 375, height: 700 };
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+try {
+  /* ---------- The first visit ---------- */
+  {
+    const { ctx, page, tap, text, shot } = await open(DESK, null);
+    await page.waitForSelector('#fp-board [data-sq="c4"]');
+    check(await text('#fp-title') === 'White can mate in two' && await page.locator('input').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length) === 0, 'a first visit opens on a position, with nothing to fill in');
+    check(/^\?%/.test(await text('.win-now[data-win="first"]')), 'and does not say how good the position is: ' + await text('.win-now[data-win="first"]'));
+    check(await page.locator('#fp-board .bd-arrows').count() === 0, 'nor point at anything');
+    await shot('first');
+    await tap('e5', 'c6', '#fp-board');
+    await page.waitForFunction(() => /isn't it/.test(document.getElementById('fp-title').textContent));
+    check(true, 'another move is not it: ' + await text('#fp-title'));
+    await page.waitForFunction(() => document.querySelector('#fp-board [data-sq="e5"] .pc'), null, { timeout: 8000 });
+    check(true, 'and goes back by itself');
+    await tap('c4', 'f7', '#fp-board');
+    await page.waitForFunction(() => /One more/.test(document.getElementById('fp-title').textContent));
+    await page.waitForFunction(() => document.querySelector('#fp-board [data-sq="e7"] .pc') && !document.querySelector('#fp-board .locked'));
+    await page.waitForTimeout(400);
+    await tap('c3', 'd5', '#fp-board');
+    await page.waitForFunction(() => document.getElementById('fp-title').textContent === 'Checkmate');
+    await page.waitForFunction(() => /100%/.test(document.querySelector('.win-now[data-win="first"]').textContent), null, { timeout: 4000 }).catch(() => {});
+    check(/100%/.test(await text('.win-now[data-win="first"]')), 'the mate fills the bar: ' + await text('.win-now[data-win="first"]'));
+    check(await page.getAttribute('#fp-acts .btn.primary', 'href') === '#account/link', 'then it asks for your games');
+    await page.waitForTimeout(900);
+    await shot('first-done');
+    await page.click('[data-fp="again"]');
+    check(await text('#fp-title') === 'White can mate in two', 'it can be played again');
+    await page.click('[data-fp="show"]');
+    await page.waitForFunction(() => document.getElementById('fp-title').textContent === 'That was the mate', null, { timeout: 5000 });
+    check(true, 'and shown');
+    await page.click('#fp-acts .btn.primary');
+    await page.waitForSelector('.setup form[data-site="chesscom"]');
+    check(await page.locator('#c-form').count() === 0, 'Find mine goes to linking, not to a sign-up form');
+    await ctx.close();
+  }
+
+  /* ---------- Sliding, sounds, arrows and moves to click ---------- */
+  {
+    const { ctx, page, tap, text, shot } = await open(DESK, state, '#train');
+    await page.waitForSelector('#board [data-sq="d5"] .pc');
+    check(await page.locator('.bd-arrows, .cm').count() === 0, 'before it is solved nothing is pointed at and no move is named to click');
+    await tap('d5', 'c7');
+    check(await page.evaluate(() => document.getAnimations().some((a) => a.effect?.target?.closest?.('#board [data-sq="c7"]'))), 'the knight slides to its square');
+    const first = await page.evaluate(() => window.tones);
+    check(first > 0, `with a sound (${first} tones)`);
+    await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .pc'));
+    await page.waitForTimeout(400);
+    await tap('c7', 'a8');
+    await page.waitForSelector('#p-next');
+    await page.waitForSelector('#puzzle-card .cm.show', { timeout: 30000 });
+    check(/Show the fork/.test(await text('#puzzle-card .coach')), 'the coach offers to show it: ' + await text('#puzzle-card .coach'));
+    check((await text('#puzzle-card .coach')).length < 230, 'in a few short sentences');
+    await page.click('#puzzle-card .cm.show');
+    await page.waitForSelector('#board [data-arrow]');
+    check((await page.$$eval('#board [data-arrow]', (gs) => gs.map((g) => g.dataset.arrow).sort().join())) === 'c7a8,c7e8', 'arrows go from the knight to the king and the queen');
+    check(await page.isVisible('#board [data-sq="c7"] .pc'), 'with the position it happens in on the board');
+    await page.waitForTimeout(400);
+    await shot('fork');
+    const color = await page.$eval('#board [data-arrow] path', (p) => getComputedStyle(p).stroke);
+    check(!/255, 21\d/.test(color), `yellow stays with the main button (arrows are ${color})`);
+    await page.click('#puzzle-card .cm:text-is("Kd7")');
+    await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .pc') && !document.querySelector('#board [data-arrow]'));
+    check(true, 'a move in the text goes to its place on the board, and the arrows go');
+
+    check(await page.locator('.side [data-mute]').isVisible() && !await page.locator('.set-line [data-mute]').isVisible(), 'one speaker button, in the top bar');
+    await page.click('.side [data-mute]');
+    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'false', 'it turns the sounds off');
+    await page.waitForTimeout(100);
+    const quiet = await page.evaluate(() => window.tones);
+    await page.click('#p-next');
+    await page.waitForFunction(() => document.querySelector('#board [data-sq="d1"] .pc'));
+    await tap('d1', 'd8');
+    await page.waitForSelector('#p-next');
+    check(await page.evaluate(() => window.tones) === quiet, 'and then a solved puzzle makes none');
+    await page.reload();
+    await page.waitForSelector('#p-hint');
+    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'false', 'they stay off the next time');
+    await page.keyboard.press('m');
+    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'true', 'M turns them back on');
+    await page.goto(`${URL_}#settings`);
+    await page.waitForSelector('[data-pref="sound"]');
+    check(await page.locator('[data-pref="sound"] button, button[data-pref="sound"]').count() >= 2, 'Settings has the same choice');
+
+    /* ---------- The end of the set ---------- */
+    await page.goto(`${URL_}#train`);
+    for (let i = 0; i < 3; i++) {
+      await page.waitForSelector('#p-show');
+      await page.click('#p-show');
+      await page.waitForSelector('#p-next');
+      if (i === 2) check(await text('#p-next') === 'See how you did', 'the last one leads to how you did');
+      await page.click('#p-next');
+      await page.waitForTimeout(150);
+    }
+    await page.waitForSelector('.done-nums');
+    const nums = await text('.done-nums');
+    check(/^\d{3,4}\?? [+−–-]?\d+ ?puzzle rating/.test(nums), 'the end says your rating and what the set did to it: ' + nums);
+    check(/1 day ?in a row/.test(nums) && await page.locator('.week i').count() === 7 && await page.locator('.week i:last-child.on').count() === 1, 'your days in a row, and the week with today filled in');
+    check(/^Forks get away from you most/.test(await text('.done-pattern')), 'and the pattern you miss most: ' + await text('.done-pattern'));
+    await page.waitForTimeout(1300);
+    check(Math.abs(await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue('--gone'))) - 0.6) < 0.01, 'the page has swung to your score');
+    check(await page.locator('.done-l .btn').count() === 1, 'with one main button');
+    await shot('done');
+    await page.click('[data-pattern]');
+    await page.waitForSelector('#p-hint');
+    check(await page.evaluate(() => location.hash) === '#train', 'Practice them opens those puzzles');
+
+    /* ---------- You ---------- */
+    await page.goto(`${URL_}#profile`);
+    await page.waitForSelector('#pf-chart svg');
+    const box = await page.locator('#pf-chart').boundingBox();
+    check(box.y < 400 && box.x > 400, `the rating graph is in the black part at the top (${Math.round(box.x)}, ${Math.round(box.y)})`);
+    await page.waitForTimeout(700);
+    await shot('you');
+    await ctx.close();
+  }
+
+  /* ---------- Less motion ---------- */
+  {
+    const { ctx, page, tap } = await open(DESK, state, '#train', { still: true });
+    await page.waitForSelector('#board [data-sq="d5"] .pc');
+    await tap('d5', 'c7');
+    check(await page.evaluate(() => !document.getAnimations().some((a) => a.effect?.target?.closest?.('#board [data-sq]') && a.playState === 'running')), 'with less motion asked for, pieces do not slide');
+    await ctx.close();
+  }
+
+  /* ---------- Phones ---------- */
+  {
+    const { ctx, page, tap, shot } = await open(PHONE, null, '', { phone: true });
+    await page.waitForSelector('#fp-board [data-sq="c4"]');
+    check(await fits(page) && await page.evaluate(() => { const b = document.getElementById('fp-board').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(); return b.bottom < n.top && b.width > 270; }), 'on a phone the first position is whole on the first screen');
+    await shot('phone-first');
+    await tap('c4', 'f7', '#fp-board');
+    check(true, 'and can be played');
+    await page.goto(`${URL_}#account/create`);
+    await page.waitForSelector('.setup-mode button');
+    const tabs = await page.$$eval('.setup-mode button', (bs) => bs.map((b) => ({ cut: b.scrollWidth > b.clientWidth, w: Math.round(b.getBoundingClientRect().width), right: b.getBoundingClientRect().right })));
+    check(tabs.length === 2 && tabs.every((t) => !t.cut && t.right <= 375) && Math.abs(tabs[0].w - tabs[1].w) <= 1, 'Create account and Sign in are the same width, with nothing cut off: ' + tabs.map((t) => t.w).join(', '));
+    await page.evaluate(() => localStorage.setItem('tactics-trainer.welcomed', '1'));
+    await page.goto(`${URL_}#train`);
+    await page.waitForSelector('#puzzle-card .btn.primary');
+    const acts = await page.$$eval('#puzzle-card .acts > *', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height), Math.round(r.width)]; }));
+    check(acts[0][2] > 320 && acts.every((a) => a[1] >= 44), 'an empty Train has one wide button and even links under it: ' + JSON.stringify(acts));
+    for (const v of ['library', 'openings', 'weaknesses', 'scorecard', 'profile']) {
+      await page.goto(`${URL_}#${v}`);
+      await page.waitForSelector(`#view-${v} .empty-page .btn.primary`);
+      check(await fits(page) && await page.locator(`#view-${v} .btn.primary`).evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).length) === 1, `${v} without games fits, says what will be there and has one button`);
+    }
+    await ctx.close();
+  }
+  {
+    const { ctx, page, tap, shot } = await open(PHONE, state, '#train', { phone: true });
+    await page.waitForSelector('#board [data-sq="d5"] .pc');
+    check(await page.locator('.set-line [data-mute]').isVisible(), 'on a phone Train has the speaker button too');
+    await tap('d5', 'c7');
+    await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .pc'));
+    await page.waitForTimeout(400);
+    await tap('c7', 'a8');
+    await page.waitForSelector('#puzzle-card .cm.show', { timeout: 30000 });
+    await page.waitForTimeout(900);
+    const at = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { coach: r('#puzzle-card .coach').bottom, next: r('#p-next'), nav: r('nav').top }; });
+    check(at.coach <= at.next.top && at.next.bottom <= at.nav, `the whole explanation shows above Next puzzle, and that above the pages (${Math.round(at.coach)}, ${Math.round(at.next.top)}, ${Math.round(at.nav)})`);
+    await shot('phone-solved');
+    await page.click('#puzzle-card .cm.show');
+    await page.waitForSelector('#board [data-arrow]');
+    check(await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return b.top >= -2 && b.bottom <= innerHeight; }), 'the arrows show on a board you can see whole');
+    await page.click('#p-next');
+    await page.waitForSelector('#p-hint');
+    check(await page.evaluate(() => scrollY) === 0, 'the next puzzle starts at the top');
+    await ctx.close();
+  }
+  check(!errors.length, 'no page errors: ' + errors.join(' | '));
+} catch (err) {
+  console.log('FAIL', err.message);
+  console.error(err);
+  ok = false;
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(ok ? 'ALL PASSED' : 'SOME CHECKS FAILED');
+process.exit(ok ? 0 : 1);

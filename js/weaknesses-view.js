@@ -1,6 +1,8 @@
 // The Strengths and weaknesses screen: core strengths, core weaknesses, where mistakes happen,
 // and tactic patterns found, missed and allowed.
 import * as store from './store.js';
+import { emptyHtml, markEmpty } from './empty.js';
+import { linkedSites } from './accounts.js';
 import { isOwn } from './basics.js';
 import { coreWeaknesses, PATTERNS, RULES, savedMotifs, seedMotifCache } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
@@ -52,13 +54,14 @@ export function renderWeaknesses(onPractice) {
   if (!r.n) {
     $('w-stats').innerHTML = '';
     const older = !games.length && store.all().some(isOwn);
+    markEmpty('weaknesses', !games.length && !older);
+    if (!games.length && !older) { box.innerHTML = emptyHtml('weaknesses', { linked: linkedSites(store.accounts()).length > 0 }); return; }
     box.innerHTML = `<p class="empty">${games.length
       ? 'No games match these filters.'
-      : older
-        ? 'Your puzzles were made before this page existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill it in.'
-        : '<a href="#import">Import your games</a> and this page shows what you do well and the patterns behind your mistakes.'}</p>`;
+      : 'Your puzzles were made before this page existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill it in.'}</p>`;
     return;
   }
+  markEmpty('weaknesses', false);
   const solvedIn = (ids) => ids.filter((id) => { const p = store.get(id); return p && isSolved(p); }).length;
   // One finding as a slim row: number, title, one line of detail; the tip folds out on click.
   const card = (f, i, good = false) => {

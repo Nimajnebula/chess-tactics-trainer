@@ -8,12 +8,13 @@ import { displayName } from './accounts.js';
 import { yourPlay } from './your-play.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
-import { skillProfile, area } from './skills.js';
+import { skillProfile, area, AREAS } from './skills.js';
 import { loadMotifs } from './weaknesses-view.js';
 import { BEST_KEY } from './survival-view.js';
 import { ratingLabel } from './rating.js';
-import { ratingSectionHtml, wireRatingChart } from './rating-view.js';
+import { ratingSectionHtml, ratingChartHtml, wireRatingChart } from './rating-view.js';
 import { bandOf, overallOf, styleOf, headline, latestRatings, learnFrom, styleMatches, pointsShare } from './profile.js';
+import { linkedSites } from './accounts.js';
 import { openingStats } from './openings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,13 +52,16 @@ export function renderProfile() {
   const user = displayName(store.accounts(), store.games(), store.analysedAt);
   const rates = [...ratings.map((x) => [x.rating, [x.timeClass, SITE[siteKey(x)] || x.site].filter(Boolean).join(', ')]), ...(mineRating ? [[ratingLabel(mineRating), 'puzzles']] : [])];
   $('pf-ratings').innerHTML = rates.map(([n, label]) => `<p><b>${esc(n)}</b>${esc(label)}</p>`).join('');
+  $('pf-chart').innerHTML = ratingChartHtml(mineRating);
+  wireRatingChart($('pf-chart'));
   const share = pointsShare(games);
   document.documentElement.style.setProperty('--share', share ?? 50);
   if (!games.length) {
-    $('pf-name').textContent = 'Your play, once your games are in';
-    $('pf-sub').textContent = '';
-    body.innerHTML = `<p class="empty">This page is built from your own games: eight areas of your play, from tactics to the clock, and your openings. <a href="#import">Add your games</a> to fill it in.</p>${mineRating ? ratingSectionHtml(mineRating) : ''}`;
-    wireRatingChart(body);
+    $('pf-name').textContent = 'See how you really play';
+    $('pf-sub').textContent = 'Eight areas of your play, each measured against players of your rating.';
+    body.innerHTML = `<section class="empty-page areas"><div><h2>Five games are enough to start</h2><p>Each area gets a number from 0 to 100, where 50 is level with your opponents. The lowest one is where practice pays most.</p>
+        <div class="acts"><a class="btn primary" href="${linkedSites(store.accounts()).length ? '#import' : '#account/link'}">Add my games</a></div></div>
+      <dl>${AREAS.map((a) => `<div><dt>${esc(plain(a.name))}</dt><dd>${esc(a.check)}</dd></div>`).join('')}</dl></section>${mineRating ? ratingSectionHtml(mineRating) : ''}`;
     return;
   }
   $('pf-name').textContent = share == null ? 'Your play' : `You take ${share}% of the points`;

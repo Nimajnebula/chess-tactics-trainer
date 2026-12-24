@@ -1,4 +1,5 @@
 // The Endgames page: pick a position and play it out against Stockfish.
+import { playSound } from './sound.js';
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
@@ -137,6 +138,7 @@ function check() {
   if (o.state === 'playing') return false;
   s.over = o;
   board.set({ locked: true });
+  if (o.state === 'won') playSound('solved');
   if (o.state === 'won') s.win = recordWin(s.eg.id, { helps: s.helps, moves: s.myMoves });
   renderStats();
   render();

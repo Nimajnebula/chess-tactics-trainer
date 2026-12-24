@@ -1,5 +1,7 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
+import { emptyHtml, markEmpty } from './empty.js';
+import { linkedSites } from './accounts.js';
 import { isOwn } from './basics.js';
 import { yourPlay } from './your-play.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
@@ -41,13 +43,14 @@ export function renderOpenings(onPractice) {
   if (!stats.length) {
     $('op-high').innerHTML = '';
     const older = !games.length && store.all().some(isOwn);
+    markEmpty('openings', !games.length && !older);
+    if (!games.length && !older) { $('op-list').innerHTML = emptyHtml('openings', { linked: linkedSites(store.accounts()).length > 0 }); return; }
     $('op-list').innerHTML = `<p class="empty">${games.length
       ? 'No games match these filters.'
-      : older
-        ? 'Your puzzles were made before the opening report existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill this page in.'
-        : '<a href="#import">Import your games</a> and this page shows which openings you win and lose with, and why.'}</p>`;
+      : 'Your puzzles were made before the opening report existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill this page in.'}</p>`;
     return;
   }
+  markEmpty('openings', false);
   renderHighlights(stats);
   if (!showAll) {
     $('op-list').innerHTML = `<div class="op-more"><button type="button" id="op-all">Show all ${stats.length} opening${stats.length === 1 ? '' : 's'}</button>

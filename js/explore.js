@@ -129,7 +129,7 @@ export function lineRows(fen, lines = [], n = 8) {
 }
 
 // The analysis board itself. `els`: { wrap, bar, tools } elements in the page; `board`: a Board.
-export function createExplorer({ board, els, getEngine, depth = 16, isShown = () => true, onWin = () => {} }) {
+export function createExplorer({ board, els, getEngine, depth = 16, isShown = () => true, onWin = () => {}, arrows = () => [] }) {
   let line = null;
   let orient = 'w';
   let won = null; // { fen, sq, seen }: the position a right move ended in keeps its check mark
@@ -171,7 +171,7 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     const fen = line.fen();
     const chess = new Chess(fen);
     const turn = chess.turn();
-    board.set({ chess, orientation: orient, lastMove: line.last(), marks: won?.fen === fen ? { [won.sq]: won.seen ? 'good set' : 'good' } : {}, locked: false });
+    board.set({ chess, orientation: orient, lastMove: line.last(), marks: won?.fen === fen ? { [won.sq]: won.seen ? 'good set' : 'good' } : {}, locked: false, arrows: arrows(line) });
     if (won) won.seen = true;
     const ev = evalOf(fen);
     const w = ev ? whiteWin(ev, turn) : 50;
@@ -246,6 +246,14 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
       els.tools.hidden = false;
       render();
     },
+    // Another line from the same start, with the cursor after `ply` moves.
+    show(moves, ply) {
+      if (!line) return;
+      line = new Line(line.start, moves, ply);
+      render();
+    },
+    // The arrows may be known now: draw them without touching the pieces.
+    point() { if (line) board.point(arrows(line)); },
     close() {
       if (!line) return;
       line = null;
@@ -265,7 +273,7 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
 
 // Put an explorer around a board already in the page: the bar goes to the left of the
 // board, the tools below it.
-export function mountExplorer({ boardEl, board, prefix, getEngine, isShown, onWin }) {
+export function mountExplorer({ boardEl, board, prefix, getEngine, isShown, onWin, arrows }) {
   const wrap = boardEl.closest('.board-wrap');
   wrap.classList.add('ex-wrap');
   wrap.insertAdjacentHTML('afterbegin', `<div class="rv-bar ex-bar" id="${prefix}-bar" role="img" hidden><i></i><b></b></div>`);
@@ -287,5 +295,5 @@ export function mountExplorer({ boardEl, board, prefix, getEngine, isShown, onWi
   <div class="ex-nlines" role="group" aria-label="Engine lines"><span class="meta">Engine lines</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-lines="${n}" aria-label="Show ${n} engine line${n > 1 ? 's' : ''}">${n}</button>`).join('')}</div>
   <div class="ex-best"></div>
 </div>`);
-  return createExplorer({ board, getEngine, isShown, onWin, els: { wrap, bar: col.querySelector('.ex-bar'), tools: col.querySelector('.ex-tools') } });
+  return createExplorer({ board, getEngine, isShown, onWin, arrows, els: { wrap, bar: col.querySelector('.ex-bar'), tools: col.querySelector('.ex-tools') } });
 }

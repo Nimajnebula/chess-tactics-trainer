@@ -41,7 +41,7 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8771/#openings');
-  check(/Import your games/.test(await page.textContent('#op-list')), 'empty state points to import');
+  check(await page.getAttribute('#op-list .empty-page .btn.primary', 'href') === '#account/link', 'empty state points to import');
 
   await page.goto('http://127.0.0.1:8771/#import');
   await page.fill('#i-user', 'TestUser');

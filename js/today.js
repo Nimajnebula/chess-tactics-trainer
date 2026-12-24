@@ -35,11 +35,11 @@ export function pickToday(list, { n = 5, now = Date.now() } = {}) {
   return order.slice(0, n).map((p) => p.id);
 }
 
-/* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed } } ---------- */
+/* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed }, gain: { id: rating points } } ---------- */
 export function loadToday(storage = globalThis.localStorage) {
   try {
     const s = JSON.parse(storage.getItem(KEY));
-    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {} };
+    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {}, ...(s.gain && typeof s.gain === 'object' ? { gain: s.gain } : {}) };
   } catch {}
   return null;
 }
@@ -51,7 +51,7 @@ export function todaySet(list, { n = 5, now = Date.now(), storage = globalThis.l
   const day = dayKey(now);
   const have = new Map(list.map((p) => [p.id, p]));
   const old = loadToday(storage);
-  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res } : { day, ids: [], res: {} };
+  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res, gain: old.gain } : { day, ids: [], res: {} };
   // Played today somewhere else (Analysis, Your puzzles): that counts too.
   for (const id of s.ids) {
     const p = have.get(id);
@@ -64,7 +64,7 @@ export function todaySet(list, { n = 5, now = Date.now(), storage = globalThis.l
     const fill = pickToday(list, { n: n + s.ids.length, now }).filter((id) => !s.ids.includes(id));
     s.ids = [...done, ...[...waiting, ...fill].slice(0, Math.max(0, n - done.length))];
   }
-  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))) };
+  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))), ...(s.gain ? { gain: s.gain } : {}) };
   if (JSON.stringify(s) !== JSON.stringify(old)) save(s, storage);
   const left = s.ids.filter((id) => !(id in s.res));
   return { ...s, left, done: s.ids.length - left.length, found: s.ids.filter((id) => s.res[id] === 1).length, finished: s.ids.length > 0 && !left.length };
@@ -75,6 +75,15 @@ export function markToday(id, found, { now = Date.now(), storage = globalThis.lo
   const s = loadToday(storage);
   if (!s || s.day !== dayKey(now) || !s.ids.includes(id) || id in s.res) return false;
   s.res[id] = found ? 1 : 0;
+  save(s, storage);
+  return true;
+}
+
+// What a move of the set did to your puzzle rating, for the end of it.
+export function noteGain(id, diff, { now = Date.now(), storage = globalThis.localStorage } = {}) {
+  const s = loadToday(storage);
+  if (!s || s.day !== dayKey(now) || !s.ids.includes(id) || !Number.isFinite(diff)) return false;
+  s.gain = { ...s.gain, [id]: diff };
   save(s, storage);
   return true;
 }

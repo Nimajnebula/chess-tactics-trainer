@@ -1,6 +1,12 @@
 // A small click-or-drag chessboard drawn with HTML squares. A dragged piece follows the pointer,
 // and a pawn reaching the last rank asks which piece to make (queen, knight, rook or bishop).
+// Pieces that move slide to their new square, with a soft sound (js/glide.js, js/sound.js), and
+// arrows can point out what a move does.
+import { piecesOf, moveBetween } from './glide.js';
+import { playSound } from './sound.js';
+
 const FILES = 'abcdefgh';
+const GLIDE_MS = 210;
 const DRAG_PX = 4; // pointer travel before a press counts as a drag rather than a click
 
 export class Board {
@@ -16,6 +22,10 @@ export class Board {
     this.dragFrom = null;
     this.drag = null; // { x, y, ghost } while a piece is held
     this.promo = null; // { from, to, legal } while the promotion choice is open
+    this.arrows = []; // [[from, to], ...] drawn over the position
+    this.shown = null; // the pieces as last drawn, to see what moved
+    this.glide = null; // { glides, taken, at } while pieces are on their way
+    this.dropped = null; // the move made by dragging: that piece is already there
     el.classList.add('board');
     el.addEventListener('pointerdown', (e) => this.#down(e));
     el.addEventListener('pointermove', (e) => this.#move(e));
@@ -27,7 +37,8 @@ export class Board {
     });
   }
 
-  set({ chess, orientation, lastMove, marks, locked } = {}) {
+  set({ chess, orientation, lastMove, marks, locked, arrows } = {}) {
+    const turned = orientation && orientation !== this.orientation;
     if (chess) this.chess = chess;
     if (orientation) this.orientation = orientation;
     if (lastMove !== undefined) this.lastMove = lastMove;
@@ -36,7 +47,74 @@ export class Board {
     this.selected = null;
     this.promo = null;
     this.#endDrag();
+    const moved = this.#moved(turned);
+    if (arrows) this.arrows = arrows; else if (moved) this.arrows = [];
     this.render();
+  }
+
+  // Has the position changed since it was last drawn? One move slides; anything else is just there.
+  #moved(turned) {
+    if (!this.chess) return false;
+    const now = piecesOf(this.chess);
+    const was = this.shown;
+    this.shown = now;
+    const dropped = this.dropped;
+    this.dropped = null;
+    if (was && was.size === now.size && [...now].every(([sq, p]) => was.get(sq) === p)) { if (turned) this.glide = null; return false; }
+    this.glide = null;
+    const move = was && !turned && this.el.checkVisibility?.() !== false ? moveBetween(was, now) : null;
+    if (!move) return true;
+    // A move forward makes a sound; one taken back is quiet.
+    if (move.color !== this.chess.turn()) playSound(move.taken.length ? 'capture' : 'move');
+    const glides = move.glides.filter((g) => g.from + g.to !== dropped);
+    if (!glides.length || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
+    this.glide = { glides, taken: move.taken, at: performance.now() };
+    return true;
+  }
+
+  // Slides the pieces still on their way. The board may be drawn again meanwhile: they go on from where they were.
+  #slide() {
+    const g = this.glide;
+    if (!g) return;
+    const gone = performance.now() - g.at;
+    if (gone >= GLIDE_MS) { this.glide = null; return; }
+    const dir = this.orientation === 'w' ? 1 : -1;
+    const run = (el, frames, easing) => { const a = el.animate(frames, { duration: GLIDE_MS, easing }); a.currentTime = gone; return a; };
+    for (const { from, to } of g.glides) {
+      const sq = this.el.querySelector(`[data-sq="${to}"]`), pc = sq?.querySelector('.pc');
+      if (!pc?.animate) continue;
+      // A square is 100% wide and the piece in it 92%, so a step is a little more than the piece.
+      const x = (from.charCodeAt(0) - to.charCodeAt(0)) * dir * 100 / 0.92, y = (to[1] - from[1]) * dir * 100 / 0.92;
+      sq.classList.add('gliding');
+      run(pc, [{ transform: `translate(${x}%, ${y}%)` }, { transform: 'none' }], 'cubic-bezier(.25, .7, .3, 1)').onfinish = () => sq.classList.remove('gliding');
+    }
+    for (const { square, piece } of g.taken) {
+      const sq = this.el.querySelector(`[data-sq="${square}"]`);
+      if (!sq?.animate) continue;
+      const pc = document.createElement('b');
+      pc.className = `pc ${piece[0]}${piece[1].toUpperCase()} taken`;
+      sq.prepend(pc);
+      run(pc, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], 'linear').onfinish = () => pc.remove();
+    }
+  }
+
+  // New arrows on the same position, without letting go of a piece being held.
+  point(arrows) {
+    this.arrows = arrows;
+    this.el.querySelector('.bd-arrows')?.remove();
+    this.el.insertAdjacentHTML('beforeend', this.#arrowsHtml());
+  }
+
+  // Arrows over the pieces, from the middle of one square to the middle of another.
+  #arrowsHtml() {
+    if (!this.arrows.length) return '';
+    const at = (sq) => { const f = FILES.indexOf(sq[0]), r = +sq[1]; return this.orientation === 'w' ? [f + 0.5, 8.5 - r] : [7.5 - f, r - 0.5]; };
+    return `<svg class="bd-arrows" viewBox="0 0 8 8" aria-hidden="true">${this.arrows.map(([from, to]) => {
+      const [x1, y1] = at(from), [x2, y2] = at(to), len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const ux = (x2 - x1) / len, uy = (y2 - y1) / len, bx = x2 - ux * 0.42, by = y2 - uy * 0.42;
+      const n = (v) => v.toFixed(2);
+      return `<g data-arrow="${from}${to}"><path d="M${n(x1 + ux * 0.3)} ${n(y1 + uy * 0.3)}L${n(bx)} ${n(by)}"/><path class="tip" d="M${n(bx - uy * 0.23)} ${n(by + ux * 0.23)}L${n(x2 - ux * 0.08)} ${n(y2 - uy * 0.08)}L${n(bx + uy * 0.23)} ${n(by - ux * 0.23)}z"/></g>`;
+    }).join('')}</svg>`;
   }
 
   render() {
@@ -63,7 +141,8 @@ export class Board {
       const piece = p ? `<b class="pc ${p.color}${p.type.toUpperCase()}"></b>` : '';
       html += `<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" tabindex="-1" aria-label="${label}">${coordR}${coordF}${piece}</div>`;
     }));
-    this.el.innerHTML = html;
+    this.el.innerHTML = html + this.#arrowsHtml();
+    this.#slide();
     this.el.setAttribute('role', 'grid');
     this.el.querySelectorAll('[data-sq]').forEach((d) => { if (this.#ownPiece(d.dataset.sq) || targets.has(d.dataset.sq)) d.tabIndex = 0; });
     if (this.promo) this.#drawPromo();
@@ -172,8 +251,11 @@ export class Board {
     const dragged = this.#endDrag();
     if (this.locked || !from) return;
     const to = this.#sqAt(e);
-    if (to && to !== from) this.#tryMove(from, to);
-    else if (dragged && to === from) { this.selected = from; this.render(); }
+    if (to && to !== from) {
+      this.dropped = dragged ? from + to : null;
+      this.#tryMove(from, to);
+      this.dropped = null;
+    } else if (dragged && to === from) { this.selected = from; this.render(); }
     else if (dragged) { this.selected = null; this.render(); }
   }
 

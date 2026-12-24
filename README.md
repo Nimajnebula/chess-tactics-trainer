@@ -18,9 +18,9 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 Five pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
 
-- **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did.
+- **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did, what it did to your puzzle rating, which days of the week you played, and the pattern you miss most (`js/set-end.js`).
 - **Train**: one puzzle at a time. Another list can be picked beside the board.
-- **Games**: every game as one row with its graph, drawn like Lichess's, a yellow dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
+- **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
 - **You**: how many of the points you take, your ratings, and your best and weakest skill. Openings and Strengths and weaknesses are its other tabs.
 - **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
@@ -132,7 +132,7 @@ The **How it works** page explains, in plain words, which moves become puzzles, 
 
 ## Sign in and linked accounts
 
-A first visit goes through three steps (`js/account-view.js`): create an account or sign in (it can be skipped), link Chess.com and Lichess, and import the first games, with the puzzles showing up as they are found. After that **Settings** is in the top corner: how you train, light or dark (`js/theme.js`), the account, linked usernames, automatic imports, backup, start over, and deleting the account. The Games page lists the latest games of the linked accounts, with the same Chess.com / Lichess switch as You.
+A first visit opens on a position to play: White can mate in two (`js/first-puzzle.js`). Then come two steps (`js/account-view.js`), link Chess.com or Lichess and import the first games, with the puzzles showing up as they are found, and after them the offer of an account to keep everything. After that **Settings** is in the top corner: how you train, light or dark (`js/theme.js`), the account, linked usernames, automatic imports, backup, start over, and deleting the account. The Games page lists the latest games of the linked accounts, with the same Chess.com / Lichess switch as You.
 
 Players link their Chess.com and Lichess usernames (one, or both). Each time the site opens, it downloads the games played since the last check (the newest 25 the first time, then up to 50 new ones), has Stockfish analyze them in the background and adds their puzzles. Games already analyzed are skipped, and an account is not checked again within 10 minutes. Linking only needs the public username: Chess.com and Lichess are never asked for a password. The checks are in `js/accounts.js`, the page in `js/account-view.js`.
 
@@ -226,6 +226,7 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
+node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
 ## Code
@@ -236,7 +237,10 @@ node test/e2e-today.mjs              # today's set from start to finish, and how
 | `js/analyzer.js` | Finds and classifies puzzle moments, builds solutions and theme tags |
 | `js/uci.js`, `js/engine.js` | Talks to Stockfish over UCI in Web Workers |
 | `js/batch.js` | Runs several engines over a game queue and paces the depth to the five-minute goal |
-| `js/board.js` | Click or drag chessboard |
+| `js/board.js` | Click or drag chessboard, with arrows |
+| `js/glide.js`, `js/sound.js` | Which pieces slide after a move; the short sounds and the speaker button (M turns them off and on) |
+| `js/coach-links.js` | The coach's words with their moves as buttons, and the arrows for its tactic |
+| `js/first-puzzle.js`, `js/set-end.js`, `js/empty.js` | The first visit's position, the end of today's set, and pages with nothing to show yet |
 | `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |

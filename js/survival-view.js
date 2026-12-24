@@ -1,5 +1,6 @@
 // The Puzzle survival page: puzzles from every source, each one a little harder than the
 // last, until three mistakes end the run. The rules and the ratings are in js/survival.js.
+import { playSound } from './sound.js';
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
@@ -172,6 +173,7 @@ function advance(uci) {
 function solved(text) {
   cur.done = true;
   cur.ok = true;
+  playSound('solved');
   run = scoreRun(run, cur.p, true);
   saveBest();
   board.set({ locked: true });

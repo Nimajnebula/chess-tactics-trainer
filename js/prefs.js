@@ -1,11 +1,12 @@
 // Training choices from Settings, kept in this browser: how many moves a day,
-// and what a hint gives away.
+// what a hint gives away, and board sounds.
 const KEY = 'tactics-trainer.prefs';
 export const CHOICES = {
   moves: { label: 'Moves a day', note: 'How many are waiting on Today.', options: [[3, '3'], [5, '5'], [10, '10']] },
   hint: { label: 'Hints', note: 'Point at the piece, or name the idea first.', options: [['piece', 'Piece'], ['idea', 'Idea']] },
+  sound: { label: 'Sounds', note: 'A soft tap for each move. M turns them on and off.', options: [['on', 'On'], ['off', 'Off']] },
 };
-const DEFAULTS = { moves: 5, hint: 'piece' };
+const DEFAULTS = { moves: 5, hint: 'piece', sound: 'on' };
 
 // Anything damaged or no longer offered falls back to the usual choice.
 export function clean(saved) {

@@ -12,14 +12,19 @@ import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './opening
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
 import { renderPractice } from './practice-view.js';
-import { todaySet, markToday, todayTitle, todayLine, doneText, placeOf, setName } from './today.js';
+import { emptyHtml, markEmpty } from './empty.js';
+import { missedPattern, patternText, week, setGain } from './set-end.js';
+import { FIRST } from './first-puzzle.js';
+import { todaySet, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName } from './today.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
 import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
-import { coachFor, puzzleQuestion } from './coach.js';
+import { coachFor, puzzleQuestion, tacticShow } from './coach.js';
+import { coachWords, coachTarget, arrowsAt } from './coach-links.js';
+import { initSound, playSound, drawMute, muteHtml } from './sound.js';
 import { loadBook, bookBest } from './opening-book.js';
 import { mountExplorer } from './explore.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -62,7 +67,7 @@ const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'im
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
 function route() {
-  // A first visit starts with an account. #account on its own (the menu) leads to Settings once
+  // A first visit starts with a puzzle to play (js/first-puzzle.js). #account on its own (the menu) leads to Settings once
   // there is an account or a linked username to manage.
   if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
@@ -100,7 +105,9 @@ function route() {
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (v === 'train' && !cur) nextPuzzle();
-  if (v !== 'analysis') showWinBar(v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  const playing = v === 'account' && !!$('fp-board');
+  document.documentElement.toggleAttribute('data-first', playing);
+  if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -140,6 +147,7 @@ $('train-prefs').addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.pref) setPref(b.dataset.pref, b.dataset.value);
   if (b.dataset.trainSrc) { setSource(b.dataset.trainSrc, { go: false }); cur = null; }
+  if (b.dataset.pref === 'sound') { drawMute(); playSound('move'); }
   renderTraining();
   const back = b.dataset.pref ? `[data-pref="${b.dataset.pref}"][data-value="${b.dataset.value}"]` : `[data-train-src="${b.dataset.trainSrc}"]`;
   $('train-prefs').querySelector(back)?.focus();
@@ -181,8 +189,8 @@ function renderHome() {
     acts = btn('#import', 'Add games', 'go') + btn('#practice', 'Practice something else');
   } else {
     title = 'Every game turns on one move';
-    line = 'Winning Side finds it in yours, and gives you another go.';
-    acts = `${btn('#account/link', 'Find my moves', 'go')}${BASICS_BTN}`;
+    line = 'Winning Side finds it in yours, and gives you another go. In this one, White can mate in two.';
+    acts = `${btn('#account/link', 'Find my moves', 'go')}<a class="txt" href="#account">Play this one</a>${BASICS_BTN}`;
   }
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
@@ -192,23 +200,44 @@ function renderHome() {
   const last = store.get(set.ids.at(-1));
   const show = next || (set.finished ? last : null);
   $('home-train').innerHTML = next ? `<a class="ht-board" href="#train" aria-label="Start training: ${esc(titleFor(next))}">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>`
+    : !all.length ? `<a class="ht-board" href="#account" aria-label="Play this position: White can mate in two">${miniBoardHtml(FIRST.fen, 'w', FIRST.last)}</a>`
     : `<div class="ht-board">${show ? miniBoardHtml(show.fen, show.userColor, show.lastMove) : miniBoardHtml(new Chess().fen(), 'w', null)}</div>`;
   // With a move still to find the bar rests in the middle: it would say who is better.
-  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor, hidden: !!next });
+  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor, hidden: !!next || !all.length });
 }
 
 /* ---------- Today's set, finished ---------- */
+let justDone = false; // the last move of the set was just played
+let donePattern = null;
 function renderDone() {
   const set = today();
   if (!set.finished) { location.replace('#home'); return; }
   const list = set.ids.map((id) => store.get(id));
   const { head, line } = doneText(set, list);
+  const all = playable(store.all());
+  const days = stats(all, store.reviewDays(), Date.now()).streak;
+  const last7 = week([...store.reviewDays(), ...all.filter((p) => p.last).map((p) => localDay(p.last))]);
+  const rating = store.puzzleRating(), gain = setGain(set);
+  const pattern = missedPattern(all);
+  donePattern = pattern;
+  // Coming from the last move of the set, the end gets its moment: the page swings to your score.
+  const fresh = justDone;
+  justDone = false;
+  $('done-body').classList.toggle('fresh', fresh);
+  if (fresh) playSound('finished');
   $('done-body').innerHTML = `<div class="done-l"><h1>${esc(head)}<br>That's today done.</h1><p class="lede">${esc(line)}</p>
+      <div class="nums done-nums">${rating ? `<p><b>${ratingLabel(rating)}${gain != null ? ` <span>${diffLabel(gain)}</span>` : ''}</b>puzzle rating</p>` : ''}
+        ${days ? `<p><b>${days} day${days === 1 ? '' : 's'}</b>in a row</p>` : ''}
+        <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p></div>
+      ${pattern ? `<p class="lede done-pattern">${esc(patternText(pattern))} <button type="button" class="link" data-pattern>Practice them</button></p>` : ''}
       <div class="acts"><a class="btn primary" href="#home">Finish</a><a class="txt" href="#train">Keep training</a><a class="txt" href="#survival">Try Survival</a></div></div>
     <ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}</ul>`;
-  document.documentElement.style.setProperty('--gone', set.ids.length ? 1 - set.found / set.ids.length : 0);
+  const root = document.documentElement;
+  if (fresh) { root.dataset.jump = ''; root.style.setProperty('--gone', 0.5); $('done-body').getBoundingClientRect(); getComputedStyle(root).getPropertyValue('--gone'); delete root.dataset.jump; }
+  root.style.setProperty('--gone', set.ids.length ? 1 - set.found / set.ids.length : 0);
 }
 $('done-body').addEventListener('click', (e) => {
+  if (e.target.closest('[data-pattern]') && donePattern) return practiceSet({ title: donePattern.name, ids: donePattern.ids });
   const id = e.target.closest('[data-replay]')?.dataset.replay;
   if (id) { location.hash = '#train'; nextPuzzle(id); }
 });
@@ -423,8 +452,15 @@ async function shareBest() {
 const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
 // Once a puzzle is over, the board turns into an analysis board on that position.
 const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden,
+  arrows: (line) => tacticArrows(line),
   onWin: (white, score) => cur && (white == null ? waitWin('train') : trainWin(winFor(cur.p.userColor, white), score)) });
 $('p-more').insertBefore($('p-ex-tools'), $('p-details')); // next to the board, with Details
+// The coach's tactic as arrows, when the board is at the move that has it.
+function tacticArrows(line) {
+  const c = cur?.done ? coached.get(cur.p.id) : null;
+  const same = c?.show && line.start === cur.p.fen && c.show.line.slice(0, c.show.ply).every((u, i) => line.moves[i]?.lan === u);
+  return same ? arrowsAt(c, 'best', line.ply) : [];
+}
 const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate, solved: cur.cls === 'ok' });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
@@ -471,7 +507,7 @@ function nextPuzzle(id) {
   if (onToday() && !id && today().finished) {
     // The set is over: what comes after it is every other puzzle.
     picked = false; cur = null; chooseList();
-    if (!$('view-train').hidden) { location.hash = '#done'; return; }
+    if (!$('view-train').hidden) { justDone = true; location.hash = '#done'; return; }
   }
   const list = queue();
   // Skipping goes on to the one after it, and round again to what you skipped.
@@ -504,12 +540,13 @@ function nextPuzzle(id) {
         ? `You've solved all ${total} of your puzzles. They are under Solved in <a href="#library">Your puzzles</a> if you want to play one again, or import more games for new ones.`
         : total
         ? 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Your puzzles</a>, or import more games.'
-        : 'Import your games from Chess.com or Lichess and your own missed wins and blunders turn into puzzles here. Or try finding the moves from famous master games.'}</p>
-      <div class="row"><a class="btn primary" href="${total ? '#import' : '#account/link'}">${total ? 'Add games' : 'Find my moves'}</a>
-      <a class="txt" href="#masters">Master games</a>${total ? '' : BASICS_BTN}</div></div>`;
+        : 'The moves you missed in your own games turn up here as puzzles. Until then, warm up on five basic ones or a famous game.'}</p>
+      <div class="acts"><a class="btn primary" href="${total ? '#import' : '#account/link'}">${total ? 'Add games' : 'Find my moves'}</a>
+      ${total ? '' : BASICS_BTN}<a class="txt" href="#masters">Master games</a></div></div>`;
     trainBar();
     return;
   }
+  if (cur?.coachSeen) scrollTo(0, 0);
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   delete $('board').parentElement.dataset.won;
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
@@ -609,26 +646,49 @@ function doneLine(p, { master, cls, alt }) {
 // think, so the words are ready when the puzzle is over; nothing shows before that.
 const coached = new Map(); // puzzle id -> { best, played }
 async function askCoach(p) {
-  if (isBasic(p) || coached.has(p.id)) return;
+  if (coached.has(p.id)) return;
+  // A basic puzzle brings its own words: only its tactic is worked out, for the arrows.
+  if (isBasic(p)) {
+    const show = tacticShow(p.fen, p.solution, p.mate);
+    coached.set(p.id, { best: '', played: '', lines: { best: p.solution }, ...(show ? { show: { ...show, line: p.solution } } : {}) });
+    return;
+  }
   try {
     // Without the opening book (offline, say) the coach just doesn't name the opening.
     const book = await loadBook().catch(() => null);
     const text = await coachFor({ ...puzzleQuestion(p), book: bookBest(book, p.fen, p.solution[0]), intro: true }, await getEngine());
     coached.set(p.id, text);
-    if (cur?.p.id === p.id && cur.done) { const el = $('puzzle-card').querySelector('.coach'); if (el) el.textContent = coachLine(p); }
+    if (cur?.p.id === p.id && cur.done) { drawCoach(p); explorer.point(); }
   } catch (e) { console.warn(e); }
 }
-function coachLine(p) {
-  if (isBasic(p)) return '';
+// Beside the board a sentence or two, with the moves as buttons. The rest is under Details.
+function drawCoach(p) {
+  const el = $('puzzle-card').querySelector('.coach'), more = $('p-about').querySelector('.coach-full');
+  if (el) { el.innerHTML = coachLine(p); coachInView(); }
+  if (more) more.innerHTML = coachMore(p);
+}
+// On a phone the last lines may sit behind Next puzzle: bring them up, once for each puzzle.
+function coachInView() {
+  const el = $('puzzle-card').querySelector('.coach');
+  if (!el?.textContent || !cur || cur.coachSeen || !matchMedia('(max-width: 860px)').matches) return;
+  cur.coachSeen = true;
+  requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+}
+function coachMore(p) {
   const c = coached.get(p.id);
-  if (c) return [c.best, c.played].filter(Boolean).join(' ');
+  if (!c?.short || (c.short.best === c.best && c.short.played === c.played)) return '';
+  return coachWords(c, p.fen, { full: true });
+}
+function coachLine(p) {
+  const c = coached.get(p.id);
+  if (c) return coachWords(c, p.fen);
   // Until Stockfish has answered: what was saved with the puzzle.
   const out = [];
   const idea = ideaOf(p);
   if (idea) out.push(`The idea is ${idea}.`);
   if (p.mate > 1) out.push(`${p.bestSan} forces mate in ${p.mate}.`);
   if (isOwn(p) && !p.community && p.refutationSan) out.push(`Your ${p.playedSan} let ${p.opponent || 'your opponent'} play ${p.refutationSan}.`);
-  return out.join(' ');
+  return esc(out.join(' '));
 }
 // Beside a finished puzzle: what your move was worth, and which game this was.
 function factsHtml(p, master) {
@@ -681,7 +741,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt }))}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>
-    ${done ? `<p class="coach" aria-live="polite">${esc(coachLine(p))}</p>` : ''}
+    ${done ? `<p class="coach" aria-live="polite">${coachLine(p)}</p>` : ''}
     ${done && cur.change ? `<p class="gain">Puzzle rating <b>${ratingLabel(store.puzzleRating())}</b> <span>${diffLabel(cur.change.diff)}</span></p>` : ''}
     <div class="acts">
       ${done ? `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${onToday() && today().finished ? 'See how you did' : 'Next puzzle'}</button><button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button>`
@@ -692,7 +752,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   setLine();
   // Everything else about the puzzle waits behind Details, on the other side of the board.
   $('p-more').hidden = false;
-  $('p-about').innerHTML = `${explain}
+  $('p-about').innerHTML = `${done ? `<p class="coach-full">${coachMore(p)}</p>` : ''}${explain}
     ${story}
     ${done ? '' : `<p class="prompt">${master ? master.prompt : 'Find the best move.'}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
     ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
@@ -701,6 +761,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
     <div class="card-top">${done || p.daily || p.weekly || !CAT_TELLS.includes(p.category) ? `<span class="chip ${p.category}">${chipLabel(p)}</span>` : ''}<span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
     <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
     ${ratingLine()}`;
+  if (done) coachInView();
 }
 
 // Details stays open or closed from one puzzle to the next.
@@ -827,6 +888,7 @@ function ratePuzzleTry(solved) {
   store.setPuzzleRating(res.rating);
   cur.rated = false;
   cur.change = res;
+  noteGain(cur.p.id, res.diff);
 }
 
 function recordPuzzle(p, correct) {
@@ -896,6 +958,7 @@ function advance(uci) {
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
+  playSound('solved');
   $('board').parentElement.dataset.won = ''; // the ring around the board (css/app.css)
   // The right move brings the bar up from what the last wrong one left, or your move in the game.
   const win = puzzleWin(cur.p, { mate: cur.chess.isCheckmate() });
@@ -941,6 +1004,7 @@ $('puzzle-card').addEventListener('click', (e) => {
   const sw = e.target.closest('[data-src-switch]');
   if (sw) return setSource(sw.dataset.srcSwitch);
   if (!cur) return;
+  if (e.target.closest('.cm')) return coachClick(e.target);
   settle();
   if (id === 'p-hint') {
     cur.clean = false;
@@ -958,7 +1022,16 @@ $('puzzle-card').addEventListener('click', (e) => {
   }
   else if (id === 'p-retry') nextPuzzle(cur.p.id);
 });
+// A move in the coach's words: the board goes there.
+function coachClick(el) {
+  const to = cur?.done && coachTarget(el, coached.get(cur.p.id));
+  if (!to) return;
+  explorer.show(to.line, to.ply);
+  const top = $('board').getBoundingClientRect().top;
+  if (top < 0) scrollBy({ top: top - 60, behavior: 'smooth' }); // on a phone the words are under the board
+}
 $('p-about').addEventListener('click', (e) => {
+  if (e.target.closest('.cm')) return coachClick(e.target);
   if (e.target.id !== 'p-pgn' || !cur) return;
   const btn = e.target;
   copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
@@ -1211,8 +1284,9 @@ function renderLibrary() {
   $('lib-summary').innerHTML = ['all', ...KINDS, 'solved'].map((k) => `<button type="button" role="tab" class="tab ${k}${lib.cat === k ? ' on' : ''}"
       aria-selected="${lib.cat === k}" data-cat="${k}">${k === 'all' ? 'To solve' : k === 'solved' ? 'Solved' : PLURAL[k]} <b>${counts[k].n}</b></button>`).join('');
   renderExport();
+  markEmpty('library', !all.length);
   if (!all.length) {
-    $('lib-list').innerHTML = `<div class="empty"><p>No puzzles yet. <a href="#import">Import your games</a> to make some, or start with five basic ones.</p>${BASICS_BTN}</div>`;
+    $('lib-list').innerHTML = emptyHtml('library', { linked: hasAccount(), basics: true });
     $('lib-pager').hidden = true;
     return;
   }
@@ -1368,6 +1442,7 @@ document.addEventListener('click', (e) => {
 // One page that fails to start must not blank the whole site (it once did, when a browser
 // mixed a cached old file with a new page): log it and start the rest.
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
+safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
   // Old games just learned who played them: the open Your play page counts again.

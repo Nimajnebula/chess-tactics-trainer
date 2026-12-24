@@ -61,8 +61,8 @@ try {
 
   // Empty: the page says where the profile comes from.
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('#pf-body .empty');
-  check(/Add your games/.test(await page.textContent('#pf-body')), 'with no games, Profile points to Import');
+  await page.waitForSelector('#pf-body .empty-page');
+  check(/Add my games/.test(await page.textContent("#pf-body")), 'with no games, Profile points to Import');
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'the page is You in the menu');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);

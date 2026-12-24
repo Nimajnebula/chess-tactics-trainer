@@ -1,5 +1,6 @@
 // The Masters page: play through famous games and find the moves the masters found.
 // It has its own progress (which moments you found) and no review schedule.
+import { playSound } from './sound.js';
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
@@ -340,6 +341,7 @@ function userMove(uci) {
 function finish(msg) {
   const m = s.study.moments[s.k];
   s.done = true;
+  if (s.clean) playSound('solved');
   markFound(s.game.id, m.at, s.clean);
   board.set({ locked: true });
   setMsg(s.clean ? msg : `${msg} Found with a little help.`, 'ok');

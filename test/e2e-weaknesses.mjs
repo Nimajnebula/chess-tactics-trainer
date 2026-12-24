@@ -37,7 +37,7 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8767/#weaknesses');
-  check(/Import your games/.test(await page.textContent('#wk-body')), 'empty state points to import');
+  check(await page.getAttribute('#wk-body .empty-page .btn.primary', 'href') === '#account/link', 'empty state points to import');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await page.goto('http://127.0.0.1:8767/#weaknesses');

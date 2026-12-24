@@ -1,5 +1,5 @@
-// Your account: the first visit (sign in or create an account, link Chess.com and Lichess,
-// import your first games) and the account parts of Settings (js/settings-view.js has the rest).
+// Your account: the first visit (a puzzle to play, link Chess.com and Lichess, import your first
+// games, then an account to keep them) and the account parts of Settings (js/settings-view.js has the rest).
 // Linked accounts are checked for new games when the site opens (unless turned off) and from
 // the "Check for new games" button; new games are analyzed in the background and their
 // puzzles join the collection.
@@ -16,6 +16,7 @@ import { refreshTitled } from './titles.js';
 import { findNames } from './names.js';
 import { Cloud, syncOnce, checkCredentials } from './cloud.js';
 import { miniBoardHtml } from './lounge.js';
+import { FIRST, mountFirst } from './first-puzzle.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -36,12 +37,12 @@ let status = { text: '', cls: '' };
 const errors = {}; // site -> message from the last link attempt
 // The check in progress or just finished, for the import step: { state, done, total, puzzles, found }.
 let check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
-let step = 'sign-in'; // the first-visit step on screen
+let first = null; // the opening puzzle, while it is on screen
+let step = 'play'; // the first-visit step on screen
 let mode = 'up'; // the sign-in form: 'up' creates an account, 'in' signs in
 let firstGames = 25; // how many games the first import takes
 const FOUND = 6; // boards shown while the import runs
 const LOOKED = 'tactics-trainer.welcomed'; // set once the first-visit page has been skipped or finished
-const MISSED = { fen: 'r2qkbnr/ppp2ppp/2np4/4N3/2B1P3/2N4P/PPPP1PP1/R1BbK2R w KQkq - 0 7', last: 'h5d1' };
 
 export function initAccount(opts = {}) {
   hooks = { ...hooks, ...opts };
@@ -85,9 +86,9 @@ export function initAccount(opts = {}) {
   });
 }
 
-/* ---------- The first visit: account, chess accounts, first import ---------- */
-export const STEPS = ['sign-in', 'link', 'import'];
-const STEP_NAMES = { 'sign-in': 'Your account', link: 'Your chess accounts', import: 'Your first games' };
+/* ---------- The first visit: a puzzle, chess accounts, first import, account ---------- */
+export const STEPS = ['link', 'import', 'sign-in'];
+const STEP_NAMES = { link: 'Your chess accounts', import: 'Your first games', 'sign-in': 'Keep your progress' };
 
 // Nothing saved, linked or signed in, and the first-visit page was never skipped.
 export function isNewVisitor() {
@@ -100,11 +101,11 @@ function welcomed() { try { localStorage.setItem(LOOKED, '1'); } catch {} }
 // Where #account leads: the settings once there is something to manage, else the first step.
 export const hasAccount = () => !!cloud.user || linkedSites(store.accounts()).length > 0;
 
-// Called by the router: #account/create, #account/sign-in, #account/link or #account/import.
+// Called by the router: #account (the puzzle), #account/create, #account/sign-in, #account/link or #account/import.
 export function showSetup(name) {
   if (name === 'create') { step = 'sign-in'; mode = 'up'; }
   else if (name === 'sign-in') { step = 'sign-in'; mode = 'in'; }
-  else step = STEPS.includes(name) ? name : 'sign-in';
+  else step = STEPS.includes(name) ? name : 'play';
   if (step === 'sign-in' && (!cloud.enabled || cloud.user)) step = 'link';
   if (step === 'import' && check.state !== 'running') check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
   // Moving between steps: keyboards and screen readers start at the new heading.
@@ -137,13 +138,15 @@ function setupClick(e) {
 }
 
 const stepsHtml = () => {
-  const list = STEPS.filter((s) => cloud.enabled || s !== 'sign-in');
+  // Signing in is not a step of setting up, and with an account already there is none to make.
+  if (step === 'sign-in' && (mode === 'in' || !linkedSites(store.accounts()).length)) return '';
+  const list = STEPS.filter((s) => s !== 'sign-in' || (cloud.enabled && !cloud.user));
   const at = list.indexOf(step);
   return `<ol class="setup-steps" aria-label="Setting up">${list.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i + 1}</b><span>${STEP_NAMES[s]}</span></li>`).join('')}</ol>`;
 };
 
-const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(MISSED.fen, 'w', MISSED.last)}
-    <figcaption>White can mate in two here. In a real game this moment passes in seconds. Winning Side finds the ones you missed and lets you play them again.</figcaption></figure>`;
+const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(FIRST.fen, 'w', FIRST.last)}
+    <figcaption>White can mate in two here. In a real game this moment passes in seconds. Winning Side finds the ones you missed. <a href="#account">Play this one</a></figcaption></figure>`;
 
 const signInHtml = () => {
   const up = mode === 'up';
@@ -158,7 +161,7 @@ const signInHtml = () => {
       ${up ? '<p class="meta" id="c-note">At least 6 characters. Use a different one from your Chess.com or Lichess password.</p>' : ''}
       <button type="submit" class="primary" id="${up ? 'c-up' : 'c-in'}">${up ? 'Create account' : 'Sign in'}</button>
     </form>
-    <p class="setup-skip"><a href="#account/link">Continue without an account</a><span>Everything is then saved in this browser only.</span></p>`;
+    <p class="setup-skip"><a href="${linkedSites(store.accounts()).length ? '#home' : '#account/link'}">Continue without an account</a><span>Everything is then saved in this browser only.</span></p>`;
 };
 
 const linkHtml = () => {
@@ -186,6 +189,7 @@ const importHtml = () => {
   if (check.state === 'done' && !check.error) return `<h1>${check.puzzles ? `${check.puzzles} puzzle${check.puzzles === 1 ? '' : 's'} from your own games` : 'Your games are in'}</h1>
       <p class="lede" id="setup-now" role="status">${esc(check.puzzles && check.done ? `From ${check.done} game${check.done === 1 ? '' : 's'}. The newest are waiting on Today, and You shows how you play.` : check.text)}</p>
       <div class="row setup-next">${check.puzzles ? '<a class="btn primary" href="#train">Solve the first one</a>' : '<a class="btn primary" href="#import">Import more games</a>'}<a class="btn" href="#analysis">Look through a game</a></div>
+      ${cloud.enabled && !cloud.user ? '<p class="setup-keep"><b>Keep them.</b> These are saved in this browser only. <a href="#account/create">Create a free account</a> to have them on every device.</p>' : ''}
       <p class="meta">For older games, another player or a PGN file, use <a href="#import">Import games</a> at the top of the site. To unlink an account or stop automatic imports, go to <a href="#settings">Settings</a>.</p>`;
   return `<h1>Bring in your games</h1>
     <p class="lede">Winning Side downloads your newest games from ${names}, and Stockfish looks for the wins and the mistakes in each one.</p>
@@ -208,11 +212,18 @@ const importAside = () => (check.found.length ? `<div class="setup-found" aria-h
 
 const heading = () => { const h = $('setup-body').querySelector('h1'); h.tabIndex = -1; return h; };
 
+function leaveFirst() { first?.stop(); first = null; }
+
 function renderSetup() {
   const box = $('setup-body');
   if (!box) return;
   // Off screen, nothing is kept: the step is drawn again when it opens.
-  if ($('view-account').hidden) { box.innerHTML = ''; box.dataset.drawn = ''; return; }
+  if ($('view-account').hidden) { leaveFirst(); box.innerHTML = ''; box.dataset.drawn = ''; return; }
+  if (step === 'play') {
+    if (box.dataset.drawn !== 'play') { leaveFirst(); first = mountFirst(box, { account: cloud.enabled }); box.dataset.drawn = 'play'; }
+    return;
+  }
+  leaveFirst();
   if (step === 'sign-in' && cloud.user) step = 'link';
   // Typed text and the focused field stay while only the message changes.
   const key = `${step}:${mode}`;

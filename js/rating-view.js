@@ -1,5 +1,5 @@
-// Your puzzle rating on the Profile page: the number, how settled it is, and a line chart of
-// it over time (one point a day), with a crosshair and the rating under the pointer.
+// Your puzzle rating on the You page: a line chart of it over time at the top, and below the number
+// and how settled it is. The chart has one point a day, with a crosshair and the rating under the pointer.
 import { chartPoints, ratingLabel, isProvisional, PROVISIONAL_RD } from './rating.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,28 +11,15 @@ export const dayText = (day) => {
   return Number.isNaN(+d) ? day : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-// The section's HTML. rating: the saved rating (js/rating.js), or null before the first puzzle.
-export function ratingSectionHtml(rating) {
-  if (!rating || !rating.n) {
-    return `<section class="pf-rating"><h3 class="pf-h">Puzzle rating</h3>
-      <p class="meta">Your puzzle rating starts at 1500 and moves with every new puzzle you try on <a href="#train">Train</a>: solve it cleanly and it goes up, by more for a harder puzzle.</p></section>`;
-  }
+// The chart, in the open space at the top of You. '' before the first rated puzzle.
+export function ratingChartHtml(rating) {
+  if (!rating || !rating.n) return '';
   const c = chartPoints(rating.hist, { width: W, height: H, pad: 10 });
   const first = rating.hist.find((h) => h[0] !== 'start') || rating.hist[0];
-  const peak = Math.max(...rating.hist.map((h) => h[1]));
-  const share = Math.round((100 * rating.wins) / rating.n);
   const last = c.pts.at(-1);
   const grid = c.ticks.map((t) => `<line class="rt-grid" x1="0" x2="${W}" y1="${t.y}" y2="${t.y}"/><text class="rt-tick" x="-8" y="${t.y + 4}" text-anchor="end">${t.v}</text>`).join('');
   const table = rating.hist.map((h) => `<tr><td>${esc(dayText(h[0]))}</td><td class="num">${h[1]}</td></tr>`).join('');
-  return `<section class="pf-rating">
-    <h3 class="pf-h">Puzzle rating</h3>
-    <div class="rt-wrap">
-      <div class="rt-hero">
-        <b>${ratingLabel(rating)}</b>
-        <p class="meta">${isProvisional(rating) ? `Still settling: it moves a lot over the first puzzles (the "?" goes once it is within ${PROVISIONAL_RD} points).` : 'Settled: each puzzle moves it a little.'}</p>
-        <dl class="rt-facts"><div><dt>Puzzles rated</dt><dd>${rating.n}</dd></div><div><dt>Solved first try</dt><dd>${share}%</dd></div><div><dt>Highest</dt><dd>${peak}</dd></div></dl>
-      </div>
-      <figure class="rt-chart">
+  return `<figure class="rt-chart">
         <svg viewBox="-44 -4 ${W + 52} ${H + 8}" role="img" aria-label="Puzzle rating from ${first[1]} on ${esc(dayText(first[0]))} to ${last.r} on ${esc(dayText(last.day))}" data-pts='${JSON.stringify(c.pts.map((p) => [p.x, p.y, p.day, p.r]))}'>
           ${grid}
           <path class="rt-line" d="${c.line}"/>
@@ -42,7 +29,23 @@ export function ratingSectionHtml(rating) {
         </svg>
         <div class="rt-tip" hidden></div>
         <details class="rt-table"><summary>Show as a table</summary><table><thead><tr><th>Day</th><th class="num">Rating</th></tr></thead><tbody>${table}</tbody></table></details>
-      </figure>
+      </figure>`;
+}
+
+// The section's HTML. rating: the saved rating (js/rating.js), or null before the first puzzle.
+export function ratingSectionHtml(rating) {
+  if (!rating || !rating.n) {
+    return `<section class="pf-rating"><h3 class="pf-h">Puzzle rating</h3>
+      <p class="meta">Your puzzle rating starts at 1500 and moves with every new puzzle you try on <a href="#train">Train</a>: solve it cleanly and it goes up, by more for a harder puzzle.</p></section>`;
+  }
+  const peak = Math.max(...rating.hist.map((h) => h[1]));
+  const share = Math.round((100 * rating.wins) / rating.n);
+  return `<section class="pf-rating">
+    <h3 class="pf-h">Puzzle rating</h3>
+    <div class="rt-hero">
+      <b>${ratingLabel(rating)}</b>
+      <p class="meta">${isProvisional(rating) ? `Still settling: it moves a lot over the first puzzles (the "?" goes once it is within ${PROVISIONAL_RD} points).` : 'Settled: each puzzle moves it a little.'}</p>
+      <dl class="rt-facts"><div><dt>Puzzles rated</dt><dd>${rating.n}</dd></div><div><dt>Solved first try</dt><dd>${share}%</dd></div><div><dt>Highest</dt><dd>${peak}</dd></div></dl>
     </div>
   </section>`;
 }
