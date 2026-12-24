@@ -179,8 +179,7 @@ function render() {
     done: [s.shown ? 'That deals with it' : 'You saw it coming', s.line, `${s.day ? `<a class="btn primary" id="th-next" href="${day.next().href}" aria-keyshortcuts="N" title="Shortcut: N">${day.next().label}</a>` : next ? `<a class="btn primary" id="th-next" href="${link(next)}" aria-keyshortcuts="N" title="Shortcut: N">Next threat</a>` : '<a class="btn primary" id="th-next" href="#threats">All threats</a>'}${button('th-again', 'Play it again')}`],
   }[step];
   $('th-card').innerHTML = `<div class="card${step === 'done' ? ' over ok' : ''}" data-id="${esc(p.id)}" data-step="${step}">
-    <p class="th-step meta">${step === 'threat' || step === 'found' ? 'First, their move' : 'Then, yours'}</p>
-    <h2 class="say">${esc(head)}</h2><p class="status">${esc(line)}</p>
+    <h2 class="say">${esc(head)}</h2><p class="status">${step === 'threat' ? '<b class="th-step">First, their move.</b> ' : ''}${esc(line)}</p>
     ${step === 'done' ? (s.more ? `<p>${esc(s.more)}</p>` : '') : step === 'found' ? '' : `<p class="th-msg">${esc(s.msg)}</p>`}
     <div class="acts">${acts}</div></div>`;
   $('th-play').toggleAttribute('data-session', s.day);

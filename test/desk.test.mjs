@@ -1,4 +1,4 @@
-// One layout for every board you play on: Masters, Endgames, Unfinished wins and Spot the threat look like Train.
+// One layout for every board you play on: Masters, Endgames, Unfinished wins, Spot the threat and Opening practice look like Train.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const html = read('index.html');
 const css = read('css/app.css');
 
-for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish'], ['th-play', 'threats']]) {
+for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-play', 'finish'], ['th-play', 'threats'], ['ol-play', 'lines']]) {
   test(`${id} uses the shared layout, with its own chance line and a way back`, () => {
     const at = html.indexOf(`id="${id}" class="desk"`);
     assert.ok(at > 0);
@@ -17,6 +17,18 @@ for (const [id, name] of [['m-study', 'masters'], ['eg-play', 'endgames'], ['fs-
     assert.ok(part.indexOf('desk-a') < part.indexOf('desk-b'));
   });
 }
+
+test('on every page with a board the chance heads the column of the words and the buttons', () => {
+  const cols = [...html.matchAll(/class="[^"]*\bsay-col\b[^"]*">\s*<p class="win-now" data-win="(\w+)" hidden>.*?<\/p>\s*<div id="([\w-]+)"/g)].map((m) => m.slice(1).join(' '));
+  assert.deepEqual(cols.sort(), ['endgames eg-say', 'finish fs-card', 'lines ol-say', 'masters m-say', 'survival sv-panel', 'threats th-card', 'train puzzle-card']);
+});
+
+test('where the words and the buttons go is said once, for all of them', () => {
+  assert.equal(css.match(/--rest: calc/g).length, 1);
+  assert.equal(css.match(/--foot: max/g).length, 1);
+  assert.doesNotMatch(css, /--label|#ol-play(:not\(\[hidden\]\))? \{/);
+  assert.match(css, /#view-endgames:has\(#eg-play\[hidden\]\) \{ --bd:/, 'only the list of endgames has a larger board');
+});
 
 test('stars, found moves and the level of an endgame have no colors of their own', () => {
   assert.match(css, /\.eg-stars i\.on, \.found i\.clean \{ background: currentColor; opacity: 1; \}/);

@@ -140,7 +140,7 @@ test('the page you are on is the bold word, and underlined in yellow inside its 
 });
 
 test('Train is the puzzle, the board and the evaluation: no strip of other puzzles', () => {
-  const panel = html.slice(html.indexOf('<aside class="panel">'), html.indexOf('</aside>'));
+  const panel = html.slice(html.indexOf('<aside class="panel say-col">'), html.indexOf('</aside>'));
   assert.match(panel, /id="puzzle-card"/);
   assert.doesNotMatch(html + css, /\bup-?next/);
 });
@@ -193,7 +193,8 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
 test('the board and both columns share one size, so they end on the same line', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
   assert.match(look, /--bd: round\(down, min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\), 8 \* var\(--px, 1px\)\);/);
-  assert.match(look, /#view-train \.panel \{[^}]*min-height: var\(--bd\); \}/);
+  assert.match(look, /--foot: max\(var\(--bd\), [^;]*\);/);
+  assert.match(look, /\.say-col:is\(#view-train \*, \.desk \*, \[data-sv=play\] \*\) \{[^}]*height: var\(--foot\);/);
   assert.match(look, /#view-train \.more \{[^}]*min-height: var\(--bd\);/);
 });
 
