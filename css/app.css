@@ -1255,9 +1255,6 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
 }
 /* ---------- Endgames page ---------- */
 #view-endgames .head + div { max-width: 1080px; }
-.eg-stats { grid-template-columns: repeat(2, minmax(120px, 158px)); }
-.eg-stats .stat b small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 2px; }
-.eg-next { margin: 0 0 20px; font-weight: 600; }
 .eg-group { margin-bottom: 30px; }
 .eg-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 12px; }
 .eg-group-head h2 { margin: 0; }
@@ -1265,7 +1262,6 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
 .eg-stars { display: inline-flex; gap: 3px; vertical-align: -2px; }
 .eg-stars i { width: 15px; height: 15px; background: var(--line); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .eg-stars i.on { background: var(--win); }
-.eg-card.done { border-color: color-mix(in srgb, var(--win) 45%, var(--line)); }
 .eg-goal { margin: 0; font-size: 15px; }
 .eg-turn { margin: 0; font-weight: 600; color: var(--muted); font-size: 14px; }
 .eg-win { color: var(--good) !important; }
@@ -3012,6 +3008,43 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 #view-import .how li::before { content: none; } #view-import .how :is(li b, li span) { display: block; position: static; }
 #view-import .how :is(li b, li span, p) { font-size: 17px; line-height: 1.45; color: var(--ink); }
 #view-import .how p { margin: 0; padding-top: 14px; }
+
+/* ---------- Endgames: the next one on a big board, then the five sets ---------- */
+/* The first screen is split like the evaluation bar at rest: the headline above the edge, the next
+   endgame below it. The sets under it take turns being the dark and the light side. */
+#view-endgames { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); --mid: max(50vh, 330px); }
+main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd); align-items: start; gap: 0 56px; margin-bottom: 0; padding: 0 var(--pad) 56px; color-scheme: inherit; background: linear-gradient(var(--side-b) calc(var(--mid) - var(--top, 80px)), var(--side-w) 0); }
+#view-endgames > .head h1 { grid-area: 1 / 1; margin: 24px 0 0; font-size: clamp(38px, 4.45vw, 64px); max-width: 8em; }
+#eg-hero { display: contents; }
+.eh-board { grid-area: 1 / 2 / span 2; margin-top: 24px; } .eh-board, .es-board { display: block; } .es-board .mini { margin-left: auto; }
+.eh-say { grid-area: 1 / 1; align-self: start; margin-top: calc(var(--mid) - var(--top, 80px) + 28px); color: var(--side-b); }
+.eh-say > * { margin: 0; } .eh-say h2 { font-size: clamp(28px, 2.4vw, 40px); line-height: 1.1; }
+.eh-say p { margin-top: 12px; max-width: 29em; font-size: 17px; line-height: 1.5; color: inherit; } .eh-say .acts { margin-top: 22px; } .eh-say #eg-stats { margin-top: 22px; }
+.es { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) minmax(220px, 380px); gap: 24px 56px; align-items: start; margin: 0 calc(-1 * var(--pad)); padding: 56px var(--pad); background: var(--side-w); color: var(--side-b); }
+.es:nth-child(odd) { background: var(--side-b); color: #fff; }
+.es h2 { margin: 0; font-size: 32px; line-height: 1.1; } .es p { margin: 14px 0 0; max-width: 22em; font-size: 17px; line-height: 1.5; color: inherit; } .es .es-done { font-weight: 600; }
+.es-list { list-style: none; margin: -12px 0 0; padding: 0; }
+.es-row a { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 52px; padding: 8px 0; color: inherit; text-decoration: none; border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.es-row b { font: 600 19px/1.25 var(--head-font); letter-spacing: -.01em; } .es-row a > span { flex: none; font-size: 16px; }
+.es-row a:hover b, .es-row a:focus-visible b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.es-row .eg-stars i { width: 18px; height: 18px; }
+@media (hover: hover) and (min-width: 861px) { .es-row.on a { border-bottom-color: currentColor; box-shadow: inset 0 -2px; } }
+:is(.eh-board, .es-board):hover .mini { box-shadow: 0 0 0 4px var(--pick); }
+:root:has(#view-endgames:not([hidden]) #eg-gallery:not([hidden])) .foot { padding-top: 0; }
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-endgames { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
+  .es { grid-template-columns: minmax(0, 1fr) 240px; gap: 28px 36px; } .es-list { grid-column: 1; margin: 0; } .es-board { grid-area: 1 / 2 / span 2; } .es p { max-width: 30em; }
+}
+@media (max-width: 860px) {
+  main > #view-endgames > .head { display: flex; flex-direction: column; align-items: stretch; padding: 0 20px 28px; background: linear-gradient(var(--side-b) 260px, var(--side-w) 0); }
+  #view-endgames > .head h1 { margin: 8px 0 16px; font-size: 32px; }
+  .eh-board { align-self: center; width: min(100vw, round(down, 100vh - 436px, 8 * var(--px, 1px))); min-width: min(100vw, 280px); margin: 0 -20px; } .eh-board .mini { width: 100% !important; }
+  .eh-say { margin-top: 18px; } .eh-say h2 { font-size: 26px; } .eh-say p { margin-top: 6px; } .eh-say .acts, .eh-say #eg-stats { margin-top: 14px; }
+  @media (max-height: 740px) { .eh-say h2 + p { display: none; } } /* the main button fits on a small phone */
+  .es { grid-template-columns: minmax(0, 1fr) 124px; gap: 16px; margin: 0 -20px; padding: 28px 20px; }
+  .es h2 { font-size: 25px; } .es p { margin-top: 8px; font-size: 16px; line-height: 1.4; }
+  .es-list { grid-area: 2 / 1 / auto / span 2; margin: 0; } .es-board { grid-area: 1 / 2; } .es-row b { font-size: 18px; }
+}
 
 /* ---------- Colors, boards and pieces (js/theme.js) ----------
    Picked in Settings. A site theme brings the light side, the dark side, their grays, a board of

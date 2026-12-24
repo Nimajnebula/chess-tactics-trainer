@@ -27,23 +27,32 @@ try {
 
   // Gallery
   await page.goto(URL_ + '#endgames');
-  await page.waitForSelector('.eg-card');
+  await page.waitForSelector('.es-row');
   check(await page.locator('nav a.on').count() === 1 && await page.locator('nav a[data-view="endgames"].on').count() === 1, 'Endgames is in the menu, and marked as open');
   check(await page.locator('#view-endgames .subnav, #view-endgames .submenu').count() === 0, 'it has no tabs of another page');
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
-  const cards = await page.locator('.eg-card').count();
+  const cards = await page.locator('.es-row').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);
-  check(await page.locator('.eg-group').count() === 5, 'five groups');
+  check(await page.locator('.es').count() === 5, 'five sets');
   check(/Checkmates/.test(await page.textContent('#eg-groups')) && /Famous checkmate patterns/.test(await page.textContent('#eg-groups')) && /Rook endings/.test(await page.textContent('#eg-groups')), 'group names');
-  check(await page.locator('.eg-card .mini').count() === cards, 'every card shows the position');
-  check(/0\s*\/\s*22/.test(await page.textContent('#eg-stats')), 'stats start at zero: ' + (await page.textContent('#eg-stats')).replace(/\s+/g, ' '));
-  check(/Up next/.test(await page.textContent('.eg-next')), 'suggests where to start');
+  check(await page.locator('.es-board .mini').count() === 5, 'each set has a board');
+  check(await page.locator('.es-row.on').count() === 5, 'and marks the endgame on it');
+  const men = (sel) => page.$eval(sel, (el) => el.querySelectorAll('.mini .pc').length);
+  const mates = '.es[aria-label="Checkmates"]';
+  check(await page.textContent(`${mates} .es-row.on b`) !== await page.textContent('#eg-hero h2'), 'the first set does not repeat the big board');
+  await page.hover(`${mates} a[href="#endgames/bishop-knight"]`);
+  check(await page.getAttribute(`${mates} .es-board`, 'href') === '#endgames/bishop-knight' && await men(`${mates} .es-board`) === 4 && await page.locator(`${mates} .es-row.on`).count() === 1, 'pointing at an endgame puts it on the board');
+  await page.focus('.es[aria-label="Rook endings"] a[href="#endgames/philidor"]');
+  check(await page.getAttribute('.es[aria-label="Rook endings"] .es-board', 'href') === '#endgames/philidor', 'so does tabbing to it');
+  check(/0 of 22 done, 0 of 66 stars/.test(await page.textContent('#eg-stats')), 'stats start at zero: ' + (await page.textContent('#eg-stats')).replace(/\s+/g, ' '));
+  check(await page.textContent('#eg-hero h2') === 'Queen and king' && await page.locator('#eg-hero .btn.primary[href="#endgames/queen-mate"]').count() === 1, 'the big board and the main button are the next endgame');
+  check(await page.locator('#view-endgames .btn.primary').count() === 1, 'one main button');
   const body = await page.textContent('#view-endgames');
   check(!/\bdue\b|review in|schedule/i.test(body), 'no due dates or schedule');
   check(!/practis|colour|defence/i.test(body), 'American spelling');
 
   // Play: the wrong-bishop draw, as Black. Shuffle in the corner until it's held or stalemated.
-  await page.click('.eg-card a[href="#endgames/wrong-bishop"]');
+  await page.click('.es-row a[href="#endgames/wrong-bishop"]');
   await page.waitForSelector('#eg-board [data-sq]');
   check(!(await page.isVisible('#eg-gallery')), 'gallery hides while playing');
   check(/Hold the draw/.test(await page.textContent('#eg-panel')), 'shows the goal');
@@ -85,10 +94,11 @@ try {
   check(done, 'the draw is held: ' + (await page.textContent('#eg-panel .prompt').catch(() => '')));
   check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 2, 'two stars after a hint and a take back');
   await page.click('a[href="#endgames"].back');
-  await page.waitForSelector('.eg-card');
-  check(await page.locator('.eg-card.done').count() === 1, 'the card shows it is done');
-  check(/1\s*\/\s*22/.test(await page.textContent('#eg-stats')), 'stats count it');
-  check(/2\s*\/\s*66/.test(await page.textContent('#eg-stats')), 'stars counted');
+  await page.waitForSelector('.es-row');
+  check(await page.locator('.es-row.is-done').count() === 1 && await page.locator('.es-row.is-done .eg-stars i.on').count() === 2, 'its row shows the stars');
+  check(/1 of 2 done/.test(await page.textContent('.es[aria-label="Tricks and traps"]')), 'and its set counts it');
+  check(/1 of 22 done/.test(await page.textContent('#eg-stats')), 'stats count it');
+  check(/2 of 66 stars/.test(await page.textContent('#eg-stats')), 'stars counted');
 
   // Strength setting is remembered.
   await page.goto(URL_ + '#endgames/queen-mate');
@@ -106,9 +116,9 @@ try {
 
   // Famous checkmate patterns: a move limit, a miss, a take back, then the mate.
   await page.goto(URL_ + '#endgames');
-  await page.waitForSelector('.eg-card');
-  check(await page.locator('.eg-group[aria-label="Famous checkmate patterns"] .eg-card').count() >= 8, 'patterns group has its cards');
-  check(/Checkmate in 2 moves/.test(await page.textContent('.eg-card:has(a[href="#endgames/anastasia"])')), 'card shows the move limit');
+  await page.waitForSelector('.es-row');
+  check(await page.locator('.es[aria-label="Famous checkmate patterns"] .es-row').count() >= 8, 'the patterns are there');
+  check(/Mate in 2/.test(await page.textContent('.es-row a[href="#endgames/anastasia"]')), 'a pattern shows its move limit');
   await page.goto(URL_ + '#endgames/back-rank');
   await page.waitForSelector('#eg-board [data-sq]');
   check(/Checkmate in one move/.test(await page.textContent('#eg-panel')), 'pattern goal says one move');
@@ -144,7 +154,7 @@ try {
   await phone.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await phone.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await phone.goto(URL_ + '#endgames');
-  await phone.waitForSelector('.eg-card');
+  await phone.waitForSelector('.es-row');
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(overflow <= 0, `no sideways scroll on a phone (${overflow}px)`);
   await phone.goto(URL_ + '#endgames/lucena');
