@@ -104,11 +104,11 @@ test('the Profile page has its own view, first of the You pages', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
   assert.match(html, /id="pf-body"/);
-  assert.match(html, /<a href="#profile" data-view="you">/);
-  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 5, 'Your play, Your week, the Scorecard, Openings, and Friends share one set of tabs');
+  assert.match(html, /<a href="#profile" data-view="you" data-menu="you"/);
+  assert.match(html, /<div class="menu" id="menu-you"[^>]*>\s*<p id="menu-play">How you play<\/p>\s*<div[^>]*>\s*<a href="#profile"/, 'Your play comes first in the You menu');
   assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'openings', 'friends'\];/);
   assert.match(app, /if \(v === 'profile'\) renderPlay\(\);/);
-  assert.match(app, /const PARTS = \{ weaknesses: 'profile', clock: 'profile' \};/);
+  assert.match(app, /const PARTS = \{ weaknesses: 'profile', clock: 'profile', daily: 'practice' \};/);
   for (const id of ['weaknesses', 'clock']) assert.match(html, new RegExp(`<section id="${id}" class="pf-part"`), id);
 });
 

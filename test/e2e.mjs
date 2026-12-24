@@ -346,14 +346,13 @@ try {
     for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'profile', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
-      // On phones the How and Endgames pages leave the bottom bar.
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      // The same seven pages everywhere: in one row at the top, or along the bottom of a phone.
-      const row = nav.length === 7 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
-      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header lists the seven pages in one row`);
-      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the seven pages are along the bottom`);
+      // The same four words everywhere: in one row at the top, or along the bottom of a phone.
+      const row = nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
+      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header has its four words in one row`);
+      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the four words are along the bottom`);
       const settings = await page.$eval('#me-link', (a) => a.classList.contains('on'));
       check(nav.filter((n) => n.on).length === (v === 'account' ? 0 : 1) && settings === (v === 'account'), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
@@ -362,16 +361,17 @@ try {
   }
   // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['week', '.subnav a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
-    ['library', '.subnav a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
+  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['week', '.menu a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
+    ['library', '.menu a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.menu a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
-    await page.click(from === 'home' ? sel : `#view-${from} ${sel}`);
+    if (sel.startsWith('.menu')) await page.click(`[data-menu]:nth-of-type(${to === 'masters' ? 2 : 4})`);
+    await page.click(from === 'home' || sel.startsWith('.menu') ? sel : `#view-${from} ${sel}`);
     await page.waitForSelector(`#view-${to}:not([hidden])`);
     check(true, `${from} leads to ${to}`);
   }
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('http://127.0.0.1:8765/#practice');
-  await page.click('nav a[data-view="you"]');
+  await page.click('nav a[data-view="you"]'); await page.click('.menu a[data-sub="profile"]');
   await page.waitForSelector('#view-profile:not([hidden])');
   check((await page.evaluate(() => location.hash)) === '#profile' && await page.isVisible('#view-profile'), 'phone: the bar opens You');
   // The bottom bar must not cover the end of the page on a phone.
@@ -429,14 +429,14 @@ try {
   check(/to play/.test(nextLabel), 'Today shows the next puzzle: ' + nextLabel);
   check(!(await page.textContent('#view-home')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan), 'Today does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-practice')), 'Move of the day sits on Practice');
-  const links = await page.$$eval('nav a, .subnav a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
+  const links = await page.$$eval('nav a, .menu a', (as) => as.map((a) => a.getAttribute('href')));
+  check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu links to every report');
   await page.setViewportSize({ width: 1440, height: 900 });
   const first = await page.evaluate(() => ['.ht-board', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
   check(first.every((b) => b <= 900) && Math.abs(first[0] - first[1]) <= 8, `Today fits one screen at 1440x900, and both columns end on one line (${first.join(', ')}px)`);
   await page.click('#t-acts a.btn.primary');
   await page.waitForSelector('#puzzle-card .card');
-  check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('nav a.on', (a) => a.dataset.view) === 'train', 'Start opens Train');
+  check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'train', 'Start opens Puzzles');
   check(/ of (one|two|three|four|five)$/.test(await page.textContent('#f-name')) && await page.locator('#p-ticks .ticks i').count() >= 1, 'beside the board it says which of today\'s moves this is: ' + await page.textContent('#f-name'));
   check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   const boardBottom = await page.$eval('#board', (b) => b.getBoundingClientRect().bottom + scrollY);

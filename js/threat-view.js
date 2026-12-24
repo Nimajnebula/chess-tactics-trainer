@@ -96,7 +96,7 @@ function renderList({ games, list, unchecked }) {
   const group = (title, items) => (items.length ? `<section class="eg-group"><div class="eg-group-head"><h2>${title}</h2><p class="meta">${items.length} ${items.length === 1 ? 'position' : 'positions'}</p></div><div class="mgrid">${items.slice(0, shown).map(cardHtml).join('')}</div></section>` : '');
   const open = list.filter((p) => !p.spotted), done = list.filter((p) => p.spotted);
   $('th-body').innerHTML = list.length ? `${group('Still to spot', open)}${group('Spotted', done)}${Math.max(open.length, done.length) > shown ? '<button type="button" id="th-more">Show more</button>' : ''}`
-    : unchecked.length ? '' : '<p class="fs-none">No missed threats in the games you have here. <a href="#library">Your puzzles</a> has the other moments worth another look.</p>';
+    : unchecked.length ? '' : '<p class="fs-none">No missed threats in the games you have here. <a href="#library">Browse puzzles</a> has the other moments worth another look.</p>';
 }
 
 /* ---------- Puzzles saved before threats were looked for ---------- */

@@ -12,7 +12,6 @@ const { PLAY, goalOf, goalText, canPlayOut, outcomeOf, overText, slipText } = aw
 const W = await import('../js/week.js');
 const { installWay, installHtml } = await import('../js/app-install.js');
 const { shelfOf, shelvesHtml } = await import('../js/masters-view.js');
-const { submenuHtml } = await import('../js/submenu.js');
 const { basicPuzzles } = await import('../js/basics.js');
 const { nodeEngine } = await import('./node-engine.mjs');
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -240,11 +239,6 @@ test('Masters has no rows of filter buttons left', () => {
   assert.match(html, /<select id="m-shelves"><\/select>/);
   assert.doesNotMatch(html, /id="m-players"/);
 });
-test('on phones the tabs of a section are one menu made from the same links', () => {
-  assert.match(submenuHtml('Practice', '<a href="#x">X</a>', 'Masters'), /<summary><span class="sr">Practice pages: <\/span>Masters<\/summary><div role="navigation" aria-label="Practice"><a href="#x">X<\/a><\/div>/);
-  const phone = css.slice(css.lastIndexOf('Phones: the seven pages as words'));
-  assert.match(phone, /\.subnav \{ display: none; \}\n  \.submenu \{ display: block;/);
-});
 test('the speaker button takes the color of the header', () => {
   assert.match(css, /\.side \.mute\.txt \{ color: var\(--ink\); \}/);
 });
@@ -281,5 +275,5 @@ test('iPhones are told that the app keeps its own puzzles', () => {
   assert.match(installHtml('button'), /id="app-add"/);
 });
 test('American spelling in the new files', () => {
-  for (const f of ['punish', 'playout', 'playout-view', 'week', 'week-view', 'submenu', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
+  for (const f of ['punish', 'playout', 'playout-view', 'week', 'week-view', 'menu', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
 });

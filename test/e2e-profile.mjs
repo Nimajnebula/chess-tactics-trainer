@@ -113,8 +113,8 @@ try {
   const go = await page.$eval('#pf-areas .btn.primary', (e) => [e.textContent, +e.closest('.split-bar')?.querySelector('b').textContent, Math.min(...[...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent))]);
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
-  const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Your play*,Your week,Scorecard,Openings,Friends', 'the tabs of You: ' + tabs.join());
+  const tabs = await page.$$eval('#menu-play + div a', (as) => as.map((a) => a.querySelector('b').textContent + (a.classList.contains('on') ? '*' : '')));
+  check(tabs.join() === 'Your play*,Your week,Tactics score,Opening results,Friends', 'the pages of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({
@@ -165,18 +165,18 @@ try {
   check(true, 'All games brings back all 30');
   await page.waitForSelector('.pf-two');
 
-  // The old pages are sections now; Openings is a tab; the menu still marks You.
+  // The old pages are sections now; Opening results is in its menu; the bar still marks You.
   for (const part of ['weaknesses', 'clock']) {
     await page.goto(URL_ + '#week');
     await page.goto(URL_ + '#' + part);
     await page.waitForFunction((id) => { const top = document.getElementById(id).getBoundingClientRect().top; return Math.abs(top) < 4 || (top < innerHeight && scrollY + innerHeight >= document.documentElement.scrollHeight - 2); }, part);
-    check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-profile .subnav a.on', (a) => a.dataset.sub) === 'profile', `the old address #${part} opens Your play at that section`);
+    check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'profile', `the old address #${part} opens Your play at that section`);
   }
   await page.click('.pf-behind summary');
   check(await page.locator('.pf-behind dl > div:visible').count() === 8, 'the numbers behind the eight areas open under them');
-  await page.click('#view-profile .subnav a[data-sub="openings"]');
+  await page.click('nav a[data-menu=you]'); await page.click('.menu a[data-sub="openings"]');
   await page.waitForSelector('#view-openings:not([hidden])');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Openings is a tab of You');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Opening results is in the You menu');
 
   if (SHOTS) {
     for (const v of ['home', 'train']) {

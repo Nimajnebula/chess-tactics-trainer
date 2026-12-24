@@ -262,7 +262,7 @@ try {
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
 
   /* ---------- The whole first visit, on a phone ---------- */
-  check(await page.$$eval('nav a', (as) => as.length === 7 && as.every((a) => a.textContent.trim() && a.getClientRects().length)), 'the phone tab bar has its seven names');
+  check(await page.$$eval('nav a', (as) => as.length === 4 && as.every((a) => a.textContent.trim() && a.getClientRects().length)), 'the phone tab bar has its four words');
   await page.fill('#c-email-in', 'new@example.com');
   await page.fill('#c-pass', 'secret2');
   await page.click('#c-up');
@@ -284,7 +284,7 @@ try {
   check(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and fits a phone');
   await page.click('.setup-next a.primary');
   await page.waitForSelector('#p-hint');
-  check(true, 'and the first one opens on Train');
+  check(true, 'and the first one opens on Puzzles');
 
   /* ---------- People from before: puzzles from a typed username, with and without an account ---------- */
   const old = await newDevice(browser);

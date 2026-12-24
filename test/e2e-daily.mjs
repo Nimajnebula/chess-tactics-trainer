@@ -113,6 +113,12 @@ try {
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
 
+  // It is in the Practice menu, and the link goes right to it.
+  await page.goto(URL0 + '#home');
+  await page.click('nav [data-menu=practice]');
+  await page.click('#menu-daily');
+  await page.waitForFunction(() => location.hash === '#daily' && document.querySelector('#potw')?.getBoundingClientRect().top < innerHeight - 100);
+  check(await page.isVisible('#potw [data-solve].primary') && await page.$eval('.menu a.on', (a) => a.id) === 'menu-daily', 'Move of the day is in the Practice menu while there is one');
   await page.click('#potw [data-solve].primary');
   await page.waitForSelector('#puzzle-card .card');
   check(/Move of the day: find the strongest move/.test(await page.textContent('#p-about')), 'shared pick plays as a puzzle');

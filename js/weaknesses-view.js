@@ -117,12 +117,12 @@ export function renderWeaknesses(onPractice) {
           : '<p class="meta">No big mistakes in these games.</p>'}
       </section>
       <section class="wpanel tactics-link">
-        <h2>Tactics scorecard</h2>
+        <h2>Tactics score</h2>
         ${sc.rows.length ? `<p class="sc-mini"><b>${rateText(sc.totals)}</b><span>of the tactics you had, you found (${sc.totals.found} of ${sc.totals.found + sc.totals.missed})</span></p>
           ${sc.focus[0] ? `<p class="tip">Most costly: <b>${esc(sc.focus[0].name)}</b>, ${[sc.focus[0].missed ? `missed ${sc.focus[0].missed}` : '', sc.focus[0].allowed ? `allowed ${sc.focus[0].allowed}` : ''].filter(Boolean).join(' and ')}.</p>` : ''}`
           : '<p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
         ${carryLine(games, all, filters)}
-        <a class="btn" href="#scorecard">Open the full scorecard</a>
+        <a class="btn" href="#scorecard">Open Tactics score</a>
       </section>
     </div>
     <details class="how-calc"><summary>How this is worked out</summary>

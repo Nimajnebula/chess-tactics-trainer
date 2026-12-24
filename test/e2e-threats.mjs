@@ -55,13 +55,7 @@ async function desktop() {
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.no-threat')).join()) === 'chesscom:g3#27', 'and is not looked at again');
   check((await saved(page, 'chesscom:g1#27')).threat.uci === 'h3h7', 'the threat is kept with the puzzle');
   check(!/Blunder|Missed|%/i.test(await text('#th-body')), 'the list gives nothing away about a position');
-  check(await text('#view-threats .subnav a.on') === 'Threats' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is a tab of Practice');
-  for (const w of [1280, 1000, 870]) {
-    await page.setViewportSize({ width: w, height: 860 });
-    const r = await page.evaluate(() => { const a = [...document.querySelectorAll('#view-threats .subnav a')].map((e) => e.getBoundingClientRect()); return { rows: new Set(a.map((x) => Math.round(x.top))).size, right: Math.max(...a.map((x) => x.right)) }; });
-    check(r.rows === 1 && r.right <= w, `the Practice tabs fit in one row at ${w}px (${Math.round(r.right)})`);
-  }
-  await page.setViewportSize({ width: 1280, height: 860 });
+  check(await text('.menu a.on b') === 'Spot the threat' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is in the Practice menu');
   await d.shot('list-desktop');
 
   // First the opponent's move.
@@ -137,7 +131,7 @@ async function rest() {
   await none.ctx.close();
   const p = await open({ width: 375, height: 700 }, '#threats');
   await p.page.waitForFunction(() => document.querySelectorAll('#th-body .fs-item').length === 2, null, { timeout: 45000 });
-  check(await p.fits() && await p.page.isVisible('#view-threats .submenu'), 'the list fits a phone');
+  check(await p.fits(), 'the list fits a phone');
   await p.page.click('#th-body .fs-item:has-text("Rival2") a');
   await p.says('What is White threatening');
   const at = await p.page.evaluate(() => ({ w: document.querySelector('#th-board').getBoundingClientRect().width, ask: document.querySelector('#th-card .say').getBoundingClientRect().bottom }));

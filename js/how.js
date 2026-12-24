@@ -65,18 +65,18 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-order">
   <h2 id="h-order">Which puzzle you see next</h2>
   <p>There are no due dates. <b>Today</b> picks a few moves from your own games each day: the newest games first, and at most half of them moves you missed before. A move you miss comes back the next day; one you find rests for at least a week. Settings says how many a day.</p>
-  <p>After that, or with another list picked on Train, play as many as you like, whenever you like. There, Train puts new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
+  <p>After that, or with another list picked on Puzzles, play as many as you like, whenever you like. There, you get new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
   <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
 </section>
 
 <section aria-labelledby="h-rating">
   <h2 id="h-rating">Your puzzle rating</h2>
-  <p>Glicko-2, from ${START.r}. Only your <b>first try</b> counts, for at most ${MAX_CHANGE.provisional} points while new ("?"), ${MAX_CHANGE.settled} once settled. <i>My level</i> on Train has 2,058 free (CC0) Lichess puzzles rated by real solvers: up to ${MAX_CHANGE.measured} points while new. Other puzzles get an estimate, off by about 300 points, and count for less.</p>
+  <p>Glicko-2, from ${START.r}. Only your <b>first try</b> counts, for at most ${MAX_CHANGE.provisional} points while new ("?"), ${MAX_CHANGE.settled} once settled. <i>My level</i> on Puzzles has 2,058 free (CC0) Lichess puzzles rated by real solvers: up to ${MAX_CHANGE.measured} points while new. Other puzzles get an estimate, off by about 300 points, and count for less.</p>
 </section>
 
 <section aria-labelledby="h-master">
-  <h2 id="h-master">The Masters page</h2>
-  <p>The <a href="#masters">Masters</a> page is separate from your puzzles and has no review schedule. Each famous game stops at its turning points and asks you to find the move the master played. The game move is the answer, and any other move that mates on the spot counts too.</p>
+  <h2 id="h-master">The Master games page</h2>
+  <p>The <a href="#masters">Master games</a> page is separate from your puzzles and has no review schedule. Each famous game stops at its turning points and asks you to find the move the master played. The game move is the answer, and any other move that mates on the spot counts too.</p>
   <p>Next to the famous games, each top event has its own tab at the top of the page, with hundreds of decisive games in all: World Championships, the Candidates and super tournaments. They come from Lichess broadcasts, which Lichess shares under CC BY-SA 4.0. Stockfish found their turning points ahead of time, so they open right away, and each event downloads only when you open it. The search box looks through every event and the famous games at once.</p>
   <p>You can add more games from a top player's account or a PGN. For those, Stockfish (depth ${master.depth}, from move ${master.skipMoves}) looks for moves the player <i>found</i>: the move leaves them at least <b>${master.atLeast}%</b> winning chances and the next-best move is at least <b>${master.onlyMoveGap} points</b> worse, or it starts a mate in 5 or fewer. Plain recaptures and forced replies to check are skipped, and the moves inside one combination become one moment.</p>
 </section>
