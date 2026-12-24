@@ -52,7 +52,7 @@ try {
   check(await css(page, '#view-settings > .head', 'backgroundColor') === 'rgb(11, 26, 45)', 'and the field behind the title');
   check(await page.$$eval('[data-look="colors"][aria-pressed="true"]', (l) => l.map((b) => b.dataset.value).join()) === 'ocean', 'one choice is marked, the new one');
   await go(page, '#train', '#board .wN');
-  check(await css(page, '#board .sq.dark:not(.last)', 'backgroundColor') === 'rgb(111, 154, 196)', 'the board matches the site colors');
+  check(await css(page, '#board .sq.dark:not(.last)', 'backgroundColor') === 'rgb(83, 130, 176)', 'the board matches the site colors');
   check(/staunton\/wN\.svg/.test(await css(page, '#board .wN', 'backgroundImage')), 'Staunton pieces to start with');
   await go(page, '#settings', '[data-look]');
   await pick(page, 'board', 'walnut');

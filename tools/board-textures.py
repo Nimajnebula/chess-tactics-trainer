@@ -97,8 +97,8 @@ BOARDS = {
               stained(['#7f9f7a', '#64875f', '#466544'])),
     'wood-blue': (stained(['#eef0ec', '#dfe5e6', '#c6d0d5'], **MAPLE),
              stained(['#7f9fba', '#6285a4', '#446481'])),
-    'stone': (lambda r: stone(r, ['#d3d8e3', '#e2e6ee', '#eff1f6'], .08, .05),
-              lambda r: stone(r, ['#75829f', '#8b98b4', '#a2aec7'], .12, .06)),
+    'stone': (lambda r: stone(r, ['#cacdd0', '#d9dbdd', '#e7e8e9'], .08, .05),
+              lambda r: stone(r, ['#50555c', '#63686f', '#787d84'], .12, .06)),
     'marble': (lambda r: marble(r, ['#dfdfe0', '#ebebeb', '#f6f6f5'], '#a9abb0', .62),
              lambda r: marble(r, ['#75777b', '#87898d', '#999b9f'], '#d2d4d8', .5)),
 }
