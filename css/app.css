@@ -2592,7 +2592,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
 #ol-play:not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 660px); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 400px; gap: 24px 48px; align-items: start; }
 #ol-play .board-wrap { grid-column: 2; width: var(--bd); max-width: none; }
-#ol-play > .win-now { grid-area: 1 / 1; margin-top: clamp(0px, calc(var(--edge) - 98px), max(0px, calc(var(--bd) - 90px))); transition: margin .7s cubic-bezier(.2, .8, .2, 1); white-space: normal; }
+#ol-play > .win-now { grid-area: 1 / 1; margin-top: calc(var(--bd) / 2 + 12px); white-space: normal; }
 #ol-play > .win-now[hidden] { display: none; }
 #ol-panel { grid-column: 3; max-height: var(--bd); overflow-y: auto; padding: 20px; background: #08080b; color: #fff; color-scheme: dark; box-shadow: 0 0 0 1px #3a3e52; --ink: #fff; --ink2: #dfe3ec; --muted: #b9c0d0; --bg: #08080b; --card: #08080b; --soft: #1f2130; --line: #3a3e52; }
 .ol-card-in { display: grid; gap: 14px; } .ol-card-in :is(p, h2, h3) { margin: 0; }

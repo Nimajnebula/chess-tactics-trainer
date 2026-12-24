@@ -2,6 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
 import { positionKey } from '../js/opening-book.js';
 import { RULES, isMasterGame, thinkingTime, packPositions, readMasters, loadMasters, mastersAt, rankOf, mainMoves, mainText, moveWords, pickReply, percent } from '../js/master-moves.js';
@@ -201,4 +206,26 @@ test('every stored move is legal where it is stored, along the main roads', () =
     for (const m of here.moves.slice(0, 3)) walk(m.after, depth - 1);
   };
   walk(START, 6);
+});
+
+/* ---------- The build tool ---------- */
+test("the build tool reads Lichess's packed files, which come in parts, and counts a game once", { skip: !zlib.zstdCompressSync && 'needs Node 22.15' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'masters-'));
+  const pgn = (white, result) => `[Event "Open"]\n[White "${white}"]\n[Black "Zo\u00eb"]\n[Result "${result}"]\n[Date "2025.01.02"]\n[WhiteElo "2400"]\n[BlackElo "2400"]\n[TimeControl "90+30"]\n\n`
+    + `1. e4 { [%clk 1:30:00] } 1... e5 2. Nf3! (2. f4 exf4) 2... Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 ${result}\n\n`;
+  const text = Buffer.from([...Array(9)].map((_, i) => pgn(`P${i}`, i < 5 ? '1-0' : i < 7 ? '1/2-1/2' : '0-1')).join('') + pgn('P0', '1-0'));
+  // Cut in the middle of a game, with the note Lichess's files have before each part.
+  const parts = [text.subarray(0, 700), text.subarray(700)].flatMap((t) => {
+    const packed = zlib.zstdCompressSync(t), note = Buffer.alloc(12);
+    note.writeUInt32LE(0x184D2A50, 0); note.writeUInt32LE(4, 4); note.writeUInt32LE(packed.length, 8);
+    return [note, packed];
+  });
+  fs.writeFileSync(path.join(dir, 'a.pgn.zst'), Buffer.concat(parts));
+  const out = path.join(dir, 'out.json');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/build-master-moves.mjs', import.meta.url)), dir, out]);
+  const made = JSON.parse(fs.readFileSync(out, 'utf8'));
+  assert.deepEqual([made.games, made.from, made.to, made.count], [9, 2025, 2025, 10]);
+  const [m, ...rest] = mastersAt(readMasters(made), after('e4', 'e5')).moves;
+  assert.deepEqual([m.san, m.white, m.draw, m.black, rest.length], ['Nf3', 5, 2, 2, 0]);
+  fs.rmSync(dir, { recursive: true });
 });
