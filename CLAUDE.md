@@ -13,6 +13,7 @@
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
   node test/e2e-learn.mjs       # Opening lessons: pick a setup of the Sicilian, find its moves, sidelines, from memory, phones
+  node test/e2e-learn-all.mjs   # Opening lessons of the other nine openings: every lesson to its end, every move on a phone
   node test/e2e-game.mjs        # a master game played through on the site: from Opening practice and Master games, back again, no connection, phones
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
   node test/e2e-iphone.mjs      # what Ben's iPhone recording showed: page tops after a game, the bar's edge between lines, long names

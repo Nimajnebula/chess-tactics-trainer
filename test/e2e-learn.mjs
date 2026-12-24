@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
-import { lessonAt, lessonsOf, openingAt, yourMoves, learnHref } from '../js/opening-lessons.js';
+import { lessonAt, lessonsOf, openingAt, openings, loadLessons, yourMoves, learnHref } from '../js/opening-lessons.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8907', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
@@ -15,6 +15,7 @@ const URL_ = 'http://127.0.0.1:8907/';
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
 
+await loadLessons();
 const sicilian = openingAt('sicilian'), keys = lessonsOf(sicilian);
 const najdorf = lessonAt('sicilian.najdorf');
 // Every game Lichess is asked for goes the way of the Najdorf lesson.
@@ -70,14 +71,19 @@ try {
   await page.goto(URL_ + '#lines');
   await page.waitForSelector('.ll-in');
   check(await page.$eval('#ol-gallery', (g) => !!(g.querySelector('.ll-in').compareDocumentPosition(g.querySelector('.ol-card')) & 4)), 'Opening practice starts with learning the Sicilian');
-  check(await text(page, '.ll-in .btn') === 'Start learning', 'with one button to start');
+  check(await text(page, '.ll-in .btn') === 'Start learning' && await page.locator('.ll-in').count() === 1, 'with one button to start');
+  check(await page.locator('.ol-card a[href*="/learn/"]').count() === openings.length, 'and every opening on the page leads to its own lessons');
   await shot(page, 'opening-practice');
   await page.click('.ll-in .btn');
   await page.waitForSelector('.ll-plan li');
   check(await hash(page) === '#lines/learn/sicilian', 'the page of the opening has an address');
-  const setups = () => page.$$eval('.ll-setups button > b', (b) => b.map((x) => x.textContent).join());
+  const setups = () => page.$$eval('.ll-setups .ll-name b', (b) => b.map((x) => x.textContent).join());
   const plan = () => page.$$eval('.ll-plan li .ll-what > b', (b) => b.map((x) => x.textContent));
-  check(await setups() === 'Najdorf,Four Knights,Sveshnikov,Dragon' && await page.locator('.ll-setups [aria-pressed=true]').count() === 1, 'four setups to pick from by their picture, one of them picked');
+  check(await setups() === 'Four Knights,Najdorf,Dragon,Sveshnikov,Taimanov,Classical,Kan' && await page.getAttribute('.ll-setups [aria-pressed=true]', 'data-setup') === 'four-knights', 'seven setups to pick from by their picture, the easiest one picked');
+  const wide = await page.$$eval('.ll-setups .ll-pic', (b) => b.map((x) => x.getBoundingClientRect().width));
+  check(await page.$$eval('.ll-setups em', (e) => e.map((x) => `${x.textContent} ${x.closest('button').dataset.setup}`).join()) === 'Start here four-knights' && wide.slice(1).every((w) => w < wide[0] / 2), 'it says Start here, and is at least twice as big as the others');
+  check(await page.getAttribute('.ll-plan .txt', 'href') === '#lines/b/e4_c5', 'practicing against masters\' replies is one click away');
+  await page.click('[data-setup=najdorf]');
   check((await plan()).join() === 'The first moves,Najdorf,Bb5+ against d6,2. Nc3,2. c3,Grand Prix Attack,2. d4', 'and the lessons that setup needs: ' + (await plan()).join(', '));
   const bars = await page.$$eval('.ll-bar', (b) => b.map((x) => x.textContent.trim()));
   check(bars[0] === '100%' && bars[1] === '62%' && bars.at(-1) === 'Under 1%', 'with how many master games go that way: ' + bars.join(', '));
@@ -85,8 +91,6 @@ try {
   check(inBars, 'each number stands on one side of its bar');
   await page.click('[data-setup=sveshnikov]');
   check((await plan())[2] === 'Bb5 against Nc6' && await page.evaluate(() => document.activeElement.dataset.setup) === 'sveshnikov', 'another setup brings another plan, and keeps the keyboard');
-  await page.click('#ll-more');
-  check(await page.locator('.ll-setups button').count() === 7 && !await page.locator('#ll-more').count(), 'More setups shows the other three');
   await page.click('[data-setup=kan]');
   await page.reload();
   await page.waitForSelector('.ll-plan li');
@@ -164,6 +168,7 @@ try {
   /* ---------- A sideline ---------- */
   await go(page, 'sicilian.najdorf', 1);
   await page.click('.ll-forks a[href*="bg5"]');
+  await page.waitForFunction(() => document.querySelector('#ol-board [data-sq="g5"] .wB'));
   await yourTurn(page);
   check(/sicilian\.najdorf\.bg5$/.test(await hash(page)) && await piece(page, 'g5') === 'wB', 'a sideline is a short lesson of its own, from White\'s other move');
   while (!await page.locator('#ll-play').count()) { await yourTurn(page); await page.click('#ll-show'); await page.click('#ll-next'); await page.waitForSelector('#ll-play, #ll-hint:not([disabled])'); }
@@ -264,6 +269,24 @@ try {
   }
   check(!wrong.length, 'every lesson and sideline opens at its end: ' + (wrong.join(', ') || 'all'));
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+
+  /* ---------- An opening for White ---------- */
+  await page.goto(URL_ + '#lines/learn/italian');
+  await page.waitForSelector('.ll-plan li');
+  check(await page.$$eval('.ll-setups em', (e) => e.length) === 1 && /^Your plan with the Quiet Italian$/.test(await text(page, '.ll-plan h2')), 'the Italian has its own setups, and one to start with');
+  await page.click('.ll-plan .btn');
+  await yourTurn(page);
+  check(!await dark(page, 0, '#ol-board') && await piece(page, 'e4') === '' && await page.locator('.ll-moves i').count() === 1, 'you sit on White\'s side and move first');
+  await drag(page, 'e2e4');
+  await page.waitForSelector('#ll-next');
+  check(await head(page) === 'Yes, 1. e4', 'your first move is found: 1. e4');
+  await page.click('#ll-next');
+  await yourTurn(page);
+  check(await piece(page, 'e5') === 'bP' && /^1\. ?e4 ?e5 ?2\.$/.test(await text(page, '.ll-moves')) && await page.$eval('.ll-moves', (l) => Math.abs(l.querySelector('i').getBoundingClientRect().left - l.querySelector('i').closest('li').previousElementSibling.children[1].getBoundingClientRect().left) < 30), 'Black answers, and the empty box is in White\'s column');
+  await go(page, 'italian.quiet', 3);
+  await yourTurn(page);
+  await page.waitForSelector('.ll-forks li');
+  check(/Black also plays/.test(await text(page, '#ol-panel')) && !/White('s move| also plays|'s best)/.test(await text(page, '#ol-panel')), 'the other side is called Black here');
 
   /* ---------- Phones ---------- */
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });

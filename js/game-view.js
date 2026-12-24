@@ -108,7 +108,8 @@ export async function showGame(hash, from) {
 function sideOf(back) {
   const [view, arg, rest] = back.slice(1).split('/');
   if (view !== 'lines') return 'w';
-  return readLearn(arg, rest)?.lesson?.color || (/^(?:see-)?b$/.test(arg) ? 'b' : 'w');
+  const learn = readLearn(arg, rest);
+  return (learn?.lesson || learn?.opening)?.color || (/^(?:see-)?b$/.test(arg) ? 'b' : 'w');
 }
 
 function say(head, text = '', acts = '') {

@@ -75,7 +75,9 @@ try {
   await shot(page, 'pick');
 
   /* ---------- Practicing ---------- */
-  await page.click('.ol-card a[href="#lines/w/e4_e5_Nf3_Nc6_Bb5"]');
+  await page.click('.ol-card a[aria-label*="Ruy Lopez"]');
+  await page.click('.ll-plan a[href="#lines/w/e4_e5_Nf3_Nc6_Bb5"]');
+  check(true, 'an opening leads to its lessons, and from there to practicing it');
   await says(/Your move/);
   check(await piece('a6') === 'bP', 'the opponent answers first, with the move masters play');
   check(/Ruy Lopez/.test(await panel()) && /3\. Bb5 a6/.test(await panel()), 'the opening is named, with the moves so far');

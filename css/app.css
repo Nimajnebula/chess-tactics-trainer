@@ -2578,15 +2578,18 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .ll-hero .back { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; } .ll-hero .back::before { content: "\2190"; margin-right: 8px; }
 .ll-hero h1 { margin: 4px 0 8px; font-size: clamp(38px, 4.45vw, 64px); color: inherit; }
 .ll-hero .lede { margin: 0; max-width: 44em; font-size: 18px; line-height: 1.45; color: inherit; }
-.ll-hero .txt { margin-top: 20px; min-height: 44px; color: inherit; }
-.ll-setups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 28px; margin-top: 30px; }
-.ll-setups button:is(*, #x) { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* The setup to start with is big; the others stand next to it, smaller. */
+.ll-setups { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px 64px; margin-top: 28px; }
+.ll-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; align-content: start; }
+.ll-setups button:is(*, #x) { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 16px; min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ll-rest button:is(*, #x) { flex-direction: row; align-items: center; gap: 20px; } .ll-rest .ll-pic { flex: none; width: 124px; }
 .ll-setups .ll-pic { display: block; } .ll-setups .mini { margin: 0; }
-.ll-setups button > b { display: block; margin: 16px 0 2px; font-size: 19px; font-weight: 600; } .ll-setups small { display: block; font-size: 16px; line-height: 1.4; }
-.ll-setups button:hover > b, .ll-setups [aria-pressed=true] > b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.ll-name b { display: block; margin: 0 0 2px; font-size: 19px; font-weight: 600; } .ll-name small { display: block; font-size: 16px; line-height: 1.4; }
+.ll-name em { display: inline-block; margin: 0 0 8px; padding: 2px 10px; background: var(--gold); color: var(--side-b); font-size: 15px; font-style: normal; font-weight: 600; }
+.ll-setups button:hover .ll-name b, .ll-setups [aria-pressed=true] .ll-name b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .ll-setups [aria-pressed=true] .ll-pic { outline: 4px solid var(--gold); outline-offset: 5px; }
 .ll-plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px 56px; margin: 0 calc(-1 * var(--pad)); padding: 44px var(--pad) 0; }
-.ll-plan h2 { margin: 0 0 10px; font-size: 30px; } .ll-plan > div p { margin: 0 0 22px; max-width: 24em; }
+.ll-plan h2 { margin: 0 0 10px; font-size: 30px; } .ll-plan > div p { margin: 0 0 22px; max-width: 24em; } .ll-plan .txt { display: flex; align-items: center; min-height: 44px; margin-top: 8px; }
 .ll-plan ul { margin: 0; padding: 0; list-style: none; }
 .ll-plan li a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) 96px; gap: 24px; align-items: center; padding: 9px 0; color: inherit; text-decoration: none; }
 .ll-what b { display: block; font-weight: 600; } .ll-what small { display: block; font-size: 15px; line-height: 1.35; } .ll-plan li a:hover .ll-what b { text-decoration: underline; text-underline-offset: 4px; }
@@ -3383,10 +3386,11 @@ button, a, summary, select, label { touch-action: manipulation; }
 
 /* Opening lessons on tablets and phones. */
 @media (max-width: 1180px) { .ll-in .es-head { grid-column: 1; } }
-@media (min-width: 861px) and (max-width: 1180px) { .ll-plan { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 861px) and (max-width: 1180px) { .ll-plan, .ll-rest { grid-template-columns: minmax(0, 1fr); } .ll-setups { grid-template-columns: 300px minmax(0, 1fr); gap: 28px 40px; } }
 @media (max-width: 860px) {
   .ll-hero { margin: -16px -20px 0; padding: 0 20px 24px; } .ll-hero h1 { font-size: 32px; } .ll-hero .lede { font-size: 16px; }
-  .ll-setups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 18px; margin-top: 20px; } .ll-setups button > b { margin-top: 12px; font-size: 17px; } .ll-setups small { font-size: 14px; }
+  .ll-setups { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 20px; } .ll-rest { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ll-setups > button .ll-pic { width: 236px; } .ll-rest .ll-pic { width: 88px; } .ll-rest button:is(*, #x) { gap: 18px; } .ll-name b { font-size: 17px; } .ll-name small { font-size: 15px; }
   .ll-setups [aria-pressed=true] .ll-pic { outline-width: 3px; outline-offset: 4px; }
   .ll-plan { display: block; margin: 0 -20px; padding: 28px 20px 0; } .ll-plan h2 { font-size: 24px; } .ll-plan > div { margin-bottom: 22px; }
   .ll-plan li a { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 10px 0; } .ll-bar { grid-area: 2 / 1 / auto / span 2; height: 26px; line-height: 23px; }
