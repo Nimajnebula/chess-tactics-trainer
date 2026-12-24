@@ -52,8 +52,10 @@ try {
   check(await page.isHidden('.menu-fb'), 'Feedback is in the header here, not twice');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/practice.png` });
   await word(page, 'you');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/you.png` });
   s = await at(page);
   check(s.shown.join() === 'menu-you' && s.expanded === 'false,true', 'You takes its place');
+  check(await page.$eval('#menu-site + div', (d) => [...d.querySelectorAll('a b')].map((b) => b.textContent).join()) === 'Friends,Settings,How it works', 'Friends is under The site');
   await word(page, 'you');
   check((await at(page)).open === null, 'a second click closes it');
   await word(page, 'practice');
@@ -93,6 +95,17 @@ try {
   await page.keyboard.press('Escape');
   s = await at(page);
   check(s.open === null && s.focus === 'Practice', 'Escape closes it and goes back to the word');
+  for (const name of ['practice', 'you']) {
+    await page.focus(`nav [data-menu=${name}]`);
+    const ring = await page.$eval(`nav [data-menu=${name}]`, (a) => {
+      const text = document.createRange(); text.selectNodeContents(a);
+      const box = a.getBoundingClientRect(), b = getComputedStyle(a, '::before'), next = a.nextElementSibling || a.previousElementSibling, n = next.getBoundingClientRect();
+      return { left: -parseFloat(b.left), right: -parseFloat(b.right), line: b.outlineStyle, own: getComputedStyle(a).outlineStyle, start: Math.round(text.getBoundingClientRect().left - box.left), room: next === a.nextElementSibling ? n.left - box.right : box.left - n.right };
+    });
+    check(ring.line === 'solid' && ring.own === 'none' && ring.left === ring.right && ring.left >= 8 && ring.start === 0 && ring.room > ring.left + 3, `the outline has even space around ${name} and its arrow: ${JSON.stringify(ring)}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ring-${name}.png`, clip: { x: 0, y: 0, width: 900, height: 90 } });
+  }
+  await page.focus('nav [data-menu=practice]');
   await page.keyboard.press('Space');
   check((await at(page)).open === 'practice', 'Space opens it too');
   await page.keyboard.press('Shift+Tab');
@@ -146,6 +159,7 @@ try {
   await f.goto(URL_ + '#endgames');
   await f.waitForSelector('html.ready');
   await word(f, 'you');
+  check(await f.evaluate(() => { const top = (s) => document.querySelector(s).getBoundingClientRect().top; return Math.abs(top('.menu-fb b') - top('#menu-you a[data-sub=how] b')) <= 1; }), 'on a phone, Feedback lines up with How it works');
   await f.click('.menu-fb');
   check(await f.isVisible('#fb-dialog') && (await at(f)).open === null, 'on a phone, Feedback is in the You menu');
   await online.close();

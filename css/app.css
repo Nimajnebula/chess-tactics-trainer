@@ -3129,7 +3129,7 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
 .menu { position: absolute; z-index: 30; top: 80px; left: 0; right: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr); padding: 10px var(--pad) 14px; background: var(--card); color: var(--ink); }
 .menu > p { margin: 0; padding: 26px 24px 26px 0; font: 500 16px/1.4 var(--body-font); color: var(--muted); }
 .menu > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 24px; padding: 16px 0; }
-@media (min-width: 861px) { #menu-practice:has(#menu-daily[hidden]) > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 861px) { #menu-you > div, #menu-practice:has(#menu-daily[hidden]) > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .menu > div:last-child { border-top: 1px solid var(--line); } .menu > p:nth-of-type(2) { border-top: 1px solid var(--line); }
 .menu :is(a, .menu-fb) { display: block; min-height: 64px; padding: 8px 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none; color: var(--ink); font: 400 15px/1.35 var(--body-font); text-align: left; text-decoration: none; cursor: pointer; }
 .menu b { font: 600 17px/1.3 var(--head-font); letter-spacing: -.01em; } .menu span { display: block; margin-top: 5px; color: var(--muted); }
@@ -3140,6 +3140,9 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   :root[data-menu-open] .side { z-index: 30; background: var(--side-b) !important; }
   :root[data-menu-open] .side :is(nav, .me, .mute, .fb, .mark, .brand span) { color: #fff !important; mix-blend-mode: normal !important; }
   :root[data-menu-open] .side nav a { color: #fff !important; }
+  /* The keyboard's outline: the same space on both sides of the word and its arrow. */
+  nav a:focus-visible { outline: 0; box-shadow: none; }
+  nav a:focus-visible::before { content: ""; position: absolute; inset: 0 -11px; outline: 3px solid currentColor; }
 }
 @media (min-width: 861px) and (max-width: 1180px) {
   .menu { grid-template-columns: minmax(0, 1fr); } .menu > p { padding: 18px 0 0; } .menu > div { padding: 6px 0 12px; gap: 8px 18px; } .menu > div:last-child { border-top: 0; }
@@ -3149,7 +3152,7 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   nav a[data-menu]::after, nav a[data-menu]:hover::after, nav a[data-menu].on::after { display: none; }
   .menu { position: fixed; top: auto; bottom: calc(65px + env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1fr); max-height: calc(100dvh - 110px); padding: 6px 20px 12px; overflow-y: auto; overscroll-behavior: contain; background: light-dark(var(--paper), var(--side-b)); }
   .menu > p, .menu > p:nth-of-type(2) { padding: 14px 0 2px; border: 0; font-size: 15px; } .menu > div, .menu > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; padding: 0; border: 0; }
-  .menu > div > .menu-fb { display: block; } .menu :is(a, .menu-fb) { min-height: 58px; padding: 7px 0; font-size: 14px; line-height: 1.3; } .menu b { font: 700 17px/1.3 var(--body-font); letter-spacing: 0; } .menu span { margin-top: 1px; }
+  .menu > div > .menu-fb { display: block; align-self: start; } .menu a { min-height: 58px; } .menu .menu-fb { min-height: 0; } .menu :is(a, .menu-fb) { padding: 7px 0; font-size: 14px; line-height: 1.3; } .menu b { font: 700 17px/1.3 var(--body-font); letter-spacing: 0; } .menu span { margin-top: 1px; }
   /* The bar takes the color of the list above it, and the mark goes to the word that is open. */
   :root[data-menu-open][data-page] .side nav { z-index: 40; background: light-dark(var(--paper), var(--side-b)); border-color: var(--line); }
   :root[data-menu-open][data-page] .side nav a { color: light-dark(var(--side-b), #fff) !important; }
