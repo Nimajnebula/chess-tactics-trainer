@@ -423,3 +423,14 @@ test('a real blunder in the pawn ending does set off the warning', async () => {
   const ev = lines[0].mate != null ? { mate: lines[0].mate } : { cp: lines[0].cp };
   assert.match(E.warnText(e, ev, 'Kf7'), /Kf7, lets the computer win/);
 });
+
+test('the bar behind an endgame: the goal at first, then what the computer sees, then the result', () => {
+  const win = eg('queen-mate'); const draw = eg('wrong-bishop');
+  const c = new Chess(win.fen);
+  assert.equal(E.endgameWin(win, c, 'w'), 100);
+  assert.equal(E.endgameWin(draw, new Chess(draw.fen), 'b'), 50);
+  assert.equal(E.endgameWin(win, c, 'w', 82), 82);
+  assert.equal(E.endgameWin(win, new Chess('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'), 'w', 82), 100);
+  assert.equal(E.endgameWin(win, new Chess('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'), 'b', 82), 0);
+  assert.equal(E.endgameWin(win, new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 'w', 99), 50); // stalemate
+});

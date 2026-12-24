@@ -1268,11 +1268,6 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
 .eg-stars { display: inline-flex; gap: 3px; vertical-align: -2px; }
 .eg-stars i { width: 15px; height: 15px; background: var(--line); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .eg-stars i.on { background: var(--win); }
-.chip.lvl { font-size: 11.5px; padding: 3px 9px 3px 8px; }
-.chip.lvl1::before { background: var(--good); }
-.chip.lvl2::before { background: var(--pos); }
-.chip.lvl3::before { background: var(--win); }
-.chip.lvl4::before { background: var(--blunder); }
 .eg-card.done { border-color: color-mix(in srgb, var(--win) 45%, var(--line)); }
 .eg-goal { margin: 0; font-size: 15px; }
 .eg-turn { margin: 0; font-weight: 600; color: var(--muted); font-size: 14px; }
@@ -1455,13 +1450,9 @@ input[type=search]:focus { border-color: var(--accent); }
   .rv-card .card-top { flex-wrap: wrap; gap: 4px 12px; }
 
   /* Endgames and Masters, while playing: the board first, then the goal and the buttons;
-     the opening story and the extras move below them. */
+     the opening story and the extras come below them (see .desk). */
   #view-endgames:has(#eg-play:not([hidden])) > .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
   #view-masters:has(#m-study:not([hidden])) > .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
-  .mstudy > :is(.story-text, .mlist, .eg-strength) { order: 1; }
-  .mstudy h2 { font-size: 19px; }
-  .mstudy .prompt { font-size: 17px; }
-  .mstudy .story-text { font-size: 14px; }
 
   /* Two filters share a row only when both choices fit in full. */
   .head .filters > label:not(.check) { flex: 1 1 165px; }
@@ -2436,11 +2427,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-steps b { font: 700 15px/1 var(--body-font); }
 .setup-count span, .switch input { border-width: 2px; }
 
-/* ---------- Boards to play on: Masters, Endgames ---------- */
+/* ---------- Boards to play on: Masters, Endgames, Unfinished wins ---------- */
 :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-:is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
-:is(#m-study, #eg-play, #fs-play) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #fs-play) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2665,7 +2653,6 @@ button.cm.show { white-space: nowrap; }
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
   :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
@@ -2715,24 +2702,7 @@ button.cm.show { white-space: nowrap; }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
 
 /* ---------- Unfinished wins ---------- */
-/* The words are straight on the bar, so they are drawn like the ones on Train. They stay where
-   they are while the edge moves behind them. */
-#fs-play > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
-#fs-play :is(.fs-back, #fs-about > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
-#fs-play .card, #fs-about { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
-#fs-play .card > *, #fs-about > * { margin: 0; }
-#fs-play .po-turn { font-weight: 600; min-height: 3em; }
-#fs-play .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-#fs-about h2 { font-size: 20px; }
-.fs-back { align-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
-.fs-back::before { content: "\2190"; margin-right: 8px; }
 .fs-none { max-width: 34em; }
-@media (max-width: 860px) {
-  #fs-play > .panel { gap: 12px; }
-  #fs-play .card { gap: 6px; }
-  #fs-play .po-turn { min-height: 0; }
-  #fs-play .fs-back { order: 1; }
-}
 
 /* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
 .fb.txt { flex: none; color: var(--ink); font-weight: 500; }
@@ -2839,6 +2809,94 @@ button.cm.show { white-space: nowrap; }
   #view-survival[data-sv=play] .board-wrap { order: 3; width: min(100vw, 100vh - 330px); margin-top: 0; }
   [data-sv=play] #sv-panel { order: 4; }
 }
+
+/* ---------- A desk: playing on Masters, Endgames and Unfinished wins, laid out like Train ---------- */
+/* About the game on the left, the board, then what to do. The words stay where they are and the
+   edge of the bar moves behind them. */
+:root:has(.desk:not([hidden])) main { padding: 24px var(--pad) 40px; }
+:root:has(.desk:not([hidden])) .foot { display: none; }
+.desk:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+.desk > .panel { display: contents; }
+.desk > :is(.board-wrap, .ex-col) { grid-area: 1 / 2; width: var(--bd); max-width: none; }
+.desk .ex-wrap, .desk .ex-wrap.exploring { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: none; }
+.desk .ex-bar { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+.desk-a { grid-area: 1 / 1; display: grid; gap: 14px; align-content: start; min-height: var(--bd); }
+.desk { --rest: calc(clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 340px))) - 104px); } /* from the top of the board to the bar's edge at rest */
+.desk-b { grid-area: 1 / 3; padding-top: var(--rest); }
+.desk-top { display: grid; gap: 12px; align-content: start; } .desk-top > * { margin: 0; }
+@media (min-width: 1181px) { .desk-top.rest { min-height: calc(var(--rest) - 66px); } } /* the story starts under the edge, not across it */
+[data-winbar] :is(.desk-a > .back, .desk-a > div:not(.ex-tools) > :not(.eg-strength), .eg-strength > span, .desk-b > .win-now, .desk .card > :not(.acts), .desk .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(.desk-a > div:not(.ex-tools) > :not(.eg-strength), .desk .card > :not(.acts)) :is(a, b, i, p, span, summary, .meta) { color: inherit; }
+.desk-a > div:not(.ex-tools) { display: grid; gap: 12px; }
+.desk-a > div > *, .desk .card > * { margin: 0; }
+.desk-a h2 { font: 600 24px/1.2 var(--head-font); letter-spacing: -.02em; }
+.desk :is(p, summary, .eyebrow, .story-text, .mlist p, .eg-turn, .status, .explain p) { font: 400 17px/1.5 var(--body-font); max-width: 27em; }
+.desk .mlist summary { display: inline-flex; align-items: center; min-height: 36px; font-weight: 600; list-style: none; }
+.desk .mlist summary::-webkit-details-marker { display: none; }
+.desk .mlist summary::after { content: ""; margin: 2px 0 0 10px; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.desk .mlist[open] summary::after { transform: rotate(180deg); }
+.desk .mlist p { margin: 0 0 8px; }
+.desk .back { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.desk .back::before { content: "\2190"; margin-right: 8px; }
+.desk .card { display: grid; gap: 14px; margin-top: 16px; padding: 0; border: 0; background: none; box-shadow: none; }
+.desk .card > .say { font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.desk .card > .status:empty { display: none; }
+.desk .card > .explain { display: grid; gap: 10px; padding: 0; border: 0; background: none; }
+.desk .card > .acts { margin-top: 8px; }
+.desk .acts .btn { white-space: normal; }
+.desk .po-turn { font-weight: 600; min-height: 3em; }
+.eg-strength { font-size: 17px; color: inherit; } .eg-strength select { min-height: 44px; }
+/* Once a moment is over: step through it, or try a move of your own. */
+.desk .ex-tools:not([hidden]) { display: grid; gap: 12px; padding: 18px 20px; border: 0; background: var(--side-b); box-shadow: 0 0 0 1px var(--n-line); color: #fff; color-scheme: dark; --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--side-b); --card: var(--n-card); --soft: var(--n-soft); --line: var(--n-line); }
+.desk .ex-title .meta { display: block; } .desk .ex-tools :is(p, .meta) { font-size: 15px; }
+.desk .ex-tools .rv-nav { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 0 -12px; justify-content: flex-start; } .desk .ex-tools .rv-nav > button { min-width: 38px; white-space: nowrap; }
+/* Stars and found moves are in the color of the words: yellow is only for the main button. */
+.eg-stars { gap: 5px; } .eg-stars i, .found i { background: currentColor; opacity: .25; } .eg-stars i.on, .found i.clean { background: currentColor; opacity: 1; } .found i.helped { background: currentColor; opacity: .55; }
+.found { gap: 6px; } .found i { width: 22px; height: 6px; border: 0; border-radius: 0; }
+.desk .ex-nlines .meta { flex-basis: 100%; }
+.desk .eg-stars i { width: 22px; height: 22px; }
+.desk .eg-win { color: #fff !important; }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .desk:not([hidden]) { grid-template-columns: minmax(0, 1fr) var(--bd); grid-template-rows: auto 1fr; gap: 0 36px; }
+  .desk > :is(.board-wrap, .ex-col) { grid-area: 1 / 2 / span 2; }
+  .desk-b { grid-area: 1 / 1; padding: 0; } .desk-a { grid-area: 2 / 1; min-height: 0; margin-top: 28px; }
+}
+@media (max-width: 860px) {
+  :root:has(.desk:not([hidden])) main { padding: 16px 20px 96px; }
+  .desk:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; }
+  .desk-b { display: contents; }
+  .desk .win-now { order: 1; margin: 0 0 8px; }
+  .desk > :is(.board-wrap, .ex-col) { order: 2; align-self: center; width: min(100vw, 100vh - 330px); min-width: min(100vw, 300px); margin: 0 -20px; }
+  .desk .walnut { width: 100%; margin: 0; }
+  .desk-b > div { order: 3; } .desk-a { order: 4; min-height: 0; margin-top: 28px; }
+  .desk .card { gap: 8px; } .desk .card > .say { font-size: 26px; }
+  .desk .po-turn { min-height: 0; }
+  .desk-a > .back { order: 1; }
+}
+
+/* ---------- Lists of games and positions: Masters, Endgames, Unfinished wins ---------- */
+.mgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 32px; }
+.mcard, .mcard:hover { overflow: visible; box-shadow: none; transform: none; }
+.mcard-link { grid-template-columns: 152px minmax(0, 1fr); align-items: start; gap: 20px; padding: 0; }
+.mcard-body { gap: 8px; } .mcard h3 { font-size: 19px; line-height: 1.2; }
+.mcard .meta { color: var(--ink); font-size: 16px; line-height: 1.4; }
+.mcard-foot { justify-content: flex-start; flex-wrap: wrap; gap: 6px 14px; }
+.mcard .eg-stars i { width: 18px; height: 18px; }
+.mcard-del { top: auto; bottom: 0; right: 0; min-height: 44px; font-size: 15px; }
+:is(.eg-group-head .meta, .mshelf-sub, #fs-body .meta) { color: var(--ink); font-size: 17px; }
+.eg-group-head { margin-bottom: 18px; } .mshelf-sub { margin-bottom: 24px; }
+:is(#view-masters, #view-endgames, #view-finish, #view-import) .hero-stats .meta { font-size: 15px; }
+@media (max-width: 860px) {
+  .mgrid { gap: 24px; } .mcard-link { grid-template-columns: 116px minmax(0, 1fr); gap: 16px; padding: 0; }
+  .mcard h3 { font-size: 18px; } .mcard .meta { font-size: 16px; }
+}
+/* Import: what you get, as a plain list. */
+#view-import .how { padding: 0; background: none; }
+#view-import .how h2 { font-size: 24px; margin: 0 0 8px; }
+#view-import .how li { display: block; margin: 0; padding: 14px 0; border-top: 1px solid var(--line); }
+#view-import .how li::before { content: none; } #view-import .how :is(li b, li span) { display: block; position: static; }
+#view-import .how :is(li b, li span, p) { font-size: 17px; line-height: 1.45; color: var(--ink); }
+#view-import .how p { margin: 0; padding-top: 14px; }
 
 /* ---------- Colors, boards and pieces (js/theme.js) ----------
    Picked in Settings. A site theme brings the light side, the dark side, their grays, a board of

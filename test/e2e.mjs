@@ -268,7 +268,8 @@ try {
   await page.selectOption('#m-shelves', 'famous');
   await page.click('.mcard a[href="#masters/reti"]');
   await page.waitForSelector('#m-study:not([hidden]) .mstudy');
-  check(/Find the move R\u00e9ti played \(3 moves\)/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
+  check(/Find the move R\u00e9ti played/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
+  check(/It takes 3 moves/.test(await page.textContent('.mstudy .status')), 'it says how many moves to find');
   check(/sacrifice/.test(await page.textContent('.story-text')), 'the game\'s story is shown');
   await page.click('#m-board [data-sq="a2"]'); await page.click('#m-board [data-sq="a3"]');
   await page.waitForFunction(() => /isn't what R\u00e9ti played/.test(document.querySelector('.mstudy .status')?.textContent || ''));
@@ -288,7 +289,7 @@ try {
   await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
   await page.click('#m-end');
   check(await page.isHidden('#m-ex-tools'), 'the end of the game closes the analysis board');
-  check(/R\u00e9ti won\. You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
+  check(/R\u00e9ti won\.\s+You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
   await page.goto('http://127.0.0.1:8765/#masters');
   await page.waitForSelector('.mcard');
   check(/All found/.test(await page.textContent('.mcard:has(a[href="#masters/reti"])')), 'the gallery remembers the game is done');

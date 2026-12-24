@@ -9,6 +9,7 @@ import { chessComGames, lichessGames, pgnGames } from './importers.js';
 import { CLASSICS, TOP_PLAYERS } from './masters.js';
 import { miniBoardHtml } from './lounge.js';
 import { mountExplorer } from './explore.js';
+import { setWin, waitWin, showWinBar, winFor } from './winbar.js';
 import { libraryIndex, libraryGames, loadedGame, collectionOf, searchGames, PAGE_SIZE } from './master-library.js';
 import {
   buildStudy, positionAt, judge, movesText, resultText, markFound, foundIn, progressOf, resetProgress,
@@ -35,7 +36,9 @@ const lib = { events: null, event: null, games: [], all: null, q: '', shown: PAG
 
 export function initMasters() {
   board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
-  explorer = mountExplorer({ boardEl: $('m-board'), board, prefix: 'm-ex', getEngine, isShown: () => !$('view-masters').hidden && !$('m-study').hidden });
+  explorer = mountExplorer({ boardEl: $('m-board'), board, prefix: 'm-ex', getEngine, isShown: () => !$('view-masters').hidden && !$('m-study').hidden,
+    onWin: (white, score) => s && (white == null ? waitWin('masters') : bar(white, score)) });
+  $('m-about').after($('m-ex-tools')); // beside the board, under the words about the game
   $('m-games').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { removeAdded(del.dataset.del); renderGallery(); return; }
@@ -57,6 +60,7 @@ export function initMasters() {
 // Called by the router with what follows "#masters/".
 export async function showMasters(arg) {
   const id = arg && decodeURIComponent(arg);
+  showWinBar(null);
   let game = id && findGame(id);
   if (id && !game) {
     // A link straight to a library game: download its event first.
@@ -69,6 +73,7 @@ export async function showMasters(arg) {
   $('m-gallery').hidden = !!game;
   $('m-study').hidden = !game;
   $('m-lede').hidden = !!game;
+  if (game) showWinBar('masters');
   if (game) { if (s?.game.id !== game.id) openGame(game.id); else render(); }
   else { renderGallery(); loadLibrary(); }
 }
@@ -261,13 +266,22 @@ function goMoment(k) {
   Object.assign(s, { k, step: 0, clean: true, done: false, end: false, msg: '', cls: '' });
   s.chess = positionAt(s.study, m.ply);
   board.set({ chess: s.chess, orientation: m.color, lastMove: s.study.moves[m.ply - 1]?.lan || null, marks: {}, locked: false });
+  delete board.el.parentElement.dataset.won;
+  bar(null);
   render();
+}
+
+// The bar rests in the middle until the moment is over, so it never says how good the position is.
+const side = () => (s.study.moments[s.k] || s.study.moments[0])?.color || 'w';
+function bar(white, score = null) {
+  setWin('masters', winFor(side(), white), { color: side(), score, hidden: !s.done || white == null });
 }
 
 function playToEnd() {
   explorer.close();
   const st = s.study;
   s.end = true; s.done = true;
+  bar({ '1-0': 100, '0-1': 0 }[st.result] ?? 50);
   s.chess = positionAt(st, st.moves.length);
   board.set({ chess: s.chess, orientation: st.moments[0]?.color || 'w', lastMove: st.moves.at(-1)?.lan || null, marks: {}, locked: true });
   render();
@@ -286,26 +300,27 @@ function render() {
   const shownPly = end ? study.moves.length : m ? m.ply + s.step : 0;
   let body;
   if (end) {
-    body = `<p class="prompt">Final position</p>
-      <p>${esc(resultText(study.result, game.white, game.black))} You found ${pr.found} of ${pr.total} moments${pr.clean ? `, ${pr.clean} without help` : ''}.</p>
-      <div class="row"><a class="btn primary" href="#masters">More games</a><button type="button" id="m-again">Play it again</button></div>`;
+    body = `<h2 class="say prompt">${esc(resultText(study.result, game.white, game.black))}</h2>
+      <p>You found ${pr.found} of ${pr.total} moments${pr.clean ? `, ${pr.clean} without help` : ''}.</p>
+      <div class="acts"><a class="btn primary" href="#masters">More games</a><button type="button" id="m-again" class="txt">Play it again</button></div>`;
   } else {
     const turn = `${m.color === 'w' ? 'White' : 'Black'} to move`;
-    body = `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length} · ${turn} · move ${m.at.match(/^\d+/)[0]}</p>
-      <p class="prompt">${done ? `${esc(mover(m))} played ${esc(m.at.replace(/^(\d+\.+)/, '$1 '))}` : `Find the move ${esc(mover(m))} played${nMoves > 1 ? ` (${nMoves} moves)` : ''}.`}</p>
-      <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
-      ${done && m.note ? `<div class="explain"><p>${esc(m.note)}</p>${m.sans.length > 1 ? `<p class="meta">In the game: ${esc(m.sans.join(' '))}</p>` : ''}</div>` : ''}
-      <div class="row">${done
-        ? (k + 1 < study.moments.length ? '<button type="button" id="m-next" class="primary">Next moment</button>' : '<button type="button" id="m-end" class="primary">See how it ended</button>')
-        : `<button type="button" id="m-hint">Hint</button><button type="button" id="m-show">Show me</button>${k + 1 < study.moments.length ? '<button type="button" id="m-skip">Skip</button>' : ''}`}</div>`;
+    body = `<h2 class="say prompt">${done ? `${esc(mover(m))} played ${esc(m.at.replace(/^(\d+\.+)/, '$1 '))}` : `Find the move ${esc(mover(m))} played`}</h2>
+      <p class="status ${s.cls}" aria-live="polite">${esc(s.msg || (done ? '' : `${turn}.${nMoves > 1 ? ` It takes ${nMoves} moves.` : ''}`))}</p>
+      <div class="acts">${done
+        ? (k + 1 < study.moments.length ? '<button type="button" id="m-next" class="btn primary">Next moment</button>' : '<button type="button" id="m-end" class="btn primary">See how it ended</button>')
+        : `<button type="button" id="m-hint" class="txt">Hint</button><button type="button" id="m-show" class="txt">Show me</button>${k + 1 < study.moments.length ? '<button type="button" id="m-skip" class="txt">Skip</button>' : ''}`}</div>
+      ${done && m.note ? `<div class="explain"><p>${esc(m.note)}</p>${m.sans.length > 1 ? `<p>In the game: ${esc(m.sans.join(' '))}</p>` : ''}</div>` : ''}`;
   }
-  $('m-panel').innerHTML = `<div class="card mstudy">
-      <div class="card-top"><a href="#masters" class="back">All games</a><span class="found" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></div>
-      <div><h2>${esc(game.title)}</h2><p class="meta">${esc(game.white)} vs ${esc(game.black)} · ${esc(placeOf(game))}${game.url ? ` · <a href="${esc(game.url)}" target="_blank" rel="noopener">open game</a>` : ''}</p></div>
-      ${game.story && !s.done && s.k === 0 && !s.step ? `<p class="story-text">${esc(game.story)}</p>` : ''}
-      ${body}
-      <details class="mlist"><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>
-    </div>`;
+  $('m-say').innerHTML = `<div class="card">${body}</div>`;
+  const open = $('m-about').dataset.id === game.id && !!$('m-about').querySelector('details')?.open;
+  $('m-about').dataset.id = game.id;
+  $('m-about').innerHTML = `<div class="desk-top${s.done ? '' : ' rest'}"><h2>${esc(game.title)}</h2>
+      <p>${esc(game.white)} vs ${esc(game.black)}, ${esc(placeOf(game))}${game.url ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open the game</a>` : ''}</p>
+      <p><span class="found" role="img" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></p>
+      ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>
+      ${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}
+      <details class="mlist"${open ? ' open' : ''}><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>`;
 }
 
 function setMsg(msg, cls = '') { s.msg = msg; s.cls = cls; render(); }
@@ -344,7 +359,7 @@ function userMove(uci) {
 function finish(msg) {
   const m = s.study.moments[s.k];
   s.done = true;
-  if (s.clean) playSound('solved');
+  if (s.clean) { playSound('solved'); board.el.parentElement.dataset.won = ''; }
   markFound(s.game.id, m.at, s.clean);
   board.set({ locked: true });
   setMsg(s.clean ? msg : `${msg} Found with a little help.`, 'ok');
