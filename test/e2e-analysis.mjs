@@ -176,6 +176,18 @@ try {
   check(/a book move/i.test(await page.textContent('.rv-grade')), 'a book move says so');
   check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
 
+  // A game you won opens on what worked, and each line goes to its move.
+  await page.click('[data-act="pick"]');
+  await page.check('input[name=rv-src][value=pgn]');
+  await page.fill('#rv-pgn', '[White "Me"]\n[Black "Someone"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. Nc3 Qd7 7. Bg5 Ng4 8. h3 h5 9. hxg4 hxg4 10. Nh2 Qe6 11. Bxe6 1-0');
+  await page.fill('#rv-me', 'Me');
+  await page.click('#rv-load');
+  await page.waitForSelector('.rv-say .rv-won .rv-worked li', { timeout: 60000 });
+  const worked = (await page.textContent('.rv-say .rv-won')).replace(/\s+/g, ' ');
+  check(/^What worked/.test(worked.trim()) && /11\. Bxe6 (won|punished)/.test(worked), 'a won game opens on what worked: ' + worked);
+  await page.click('.rv-say .rv-worked button:has-text("Bxe6")');
+  check(/^11\. Bxe6/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('#rv-report .rv-worked'), 'its line goes to the move, and the list stays in the report');
+
   // Phone size: the page still fits.
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

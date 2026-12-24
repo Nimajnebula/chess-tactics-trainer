@@ -5,7 +5,7 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { uciToMove, winPct, confirmPuzzle, DEFAULTS } from './analyzer.js';
+import { uciToMove, winPct, confirmPuzzle, endgameStart, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames, fetchGame, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
@@ -18,6 +18,7 @@ import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
+import { whatWorked, howLost, recordOf } from './what-worked.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -239,13 +240,32 @@ function reviewValues(evals, fens, ply = null) {
   return { values, turn: turn != null && turn < values.length - 1 ? turn : null };
 }
 
+// What worked in a game you won, from what the import kept, else from the analysis saved here.
+function workedIn(g) {
+  const kept = store.game(g.id);
+  const saved = findReview(g.id, 0), pgn = saved && (g.pgn || saved.game?.pgn);
+  if (kept?.curve?.length || !pgn) return whatWorked({ ...g, ...kept, result: resultOf(g) });
+  try { const { moves, fens } = gameMoves(pgn); return workedOut(g, moves, fens, saved.evals || []); } catch (e) { console.warn(e); return []; }
+}
+function workedOut(g, moves, fens, evals, puzzles = []) {
+  const kept = store.game(g.id); // what the import saw, so the list and the board say the same
+  if (kept?.curve?.length) return whatWorked({ ...kept, result: resultOf(g) });
+  const wins = fens.map((fen, k) => (evals[k] ? (g.userColor === 'b' ? 100 : 0) + (g.userColor === 'b' ? -1 : 1) * whiteWin(evals[k], fen.split(' ')[1]) : null));
+  const rec = recordOf({ ...g, result: resultOf(g) }, moves, wins, { puzzles });
+  return whatWorked({ ...rec, endgameAt: endgameStart(fens) });
+}
+const workedText = (w, color) => (w.san ? `<b>${esc(`${w.no}${color === 'b' ? '\u2026' : '.'} ${w.san}`)}</b> ${esc(w.text)}` : esc(w.text));
+
 function rowHtml(g, i) {
   const known = !!store.game(g.id) || !!findReview(g.id, 0);
   const p = costly(playable(store.all().filter((x) => x.gameId === g.id)));
   const { values, turn } = graphOf(g, p);
   const graph = graphHtml({ values, turn });
   const res = { win: 'Won', loss: 'Lost', draw: 'Drew' }[resultOf(g)];
-  const cost = opening === g.id ? '<b>Opening…</b>' : p ? `<b>${esc(moveText(p))}</b> ${costWords(p)}` : known ? 'No single move cost you much' : 'Not analyzed yet';
+  const cost = opening === g.id ? '<b>Opening…</b>' : !known ? 'Not analyzed yet'
+    : resultOf(g) === 'win' ? `<span class="gl-good">${workedText(workedIn(g)[0], g.userColor)}</span>${p ? ` <small>But ${esc(moveText(p))} ${costWords(p)}</small>` : ''}`
+    : p ? `<b>${esc(moveText(p))}</b> ${costWords(p)}`
+    : resultOf(g) === 'loss' ? howLost(store.game(g.id) || g) : 'No single move cost you much';
   return `<li><button type="button" class="gl-row ${resultOf(g) || ''}" data-recent="${i}">
     <span class="gl-res">${res || 'Open'}</span>
     <span class="gl-who"><b><span class="sr">against </span>${versusName(g)}</b>${esc(whenText(g))}</span>
@@ -437,7 +457,7 @@ async function finishReview() {
   mine.puzzles = playable(kept);
   if (mine.puzzles.length) onPuzzles();
   const turn = costly(mine.puzzles);
-  if (mine.atTurn && turn && !mine.ply && !mine.explore && !mine.solving) mine.ply = turn.ply + 1;
+  if (mine.atTurn && turn && resultOf(mine.game) !== 'win' && !mine.ply && !mine.explore && !mine.solving) mine.ply = turn.ply + 1;
   render();
 }
 
@@ -713,6 +733,12 @@ function renderPanel(cur) {
     ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
     : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
 
+  // What worked in a game you won, best first: each line goes to its place in the game.
+  const over = !rv.running && !rv.error && done === total && game.userColor && resultOf(game) === 'win';
+  const worked = over ? workedOut(game, moves, rv.fens, rv.evals, rv.puzzles) : [];
+  const plyOf = (w) => (w.ply != null ? w.ply + 1 : w.no == null ? null : moves.findIndex((m) => m.color === game.userColor && +m.before.split(' ')[5] === w.no));
+  const workedList = `<ul class="rv-worked">${worked.map((w) => { const k = plyOf(w); return `<li>${k > 0 ? `<button type="button" class="txt" data-ply="${k}">${workedText(w, game.userColor)}</button>` : workedText(w, game.userColor)}</li>`; }).join('')}</ul>`;
+
   // The move being looked at.
   const g = rv.ply ? graded[rv.ply - 1] : null;
   let focus, nextBest = '';
@@ -742,6 +768,10 @@ function renderPanel(cur) {
       ${bad && g.bestUci && (!pz || rv.showPlayed) ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Try it yourself'}</button></div>` : ''}
       ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide the comparison' : 'Compare with the best move'}</button></p>` : ''}</div>`;
+  } else if (rv.ply === 0 && worked.length) {
+    const cost = costly(rv.puzzles);
+    focus = `<div class="rv-move rv-won"><h2>What worked</h2>${workedList}
+      ${cost ? `<p>One to fix: ${esc(moveText(cost))} ${costWords(cost)}.</p><div class="row"><button type="button" class="primary" data-solve="${esc(cost.id)}">Try it yourself</button></div>` : ''}</div>`;
   } else if (rv.ply === 0) {
     focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through it with the arrows, or click a move or the graph. Move a piece yourself to try another line.'}</p></div>`;
   } else {
@@ -806,7 +836,7 @@ function renderPanel(cur) {
   // The report has the width of the page, under the graph. It waits while a puzzle is being solved.
   const from = [whenText(game), game.site === 'PGN' ? '' : game.site].filter(Boolean).map(esc).join(', on ') || 'A pasted game';
   $('rv-report').hidden = rv.running || !!rv.error || !!(rv.solving && !rv.solving.done);
-  $('rv-report').innerHTML = `<section>${puzzles}
+  $('rv-report').innerHTML = `<section>${worked.length && rv.ply ? `<div class="rv-won"><h2>What worked</h2>${workedList}</div>` : ''}${puzzles}
       <div class="rv-extra">
         <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
         ${nextBest ? `<p>Engine line from here: ${esc(nextBest)}</p>` : ''}

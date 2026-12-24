@@ -22,7 +22,7 @@ const nums = [1, 2, 3, 4, 5, 6, 7];
 const curve = [[1, 50], [2, 52], [3, 55], [4, 60], [5, 72], [6, 90], [7, 100], [8, 38], [9, 20], [10, 8]];
 const state = {
   puzzles: Object.fromEntries(nums.map((i) => [P(i).id, P(i)])),
-  games: Object.fromEntries(nums.map((i) => [`chesscom:g${i}`, { id: `chesscom:g${i}`, site: 'Chess.com', user: 'TestUser', opponent: `Rival${i}`, result: 'loss', userColor: 'w', date: NOW - i * 3600000, timeClass: 'blitz', found: [], curve }])),
+  games: Object.fromEntries(nums.map((i) => [`chesscom:g${i}`, { id: `chesscom:g${i}`, site: 'Chess.com', user: 'TestUser', opponent: `Rival${i}`, result: i === 7 ? 'win' : 'loss', userColor: 'w', date: NOW - i * 3600000, timeClass: 'blitz', found: [], curve: i === 7 ? [...curve, [11, 70]] : curve }])),
   analysed: {}, lastImport: null, autoCheck: false,
 };
 
@@ -108,6 +108,8 @@ try {
   await page.waitForSelector('.gl-row');
   check(await page.locator('.gl-row').count() === 7 && await page.locator('.gl-row svg').count() === 7, 'every game has a row with its graph');
   check(await text('.gl-row .gl-res') === 'Lost' && /^7\. Kf2 [a-z ]+$/.test(await text('.gl-row .gl-cost')), 'how it ended has its own marker, and the costly move is told in words: ' + await text('.gl-row .gl-cost'));
+  const good = page.locator('.gl-row.win');
+  check(await good.count() === 1 && /^Came back from a losing position on move \d+ But /.test((await good.locator('.gl-cost').textContent()).replace(/\s+/g, ' ').trim()), 'a won game says what worked first, then what to fix: ' + (await good.locator('.gl-cost').textContent()));
   check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 

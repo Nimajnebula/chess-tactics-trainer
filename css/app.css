@@ -2058,8 +2058,8 @@ h3 { font-weight: 650; }
 /* Text straight on the bar is white, drawn as the difference from what is behind it: black over
    the white side, white over the black one, and it changes exactly where the edge crosses a
    letter. Nothing between these elements and the page may start a stacking context. */
-[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .side .me, .win-now, .foot, #t-title, #t-sub, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
-[data-winbar] :is(.win-now, .foot, #t-stats, #puzzle-card .card > p, #p-facts > *, #p-about > :not(.pz-players), #p-ex-tools > :not(.rv-nav), .set-note, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top), .rv-progress) :is(a, b, em, i, span, small, h2, h3, li, div, td, th, button, .meta, .chip, .tag) { color: inherit; }
+[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .side .me, .win-now, .foot, #t-title, #t-sub, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(.win-now, .foot, #t-stats, #puzzle-card .card > p, #p-facts > *, #p-about > :not(.pz-players), #p-ex-tools > :not(.rv-nav), .set-note, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-progress) :is(a, b, em, i, span, small, h2, h3, li, div, td, th, button, .meta, .chip, .tag) { color: inherit; }
 
 /* ---------- Header ---------- */
 .side, .side:is([data-x], *) { position: relative; inset: auto; z-index: auto; display: flex; flex-direction: row; align-items: center; gap: 36px; min-height: 80px; padding: 0 var(--pad); background: none; color-scheme: inherit; backdrop-filter: none; border: 0; }
@@ -2297,7 +2297,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .gl { margin: 0 calc(-1 * var(--pad)); padding: 18px 0 8px; list-style: none; }
 .gl-row, .gl-row:hover { display: grid; grid-template-columns: 68px minmax(170px, 240px) minmax(0, 1fr) minmax(220px, 300px); align-items: center; gap: 28px; width: 100%; min-height: 0; padding: 14px var(--pad); border: 0; background: none; color: inherit; font: 400 17px/1.4 var(--body-font); text-align: left; }
 .gl-row b { font-size: 19px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; } .gl-who b { display: block; }
-.gl-cost b { margin-right: 6px; font-size: 17px; }
+.gl-cost b { font-size: 17px; }
+.gl-cost small { display: block; margin-top: 2px; font-size: 15px; color: var(--muted); }
 .gl-row .gg { height: 56px; background: light-dark(#c8cedc, #858fa8); }
 /* How it ended, in one word on its own color. */
 .gl-res { min-height: 36px; background: #5b6377; color: #fff; font: 700 16px/36px var(--body-font); text-align: center; }
@@ -2360,6 +2361,12 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .rv-list .rv-mv.on, .rv-list .rv-mv.on:hover { background: #fff !important; color: #08080b !important; font-weight: 700; }
 #rv-graphbox { flex: none; }
 #rv-graph { height: 112px; cursor: pointer; }
+/* What worked in a game you won. */
+.rv-worked { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.4; }
+.rv-worked li { padding-left: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a9d5c' stroke-width='3.6'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E") 0 .15em / 18px no-repeat; }
+#rv-main .rv-worked button { display: block; min-height: 24px; padding: 0; font: inherit; color: inherit; } .rv-worked button b { font-weight: 650; }
+.rv-say .rv-won > h2 { margin: 0 0 14px; } #rv-say .rv-won > p { margin: 18px 0 14px; }
+#rv-report .rv-won { margin-bottom: 40px; }
 /* Under the graph, the width of the page: the puzzles, and how both sides played. */
 #rv-report:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 72px; margin: 16px calc(-1 * var(--pad)) -40px; padding: 48px var(--pad) 56px; background: var(--bg); color: var(--ink); }
 #rv-report h2 { margin: 0 0 16px; }
