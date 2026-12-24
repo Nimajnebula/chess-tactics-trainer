@@ -34,6 +34,7 @@ let proving = ''; // the Chess.com username waiting for its code to be found
 try { proving = localStorage.getItem('tactics-trainer.proving') || ''; } catch {}
 let cloudMsg = { text: '', cls: '' };
 let syncTimer = null;
+let lastSync = 0; // when the last sync began
 let syncing = null; // the cloud sync in progress (a promise)
 let again = false; // a change came in while it ran: sync once more after it
 let running = null; // AbortController of the check in progress
@@ -89,6 +90,10 @@ export function initAccount(opts = {}) {
     if (document.visibilityState === 'hidden') { clearTimeout(syncTimer); cloudSync(); }
     else cloudSync(); // back on this tab: pick up what other devices did
   });
+  // A page left open on one device while another one is played: back at it, or on to its next page, it catches up.
+  const catchUp = () => { if (cloud.user && document.visibilityState === 'visible' && Date.now() - lastSync > 15000) cloudSync(); };
+  addEventListener('focus', catchUp);
+  addEventListener('hashchange', catchUp);
   $('acct-check').addEventListener('click', () => runSync({ force: true, loud: true }));
   $('acct-stop').addEventListener('click', stopSync);
   document.body.addEventListener('click', (e) => {
@@ -674,9 +679,12 @@ export function cloudSync({ loud = false, throws = false } = {}) {
   if (syncing) { again = true; return syncing; }
   syncing = (async () => {
     try {
+      const before = store.puzzleRating();
+      lastSync = Date.now();
       const r = await syncOnce(cloud, store);
+      const now = store.puzzleRating(), rating = before?.r !== now?.r || before?.n !== now?.n;
       alignAccounts(); // an older copy of the profile may name another account
-      if (r.down) hooks.onPuzzles({ synced: true });
+      if (r.down) hooks.onPuzzles({ synced: true, rating });
       if (loud) cloudMsg = { text: '', cls: '' };
       return r;
     } catch (err) {

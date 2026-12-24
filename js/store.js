@@ -1,6 +1,6 @@
 // Puzzles and review schedule, kept in this browser's localStorage.
 import { dayKey } from './lounge.js';
-import { START, cleanRating, newerRating } from './rating.js';
+import { START, KEEP_TRIES, cleanRating, rateTry, restartRating, mergeRatings, sameRating } from './rating.js';
 import { note, cleanLog, mergeLogs, sameLog } from './practice-log.js';
 
 const KEY = 'tactics-trainer.v1';
@@ -232,10 +232,25 @@ export const puzzleRating = () => (state.rating?.n ? cleanRating(state.rating) :
 // Back to the start. Kept as a change with its own time, so the account's older rating can't return.
 function resetRating() {
   if (!state.rating) return;
-  state.rating = { ...START, n: 0, wins: 0, hist: [], mt: Math.max(Date.now(), (+state.rating.mt || 0) + 1) };
+  state.rating = restartRating(START, Math.max(Date.now(), (+state.rating.mt || 0) + 1));
+  delete state.ratingTries;
   touch('profile');
 }
 export function setPuzzleRating(r) { state.rating = r; touch('profile'); save(); }
+// A rated try: it changes the rating, and stays listed here (state.ratingTries), so it still counts
+// if another device changed the account's rating in the meantime. `opp`: the puzzle's rating.
+// Returns { rating, before, after, diff }.
+export function addRatedTry({ opp, solved, day, rd, measured = false }, now = Date.now()) {
+  const dev = state.device || (state.device = Math.random().toString(36).slice(2, 10));
+  const tries = state.ratingTries || [];
+  // Always later than what the rating already counts, even if this device's clock is behind.
+  const t = Math.max(now, (tries.at(-1)?.t || 0) + 1, (+state.rating?.mt || 0) + 1);
+  const one = { t, opp, solved: !!solved, day, ...(rd ? { rd } : {}), ...(measured ? { measured } : {}) };
+  const res = rateTry(state.rating, dev, one);
+  state.ratingTries = [...tries, one].slice(-KEEP_TRIES);
+  setPuzzleRating(res.rating);
+  return res;
+}
 
 // How often you practiced each tactic (js/practice-log.js), or null before the first time.
 export const practiceLog = () => (state.practice ? cleanLog(state.practice) : null);
@@ -259,7 +274,7 @@ export function remove(id) { delete state.puzzles[id]; touch('p', id); save(); }
 // uploaded too, so the puzzles leave the account (and the player's other devices) as well.
 export function clearAll() {
   const gone = { p: Object.keys(state.puzzles), g: Object.keys(state.games) };
-  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days', 'practice'];
+  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days', 'practice', 'device'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
   state.clearedAt = Date.now();
   resetRating();
@@ -355,14 +370,18 @@ export function applyProfile(data) {
   const days = [...new Set([...reviewDays(), ...(Array.isArray(data.days) ? data.days : [])])].sort().slice(-400);
   const daysChanged = days.length !== reviewDays().length;
   state.days = days;
-  // The puzzle rating: whichever was changed last, here or in the account.
-  const rating = data.rating && typeof data.rating === 'object' ? newerRating(state.rating, data.rating) : state.rating;
-  const ratingChanged = rating !== state.rating;
+  // The puzzle rating: the account's, with the tries made here that it lacks.
+  const theirs = isObj(data.rating) ? data.rating : null;
+  const { rating, tries, aside } = mergeRatings(state.rating, theirs, state.ratingTries, state.device);
+  const ratingChanged = !!rating && !sameRating(rating, state.rating);
   if (rating) state.rating = rating;
+  if (tries?.length) state.ratingTries = tries; else delete state.ratingTries;
+  if (aside) state.ratingAside = aside; // not shown, but not thrown away either
   // The practice log: both are kept, and one the account lacks part of goes back up.
   const practice = mergeLogs(state.practice, data.practice);
   const practiceChanged = !sameLog(practice, state.practice);
-  const unsent = !sameLog(practice, data.practice);
+  // What the account lacks goes up, even when the rest of its profile is newer than the one here.
+  const unsent = !sameLog(practice, data.practice) || (!!rating && !sameRating(rating, theirs));
   if (Object.keys(practice).length) state.practice = practice;
   const lmt = dirt().profile || state.profileMt || 0;
   if ((+data.mt || 0) >= lmt) {
@@ -373,7 +392,8 @@ export function applyProfile(data) {
     save();
     return true;
   }
-  if (daysChanged || ratingChanged || practiceChanged) save();
+  if (unsent && !dirt().profile) dirt().profile = stamp();
+  if (daysChanged || ratingChanged || practiceChanged || unsent) save();
   return daysChanged || ratingChanged || practiceChanged;
 }
 
@@ -386,9 +406,10 @@ export function importJson(text) {
   if (!isObj(s) || !isObj(s.puzzles)) throw new Error('That is not a puzzle backup.');
   s = cleanState(s);
   const signedIn = state.cloud;
-  delete s.dirty; delete s.cloud;
+  // The device's own mark stays out: a backup opened on two devices would make them look like one.
+  delete s.dirty; delete s.cloud; delete s.device; delete s.ratingTries;
   state = { ...s, ...(signedIn ? { cloud: signedIn } : {}) };
-  if (state.rating) state.rating = { ...state.rating, mt: Date.now() };
+  if (state.rating) state.rating = restartRating(state.rating, Date.now());
   if (signedIn) {
     for (const id of Object.keys(state.puzzles)) touch('p', id);
     for (const id of Object.keys(state.games)) touch('g', id);
