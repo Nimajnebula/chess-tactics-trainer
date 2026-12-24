@@ -123,6 +123,20 @@ try {
     check(/^chesscom:Friend/.test(await page.getAttribute('#puzzle-card [data-id]', 'data-id')) && page.url().endsWith('#train'), 'Next puzzle goes on to your own');
     await ctx.close();
   }
+  // One of the Lichess puzzles at your level can be sent too.
+  {
+    const { readFileSync } = await import('node:fs');
+    const { levelPuzzle, withDetails } = await import('../js/level.js');
+    const { puzzleLink } = await import('../js/share-link.js');
+    const p = withDetails(levelPuzzle(JSON.parse(readFileSync(`${root}data/level-puzzles.json`, 'utf8')).puzzles[0]));
+    const { ctx, page, text } = await open(DESK, puzzleLink(p, 'Sender', URL_));
+    await page.waitForSelector('#p-show');
+    check(/A friend sent you this one/.test(await text('#puzzle-card')), 'a puzzle from My level can be sent, and names nobody');
+    await page.click('#p-show');
+    await page.waitForSelector('.p-share:visible', { timeout: 20000 });
+    check((await text('#puzzle-card')).includes(p.bestSan), 'and shows its answer');
+    await ctx.close();
+  }
   // A link with a piece missing, and a browser that won't copy.
   {
     const { ctx, page, text } = await open(DESK, link.slice(0, -25));

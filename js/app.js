@@ -38,7 +38,9 @@ import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } 
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
 import { puzzleLink, readPuzzle, sentLine, sentDone, shareText } from './share-link.js';
-import { communityPuzzles, recordCommunity, difficulty } from './survival.js';
+import { communityPuzzles, recordCommunity } from './survival.js';
+import { difficulty, ESTIMATE_RD } from './difficulty.js';
+import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails } from './level.js';
 import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { basicPuzzles, isBasic, isOwn } from './basics.js';
@@ -54,7 +56,7 @@ import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, c
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle' };
+const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle', level: 'Lichess puzzle' };
 // The chip on a puzzle: its kind, but the move of the day is never called a master game.
 // Kinds that say how the position stands, so they wait until the puzzle is over.
 const CAT_TELLS = ['missed_win', 'blunder', 'positional'];
@@ -152,7 +154,7 @@ $('theme-seg').addEventListener('click', (e) => {
 function renderTraining() {
   const now = prefs();
   $('train-prefs').innerHTML = `${Object.keys(CHOICES).map((k) => `<div class="srow"><div><b>${CHOICES[k].label}</b><p>${CHOICES[k].note}</p></div>${segHtml(k, now[k])}</div>`).join('')}
-    <div class="srow"><div><b>Puzzles from</b><p>Whose missed moves you train on.</p></div><div class="seg" role="group" aria-label="Puzzles from"><button type="button" data-train-src="mine" aria-pressed="${source === 'mine'}">My games</button><button type="button" data-train-src="community" aria-pressed="${source === 'community'}">Everyone</button></div></div>`;
+    <div class="srow"><div><b>Puzzles from</b><p>Moves missed in your games or everyone's, or Lichess puzzles near your rating.</p></div><div class="seg" role="group" aria-label="Puzzles from"><button type="button" data-train-src="mine" aria-pressed="${source === 'mine'}">My games</button><button type="button" data-train-src="community" aria-pressed="${source === 'community'}">Everyone</button><button type="button" data-train-src="level" aria-pressed="${source === 'level'}">My level</button></div></div>`;
 }
 $('train-prefs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -379,7 +381,9 @@ $('potw')?.addEventListener('change', (e) => {
 // this browser only: they are not added to your collection.
 const SOURCE_KEY = 'tactics-trainer.train-source';
 const COMMUNITY_KEY = 'tactics-trainer.community';
-let source = localStorage.getItem(SOURCE_KEY) === 'community' ? 'community' : 'mine';
+const SOURCES = ['mine', 'community', 'level'];
+const sourceOf = (v) => (SOURCES.includes(v) ? v : 'mine');
+let source = sourceOf(localStorage.getItem(SOURCE_KEY));
 let community = { rows: null, loading: null, error: null };
 
 function communityProgress() {
@@ -406,33 +410,58 @@ function communityList() {
   return communityCache.list;
 }
 const isCommunity = () => source === 'community' && !practicing;
-// A puzzle by id, from your collection or from other players'.
-const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || communityList().find((p) => p.id === id);
+
+/* ---------- Puzzles at your level ---------- */
+// Lichess puzzles that ship with the site (js/level.js), nearest to your puzzle rating first.
+// Like other players' puzzles, they never join your collection.
+let level = { rows: null, error: null };
+const loadLevel = () => loadLevelRows().then((rows) => { level = { rows, error: null }; return levelList(); });
+let levelCache = null;
+function levelList() {
+  if (!level.rows) return [];
+  const key = localStorage.getItem(COMMUNITY_KEY) || '';
+  if (levelCache?.key !== key) {
+    const done = communityProgress();
+    levelCache = { key, list: level.rows.map((r) => levelPuzzle(r, done)) };
+  }
+  return levelCache.list;
+}
+const isLevel = () => source === 'level' && !practicing;
+const myTarget = () => levelTarget(store.puzzleRating());
+// A puzzle by id, from your collection, other players' or the ones at your level.
+const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id);
 
 // The words on the picker: which puzzles these are.
 function pickName() {
   const kind = $('f-cat').selectedOptions[0].textContent;
-  $('f-name').textContent = source === 'mine' ? kind : ['all', 'today'].includes($('f-cat').value) ? 'Everyone\'s puzzles' : `Everyone's: ${kind.toLowerCase()}`;
+  $('f-cat').parentElement.hidden = isLevel(); // the kinds are about mistakes in games
+  $('f-name').textContent = isLevel() ? 'Puzzles at my level' : source !== 'community' ? kind : ['all', 'today'].includes($('f-cat').value) ? 'Everyone\'s puzzles' : `Everyone's: ${kind.toLowerCase()}`;
 }
 function setSource(v, { go = true } = {}) {
-  source = v === 'community' ? 'community' : 'mine';
+  source = sourceOf(v);
   try { localStorage.setItem(SOURCE_KEY, source); } catch {}
   document.querySelectorAll('#f-src [data-src]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === source)));
   pickName();
   if (!go) return;
   cur = null;
   if (source === 'community' && !community.rows) {
-    showCommunityLoading();
+    showLoading('Loading puzzles from other players…', 'Puzzles other players have shared from their games.');
     loadCommunity().then(() => { if (source === 'community' && !$('view-train').hidden && !cur) nextPuzzle(); });
+    return;
+  }
+  if (source === 'level' && !level.rows) {
+    showLoading('Loading puzzles at your level…', 'Lichess puzzles near your puzzle rating.');
+    loadLevel().catch((e) => { console.warn(e); level.error = e; }).then(() => { if (source === 'level' && !$('view-train').hidden && !cur) nextPuzzle(); });
     return;
   }
   nextPuzzle();
 }
-function showCommunityLoading() {
+function showLoading(title, text) {
+  playout.stop();
   setLine();
   board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
   aboutOff();
-  $('puzzle-card').innerHTML = '<div class="card"><h2>Loading puzzles from other players…</h2><p class="meta">Puzzles other players have shared from their games.</p></div>';
+  $('puzzle-card').innerHTML = `<div class="card"><h2>${title}</h2><p class="meta">${text}</p></div>`;
 }
 
 // With sharing on, send the most interesting puzzles not sent yet (a few at a time).
@@ -562,7 +591,7 @@ function endPractice() {
 const SHUFFLE_SEED = (Math.random() * 2 ** 31) | 0;
 // Today's set is what Train plays until it is finished, unless you pick something else.
 let picked = false;
-const onToday = () => !isCommunity() && !practicing && $('f-cat').value === 'today';
+const onToday = () => !isCommunity() && !isLevel() && !practicing && $('f-cat').value === 'today';
 function chooseList() {
   const set = today();
   const opt = $('f-cat').querySelector('[value=today]');
@@ -573,7 +602,9 @@ function chooseList() {
 }
 function queue() {
   if (onToday()) return today().left.map((id) => store.get(id));
-  if (isCommunity()) return trainQueue(communityList(), { cat: $('f-cat').value === 'today' ? 'all' : $('f-cat').value, seed: SHUFFLE_SEED });
+  if (isLevel()) return levelQueue(levelList(), myTarget(), SHUFFLE_SEED);
+  // Other players' puzzles: the ones nearest to your puzzle rating first.
+  if (isCommunity()) return nearLevel(trainQueue(communityList(), { cat: $('f-cat').value === 'today' ? 'all' : $('f-cat').value }), myTarget(), SHUFFLE_SEED);
   return trainQueue(playable(store.all()), { cat: $('f-cat').value, ids: practicing?.ids || null, seed: SHUFFLE_SEED });
 }
 
@@ -592,6 +623,19 @@ function nextPuzzle(id) {
   const at = onToday() ? today().ids.indexOf(cur?.p.id) : -1;
   const after = at < 0 ? null : list.find((x) => today().ids.indexOf(x.id) > at);
   let p = id ? getPuzzle(id) : after || list.find((x) => x.id !== cur?.p.id) || list[0];
+  if (!p && isLevel()) {
+    if (!level.rows && !level.error) return setSource('level');
+    const failed = !level.rows;
+    level.error = null; // the button tries again
+    cur = null;
+    board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+    aboutOff();
+    $('puzzle-card').innerHTML = `<div class="card"><h2>${failed ? 'Could not load the puzzles' : 'All solved'}</h2>
+      <p class="meta">${failed ? 'Check your connection and try again in a moment.' : `You've solved all ${levelList().length} of them.`}</p>
+      <div class="row">${failed ? '<button type="button" class="btn primary" data-src-switch="level">Try again</button>' : ''}<button type="button" class="${failed ? 'txt' : 'btn primary'}" data-src-switch="mine">Back to your puzzles</button></div></div>`;
+    trainBar();
+    return;
+  }
   if (!p && isCommunity()) {
     if (!community.rows) return setSource('community');
     cur = null;
@@ -602,7 +646,7 @@ function nextPuzzle(id) {
       <p class="meta">${community.error ? 'Check your connection and try again in a moment.'
         : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind, or try Survival.`
         : 'Puzzles appear here once players share them: turn on sharing under Move of the day on the Practice page to add yours.'}</p>
-      <div class="row"><button type="button" class="btn primary" data-src-switch="mine">Back to your puzzles</button><a class="txt" href="#survival">Survival</a></div></div>`;
+      <div class="row"><button type="button" class="btn primary" data-src-switch="level">Puzzles at my level</button><button type="button" class="txt" data-src-switch="mine">Back to your puzzles</button><a class="txt" href="#survival">Survival</a></div></div>`;
     trainBar();
     return;
   }
@@ -620,14 +664,15 @@ function nextPuzzle(id) {
         ? 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Your puzzles</a>, or import more games.'
         : 'The moves you missed in your own games turn up here as puzzles. Until then, warm up on five basic ones or a famous game.'}</p>
       <div class="acts"><a class="btn primary" href="${total ? '#import' : '#account/link'}">${total ? 'Add games' : 'Find my moves'}</a>
-      ${total ? '' : BASICS_BTN}<a class="txt" href="#masters">Master games</a></div></div>`;
+      <button type="button" class="txt" data-src-switch="level">Puzzles at my level</button>${total ? '' : BASICS_BTN}<a class="txt" href="#masters">Master games</a></div></div>`;
     trainBar();
     return;
   }
   if (cur?.coachSeen) scrollTo(0, 0);
   // On from a friend's puzzle: the address stops pointing to it.
   if (sent && p !== sent.p && p.fen !== sent.p?.fen && location.hash.startsWith('#p/')) { history.replaceState(null, '', '#train'); lastHash = '#train'; }
-  cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
+  withDetails(p);
+  cur = { p, level: puzzleDifficulty(p), chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   delete $('board').parentElement.dataset.won;
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   trainWin(puzzleWin(p));
@@ -683,6 +728,13 @@ function masterText(p) {
 // isn't shared.
 function communityText(p) {
   if (p.sent) return { prompt: 'Find the best move.', meta: 'Sent by a friend', lines: [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`] };
+  if (p.level) {
+    return {
+      prompt: 'Find the best move.',
+      meta: `<a href="https://lichess.org/training/${encodeURIComponent(p.key)}" target="_blank" rel="noopener">See it on Lichess</a>`,
+      lines: [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`],
+    };
+  }
   const name = p.players?.[p.userColor]?.name;
   const lines = [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`];
   if (p.bestWin != null && p.playedWin != null) lines.push(`${name ? `${esc(name)}'s` : 'The player\'s'} move left ${p.playedWin}% winning chances instead of ${p.bestWin}%.`);
@@ -717,6 +769,7 @@ function doneLine(p, { master, cls, alt }) {
   const out = [];
   if (alt) out.push(`${p.bestSan} was the move we had, and yours is just as good.`);
   if (p.sent) return [...out, sentDone(p)].filter(Boolean).join(' ');
+  if (p.level) return out.join(' ') || (cur.clean ? lineFor(p) : 'Not on the first try.');
   if (cls === 'no') out.push('You will see this one again soon.');
   else if (!cur.clean) out.push('Not on the first try, so it comes back soon.');
   if (p.category === 'basic') return p.idea || out.join(' ');
@@ -933,12 +986,13 @@ function ratingLine() {
     const cls = change.diff > 0 ? 'up' : change.diff < 0 ? 'down' : '';
     what = `<b>${now}</b> <span class="pr-diff ${cls}">${diffLabel(change.diff)}</span>`;
   } else what = `<b>${now}</b>`;
-  const note = change ? `This puzzle is rated ${puzzleDifficulty(p)}.`
+  const rates = `This puzzle is rated ${p.level ? '' : 'about '}${cur.level}.`;
+  const note = change ? rates
     : p.sent ? 'Not rated: a friend sent it.'
     : isBasic(p) ? 'Not rated: basic puzzles are only for practice.'
     : !p.community && !store.get(p.id) ? 'Not rated: only your puzzles and other players\' puzzles count.'
     : rated ? 'Your first try counts: solve it without a hint.'
-    : done ? `Not rated: you had played it before. This puzzle is rated ${puzzleDifficulty(p)}.`
+    : done ? `Not rated: you had played it before. ${rates}`
     : 'Not rated: you have played it before.';
   return `<p class="pr-line"><a href="#profile">Puzzle rating</a> ${what} <span class="meta">${note}</span></p>`;
 }
@@ -995,12 +1049,14 @@ function lineSan(p) {
 
 // Your own puzzles go into the review schedule; other players' are only marked solved here.
 // Your puzzle rating (js/rating.js): only the first try at one of your puzzles or another
-// player's counts. A puzzle's rating is how hard it is: the one it was shared with, or worked out.
-const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating : difficulty(p));
+// player's counts, or one at your level. A puzzle's rating is how hard it is: the one it came with,
+// or an estimate, which also looks at who missed it.
+const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating
+  : difficulty({ ...p, myRating: p.myRating ?? store.game(p.gameId)?.myRating }));
 const isRated = (p) => !isBasic(p) && !p.sent && (p.community || !!store.get(p.id)) && firstTry(p);
 function ratePuzzleTry(solved) {
   if (!cur?.rated) return;
-  const res = ratePuzzle(store.puzzleRating(), puzzleDifficulty(cur.p), solved, localDay(Date.now()));
+  const res = ratePuzzle(store.puzzleRating(), cur.level, solved, localDay(Date.now()), Date.now(), cur.p.level ? { measured: true } : { rd: ESTIMATE_RD });
   store.setPuzzleRating(res.rating);
   cur.rated = false;
   cur.change = res;
@@ -1010,7 +1066,7 @@ function ratePuzzleTry(solved) {
 function recordPuzzle(p, correct) {
   if (!p.community) return store.record(p.id, correct);
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
-  const fresh = communityList().find((x) => x.id === p.id);
+  const fresh = (p.level ? levelList() : communityList()).find((x) => x.id === p.id);
   if (fresh) Object.assign(p, { attempts: fresh.attempts, solved: fresh.solved });
 }
 
@@ -1594,7 +1650,7 @@ store.onOtherTab(() => {
 });
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
-safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity }));
+safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity, loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
 safely('Openings', wireOpenings);
