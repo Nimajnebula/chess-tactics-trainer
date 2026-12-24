@@ -1,6 +1,8 @@
 // The Tactics scorecard page (under Puzzles): every named tactic found, missed and allowed,
 // the ones to work on first, and buttons that practice exactly those puzzles.
 import * as store from './store.js';
+import { emptyHtml, markEmpty } from './empty.js';
+import { linkedSites } from './accounts.js';
 import { yourPlay } from './your-play.js';
 import { coreWeaknesses, RULES } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
@@ -28,11 +30,11 @@ export function renderScorecard(onPractice) {
   const sc = scorecard(r.patterns, st.tactics);
   sets = new Map();
   const box = $('sc-body');
+  markEmpty('scorecard', !games.length);
   if (!r.n || !sc.rows.length) {
     $('sc-stats').innerHTML = '';
-    box.innerHTML = `<p class="empty">${!games.length
-      ? '<a href="#import">Import your games</a> and this page counts every fork, pin, skewer and mate you found, missed or allowed.'
-      : !r.n ? 'No games match these filters.' : 'No forks, pins, skewers or other named tactics in these games yet.'}</p>`;
+    if (!games.length) { box.innerHTML = emptyHtml('scorecard', { linked: linkedSites(store.accounts()).length > 0 }); return; }
+    box.innerHTML = `<p class="empty">${!r.n ? 'No games match these filters.' : 'No forks, pins, skewers or other named tactics in these games yet.'}</p>`;
     return;
   }
   const tile = (cls, label, short, value) => `<div class="stat ${cls}"><span><em class="sx">${short}</em><em class="lx">${label}</em></span><b>${value}</b></div>`;

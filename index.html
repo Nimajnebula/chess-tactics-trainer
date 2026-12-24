@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=2de68e5f">
+<link rel="stylesheet" href="css/app.css?v=15afc0ec">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -405,7 +405,7 @@
         <h1 id="pf-name">Your play</h1>
         <p class="lede" id="pf-sub"></p>
       </div>
-      <div id="pf-ratings" class="nums"></div>
+      <div class="pf-now"><div id="pf-ratings" class="nums"></div><div id="pf-chart"></div></div>
     </header>
     <div id="pf-body"></div>
   </section>
@@ -505,65 +505,71 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=6c754b55",
+  "./js/account-view.js": "./js/account-view.js?v=86e7c978",
   "./js/accounts.js": "./js/accounts.js?v=e8f08441",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=03745426",
+  "./js/app.js": "./js/app.js?v=dfd5c06f",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
-  "./js/board.js": "./js/board.js?v=e4445405",
+  "./js/board.js": "./js/board.js?v=944144a6",
   "./js/cloud.js": "./js/cloud.js?v=51dcfc1a",
-  "./js/coach.js": "./js/coach.js?v=4fc53833",
+  "./js/coach-links.js": "./js/coach-links.js?v=bd2e3a62",
+  "./js/coach.js": "./js/coach.js?v=8f47fe7a",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
-  "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
+  "./js/empty.js": "./js/empty.js?v=8fa2975f",
+  "./js/endgames-view.js": "./js/endgames-view.js?v=f93e1551",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
-  "./js/explore.js": "./js/explore.js?v=0444d99d",
+  "./js/explore.js": "./js/explore.js?v=882d0062",
   "./js/export.js": "./js/export.js?v=52372d92",
+  "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
+  "./js/glide.js": "./js/glide.js?v=75fd8285",
   "./js/how.js": "./js/how.js?v=f31fe07d",
   "./js/importers.js": "./js/importers.js?v=2d15e727",
   "./js/library.js": "./js/library.js?v=6999656a",
   "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
-  "./js/masters-view.js": "./js/masters-view.js?v=17e70e55",
+  "./js/masters-view.js": "./js/masters-view.js?v=bbf2c95c",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=99c5bc7b",
-  "./js/openings-view.js": "./js/openings-view.js?v=a0312365",
+  "./js/openings-view.js": "./js/openings-view.js?v=77b5e1ea",
   "./js/openings.js": "./js/openings.js?v=c72e40a4",
   "./js/players.js": "./js/players.js?v=0351552c",
   "./js/practice-view.js": "./js/practice-view.js?v=704b034b",
-  "./js/prefs.js": "./js/prefs.js?v=b21dfcf2",
-  "./js/profile-view.js": "./js/profile-view.js?v=451b9576",
+  "./js/prefs.js": "./js/prefs.js?v=1e74e4e6",
+  "./js/profile-view.js": "./js/profile-view.js?v=f536579f",
   "./js/profile.js": "./js/profile.js?v=c8fefb23",
-  "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
+  "./js/rating-view.js": "./js/rating-view.js?v=29b6c605",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=6dd93532",
+  "./js/review-view.js": "./js/review-view.js?v=aa32efe8",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
-  "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
+  "./js/scorecard-view.js": "./js/scorecard-view.js?v=4dc38a83",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
+  "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
   "./js/shared.js": "./js/shared.js?v=b9172538",
   "./js/sites.js": "./js/sites.js?v=b9d7b372",
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=4be32218",
+  "./js/sound.js": "./js/sound.js?v=1f228a11",
   "./js/store.js": "./js/store.js?v=c23744f9",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
-  "./js/survival-view.js": "./js/survival-view.js?v=8673ec6c",
+  "./js/survival-view.js": "./js/survival-view.js?v=8ef8e8d4",
   "./js/survival.js": "./js/survival.js?v=0a960fc1",
   "./js/theme.js": "./js/theme.js?v=52f7005c",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
-  "./js/today.js": "./js/today.js?v=972c55a1",
+  "./js/today.js": "./js/today.js?v=5e7c7970",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
-  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=a5a9ab66",
+  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=74839a8b",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=a92a6a50",
@@ -571,6 +577,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=03745426"></script>
+<script type="module" src="js/app.js?v=dfd5c06f"></script>
 </body>
 </html>

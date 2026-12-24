@@ -161,19 +161,19 @@ test('small numbers are words', () => {
 
 /* ---------- Training choices ---------- */
 test('training choices start with five a day and the piece as a hint', () => {
-  assert.deepEqual(prefs(store()), { moves: 5, hint: 'piece' });
+  assert.deepEqual(prefs(store()), { moves: 5, hint: 'piece', sound: 'on' });
 });
 test('a choice is kept, and the others stay', () => {
   const s = store();
   setPref('moves', '10', s);
-  assert.deepEqual(prefs(s), { moves: 10, hint: 'piece' });
+  assert.deepEqual(prefs(s), { moves: 10, hint: 'piece', sound: 'on' });
 });
 test('only the offered choices are taken', () => {
   const s = store();
   assert.equal(setPref('moves', 99, s).moves, 5);
   assert.deepEqual(setPref('nope', 1, s), prefs(s));
-  assert.deepEqual(clean({ moves: '5', chances: 'always', hint: 'idea', extra: 1 }), { moves: 5, hint: 'idea' });
-  assert.deepEqual(clean(null), { moves: 5, hint: 'piece' });
+  assert.deepEqual(clean({ moves: '5', chances: 'always', hint: 'idea', extra: 1 }), { moves: 5, hint: 'idea', sound: 'on' });
+  assert.deepEqual(clean(null), { moves: 5, hint: 'piece', sound: 'on' });
 });
 test('damaged or blocked storage falls back to the usual choices', () => {
   assert.equal(prefs(store({ 'tactics-trainer.prefs': '{' })).moves, 5);

@@ -86,7 +86,7 @@ try {
   // Cleared by the first version, which left the rating counting the old puzzles.
   await page.evaluate(() => { const k = 'tactics-trainer.v1', s = JSON.parse(localStorage.getItem(k)); delete s.clearedAt; s.rating = { r: 1620, rd: 80, vol: 0.06, n: 15, wins: 8, hist: [['start', 1500], ['2026-12-21', 1620]], mt: 5 }; localStorage.setItem(k, JSON.stringify(s)); });
   await page.goto(URL_ + '#profile'); await page.reload();
-  await page.waitForSelector('#pf-body .empty');
+  await page.waitForSelector('#pf-body .empty-page');
   check(!/Puzzles rated|1620/.test(await page.textContent('#view-profile')), 'Profile no longer counts puzzles cleared earlier');
 
   // A second tab left open from before a clear must not bring the puzzles and solves back.

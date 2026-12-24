@@ -105,7 +105,7 @@ function mateReason(c, mv) {
 
 /* ---------- Tactics ---------- */
 // The tactic in moves[k], checked against what the line then wins. Returns words that follow the
-// move's name ("forks the king on e8 and the rook on a8"), or null.
+// move's name ("forks the king on e8 and the rook on a8") with the arrows that show it, or null.
 function tactic(moves, k = 0) {
   const mv = moves[k];
   const c = new Chess(mv.after);
@@ -116,17 +116,17 @@ function tactic(moves, k = 0) {
   const falls = (...sqs) => rest.some((m) => m.color === us && m.captured && sqs.includes(m.to));
   const enemies = pieces(c).filter((p) => p.color === them);
 
-  if (c.inCheck() && c.attackers(kingSquare(c, them), us).length > 1) return { kind: 'double check', text: 'gives double check, so the king has to move' };
+  if (c.inCheck() && c.attackers(kingSquare(c, them), us).length > 1) return { kind: 'double check', text: 'gives double check, so the king has to move', arrows: c.attackers(kingSquare(c, them), us).map((s) => [s, kingSquare(c, them)]) };
   if (!taken) {
     const hits = enemies.filter((p) => c.attackers(p.square, us).includes(mv.to) && target(c, p, type)).sort((a, b) => VAL[b.type] - VAL[a.type]);
-    if (hits.length > 1 && mv.piece !== 'k' && falls(...hits.map((p) => p.square))) return { kind: 'fork', text: `forks ${list(upTo(3, hits).map(at))}` };
+    if (hits.length > 1 && mv.piece !== 'k' && falls(...hits.map((p) => p.square))) return { kind: 'fork', text: `forks ${list(upTo(3, hits).map(at))}`, arrows: upTo(3, hits).map((p) => [mv.to, p.square]) };
     for (const [a, b] of rays(c, mv.to, type)) {
       if (!a || !b || a.color !== them || b.color !== them || VAL[a.type] <= VAL[b.type] || VAL[b.type] < 3) continue;
-      if (falls(b.square)) return { kind: 'skewer', text: `skewers ${at(a)}: once it moves, ${at(b)} is there to take` };
+      if (falls(b.square)) return { kind: 'skewer', text: `skewers ${at(a)}: once it moves, ${at(b)} is there to take`, arrows: [[mv.to, b.square]] };
     }
     for (const [a, b] of rays(c, mv.to, type)) {
       if (!a || !b || a.color !== them || b.color !== them || a.type === 'k' || VAL[a.type] < 3 || VAL[b.type] <= VAL[a.type]) continue;
-      if (falls(a.square)) return { kind: 'pin', text: `pins ${at(a)} to ${at(b)}` };
+      if (falls(a.square)) return { kind: 'pin', text: `pins ${at(a)} to ${at(b)}`, arrows: [[mv.to, b.square]] };
     }
   }
   const before = new Chess(mv.before);
@@ -135,14 +135,14 @@ function tactic(moves, k = 0) {
     for (const [a] of rays(c, p.square, p.type)) {
       if (!a || a.color !== them || !a.passed.includes(mv.from)) continue;
       if (rays(before, p.square, p.type).some(([x]) => x?.square === a.square)) continue;
-      if (a.type === 'k') return { kind: 'discovered check', text: `uncovers a check from ${at(p)}` };
-      if (target(c, a, p.type) && falls(a.square)) return { kind: 'discovered attack', text: `opens the line for ${at(p)}, which now attacks ${at(a)}` };
+      if (a.type === 'k') return { kind: 'discovered check', text: `uncovers a check from ${at(p)}`, arrows: [[p.square, a.square]] };
+      if (target(c, a, p.type) && falls(a.square)) return { kind: 'discovered attack', text: `opens the line for ${at(p)}, which now attacks ${at(a)}`, arrows: [[p.square, a.square]] };
     }
   }
   if (mv.promotion) return { kind: 'promotion', text: `turns the pawn into a ${NAME[mv.promotion]}` };
   if (!taken && !mv.captured) {
     const hit = enemies.find((p) => p.type !== 'k' && c.attackers(p.square, us).includes(mv.to) && falls(p.square));
-    if (hit) return { kind: 'attack', text: `attacks ${at(hit)}` };
+    if (hit) return { kind: 'attack', text: `attacks ${at(hit)}`, arrows: [[mv.to, hit.square]] };
   }
   return null;
 }
@@ -217,6 +217,7 @@ function quietFacts(mv) {
 // line: the move and Stockfish's best play after it (UCI). mate: moves to a forced mate, if any.
 // prior: exchangeBefore() of this move; `unsure` when it can't be known.
 // Returns { san, does: "forks ...", more: ["After Kd7, Nxa8 wins a rook."], strong, kind } or null.
+// `show`: { ply, kind, arrows }, the tactic as arrows on the position after that many moves of the line.
 // `strong`: it mates or wins material, not just a sensible move. `value`: how much, in pawns (100 for mate).
 export function describeMove(fen, line, { mate = null, prior = null, unsure = false } = {}) {
   const moves = playLine(fen, line);
@@ -225,8 +226,12 @@ export function describeMove(fen, line, { mate = null, prior = null, unsure = fa
   const san = mv.san;
   const end = new Chess(mv.after);
   const back = mv.captured && prior?.square === mv.to && prior.theirs.length ? prior : null;
-  const res = (kind, does, more = [], strong = true) => ({ san, kind, does, more: more.filter(Boolean), strong, value: kind === 'mate' ? 100 : strong ? outcome(moves, back)?.gain ?? 1 : 0 });
-  if (end.isCheckmate()) return res('mate', 'is checkmate', [mateReason(end, mv)]);
+  const shown = (t, ply = 1) => (t?.arrows ? { ply, kind: t.kind, arrows: t.arrows } : null);
+  const res = (kind, does, more = [], strong = true, show = null) => ({ san, show, kind, does, more: more.filter(Boolean), strong, value: kind === 'mate' ? 100 : strong ? outcome(moves, back)?.gain ?? 1 : 0 });
+  if (end.isCheckmate()) {
+    const king = kingSquare(end, other(mv.color));
+    return res('mate', 'is checkmate', [mateReason(end, mv)], true, { ply: 1, kind: 'checkmate', arrows: end.attackers(king, mv.color).map((s) => [s, king]) });
+  }
 
   const maybeBack = unsure && !!mv.captured;
   const o = outcome(moves, back);
@@ -264,12 +269,12 @@ export function describeMove(fen, line, { mate = null, prior = null, unsure = fa
     if (back && !profit) return res('recapture', `takes back ${it}${o && o.gain === 0 ? ' and keeps the material even' : ''}`, [], false);
     const near = mv.captured === 'p' && mv.to[1] === (mv.color === 'w' ? '2' : '7') ? ', one step from becoming a queen' : '';
     if (mv.promotion) return res('promotion', `takes ${it} and turns the pawn into a ${NAME[mv.promotion]}`);
-    if (free && mv.captured !== 'p' && (profit || !o || maybeBack)) return res('free piece', `takes the undefended ${NAME[mv.captured]} on ${mv.to}${extra}`);
+    if (free && mv.captured !== 'p' && (profit || !o || maybeBack)) return res('free piece', `takes the undefended ${NAME[mv.captured]} on ${mv.to}${extra}`, [], true, extra ? shown(t) : null);
     if (profit) {
       const retaken = moves[1]?.to === mv.to;
       const kept = !retaken && o.gain >= VAL[mv.captured] - 1;
       const dearer = retaken && VAL[mv.captured] > VAL[mv.piece];
-      return res('wins material', `${kept ? 'wins' : 'takes'} ${it}${near}${extra}`, [dearer ? `That wins a ${NAME[mv.captured]} for a ${NAME[mv.piece]}.` : !kept && o.by > 0 ? payoff() : null]);
+      return res('wins material', `${kept ? 'wins' : 'takes'} ${it}${near}${extra}`, [dearer ? `That wins a ${NAME[mv.captured]} for a ${NAME[mv.piece]}.` : !kept && o.by > 0 ? payoff() : null], true, extra ? shown(t) : null);
     }
     if (maybeBack && VAL[mv.captured] > VAL[mv.piece]) return res('wins material', `takes ${it} with a ${NAME[mv.piece]}`);
     if (o && o.gain <= -2 && !maybeBack) return res('sacrifice', `gives up material: it takes ${it} but loses ${offered ? `the ${NAME[mv.piece]}` : 'more than that'}`, [], false);
@@ -277,14 +282,14 @@ export function describeMove(fen, line, { mate = null, prior = null, unsure = fa
     return res('capture', `takes ${it}${near}`, [], false);
   }
   const t = profit || mv.promotion ? tactic(moves) : null;
-  if (t) return res(t.kind, `${offered ? `gives up the ${NAME[mv.piece]} but ` : ''}${t.text}`, [payoff()]);
+  if (t) return res(t.kind, `${offered ? `gives up the ${NAME[mv.piece]} but ` : ''}${t.text}`, [payoff()], true, shown(t));
   if (profit) {
     // The tactic comes a move or two later.
     for (const k of [2, 4]) {
       if (!moves[k] || (o.by >= 0 && k > o.by)) break;
       const later = tactic(moves, k);
       if (later && later.kind !== 'attack') {
-        return res(later.kind, `${offered ? `gives up the ${NAME[mv.piece]} and ` : ''}prepares ${moves[k].san}`, [`After ${moves.slice(1, k).map((m) => m.san).join(' ')}, ${moves[k].san} ${later.text}${wins ? `, and that ${wins}` : ''}.`]);
+        return res(later.kind, `${offered ? `gives up the ${NAME[mv.piece]} and ` : ''}prepares ${moves[k].san}`, [`After ${moves.slice(1, k).map((m) => m.san).join(' ')}, ${moves[k].san} ${later.text}${wins ? `, and that ${wins}` : ''}.`], true, shown(later, k + 1));
       }
     }
     if (wins) return res('wins material', offered ? `gives up the ${NAME[mv.piece]} to win it back with more` : wins, offered ? [payoff()] : [o.by > 0 ? `The line: ${moves.slice(0, o.by + 1).map((m) => m.san).join(' ')}.` : null]);
@@ -292,6 +297,15 @@ export function describeMove(fen, line, { mate = null, prior = null, unsure = fa
   if (offered && o && o.gain <= -2) return res('sacrifice', `gives up the ${NAME[mv.piece]}${end.inCheck() ? ' to drag the king out' : ''}`, [], false);
   const facts = quietFacts(mv);
   return res('quiet', facts.length ? upTo(2, facts).join(' and ') : null, [], false);
+}
+
+// The tactic of a puzzle's first move as arrows, for a puzzle known to be sound (the basic ones):
+// its line is too short to count what it wins.
+export function tacticShow(fen, line, mate = null) {
+  const show = describeMove(fen, line, { mate })?.show;
+  if (show) return show;
+  const t = tactic(playLine(fen, line));
+  return t?.arrows ? { ply: 1, kind: t.kind, arrows: t.arrows } : null;
 }
 
 /* ---------- The whole explanation ---------- */
@@ -306,8 +320,12 @@ const sentence = (d, name = d.san) => `${name} ${d.does}.`;
 //   threat, stopped: from coachFor
 // }
 // Returns { best, played }: a few sentences each, '' when there is nothing sure to say.
+// `short` is the same in one or two sentences, for beside the board. `show`: the tactic as arrows,
+// { line, ply, kind, arrows }. `lines`: the moves the words are about, for coach-links.js.
 export function coachText({ best = null, played = null, by = 'You', foe = 'your opponent', bestWin = null, secondWin = null, threat = null, stopped = null, famous = false, book = null, intro = false }) {
   const out = { best: '', played: '' };
+  const short = { best: '', played: '' };
+  let show = null;
   const d = best && describeMove(best.fen, best.line, best);
   if (d) {
     const lines = [];
@@ -326,8 +344,10 @@ export function coachText({ best = null, played = null, by = 'You', foe = 'your 
       const next = playLine(best.fen, best.line).slice(1, 4).map((m) => m.san).join(' ');
       lines.push(`${d.san} is ${/\+$/.test(d.san) ? 'a useful check' : 'a quiet move'}, with no tactic behind it.${next ? ` Stockfish expects ${next} next.` : ''}`);
     }
+    short.best = [...upTo(2, lines), ...(intro && book && lines.length < 2 ? [`This is from the ${book.opening}.`] : [])].join(' ');
     if (intro && book) lines.unshift(`This is from the ${book.opening}.`);
     out.best = lines.join(' ');
+    if (d.show) show = { ...d.show, line: best.line };
   }
   if (played) {
     const r = played.line?.length ? describeMove(played.fen, played.line, played) : null;
@@ -335,7 +355,11 @@ export function coachText({ best = null, played = null, by = 'You', foe = 'your 
     // Losing a pawn is beside the point when a bigger chance was missed.
     if (r?.strong && r.does && (r.value >= 2 || !d?.strong || d.value < 2)) out.played = [`${mover}${played.san} let ${foe} play ${r.san}, which ${r.does}.`, ...r.more].join(' ');
     else if (d?.strong) out.played = `${mover}${played.san} let that chance go.`;
+    short.played = out.played && (r?.strong && r.does && out.played.startsWith(`${mover}${played.san} let ${foe} play`) ? `${mover}${played.san} let ${foe} play ${r.san}, which ${r.does}.` : out.played);
   }
+  if (!out.best && !out.played) return out;
+  out.short = short;
+  if (show) out.show = show;
   return out;
 }
 
@@ -416,5 +440,8 @@ export async function coachFor(q, engine, { depth = 12, threatDepth = 10 } = {})
     }
     input.threat = await threatIn(passMove(here), engine, threatDepth);
   }
-  return coachText(input);
+  const text = coachText(input);
+  // The lines the words are about, from the position before the move, so each move can be played.
+  text.lines = { best: line, played: input.played ? [q.playedUci, ...input.played.line] : null, not: [input.threat, input.stopped].filter(Boolean).map((t) => t.san) };
+  return text;
 }

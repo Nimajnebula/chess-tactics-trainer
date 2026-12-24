@@ -18,6 +18,8 @@ import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
+import { coachWords, coachTarget, arrowsAt } from './coach-links.js';
+import { playSound } from './sound.js';
 import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { whatWorked, howLost, recordOf } from './what-worked.js';
 import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
@@ -125,7 +127,7 @@ const introHtml = `<section class="how rv-intro" aria-labelledby="rv-intro-h">
     <h2 id="rv-intro-h">What you'll get</h2>
     <ol>
       <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
-      <li><b>The better move on the board</b><span>A yellow arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
+      <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
       <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
       <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on Today.</span></li>
     </ol>
@@ -520,8 +522,33 @@ async function boardMove(uci) {
   rv.explore.sans.push(mv.san);
   rv.explore.last = mv.lan;
   rv.explore.ev = null;
+  if (rv.explore.coach) rv.explore.coach.at = null; // your own move from here
   render();
-  const ex = rv.explore;
+  evalExplore(rv.explore);
+}
+
+// A move in the coach's words: the board goes there, and the words stay beside it.
+function showCoachMove(el) {
+  const s = rv.solving?.done ? rv.solving : null;
+  const kept = rv.explore?.coach;
+  const g = rv.ply ? rv.graded[rv.ply - 1] : null;
+  const from = kept || (s ? { c: rv.coach.get(s.p.id)?.text, fen: s.p.fen, words: {} }
+    : g && { c: rv.coach.get(g.i)?.text, fen: rv.moves[g.i].before, words: wordsFor(g) });
+  const to = from?.c && coachTarget(el, from.c);
+  if (!to) return;
+  if (s) stopSolving();
+  const chess = new Chess(from.fen), sans = [];
+  let last = null;
+  for (const u of to.line.slice(0, to.ply)) { const mv = chess.move(uciToMove(u)); sans.push(mv.san); last = mv.lan; }
+  rv.explore = { chess, from: rv.ply, sans, ev: null, last, coach: { ...from, at: to } };
+  render();
+  const top = $('rv-board').getBoundingClientRect().top;
+  if (top < 0) scrollBy({ top: top - 60, behavior: 'smooth' });
+  evalExplore(rv.explore);
+}
+
+async function evalExplore(ex) {
+  const chess = ex.chess;
   const here = chess.fen();
   try {
     const engine = await getEngine();
@@ -612,6 +639,7 @@ function solved(uci, msg) {
   const s = rv.solving;
   if (uci) { const mv = s.chess.move(uciToMove(uci)); s.last = mv.lan; s.marks = { [mv.to]: 'good' }; }
   s.done = true;
+  playSound('solved');
   const win = puzzleWin(s.p, { mate: s.chess.isCheckmate() }), low = s.low ?? s.p.playedWin;
   if (win != null && low != null && low < win) swingWin('analysis', low, win, { color: s.p.userColor });
   store.record(s.p.id, s.clean);
@@ -658,11 +686,13 @@ function current() {
   if (rv.solving) {
     const s = rv.solving;
     if (s.tried) return { chess: s.tried.chess, last: s.tried.last, marks: { ...s.marks, [s.tried.last.slice(2, 4)]: 'bad tried' }, ev: null, locked: true };
-    return { chess: s.chess, last: s.last, marks: s.marks, ev: s.done ? s.ev || null : null, locked: false };
+    const c = s.done ? rv.coach.get(s.p.id)?.text : null;
+    const arrows = c?.show && s.last === c.show.line[c.show.ply - 1] && s.chess.history().length === c.show.ply ? c.show.arrows : [];
+    return { arrows, chess: s.chess, last: s.last, marks: s.marks, ev: s.done ? s.ev || null : null, locked: false };
   }
   if (rv.explore) {
     const ex = rv.explore;
-    return { chess: ex.chess, last: ex.last, marks: {}, ev: ex.ev, locked: false };
+    return { arrows: ex.coach?.at ? arrowsAt(ex.coach.c, ex.coach.at.part, ex.coach.at.ply) : [], chess: ex.chess, last: ex.last, marks: {}, ev: ex.ev, locked: false };
   }
   const chess = new Chess(rv.fens[rv.ply]);
   return { chess, last: rv.ply ? rv.moves[rv.ply - 1].lan : null, marks: {}, ev: rv.evals[rv.ply], locked: false };
@@ -671,7 +701,7 @@ function current() {
 function render() {
   if (!rv || picking) return;
   const cur = current();
-  board.set({ chess: cur.chess, orientation: rv.orient, lastMove: cur.last, marks: cur.marks, locked: cur.locked });
+  board.set({ chess: cur.chess, orientation: rv.orient, lastMove: cur.last, marks: cur.marks, locked: cur.locked, arrows: cur.arrows || [] });
   const turn = cur.chess.turn();
   // Evaluation bar: White's share of the winning chances.
   const bar = $('rv-bar');
@@ -685,7 +715,7 @@ function render() {
   pageBar(w, cur.ev, turn);
   // Arrows: the best move here (green) and, on a graded game move, the move played (red).
   let arrows = '';
-  if (!rv.solving && rv.showBest && cur.ev?.lines?.[0]) arrows += arrowSvg(cur.ev.lines[0].pv[0], 'best');
+  if (!rv.solving && rv.showBest && !cur.arrows?.length && cur.ev?.lines?.[0]) arrows += arrowSvg(cur.ev.lines[0].pv[0], 'best');
   $('rv-arrows').innerHTML = `<defs>${['best', 'played'].map((k) => `<marker id="rv-head-${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="rv-head ${k}"/></marker>`).join('')}</defs>${arrows}`;
   $('rv-nav').querySelectorAll('[data-nav]').forEach((b) => {
     const k = b.dataset.nav;
@@ -738,11 +768,11 @@ function coachHtml(g, pz) {
   if (!g.bestUci || g.grade === 'book' || g.grade === 'forced') return '';
   const c = rv.coach.get(g.i);
   if (!c) askCoach(g.i, () => moveQuestion(g), () => rv.ply === g.i + 1 && !rv.solving && !rv.explore);
-  if (!c?.text) return '';
-  // A move that is a puzzle you haven't solved: its answer isn't explained yet.
-  const said = [spoils(pz) ? '' : c.text.best, BAD.includes(g.grade) ? c.text.played : ''].filter(Boolean).join(' ');
-  return said ? `<p class="coach">${esc(said)}</p>` : '';
+  const said = coachWords(c?.text, rv.moves[g.i].before, wordsFor(g, pz));
+  return said ? `<p class="coach">${said}</p>` : '';
 }
+// A move that is a puzzle you haven't solved: its answer isn't explained yet.
+const wordsFor = (g, pz = rv.puzzles.find((p) => p.ply === g.i)) => ({ best: !spoils(pz), played: BAD.includes(g.grade) });
 function moveQuestion(g) {
   const { moves, evals } = rv;
   const m = moves[g.i], [best, second] = evals[g.i].lines, reply = evals[g.i + 1].lines[0];
@@ -770,7 +800,7 @@ async function askCoach(key, question, wanted) {
     const text = await coachFor(question(), await getEngine());
     mine.coach.set(key, { text });
     // Only the words are drawn again: redrawing the board would drop a piece you just picked up.
-    if (rv === mine && wanted() && (!rv.solving || rv.solving.done)) renderPanel(current());
+    if (rv === mine && wanted() && (!rv.solving || rv.solving.done)) { const now = current(); renderPanel(now); if (now.arrows) board.point(now.arrows); }
   } catch (e) { console.warn(e); }
 }
 function who(color) {
@@ -812,12 +842,12 @@ function renderPanel(cur) {
     const s = rv.solving;
     askCoach(s.p.id, () => puzzleQuestion(s.p, { moves: rv.moves }), () => rv.solving === s);
     const c = rv.coach.get(s.p.id)?.text;
-    const said = c ? [c.best, c.played].filter(Boolean).join(' ') : '';
+    const said = coachWords(c, s.p.fen);
     focus = `<div class="rv-solve cat-${s.p.category}"><div class="card-top">${s.done ? `<span class="chip ${s.p.category}">${CAT[s.p.category]}</span>` : ''}<span class="meta">Move ${s.p.moveNo}</span></div>
       <h2><span class="turn ${s.p.userColor}"></span>${s.p.userColor === 'w' ? 'White' : 'Black'} to move</h2>
       <p class="meta">In the game you played ${esc(s.p.playedSan)}. ${s.p.solution.length > 1 ? `Find the line (${Math.ceil(s.p.solution.length / 2)} moves).` : ''}</p>
       <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
-      ${s.done && said ? `<p class="coach">${esc(said)}</p>` : ''}
+      ${s.done && said ? `<p class="coach">${said}</p>` : ''}
       ${s.done ? '<p class="meta rv-play-on">Play any move on the board to keep analyzing from here.</p>' : ''}
       <div class="row">${s.done ? '<button type="button" data-act="unsolve" class="primary">Back to the game</button>'
         : '<button type="button" data-act="hint">Hint</button><button type="button" data-act="answer">Show answer</button><button type="button" data-act="unsolve" class="ghost">Back to the game</button>'}</div></div>`;
@@ -825,7 +855,8 @@ function renderPanel(cur) {
     const ex = rv.explore;
     const ev = ex.ev;
     const best = ev?.lines?.[0] ? lineSan(ex.chess.fen(), ev.lines[0].pv, 6).join(' ') : '';
-    focus = `<div class="rv-move"><p><b>Your line:</b> ${esc(ex.sans.join(' '))}</p>
+    focus = `<div class="rv-move">${ex.coach ? `<p class="coach">${coachWords(ex.coach.c, ex.coach.fen, ex.coach.words)}</p>` : ''}
+      <p><b>${ex.coach?.at ? 'On the board:' : 'Your line:'}</b> ${esc(ex.sans.join(' '))}</p>
       ${bookAt(rv.lines, ex.chess.fen()) ? `<p class="opening">Book: the ${esc(bookAt(rv.lines, ex.chess.fen()).name)}.</p>` : ''}
       <p class="meta">${ev ? `Evaluation ${esc(scoreText(ev, ex.chess.turn()))}${best ? ` · best line ${esc(best)}` : ''}` : 'Stockfish is thinking…'}</p>
       <div class="row"><button type="button" data-act="back">Back to the game</button></div></div>`;
@@ -961,6 +992,7 @@ function graphTip(e) {
 
 function panelClick(e) {
   const t = e.target;
+  if (t.closest('.cm')) return showCoachMove(t);
   const ply = t.closest('[data-ply]');
   if (ply) return goPly(+ply.dataset.ply);
   const sv = t.closest('[data-solve]');

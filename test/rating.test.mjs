@@ -167,21 +167,22 @@ test("this browser's rating stays when it changed later", () => {
 });
 
 /* ---------- The pages ---------- */
-const { ratingSectionHtml, dayText } = await import('../js/rating-view.js');
+const { ratingSectionHtml, ratingChartHtml, dayText } = await import('../js/rating-view.js');
 test('the Profile section invites you to start before any rated puzzle', () => {
   assert.match(ratingSectionHtml(null), /starts at 1500/);
   assert.doesNotMatch(ratingSectionHtml(null), /<svg/);
 });
-test('the Profile section shows the number, the facts and a chart with a table', () => {
+test('the Profile section shows the number, the facts, and at the top a chart with a table', () => {
   let r = null;
   for (const [d, ok] of [['2026-12-16', true], ['2026-12-17', false], ['2026-12-18', true]]) r = ratePuzzle(r, 1500, ok, d).rating;
   const html = ratingSectionHtml(r);
   assert.match(html, new RegExp(`<b>${ratingLabel(r).replace('?', '\\?')}</b>`));
   assert.match(html, /Puzzles rated<\/dt><dd>3</);
   assert.match(html, /Solved first try<\/dt><dd>67%</);
-  assert.match(html, /<path class="rt-line" d="M/);
-  assert.match(html, /Show as a table/);
-  assert.equal((html.match(/<tr><td>/g) || []).length, 4);
+  const chart = ratingChartHtml(r);
+  assert.match(chart, /<path class="rt-line" d="M/);
+  assert.match(chart, /Show as a table/);
+  assert.equal((chart.match(/<tr><td>/g) || []).length, 4);
 });
 test('chart days are written out in American style', () => {
   assert.equal(dayText('2026-12-18'), 'Dec 18, 2026');

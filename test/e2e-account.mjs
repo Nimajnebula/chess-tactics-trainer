@@ -50,12 +50,12 @@ try {
   const one = await newDevice(browser);
   const page = one.page;
   await page.goto(URL0);
-  await page.waitForSelector('#c-form');
-  check(page.url().endsWith('#account') && await page.isVisible('#c-up'), 'a first visit opens on creating an account');
-  await page.click('.setup-skip a');
+  await page.waitForSelector('#fp-board [data-sq="c4"]');
+  check(page.url().endsWith('#account') && await page.locator('#c-form').count() === 0, 'a first visit opens on a position to play, not on a form');
+  await page.click('#fp-acts a[href="#account/link"]');
   await page.waitForSelector('.setup .acct-sites form');
   check(await page.evaluate(() => document.activeElement?.tagName) === 'H1', 'a new step moves the focus to its heading');
-  check(await page.isDisabled('.setup-next button'), 'without an account it goes on to linking, and Continue waits for a username');
+  check(await page.isDisabled('.setup-next button'), 'Skip to my games goes to linking without an account, and Continue waits for a username');
   await page.goto(URL0 + '#settings');
   await page.waitForSelector('#acct-sites form[data-site="chesscom"]');
   check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete'), 'signed out, Settings offers an account and no Delete account');
@@ -107,7 +107,7 @@ try {
 
   /* ---------- Device 2: sign in, everything comes along ---------- */
   const two = await newDevice(browser);
-  await two.page.goto(URL0 + '#account');
+  await two.page.goto(URL0 + '#account/create');
   await two.page.waitForSelector('#c-form');
   await two.page.fill('#c-email-in', 'ben@example.com');
   await two.page.click('[data-mode="in"]');
