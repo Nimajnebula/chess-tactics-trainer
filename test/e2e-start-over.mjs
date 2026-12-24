@@ -79,6 +79,8 @@ try {
     if (!i) await page.screenshot({ path: '/tmp/e2e-basic.png' });
     await page.click('#p-next');
   }
+  // The session goes on to an endgame; skip it.
+  await page.click('[data-day-skip=endgame]');
   await page.waitForSelector('#view-done:not([hidden])');
   check(/^All five\.That's today done\./.test(await page.textContent('#done-body h1')) && await page.locator('.done-list .found').count() === 5, 'then today is done, with all five found: ' + await page.textContent('#done-body h1'));
   check((await saved()).n === 0, 'they did not change the puzzle rating');
@@ -94,7 +96,8 @@ try {
   const old = await ctx.newPage();
   old.on('pageerror', (e) => errors.push(e.message));
   await old.goto(URL_ + '#home');
-  check(/Nothing waiting|today done/.test(await old.textContent('#t-title')), 'an open tab has nothing left to find: ' + await old.textContent('#t-title'));
+  await old.waitForFunction(() => /You have found every move from your games/.test(document.querySelector('#t-sub').textContent));
+  check(true, 'an open tab has nothing left to find in its games: ' + await old.textContent('#t-sub'));
   await page.goto(URL_ + '#settings'); await page.reload();
   await page.click('#b-clear'); await page.click('#b-clear');
   await old.waitForFunction(() => /^Five moves to find/.test(document.querySelector('#t-title').textContent) && /Basic ones/.test(document.querySelector('#t-sub').textContent));

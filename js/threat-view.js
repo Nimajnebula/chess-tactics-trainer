@@ -29,6 +29,7 @@ let board = null;
 let s = null; // { p, step: 'threat' | 'found' | 'answer' | 'done', shown, hint, busy, msg, words, line, more }
 let run = 0; // a newer puzzle or move makes an older search's answer void
 let shown = PAGE;
+let day = null; // today's session, from js/app.js: { at, mark, next, line }
 
 /* ---------- Which ones ---------- */
 function noThreats() {
@@ -45,12 +46,13 @@ export function threatsNow() {
   return { left: toSpot(list), next: list[0] || null };
 }
 
-export function initThreats() {
+export function initThreats({ session = null } = {}) {
+  day = session;
   board = new Board($('th-board'), { onMove: (uci) => tryMove(uci) });
   $('th-card').addEventListener('click', (e) => {
     const id = e.target.closest('button')?.id;
     if (!s || !id) return;
-    ({ 'th-hint': hint, 'th-show': show, 'th-on': answer, 'th-again': () => begin(s.p) })[id]?.();
+    ({ 'th-hint': hint, 'th-show': show, 'th-on': answer, 'th-again': () => begin(s.p, s.day) })[id]?.();
   });
   $('th-body').addEventListener('click', (e) => { if (e.target.closest('#th-more')) { shown += PAGE; renderList(threatData()); } });
   // The keys Train has: H for a hint, N or Enter to go on.
@@ -74,7 +76,8 @@ export function showThreats(arg) {
   showWinBar(p ? 'threats' : null);
   if (!p) { run++; s = null; renderList(data); fill(data.unchecked); return; }
   markEmpty('threats', false);
-  if (s?.p.id !== p.id) begin(p);
+  const mine = !!day?.at('threat', p.id);
+  if (s?.p.id !== p.id || (mine && !s.day)) begin(p, mine);
 }
 
 /* ---------- The list ---------- */
@@ -100,31 +103,51 @@ function renderList({ games, list, unchecked }) {
 }
 
 /* ---------- Puzzles saved before threats were looked for ---------- */
-let filling = false;
+let filling = false, broken = false;
 const say = (text) => { $('th-status').textContent = text; };
 async function fill(unchecked) {
   if (filling) return;
   if (!unchecked.length) return say('');
-  filling = true;
   const open = () => !$('view-threats').hidden && !$('th-list').hidden;
+  let n = 0;
+  await lookIn(unchecked, open, {
+    before: () => say(`Looking for threats in your puzzles, ${++n} of ${unchecked.length}…`),
+    found: () => { if (open()) renderList(threatData()); },
+  });
+  if (!open()) return;
+  if (broken) return say('Stockfish could not start. Open this page again to look for more threats.');
+  say('');
+  renderList(threatData());
+}
+// Looks at these puzzles one by one for as long as go() says so.
+async function lookIn(unchecked, go, { before = () => {}, found = () => {} } = {}) {
+  filling = true;
+  broken = false;
   const none = noThreats();
   let n = 0;
   try {
     const look = threatLook(await getEngine());
     for (const old of unchecked) {
-      if (!open()) break;
-      say(`Looking for threats in your puzzles, ${++n} of ${unchecked.length}…`);
+      if (!go()) break;
+      before();
       let threat = null;
       try { threat = await findThreat(old, look); } catch (e) { console.warn(e); }
-      if (threat) { store.updatePuzzle(old.id, { threat }); if (open()) renderList(threatData()); } else none.add(old.id);
-      if (n % 10 === 0) saveNone(none);
+      if (threat) { store.updatePuzzle(old.id, { threat }); found(old); } else none.add(old.id);
+      if (++n % 10 === 0) saveNone(none);
     }
   } catch (e) {
     console.warn(e);
-    if (open()) say('Stockfish could not start. Open this page again to look for more threats.');
-    return;
+    broken = true;
   } finally { filling = false; saveNone(none); }
-  if (open()) { say(''); renderList(threatData()); }
+}
+// For today's session: looks for one threat in older puzzles while go() holds, then says so.
+export async function findOne(go, { not = [], found }) {
+  if (filling || broken) return;
+  const unchecked = threatData().unchecked.filter((p) => !not.includes(p.id));
+  if (!unchecked.length) return;
+  let hit = false;
+  await lookIn(unchecked, () => !hit && go(), { found: () => { hit = true; } });
+  if (hit) found();
 }
 
 /* ---------- One position ---------- */
@@ -133,9 +156,10 @@ function put(chess, { lastMove = s.p.lastMove, marks = {}, locked = false, arrow
   board.set({ chess, orientation: s.p.userColor, lastMove, marks, locked, arrows });
 }
 
-function begin(p) {
+// ofDay: this is the threat of today's session, so the way on leads there.
+function begin(p, ofDay = false) {
   run++;
-  s = { p, step: 'threat', shown: false, msg: '', words: null, line: '', more: '' };
+  s = { p, day: ofDay, step: 'threat', shown: false, msg: '', words: null, line: '', more: '' };
   delete board.el.parentElement.dataset.won;
   setWin('threats', null, { color: p.userColor, hidden: true });
   put(passed());
@@ -152,13 +176,15 @@ function render() {
     threat: [`What is ${foe} threatening?`, `Play the move ${foe} would make if it were ${foe}'s turn.`, help],
     found: [s.shown ? 'This is the threat' : 'That\'s the threat', s.words?.text, button('th-on', 'Now stop it', true, 'N')],
     answer: [`Now your move, ${me}`, `${s.words?.san} is coming. Find the best way to deal with it.`, help],
-    done: [s.shown ? 'That deals with it' : 'You saw it coming', s.line, `${next ? `<a class="btn primary" id="th-next" href="${link(next)}" aria-keyshortcuts="N" title="Shortcut: N">Next threat</a>` : '<a class="btn primary" id="th-next" href="#threats">All threats</a>'}${button('th-again', 'Play it again')}`],
+    done: [s.shown ? 'That deals with it' : 'You saw it coming', s.line, `${s.day ? `<a class="btn primary" id="th-next" href="${day.next().href}" aria-keyshortcuts="N" title="Shortcut: N">${day.next().label}</a>` : next ? `<a class="btn primary" id="th-next" href="${link(next)}" aria-keyshortcuts="N" title="Shortcut: N">Next threat</a>` : '<a class="btn primary" id="th-next" href="#threats">All threats</a>'}${button('th-again', 'Play it again')}`],
   }[step];
   $('th-card').innerHTML = `<div class="card${step === 'done' ? ' over ok' : ''}" data-id="${esc(p.id)}" data-step="${step}">
     <p class="th-step meta">${step === 'threat' || step === 'found' ? 'First, their move' : 'Then, yours'}</p>
     <h2 class="say">${esc(head)}</h2><p class="status">${esc(line)}</p>
     ${step === 'done' ? (s.more ? `<p>${esc(s.more)}</p>` : '') : step === 'found' ? '' : `<p class="th-msg">${esc(s.msg)}</p>`}
     <div class="acts">${acts}</div></div>`;
+  $('th-play').toggleAttribute('data-session', s.day);
+  $('th-day').innerHTML = s.day ? day.line('threat') : '';
   $('th-about').innerHTML = `<h2>${versus(p, esc)}</h2><p>${esc([`Move ${p.moveNo}`, p.timeClass && p.timeClass[0].toUpperCase() + p.timeClass.slice(1), dayText(p.date)].filter(Boolean).join(', '))}</p>
     ${step === 'done' ? `<p>${esc(gameText(p))}</p>${store.game(p.gameId) ? `<p><a href="#analysis/${encodeURIComponent(p.gameId)}">Go through the game</a></p>` : ''}` : ''}`;
 }
@@ -224,8 +250,10 @@ function finish(c, mv, line) {
   if (!s.shown) {
     playSound('solved');
     board.el.parentElement.dataset.won = '';
-    if (!p.spotted) store.updatePuzzle(p.id, { spotted: Date.now() });
+    if (!p.spotted || s.day) store.updatePuzzle(p.id, { spotted: Date.now() });
+    store.practicedToday();
   }
+  if (s.day || !s.shown) day?.mark('threat', p.id, s.shown ? 0 : 1);
   swingWin('threats', p.playedWin, p.bestWin, { color: p.userColor });
   render();
   // Why the best move is best, once Stockfish has looked at it.

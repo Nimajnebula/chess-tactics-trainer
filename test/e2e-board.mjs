@@ -111,6 +111,8 @@ try {
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.locator('body').focus();
   await page.keyboard.press('n');
+  // The session goes on to an endgame; skip it.
+  await page.click('[data-day-skip=endgame]');
   await page.waitForSelector('#view-done:not([hidden])');
   check(/today done/.test(await page.textContent('#done-body h1')), `N moves on, to the end of today's set: "${await page.textContent('#done-body h1')}"`);
 
