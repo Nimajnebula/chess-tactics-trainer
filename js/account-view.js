@@ -14,7 +14,7 @@ import { Pace, analyzeMany, cfgFor, engineCount, modeOf } from './batch.js';
 import { gameRecord } from './openings-view.js';
 import { refreshTitled } from './titles.js';
 import { findNames } from './names.js';
-import { syncOnce, checkCredentials } from './cloud.js';
+import { syncOnce, checkCredentials, mailReturn } from './cloud.js';
 import { cloud, ownGamesOnly, importAccounts, alignAccounts, lichessTrip, lichessReturn } from './connect.js';
 import { miniBoardHtml } from './lounge.js';
 import { FIRST, mountFirst } from './first-puzzle.js';
@@ -43,7 +43,9 @@ const errors = {}; // site -> message from the last link attempt
 let check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
 let first = null; // the opening puzzle, while it is on screen
 let step = 'play'; // the first-visit step on screen
-let mode = 'up'; // the sign-in form: 'up' creates an account, 'in' signs in
+let mode = 'up'; // the sign-in form: 'up' creates an account, 'in' signs in, 'forgot' asks for an email, 'new' takes a new password
+let typedEmail = '';
+let recovery = null; // { token, email } from the link in that email. Never saved: it opens the account
 let firstGames = 25; // how many games the first import takes
 const FOUND = 6; // boards shown while the import runs
 const LOOKED = 'tactics-trainer.welcomed'; // set once the first-visit page has been skipped or finished
@@ -107,12 +109,13 @@ function welcomed() { try { localStorage.setItem(LOOKED, '1'); } catch {} }
 // Where #account leads: the settings once there is something to manage, else the first step.
 export const hasAccount = () => !!cloud.user || linkedSites(store.accounts()).length > 0;
 
-// Called by the router: #account (the puzzle), #account/create, #account/sign-in, #account/link or #account/import.
+// Called by the router: #account (the puzzle), #account/create, #account/sign-in, #account/forgot, #account/new-password, #account/link or #account/import.
 export function showSetup(name) {
   if (name === 'create') { step = 'sign-in'; mode = 'up'; }
   else if (name === 'sign-in') { step = 'sign-in'; mode = 'in'; }
+  else if (name === 'forgot' || name === 'new-password') { step = 'sign-in'; mode = name === 'forgot' || !recovery ? 'forgot' : 'new'; }
   else step = STEPS.includes(name) ? name : 'play';
-  if (step === 'sign-in' && (!cloud.enabled || cloud.user)) step = 'link';
+  if (step === 'sign-in' && (!cloud.enabled || (cloud.user && mode !== 'new'))) step = 'link';
   if (['link', 'import'].includes(step) && cloud.enabled && !cloud.user) { step = 'sign-in'; mode = 'up'; }
   if (step === 'import' && check.state !== 'running') check = { state: 'idle', done: 0, total: 0, puzzles: 0, found: [], text: '' };
   // Moving between steps: keyboards and screen readers start at the new heading.
@@ -133,6 +136,8 @@ function setupClick(e) {
     $('c-email-in').value = email;
     $('setup-body').querySelector(`[data-mode="${m}"]`).focus();
   }
+  // The address already typed comes along.
+  if (e.target.closest('#c-forgot')) typedEmail = $('c-email-in').value.trim();
   if (e.target.closest('[data-skip]')) welcomed();
   if (e.target.closest('#setup-go')) {
     welcomed();
@@ -146,7 +151,7 @@ function setupClick(e) {
 
 const stepsHtml = () => {
   // Signing in is not a step of setting up.
-  if (step === 'sign-in' && mode === 'in') return '';
+  if (step === 'sign-in' && mode !== 'up') return '';
   const list = STEPS.filter((s) => s !== 'sign-in' || cloud.enabled);
   const at = list.indexOf(step);
   return `<ol class="setup-steps" aria-label="Setting up">${list.map((s, i) => `<li class="${i < at ? 'past' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i + 1}</b><span>${STEP_NAMES[s]}</span></li>`).join('')}</ol>`;
@@ -155,7 +160,27 @@ const stepsHtml = () => {
 const diagramHtml = () => `<figure class="setup-fig">${miniBoardHtml(FIRST.fen, 'w', FIRST.last)}
     <figcaption>White can mate in two here. In a real game this moment passes in seconds. Winning Side finds the ones you missed. <a href="#account">Play this one</a></figcaption></figure>`;
 
+const forgotHtml = () => `<h1>Reset your password</h1>
+    <p class="lede">Type the email you signed up with. We send you a link to choose a new password.</p>
+    <form class="signin-form" id="c-form" novalidate>
+      <label>Email <input type="email" name="email" id="c-email-in" autocomplete="username" spellcheck="false" autocapitalize="off" value="${esc(typedEmail)}"></label>
+      <button type="submit" class="primary" id="c-send">Send the link</button>
+    </form>
+    <p class="setup-skip"><a href="#account/sign-in">Back to sign in</a></p>`;
+
+// The address is on the page, so a link someone else sent can't pass for your own account.
+const newPasswordHtml = () => `<h1>Choose a new password</h1>
+    <p class="lede">For the account of <b>${esc(recovery.email)}</b>. Other devices are signed out and need the new password too.</p>
+    <form class="signin-form" id="c-form" novalidate>
+      <input type="email" name="email" autocomplete="username" value="${esc(recovery.email)}" hidden>
+      <label>New password <input type="password" name="password" id="c-pass" autocomplete="new-password" minlength="6" aria-describedby="c-note"></label>
+      <p class="meta" id="c-note">At least 6 characters. Use a different one from your Chess.com or Lichess password.</p>
+      <button type="submit" class="primary" id="c-new">Save and sign in</button>
+    </form>`;
+
 const signInHtml = () => {
+  if (mode === 'forgot') return forgotHtml();
+  if (mode === 'new') return newPasswordHtml();
   const up = mode === 'up';
   return `<h1>${up ? 'Create your account' : 'Welcome back'}</h1>
     <p class="lede">${up ? 'Next you connect Chess.com or Lichess, and your own games become puzzles that follow you to every device.' : 'Sign in and your puzzles, ratings and linked accounts come with you.'}</p>
@@ -167,6 +192,7 @@ const signInHtml = () => {
       <label>Password <input type="password" name="password" id="c-pass" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" aria-describedby="c-note"></label>
       ${up ? '<p class="meta" id="c-note">At least 6 characters. Use a different one from your Chess.com or Lichess password.</p>' : ''}
       <button type="submit" class="primary" id="${up ? 'c-up' : 'c-in'}">${up ? 'Create account' : 'Sign in'}</button>
+      ${up ? '' : '<a class="c-forgot" id="c-forgot" href="#account/forgot">Forgot your password?</a>'}
     </form>
     <p class="setup-skip"><a href="#home" data-skip>Keep playing without an account</a><span>Every puzzle here stays open to you. Only adding your own games needs an account.</span></p>`;
 };
@@ -230,7 +256,7 @@ function renderSetup() {
     return;
   }
   leaveFirst();
-  if (step === 'sign-in' && cloud.user) step = 'link';
+  if (step === 'sign-in' && cloud.user && mode !== 'new') step = 'link';
   // Typed text and the focused field stay while only the message changes.
   const key = `${step}:${mode}`;
   if (step !== 'sign-in' || box.dataset.drawn !== key) {
@@ -421,11 +447,13 @@ export function catchReturn() {
   if (lichessAnswer) history.replaceState(null, '', `${location.pathname}#account/link`);
   // The link in a confirmation email comes back signed in, on whatever device it was opened.
   // Following a link should not sign anyone in to an account, so it asks for the password.
-  const mail = new URLSearchParams(location.hash.slice(1));
-  if (mail.get('access_token') || mail.get('error_description')) {
-    cloudMsg = mail.get('access_token') ? { text: 'Your email is confirmed. Sign in to go on.', cls: '' } : { text: `${mail.get('error_description')}. Sign in, or create the account again for a new link.`, cls: 'err' };
-    history.replaceState(null, '', `${location.pathname}#account/sign-in`);
-  }
+  // The link for a forgotten password leads to choosing a new one instead.
+  const mail = mailReturn(location.hash);
+  if (!mail) return;
+  recovery = mail.recovery || null;
+  if (mail.confirmed) cloudMsg = { text: 'Your email is confirmed. Sign in to go on.', cls: '' };
+  if (mail.error) cloudMsg = { text: mail.error, cls: 'err' };
+  history.replaceState(null, '', `${location.pathname}#account/${mail.recovery ? 'new-password' : mail.error ? 'forgot' : 'sign-in'}`);
 }
 async function finishLichess() {
   const r = lichessAnswer;
@@ -515,9 +543,31 @@ function renderCloud() {
 
 function setCloudMsg(text, cls = '') { cloudMsg = { text, cls }; renderSetup(); renderCloud(); }
 
+async function onForgot(form) {
+  const email = form.email.value.trim();
+  const problem = checkCredentials(email, 'no password here');
+  if (problem) { setCloudMsg(problem, 'err'); return; }
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  try {
+    await cloud.forgot(email);
+    setCloudMsg(`If ${email} has an account, an email is on its way. Open the link in it within an hour. If it is not there in a few minutes, look in your spam folder.`);
+  } catch (err) { setCloudMsg(reachText(err), 'err'); }
+  button.disabled = false;
+}
+
+// Someone else signed in here: their last changes are saved and their puzzles leave this browser
+// first, so two accounts never mix.
+async function makeRoom(email) {
+  if (!cloud.user || cloud.user.email?.toLowerCase() === email.toLowerCase()) return true;
+  await onSignOut();
+  return !cloud.user;
+}
+
 async function onSignIn(e) {
   e.preventDefault();
   const form = e.target;
+  if (mode === 'forgot') { onForgot(form); return; }
   const creating = mode === 'up';
   const email = form.email.value.trim();
   const password = form.password.value;
@@ -535,6 +585,11 @@ async function onSignIn(e) {
         $('c-email-in').value = email;
         return;
       }
+    } else if (mode === 'new') {
+      if (!await makeRoom(recovery.email)) return;
+      await cloud.newPassword(recovery, password);
+      recovery = null;
+      mode = 'in';
     } else {
       await cloud.signIn(email, password);
     }
@@ -548,6 +603,7 @@ async function onSignIn(e) {
     if (linkedSites(importAccounts()).length) { location.hash = '#home'; runSync(); }
     else location.hash = '#account/link';
   } catch (err) {
+    if (err.code === 'old_link') { typedEmail = recovery.email; recovery = null; cloudMsg = { text: err.message, cls: 'err' }; location.hash = '#account/forgot'; return; }
     setCloudMsg(err instanceof TypeError ? 'Could not reach the sign-in service. Check your connection and try again.' : err.message, 'err');
   } finally {
     button.disabled = false;

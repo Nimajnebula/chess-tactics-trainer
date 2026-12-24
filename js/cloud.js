@@ -31,6 +31,10 @@ export function authMessage(status, body = {}) {
   if (code === 'weak_password' || /password should be/i.test(msg)) return 'Choose a longer password (at least 6 characters).';
   if (code === 'validation_failed' || /invalid format|unable to validate email/i.test(msg)) return 'That does not look like an email address.';
   if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return 'New accounts are turned off on this site.';
+  // The site's own email service (Supabase, Authentication > Emails > SMTP Settings).
+  if (code === 'over_email_send_rate_limit') return 'Too many emails were asked for just now. Wait a few minutes and try again.';
+  if (code === 'email_address_not_authorized') return 'This site cannot send email yet, so the password cannot be reset.';
+  if (/error sending/i.test(msg)) return 'The email could not be sent. Try again in a few minutes.';
   if (code === 'over_request_rate_limit' || status === 429) return 'Too many tries. Wait a minute and try again.';
   return msg || `Sign-in failed (${status}).`;
 }
@@ -49,6 +53,24 @@ export function checkCredentials(email, password) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return 'Type your email address.';
   if (String(password || '').length < 6) return 'Passwords are at least 6 characters.';
   return null;
+}
+
+export const OLD_LINK = 'That link is too old or was already used. Send yourself a new one here.';
+
+// What the link in an email came back with, read from the part after #: null when this visit is not
+// that, { recovery: { token, email } } to choose a new password, { confirmed: true }, or { error }.
+export function mailReturn(hash) {
+  const q = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  if (q.get('error_description')) return { error: q.get('error_code') === 'otp_expired' ? OLD_LINK : `${q.get('error_description')}.` };
+  const token = q.get('access_token');
+  if (!token) return null;
+  if (q.get('type') !== 'recovery') return { confirmed: true };
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { email } = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0))));
+    if (email) return { recovery: { token, email } };
+  } catch {}
+  return { error: OLD_LINK };
 }
 
 export class Cloud {
@@ -78,9 +100,9 @@ export class Cloud {
     return { apikey: this.cfg.key, Authorization: `Bearer ${token || this.cfg.key}`, ...extra };
   }
 
-  async auth(path, body, token) {
+  async auth(path, body, token, method = 'POST') {
     const res = await this.fetch(`${this.cfg.url}/auth/v1/${path}`, {
-      method: 'POST',
+      method,
       headers: this.headers(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body ?? {}),
     });
@@ -88,6 +110,7 @@ export class Cloud {
     if (!res.ok) {
       const err = new Error(authMessage(res.status, data));
       err.status = res.status;
+      err.code = data.error_code || '';
       throw err;
     }
     return data;
@@ -118,6 +141,22 @@ export class Cloud {
     const s = this.session;
     this.session = null;
     if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
+  }
+
+  // A forgotten password: Supabase emails a link that comes back to the site (the project's Site
+  // URL). It answers the same whether or not the address has an account, so nobody can find out.
+  async forgot(email) { await this.auth('recover', { email: email.trim() }); }
+
+  // Saves the new password with the token from that link, signs every device out, and signs in here.
+  async newPassword({ token, email }, password) {
+    try {
+      await this.auth('user', { password }, token, 'PUT');
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) throw Object.assign(new Error(OLD_LINK), { code: 'old_link' });
+      if (err.code !== 'same_password') throw err; // remembered after all: just sign in with it
+    }
+    await this.auth('logout?scope=global', {}, token).catch(() => {});
+    return this.signIn(email, password);
   }
 
   // Connected chess accounts (supabase/connect.sql). Each call resolves with the list as it is now.

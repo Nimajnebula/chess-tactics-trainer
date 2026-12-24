@@ -9,6 +9,8 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
   const shared = []; // shared_puzzles, each with the owner the database notes privately
   const log = [];
+  const mails = []; // { email, link } for each forgotten-password email; the link holds what follows #
+  const jwt = (email) => `h.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.s`;
   const connections = []; // { user_id, site, user }, as supabase/connect.sql keeps them
   const codeOf = (uid) => `WS-0000000${uid.slice(-1)}`;
   const mine = (uid) => ({ connections: connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user })), code: codeOf(uid) });
@@ -90,6 +92,30 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
         refresh.delete(body.refresh_token);
         return reply(200, session([...users.values()].find((x) => x.id === id)));
       }
+    }
+    if (u.pathname === '/auth/v1/recover') {
+      if (api.noMail) return reply(400, { code: 400, error_code: 'email_address_not_authorized', msg: 'Email address not authorized' });
+      if (api.mailLimit) return reply(429, { code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' });
+      const user = users.get(body.email);
+      if (user) {
+        const access = `${jwt(user.email)}${++n}`;
+        tokens.set(access, user.id);
+        mails.push({ email: user.email, link: `#access_token=${access}&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery` });
+      }
+      return reply(200, {});
+    }
+    if (u.pathname === '/auth/v1/user' && method === 'PUT') {
+      const user = [...users.values()].find((x) => x.id === tokens.get(String(headers.authorization || '').replace('Bearer ', '')));
+      if (!user) return reply(403, { code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' });
+      if (String(body.password).length < 6) return reply(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
+      if (body.password === user.password) return reply(422, { code: 422, error_code: 'same_password', msg: 'New password should be different from the old password.' });
+      user.password = body.password;
+      return reply(200, { id: user.id, email: user.email });
+    }
+    if (u.pathname === '/auth/v1/logout' && u.searchParams.get('scope') === 'global') {
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      for (const map of [tokens, refresh]) for (const [k, id] of map) if (id === uid) map.delete(k);
+      return reply(204);
     }
     if (u.pathname === '/auth/v1/logout') {
       tokens.delete(String(headers.authorization || '').replace('Bearer ', ''));
@@ -182,7 +208,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false, noConnect: false, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
+    noDelete: false, noConnect: false, noMail: false, mailLimit: false, mails, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.

@@ -7,7 +7,7 @@ import { fakeSupabase } from './fake-supabase.mjs';
 const mem = new Map();
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-const { Cloud, syncOnce, authMessage, checkCredentials, nextCursor, cloudConfig, SESSION_KEY, TABLES, OVERLAP_MS } = await import('../js/cloud.js');
+const { Cloud, syncOnce, authMessage, mailReturn, OLD_LINK, checkCredentials, nextCursor, cloudConfig, SESSION_KEY, TABLES, OVERLAP_MS } = await import('../js/cloud.js');
 
 const cfg = { url: 'https://demo.supabase.co', key: 'sb_publishable_test' };
 let devices = 0;
@@ -78,6 +78,68 @@ test('when email confirmation is on, sign-up asks for it', async () => {
   assert.equal(c.user, null);
   await assert.rejects(c.signIn('ben@example.com', 'secret1'), /not been confirmed/);
 });
+/* ---------- A forgotten password ---------- */
+const visitor = (sb) => new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
+const forgetful = async () => {
+  const sb = fakeSupabase(), phone = visitor(sb), laptop = visitor(sb);
+  await phone.signUp('ben@example.com', 'secret1');
+  await laptop.forgot(' ben@example.com ');
+  return { sb, phone, laptop, recovery: mailReturn(sb.mails[0].link).recovery };
+};
+test('forgotten: the link in the email carries whose account it is', async () => {
+  const { sb, recovery } = await forgetful();
+  assert.equal(sb.mails.length, 1);
+  assert.equal(recovery.email, 'ben@example.com');
+});
+test('forgotten: the new password signs in, the old one no longer does', async () => {
+  const { sb, laptop, recovery } = await forgetful();
+  await laptop.newPassword(recovery, 'better22');
+  assert.equal(laptop.user.email, 'ben@example.com');
+  await assert.rejects(visitor(sb).signIn('ben@example.com', 'secret1'), /do not match/);
+  await visitor(sb).signIn('ben@example.com', 'better22');
+});
+test('forgotten: other devices are signed out', async () => {
+  const { phone, laptop, recovery } = await forgetful();
+  await laptop.newPassword(recovery, 'better22');
+  await assert.rejects(phone.token({ force: true }), (e) => e.signedOut);
+  assert.ok(await laptop.token({ force: true }));
+});
+test('forgotten: a link works once', async () => {
+  const { laptop, recovery } = await forgetful();
+  await laptop.newPassword(recovery, 'better22');
+  await assert.rejects(laptop.newPassword(recovery, 'third333'), { message: OLD_LINK, code: 'old_link' });
+});
+test('forgotten, then remembered: choosing the same password just signs in', async () => {
+  const { laptop, recovery } = await forgetful();
+  await laptop.newPassword(recovery, 'secret1');
+  assert.equal(laptop.user.email, 'ben@example.com');
+});
+test('forgotten: too short a new password changes nothing', async () => {
+  const { sb, laptop, recovery } = await forgetful();
+  await assert.rejects(laptop.newPassword(recovery, 'abc'), /longer password/);
+  assert.equal(laptop.user, null);
+  await visitor(sb).signIn('ben@example.com', 'secret1');
+});
+test('forgotten: an address without an account gets the same answer and no email', async () => {
+  const sb = fakeSupabase();
+  await visitor(sb).forgot('nobody@example.com');
+  assert.equal(sb.mails.length, 0);
+});
+test('forgotten: too many emails, or no email service yet, is said to be that', async () => {
+  const sb = fakeSupabase();
+  sb.mailLimit = true;
+  await assert.rejects(visitor(sb).forgot('ben@example.com'), /Too many emails/);
+  sb.mailLimit = false; sb.noMail = true;
+  await assert.rejects(visitor(sb).forgot('ben@example.com'), /cannot send email yet/);
+});
+test('message: the email service refused', () => assert.match(authMessage(500, { msg: 'Error sending recovery email' }), /could not be sent/));
+for (const [hash, want, why] of [
+  ['', null, 'no link'], ['#train', null, 'a page of the site'], ['#p/abc', null, 'a shared puzzle'],
+  ['#access_token=x&type=signup', { confirmed: true }, 'a confirmed email'],
+  ['#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', { error: OLD_LINK }, 'an old link'],
+  ['#error=server_error&error_description=Something+broke', { error: 'Something broke.' }, 'another error'],
+  ['#access_token=junk&type=recovery', { error: OLD_LINK }, 'a damaged link'],
+]) test(`the link in an email: ${why}`, () => assert.deepEqual(mailReturn(hash), want));
 test('a second sign-up with the same email is refused', async () => {
   const sb = fakeSupabase();
   await new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() }).signUp('ben@example.com', 'secret1');

@@ -192,7 +192,9 @@ To turn on sign-in (same Supabase project as the move of the day, about five min
 3. Paste `supabase/connect.sql` into the **SQL Editor** and run it. It must end with **ok** under both Chess.com and Lichess: that is this database reaching the two sites. If the site's address changes, change it in `private.site_address()` there too, or Lichess will refuse. Running it again is safe. Until it is run, nobody can connect an account, so nobody can add games.
 4. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
 
-Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
+Until step 1 is done, signing in works but saving says the account tables are not set up yet. Resetting a forgotten password needs step 5.
+
+5. For **Forgot your password?** the project needs its own email service, because Supabase's built-in one only reaches the project's own team. A free Gmail account made for the site is enough for a small group (Google allows 500 emails a day, Supabase starts at 30 an hour): turn on 2-Step Verification, make an [app password](https://myaccount.google.com/apppasswords), and under **Authentication → Emails → SMTP Settings** turn on custom SMTP with host `smtp.gmail.com`, port `465`, and the Gmail address as both sender and username. Leave **Confirm email** off. The link in the email leads to the **Site URL** of step 4. Changing the Google password cancels the app password, so make a new one then. Until this is done, asking for a reset says that the site cannot send email yet.
 
 ## Move of the day
 
@@ -301,6 +303,7 @@ node test/e2e-share.mjs              # Share on a finished puzzle, and the link 
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
 node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
 node test/e2e-friends.mjs            # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database)
+node test/e2e-password.mjs           # a forgotten password: the email, the link, the new password
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
