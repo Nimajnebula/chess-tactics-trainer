@@ -5,19 +5,20 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { uciToMove, winPct, confirmPuzzle, DEFAULTS } from './analyzer.js';
+import { uciToMove, winPct, confirmPuzzle, endgameStart, DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames, fetchGame, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
 import { SITE_VIEWS, nameChoices, nameView, bySite } from './sites.js';
 import { dayText } from './lounge.js';
-import { costly, dotAt, fromRecord, graphHtml } from './game-graph.js';
+import { costly, costWords, dotAt, fromRecord, graphHtml } from './game-graph.js';
 import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
 import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
+import { whatWorked, howLost, recordOf } from './what-worked.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,6 @@ const RESULT = { win: 'Won', loss: 'Lost', draw: 'Drew' };
 
 let board = null;
 let onPuzzles = () => {};
-let moreOpen = false; // the Details under the move list stay open or closed while you step
 let rv = null; // the open review
 let picking = true;
 let recent = []; // games listed on the page: yours, or another player's from the form
@@ -54,8 +54,7 @@ export function initReview({ onChange } = {}) {
   });
   $('rv-pick').addEventListener('toggle', (e) => { if (e.target.id === 'rv-other') otherOpen = e.target.open; }, true);
   $('rv-panel').addEventListener('click', panelClick);
-  $('rv-panel').addEventListener('toggle', (e) => { if (e.target.matches('.rv-more')) moreOpen = e.target.open; }, true);
-  for (const id of ['rv-say', 'rv-head', 'rv-graphbox']) $(id).addEventListener('click', panelClick);
+  for (const id of ['rv-say', 'rv-head', 'rv-graphbox', 'rv-report']) $(id).addEventListener('click', panelClick);
   for (const type of ['pointerdown', 'keydown']) $('rv-board').parentElement.addEventListener(type, () => settle(), true);
   for (const type of ['pointermove', 'pointerleave']) $('rv-graphbox').addEventListener(type, graphTip);
   $('rv-nav').addEventListener('click', (e) => {
@@ -241,17 +240,37 @@ function reviewValues(evals, fens, ply = null) {
   return { values, turn: turn != null && turn < values.length - 1 ? turn : null };
 }
 
+// What worked in a game you won, from what the import kept, else from the analysis saved here.
+function workedIn(g) {
+  const kept = store.game(g.id);
+  const saved = findReview(g.id, 0), pgn = saved && (g.pgn || saved.game?.pgn);
+  if (kept?.curve?.length || !pgn) return whatWorked({ ...g, ...kept, result: resultOf(g) });
+  try { const { moves, fens } = gameMoves(pgn); return workedOut(g, moves, fens, saved.evals || []); } catch (e) { console.warn(e); return []; }
+}
+function workedOut(g, moves, fens, evals, puzzles = []) {
+  const kept = store.game(g.id); // what the import saw, so the list and the board say the same
+  if (kept?.curve?.length) return whatWorked({ ...kept, result: resultOf(g) });
+  const wins = fens.map((fen, k) => (evals[k] ? (g.userColor === 'b' ? 100 : 0) + (g.userColor === 'b' ? -1 : 1) * whiteWin(evals[k], fen.split(' ')[1]) : null));
+  const rec = recordOf({ ...g, result: resultOf(g) }, moves, wins, { puzzles });
+  return whatWorked({ ...rec, endgameAt: endgameStart(fens) });
+}
+const workedText = (w, color) => (w.san ? `<b>${esc(`${w.no}${color === 'b' ? '\u2026' : '.'} ${w.san}`)}</b> ${esc(w.text)}` : esc(w.text));
+
 function rowHtml(g, i) {
   const known = !!store.game(g.id) || !!findReview(g.id, 0);
   const p = costly(playable(store.all().filter((x) => x.gameId === g.id)));
   const { values, turn } = graphOf(g, p);
   const graph = graphHtml({ values, turn });
   const res = { win: 'Won', loss: 'Lost', draw: 'Drew' }[resultOf(g)];
-  const cost = opening === g.id ? 'Opening…' : p ? esc(moveText(p)) : known ? 'Clean game' : 'Not analyzed yet';
+  const cost = opening === g.id ? '<b>Opening…</b>' : !known ? 'Not analyzed yet'
+    : resultOf(g) === 'win' ? `<span class="gl-good">${workedText(workedIn(g)[0], g.userColor)}</span>${p ? ` <small>But ${esc(moveText(p))} ${costWords(p)}</small>` : ''}`
+    : p ? `<b>${esc(moveText(p))}</b> ${costWords(p)}`
+    : resultOf(g) === 'loss' ? howLost(store.game(g.id) || g) : 'No single move cost you much';
   return `<li><button type="button" class="gl-row ${resultOf(g) || ''}" data-recent="${i}">
-    <span class="gl-who"><b>${res || 'Not finished'} against ${versusName(g)}</b></span>
+    <span class="gl-res">${res || 'Open'}</span>
+    <span class="gl-who"><b><span class="sr">against </span>${versusName(g)}</b>${esc(whenText(g))}</span>
     ${graph || `<span class="gg none">${known ? '' : 'Analyze this game'}</span>`}
-    <span class="gl-cost"><b>${cost}</b>${esc(whenText(g))}</span>
+    <span class="gl-cost">${cost}</span>
   </button></li>`;
 }
 
@@ -438,7 +457,7 @@ async function finishReview() {
   mine.puzzles = playable(kept);
   if (mine.puzzles.length) onPuzzles();
   const turn = costly(mine.puzzles);
-  if (mine.atTurn && turn && !mine.ply && !mine.explore && !mine.solving) mine.ply = turn.ply + 1;
+  if (mine.atTurn && turn && resultOf(mine.game) !== 'win' && !mine.ply && !mine.explore && !mine.solving) mine.ply = turn.ply + 1;
   render();
 }
 
@@ -500,6 +519,7 @@ function startSolving(id) {
   const p = store.get(id);
   if (!p) return;
   rv.explore = null;
+  if ($('rv-main').getBoundingClientRect().top < 0) scrollTo(0, 0); // from the report, back up to the board
   rv.ply = p.ply;
   rv.solving = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: 'Find the better move.', cls: '', last: p.lastMove, marks: {} };
   render();
@@ -551,7 +571,7 @@ async function tryOut(s, chess, mv) {
     const from = puzzleWin(s.p), win = Math.round(100 - winPct(lines[0]));
     t.shown = true;
     s.low = win;
-    if (from - win >= 5) s.msg = `${mv.san} isn't it: it takes your chances from ${from}% to ${win}%. Try again.`;
+    if (from - win >= 5) s.msg = `${mv.san} isn't it: your chances dropped. Try again.`;
     render();
     swingWin('analysis', from, win, { color: s.p.userColor });
     clearTimeout(t.timer);
@@ -614,7 +634,7 @@ function showAnswer() {
 function current() {
   if (rv.solving) {
     const s = rv.solving;
-    if (s.tried) return { chess: s.tried.chess, last: s.tried.last, marks: s.marks, ev: null, locked: true };
+    if (s.tried) return { chess: s.tried.chess, last: s.tried.last, marks: { ...s.marks, [s.tried.last.slice(2, 4)]: 'bad tried' }, ev: null, locked: true };
     return { chess: s.chess, last: s.last, marks: s.marks, ev: s.done ? s.ev || null : null, locked: false };
   }
   if (rv.explore) {
@@ -706,19 +726,18 @@ function renderPanel(cur) {
   const start = rv.fens[0].split(' ')[1];
   const formula = lichessAccuracy(cps, start);
   const ourAcpl = lichessAcpl(cps, start);
-  const SOURCE = { chesscom: 'Chess.com accuracy', lichess: 'Lichess accuracy', formula: 'accuracy' };
-  const acc = (p, c) => {
-    const a = shownAccuracy(formula[c], game.accuracies, c);
-    const extra = [
-      a.source === 'formula' && a.value != null ? '<span>By Lichess\'s formula</span>' : '',
-      a.source === 'formula' && p.s.accuracy != null ? `<span>Chess.com-style estimate ${p.s.accuracy.toFixed(1)}</span>` : '',
-      a.source !== 'formula' && a.lichess != null ? `<span>Lichess formula ${a.lichess.toFixed(1)}</span>` : '',
-    ].filter(Boolean).join(' · ');
-    return `<div class="rv-acc ${c}${c === game.userColor ? ' me' : ''}" data-source="${a.source}"><span><i class="turn ${c}"></i>${named(p, c)}${c === game.userColor ? ' <em>(you)</em>' : ''}</span><b>${a.value == null ? '–' : a.value.toFixed(1)}</b><small>${SOURCE[a.source]}</small>${extra ? `<small class="rv-acc-more">${extra}</small>` : ''}</div>`;
-  };
+  const SOURCE = { chesscom: "Accuracy, from Chess.com", lichess: 'Accuracy, from Lichess', formula: "Accuracy, by Lichess's formula" };
+  const accs = { w: shownAccuracy(formula.w, game.accuracies, 'w'), b: shownAccuracy(formula.b, game.accuracies, 'b') };
+  const acc = (p, c) => `<div class="rv-acc ${c}" data-source="${accs[c].source}"><span title="${esc(p.name)}">${named(p, c)}</span><b>${accs[c].value == null ? '–' : accs[c].value.toFixed(1)}</b></div>`;
   const status = rv.running
     ? `<div class="rv-progress"><p class="meta">Stockfish is checking every move… ${done} of ${total} positions</p><div class="bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div></div>`
     : rv.error ? `<p class="status no">${esc(rv.error)}</p>` : '';
+
+  // What worked in a game you won, best first: each line goes to its place in the game.
+  const over = !rv.running && !rv.error && done === total && game.userColor && resultOf(game) === 'win';
+  const worked = over ? workedOut(game, moves, rv.fens, rv.evals, rv.puzzles) : [];
+  const plyOf = (w) => (w.ply != null ? w.ply + 1 : w.no == null ? null : moves.findIndex((m) => m.color === game.userColor && +m.before.split(' ')[5] === w.no));
+  const workedList = `<ul class="rv-worked">${worked.map((w) => { const k = plyOf(w); return `<li>${k > 0 ? `<button type="button" class="txt" data-ply="${k}">${workedText(w, game.userColor)}</button>` : workedText(w, game.userColor)}</li>`; }).join('')}</ul>`;
 
   // The move being looked at.
   const g = rv.ply ? graded[rv.ply - 1] : null;
@@ -749,6 +768,10 @@ function renderPanel(cur) {
       ${bad && g.bestUci && (!pz || rv.showPlayed) ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Try it yourself'}</button></div>` : ''}
       ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide the comparison' : 'Compare with the best move'}</button></p>` : ''}</div>`;
+  } else if (rv.ply === 0 && worked.length) {
+    const cost = costly(rv.puzzles);
+    focus = `<div class="rv-move rv-won"><h2>What worked</h2>${workedList}
+      ${cost ? `<p>One to fix: ${esc(moveText(cost))} ${costWords(cost)}.</p><div class="row"><button type="button" class="primary" data-solve="${esc(cost.id)}">Try it yourself</button></div>` : ''}</div>`;
   } else if (rv.ply === 0) {
     focus = `<div class="rv-move"><p>${rv.running ? 'Step through the moves while Stockfish works, or wait for the full report.' : 'Step through it with the arrows, or click a move or the graph. Move a piece yourself to try another line.'}</p></div>`;
   } else {
@@ -778,18 +801,24 @@ function renderPanel(cur) {
   // Lichess's performance rating: the opponent's rating, +500 for a win, -500 for a loss.
   const perf = gamePerformance(rv.headers, game);
   const hasPerf = perf.w != null || perf.b != null;
+  // The other way of counting accuracy, next to the one on top.
+  const one = (v) => (v == null ? '–' : v.toFixed(1));
+  const byLichess = ['w', 'b'].some((c) => accs[c].source !== 'formula' && accs[c].lichess != null);
+  const byChesscom = ['w', 'b'].some((c) => accs[c].source === 'formula' && accs[c].value != null) && [white, black].some((p) => p.s.accuracy != null);
   const table = shown.length || hasCpl || hasPerf ? `<table class="rv-counts"><thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead><tbody>${
-    hasCpl ? `<tr class="rv-cpl" title="${cplFrom}"><th>Centipawn Loss</th><td>${cpl('w') ?? '–'}</td><td>${cpl('b') ?? '–'}</td></tr>` : ''}${
+    hasCpl ? `<tr class="rv-cpl" title="${cplFrom}"><th>Centipawn loss</th><td>${cpl('w') ?? '–'}</td><td>${cpl('b') ?? '–'}</td></tr>` : ''}${
     hasPerf ? `<tr class="rv-cpl rv-perf" title="Lichess's performance rating for one game: the opponent's rating, plus 500 for a win, minus 500 for a loss, the same for a draw"><th>Performance rating</th><td>${perf.w ?? '–'}</td><td>${perf.b ?? '–'}</td></tr>` : ''}${
-    shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}</tbody></table>` : '';
+    shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}${
+    byLichess ? `<tr class="rv-cpl"><th>Accuracy by Lichess's formula</th><td>${one(accs.w.lichess)}</td><td>${one(accs.b.lichess)}</td></tr>` : ''}${
+    byChesscom ? `<tr class="rv-cpl"><th>Chess.com-style accuracy estimate</th><td>${one(white.s.accuracy)}</td><td>${one(black.s.accuracy)}</td></tr>` : ''}</tbody></table>` : '';
 
-  const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h3>Puzzles from this game</h3><ul>${rv.puzzles.map((p) => {
+  const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h2>Puzzles from this game</h2><ul>${rv.puzzles.map((p) => {
     const st = store.get(p.id);
-    return `<li><span class="chip ${p.category}">${CAT[p.category].replace('Critical positional move', 'Positional')}</span><span>Move ${p.moveNo}: you played ${esc(p.playedSan)}</span>
-      ${st && isSolved(st) ? '<span class="rv-done">Solved</span>' : `<button type="button" class="primary" data-solve="${esc(p.id)}">Solve</button>`}</li>`;
-  }).join('')}</ul><p class="meta">They are in Your puzzles too, on the Practice page.</p></div>`
-    : rv.checking ? '<p class="meta rv-none">Double-checking the puzzles from this game…</p>'
-    : !rv.running && !rv.error ? `<p class="meta rv-none">No puzzles from your moves in this game. (Moves before move ${DEFAULTS.skipMoves} count as the opening and don't become puzzles.)</p>` : '';
+    const done = st && isSolved(st);
+    return `<li><p><b>${esc(moveText(p))}</b>${CAT[p.category]}${done ? ', solved' : ''}</p><button type="button" data-solve="${esc(p.id)}">${done ? 'Solve again' : 'Solve'}</button></li>`;
+  }).join('')}</ul></div>`
+    : rv.checking ? '<h2>Puzzles from this game</h2><p class="rv-none">Double-checking the puzzles from this game…</p>'
+    : !rv.running && !rv.error ? `<h2>Puzzles from this game</h2><p class="rv-none">None of your moves in this game became a puzzle. Moves before move ${DEFAULTS.skipMoves} count as the opening and are left out.</p>` : '';
 
   const res = rv.headers.Result && rv.headers.Result !== '*' ? rv.headers.Result.replace('1/2-1/2', '½-½') : '';
   $('rv-say').innerHTML = `${status}${focus}`;
@@ -801,15 +830,19 @@ function renderPanel(cur) {
     <h1 class="rv-title">${mine ? `${mine === 'w' ? 'White' : 'Black'}, against ${versusName(game)}` : `${named(white, 'w')} against ${named(black, 'b')}`}</h1>
     <p>${mine && result ? `${result} in ${n} move${n === 1 ? '' : 's'}${HOW[game.how] ? `, ${HOW[game.how]}` : ''}.` : `${n} move${n === 1 ? '' : 's'}${res ? `, ${esc(res)}` : ''}.`}${name ? ` ${esc(name)}.` : ''}</p>`;
   $('rv-panel').innerHTML = `<div class="rv-card">
-      <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}</div>
+      <div class="rv-accs">${acc(white, 'w')}${acc(black, 'b')}<p>${SOURCE[accs[mine || 'w'].source]}</p></div>
       <div class="rv-list" role="list" aria-label="Moves">${list}</div>
-      <details class="rv-more"${moreOpen ? ' open' : ''}><summary>Details</summary>
-        <p class="meta">${[whenText(game), game.site === 'PGN' ? '' : game.site].filter(Boolean).map(esc).join(', on ') || 'A pasted game'}.${game.url ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it there</a>` : ''}</p>
-        <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
-        ${nextBest ? `<p class="meta">Engine line from here: ${esc(nextBest)}</p>` : ''}
-        ${puzzles}
-        ${table}</details>
     </div>`;
+  // The report has the width of the page, under the graph. It waits while a puzzle is being solved.
+  const from = [whenText(game), game.site === 'PGN' ? '' : game.site].filter(Boolean).map(esc).join(', on ') || 'A pasted game';
+  $('rv-report').hidden = rv.running || !!rv.error || !!(rv.solving && !rv.solving.done);
+  $('rv-report').innerHTML = `<section>${worked.length && rv.ply ? `<div class="rv-won"><h2>What worked</h2>${workedList}</div>` : ''}${puzzles}
+      <div class="rv-extra">
+        <label class="check rv-opt"><input type="checkbox" id="rv-best" ${rv.showBest ? 'checked' : ''}> Show the best move as an arrow</label>
+        ${nextBest ? `<p>Engine line from here: ${esc(nextBest)}</p>` : ''}
+        <p>${from}.${game.url ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it there</a>` : ''}</p>
+      </div></section>
+    <section><h2>Move by move</h2>${table}</section>`;
   $('rv-graphbox').innerHTML = reviewGraph();
   // Played-vs-best arrows for a graded mistake, when asked.
   if (rv.showPlayed && g?.bestUci && !rv.explore && !rv.solving) {

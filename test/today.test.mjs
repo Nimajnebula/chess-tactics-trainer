@@ -1,4 +1,5 @@
 // Today's few moves, the training choices, the games as graphs, and the Practice page.
+import { costWords } from '../js/game-graph.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickToday, loadToday, todaySet, markToday, todayTitle, todayLine, doneText, placeOf, setName, word, REST_DAYS } from '../js/today.js';
@@ -311,4 +312,17 @@ test('a move played on an earlier day still waits', () => {
   const s = store();
   const list = [P({ attempts: 1, box: 0, last: NOW - 3 * 86400000 })];
   assert.equal(todaySet(list, { n: 1, now: NOW, storage: s }).left.length, 1);
+});
+
+test('the costly move is told in plain words', () => {
+  const say = (bestWin, playedWin) => costWords({ bestWin, playedWin });
+  assert.equal(say(71, 58), 'let the win slip');
+  assert.equal(say(90, 12), 'turned a winning position into a losing one');
+  assert.equal(say(95, 70), 'gave back part of your lead');
+  assert.equal(say(50, 20), 'gave away an even position');
+  assert.equal(say(60, 45), 'gave up some ground');
+  assert.equal(say(30, 5), 'made a bad position worse');
+});
+test('the words for the costly move never carry a number', () => {
+  for (let a = 0; a <= 100; a += 5) for (let b = 0; b <= a; b += 5) assert.match(costWords({ bestWin: a, playedWin: b }), /^[a-z ]+$/);
 });

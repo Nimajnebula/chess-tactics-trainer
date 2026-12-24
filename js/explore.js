@@ -132,6 +132,7 @@ export function lineRows(fen, lines = [], n = 8) {
 export function createExplorer({ board, els, getEngine, depth = 16, isShown = () => true, onWin = () => {} }) {
   let line = null;
   let orient = 'w';
+  let won = null; // { fen, sq, seen }: the position a right move ended in keeps its check mark
   let known = new Map(); // the puzzle's own mate, see knownMates
   const evals = new Map(); // `${lines}|${fen}` -> { win, lines, over }
   let shownLines = savedLines();
@@ -170,7 +171,8 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     const fen = line.fen();
     const chess = new Chess(fen);
     const turn = chess.turn();
-    board.set({ chess, orientation: orient, lastMove: line.last(), marks: {}, locked: false });
+    board.set({ chess, orientation: orient, lastMove: line.last(), marks: won?.fen === fen ? { [won.sq]: won.seen ? 'good set' : 'good' } : {}, locked: false });
+    if (won) won.seen = true;
     const ev = evalOf(fen);
     const w = ev ? whiteWin(ev, turn) : 50;
     const bar = els.bar;
@@ -234,10 +236,11 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     get active() { return !!line; },
     get line() { return line; },
     // Open on `fen` with the moves played from it; the cursor starts at the end.
-    open(fen, moves = [], { orientation = 'w', solution, mate } = {}) {
+    open(fen, moves = [], { orientation = 'w', solution, mate, solved = false } = {}) {
       known = knownMates(fen, solution, mate);
       line = new Line(fen, moves);
       orient = orientation;
+      won = solved && line.last() ? { fen: line.fen(), sq: line.last().slice(2, 4), seen: false } : null;
       els.wrap.classList.add('exploring');
       els.bar.hidden = false;
       els.tools.hidden = false;

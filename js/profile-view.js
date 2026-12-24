@@ -40,7 +40,7 @@ export function profileData() {
 }
 
 // One bar: your part of it from the left, the rest is what the others take.
-const bar = (name, v, { key = '', note = '', empty = 'Too few games' } = {}) => `<div class="split-bar ${bandOf(v)}"${key ? ` data-area="${key}"` : ''}><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? empty}"${note ? ` title="${esc(note)}"` : ''}>${v == null ? `<em>${empty}</em>` : `<i style="width:${v}%"></i><b style="${v < 14 ? `left:${v}%` : `right:${100 - v}%`}" class="${v < 14 ? 'out' : ''}">${v}</b>`}</div></div>`;
+const bar = (name, v, { key = '', note = '', empty = 'Too few games', go = '' } = {}) => `<div class="split-bar ${bandOf(v)}"${key ? ` data-area="${key}"` : ''}><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? empty}"${note ? ` title="${esc(note)}"` : ''}>${v == null ? `<em>${empty}</em>` : `<i style="width:${v}%"></i><b style="${v < 14 ? `left:${v}%` : `right:${100 - v}%`}" class="${v < 14 ? 'out' : ''}">${v}</b>`}</div>${go}</div>`;
 
 export function renderProfile() {
   const body = $('pf-body');
@@ -72,19 +72,18 @@ export function renderProfile() {
   }).filter(Boolean);
   const low = prof.weakest;
   const lowArea = low ? area(low.key) : null;
-  const lowName = low ? short(low.name) : '';
-  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => bar(plain(a.name), a.rating, { key: a.key, note: `${a.line}${a.early ? ' Few games so far, so this is an early estimate.' : ''}` })).join('');
+  const drill = lowArea?.drill;
+  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => bar(plain(a.name), a.rating, { key: a.key, note: `${a.line}${a.early ? ' Few games so far, so this is an early estimate.' : ''}`, go: drill && a.key === low.key ? `<a class="btn primary" href="${esc(drill.href)}">Practice this</a>` : '' })).join('');
   const ops = openingStats(games, []).filter((o) => o.name).slice(0, 8);
   const learn = learnFrom(prof);
   const matches = styleMatches(games, prof);
-  const drill = lowArea?.drill;
   body.innerHTML = `
     ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account/link">Link your account</a>.</p>` : ''}
     <div class="pf-two">
       <section id="pf-areas"><h2>Against players of your rating</h2>
         <p>${low ? `50 is level. ${esc(plain(low.name))} is where you lose the most.` : 'Each area gets a number once a few more games are in.'}</p>
         <div class="bars">${bars}</div>
-        <div class="acts">${drill ? `<a class="btn primary" href="${esc(drill.href)}">Practice ${esc(lowName.toLowerCase())}</a>` : ''}<a class="txt" href="#weaknesses">Strengths and weaknesses</a></div>
+        <div class="acts"><a class="txt" href="#weaknesses">Strengths and weaknesses</a></div>
         ${prof.older ? `<p class="meta pf-older">${prof.older === 1 ? '1 game was' : `${prof.older} games were`} analyzed before these numbers got more precise, so ${prof.older === 1 ? 'it counts' : 'they count'} only in part. <a href="#import">Import ${prof.older === 1 ? 'it' : 'them'} again</a> for sharper ones.</p>` : ''}</section>
       <section id="pf-ops"><h2>Your score by opening</h2>
         <p>Wins count one, draws a half.</p>
