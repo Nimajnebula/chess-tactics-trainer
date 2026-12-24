@@ -2722,3 +2722,12 @@ button.cm.show { white-space: nowrap; }
 .acct-site.proving { display: grid; gap: 14px; justify-content: stretch; }
 .proving ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; line-height: 1.5; }
 .proving code { padding: 3px 8px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 17px; font-weight: 700; letter-spacing: .04em; user-select: all; }
+
+/* Openings: plans and well-known mistakes from titled players' studies. */
+.op-theory { grid-column: 1 / -1; }
+.op-theory p { margin: 0; font-size: 14px; max-width: 80ch; }
+.op-theory p.meta { margin-top: 16px; }
+.slips { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); font-size: 14px; }
+.slips .line { overflow-wrap: anywhere; }
+.slip-who { font-weight: 650; color: var(--muted); }
+.rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
