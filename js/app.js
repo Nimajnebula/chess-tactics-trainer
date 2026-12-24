@@ -54,7 +54,7 @@ import { playersHtml, needsDetails, siteOf } from './players.js';
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
-import { THEMES, theme, setTheme } from './theme.js';
+import { THEMES, theme, setTheme, LOOKS, looks, setLook, lookHtml } from './theme.js';
 import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
@@ -144,15 +144,23 @@ document.addEventListener('click', (e) => {
   route();
 });
 
-// Settings: light, dark, or whatever the device uses.
+// Settings: light, dark, or whatever the device uses; then the site's colors, the board and the pieces.
 function renderTheme() {
   $('theme-seg').innerHTML = THEMES.map(([k, label]) => `<button type="button" data-theme-pick="${k}" aria-pressed="${k === theme()}">${label}</button>`).join('');
+  const now = looks();
+  $('look-rows').innerHTML = Object.keys(LOOKS).map((k) => lookHtml(k, now[k])).join('');
 }
 $('theme-seg').addEventListener('click', (e) => {
   const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;
   if (!pick) return;
   setTheme(pick);
   document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === pick)));
+});
+$('look-rows').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-look]');
+  if (!b) return;
+  const now = setLook(b.dataset.look, b.dataset.value);
+  $('look-rows').querySelectorAll(`[data-look="${b.dataset.look}"]`).forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.value === now[b.dataset.look])));
 });
 
 // Settings: how you train.
