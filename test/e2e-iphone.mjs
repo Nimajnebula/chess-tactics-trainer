@@ -1,6 +1,7 @@
 // Browser test for what Ben's recording of the site on an iPhone showed: a page opened after a game
 // keeps its top, the edge of the bar never cuts through words while you step through a game,
 // the arrows are drawn (not emoji), a long name ends in …, Details closes with the next puzzle.
+// Then what the second one showed, with the site on the home screen: the clock, names, dots and frames.
 // Run: node test/e2e-iphone.mjs   (needs playwright and Chrome; starts python's http.server on :8826)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -103,6 +104,99 @@ try {
   // Nothing about a keyboard on a phone.
   await page.goto(URL_ + '#settings/training');
   check(!/M turns them/.test(await page.evaluate(() => document.getElementById('train-prefs').innerText)), 'Settings says nothing about the M key');
+
+  // The second recording: the site on the home screen, so the page runs on behind the clock.
+  const names = ['PawnForSlaughter', 'LeeClayton', 'EarnYourTurnsNow'], games = {}, lost = {};
+  names.forEach((opponent, i) => {
+    games[`m${i}`] = { id: `m${i}`, site: 'Chess.com', user: 'TestUser', userColor: 'w', opponent, result: 'loss', how: '', timeClass: 'blitz', date: now - 3600e3 * (i + 1), at15: 44, endgameAt: 0, myRating: 1500, opening: { name: 'Caro-Kann Defense' }, line: ['e4', 'c6'], found: [], chancesMissed: 1, curve: [[1, 50], [6, 60], [9, 52], [10, 55]] };
+    lost[`m${i}#10`] = { ...base, id: `m${i}#10`, gameId: `m${i}`, opponent, date: now - 3600e3 * (i + 1), category: 'blunder', userColor: 'w', moveNo: 10, ply: 18, fen: puzzles.fork.fen, solution: ['b5c7'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 55, playedWin: 20 };
+  });
+  const app = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  await app.addInitScript((s) => {
+    if (!localStorage.getItem('tactics-trainer.v1')) localStorage.setItem('tactics-trainer.v1', s);
+    // The room an iPhone with a Dynamic Island keeps for the clock and the home indicator.
+    const inset = () => { const r = document.documentElement; r?.style.setProperty('--notch', '59px'); r?.style.setProperty('--tabs', '86px'); };
+    inset(); addEventListener('DOMContentLoaded', inset);
+  }, JSON.stringify({ puzzles: lost, analysed: {}, games, autoCheck: false }));
+  await app.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
+  await app.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  const p = await app.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+
+  // Behind the clock: one color, whatever is scrolled there.
+  const { inflateSync } = await import('node:zlib');
+  const colors = async () => { // how many different colors the first 59 rows of the screen have
+    const png = await p.screenshot({ clip: { x: 0, y: 0, width: 393, height: 58 } });
+    const idat = []; let at = 8, w = 0, h = 0, n = 0;
+    while (at < png.length) { const len = png.readUInt32BE(at), type = png.toString('latin1', at + 4, at + 8), d = png.subarray(at + 8, at + 8 + len); if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); n = d[9] === 6 ? 4 : 3; } if (type === 'IDAT') idat.push(d); at += 12 + len; }
+    const raw = inflateSync(Buffer.concat(idat)), row = w * n;
+    // A single color is left out of every row but the first pixel by PNG's filters, or repeated as it is.
+    const seen = new Set(), prev = Buffer.alloc(row); let cur = Buffer.alloc(row);
+    for (let y = 0; y < h; y++) {
+      const f = raw[y * (row + 1)];
+      for (let x = 0; x < row; x++) {
+        const v = raw[y * (row + 1) + 1 + x], a = x >= n ? cur[x - n] : 0, b = prev[x], c = x >= n ? prev[x - n] : 0, q = a + b - c;
+        const pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c);
+        cur[x] = (v + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255;
+      }
+      for (let x = 0; x < row; x += n) seen.add(cur.readUIntBE(x, 3));
+      cur.copy(prev);
+    }
+    return seen.size;
+  };
+  for (const v of ['profile', 'scorecard', 'openings', 'lines', 'settings', 'analysis']) {
+    await p.goto(URL_ + '#' + v);
+    await p.waitForTimeout(400);
+    const n = [];
+    // Further down than js/to-top.js still corrects.
+    for (const y of [120, 210, 333]) { await p.evaluate((to) => scrollTo(0, to), y); n.push(await colors()); }
+    check(n.every((x) => x === 1), `#${v}: nothing shows behind the clock while you scroll (${n})`);
+  }
+
+  // The names under the three boards on You stay under their own board.
+  await p.goto(URL_ + '#profile');
+  await p.waitForSelector('#pf-boards .pc-board');
+  const under3 = await p.$$eval('#pf-boards .pc-board', (bs) => bs.map((b) => { const s = b.querySelector('span'), r = s.getBoundingClientRect(), m = b.getBoundingClientRect(); return { in: r.right <= m.right, dots: getComputedStyle(s).textOverflow, long: s.scrollWidth > s.clientWidth }; }));
+  check(under3.length === 3 && under3.every((x) => x.in && x.dots === 'ellipsis') && under3.some((x) => x.long), `long names under the boards end in … (${JSON.stringify(under3)})`);
+  // Ben's own name fits in the bar.
+  const own = await p.evaluate(async () => { const e = document.getElementById('me-link'); e.textContent = 'nimajnebula125'; if (!document.querySelector('.side .fb')) e.insertAdjacentHTML('beforebegin', (await import('./js/feedback.js')).feedbackButton); // it needs the database
+    return [e.scrollWidth, e.clientWidth, Math.round(e.getBoundingClientRect().right)]; });
+  check(own[0] <= own[1] && own[2] <= 373, `a name of 14 letters is whole in the bar (${own})`);
+
+  // A dot on the last move is a whole dot.
+  await p.goto(URL_ + '#analysis');
+  await p.waitForSelector('.gg-turn');
+  const dots = await p.$$eval('.gl .gg', (gs) => gs.map((g) => { const d = g.querySelector('.gg-turn')?.getBoundingClientRect(), r = g.getBoundingClientRect(); return !d || (d.left >= r.left && d.right <= r.right); }));
+  check(dots.length === 3 && dots.every(Boolean), 'the red dot on the last move is not cut in half');
+
+  // The two numbers on an opening's card start on the same line, and so do the words under them.
+  await p.goto(URL_ + '#openings');
+  await p.waitForSelector('.hl-nums');
+  const tops = await p.$eval('.hl-nums', (n) => [...n.querySelectorAll('.big, .meta')].map((e) => Math.round(e.getBoundingClientRect().top)));
+  check(tops[0] === tops[2] && tops[1] === tops[3], `the words under the two numbers line up (${tops})`);
+
+  // Tapping a setup: the yellow frame says which one is picked, and there is no second one.
+  await p.goto(URL_ + '#lines/learn/italian');
+  await p.waitForTimeout(300);
+  if (!await p.locator('.ll-setups').count()) { await p.goto(URL_ + '#lines'); await p.locator('#ol-gallery a:has-text("Italian Game")').first().tap(); }
+  await p.waitForSelector('.ll-rest button');
+  await p.locator('.ll-rest button').first().tap();
+  const ring = () => p.$eval('.ll-setups [aria-pressed=true]', (b) => [document.activeElement === b, getComputedStyle(b).outlineStyle, getComputedStyle(b.querySelector('.ll-pic')).outlineStyle]);
+  check((await ring()).join() === 'true,none,solid', `a tapped setup has one frame (${await ring()})`);
+  await p.keyboard.press('Shift');
+  await p.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
+  await p.keyboard.press('Tab');
+  check(await p.evaluate(() => document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'), 'with a keyboard the frame is back');
+
+  // The end of today, with the words Ben saw: the last line is whole, above the fade, without scrolling.
+  await p.goto(URL_ + '#home');
+  await p.waitForSelector('#t-acts .btn');
+  const last = await p.evaluate(() => { document.getElementById('t-path').innerHTML = ''; document.getElementById('t-sub').textContent = 'Four of five. e4 got away. It comes back tomorrow.'; document.getElementById('t-stats').innerHTML = '<p><b>4 days</b>in a row</p><p><a href="#profile"><b>1789?</b>puzzle rating</a></p>'; const a = document.getElementById('t-acts'); return [document.getElementById('t-stats').getBoundingClientRect().bottom, a.querySelector('.btn').getBoundingClientRect().top, getComputedStyle(document.getElementById('t-stats')).display]; });
+  check(last[2] !== 'none' && last[1] - last[0] >= 12, `"puzzle rating" is clear of the buttons (${last})`);
+
+  // The words on the bar never go through an animated layer: only top and margin move.
+  check(await p.evaluate(() => { const c = getComputedStyle(document.querySelector('.winbar i')); return c.transform === 'none' && c.translate === 'none'; }), 'the edge of the bar moves without a layer of its own');
+  await app.close();
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {

@@ -491,7 +491,7 @@ try {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Home has no sideways scroll');
   const phoneHome = await page.evaluate(() => ({ btn: document.querySelector('#t-acts .btn').getBoundingClientRect(), board: document.querySelector('.ht-board').getBoundingClientRect(), stats: document.querySelector('#t-stats').getBoundingClientRect(), nav: document.querySelector('nav').getBoundingClientRect().top }));
   check(phoneHome.btn.bottom < phoneHome.nav && phoneHome.btn.top > phoneHome.board.bottom, 'phone: the board and Start are on the first screen');
-  check(phoneHome.btn.width > 300 && phoneHome.stats.right <= 390 && phoneHome.stats.top > phoneHome.board.bottom, 'phone: Start is as wide as the page, the numbers under the board');
+  check(phoneHome.btn.width > 300 && phoneHome.stats.height === 0, 'phone: Start is as wide as the page, and the numbers wait until today is done');
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForTimeout(150);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: Train does not scroll sideways');
