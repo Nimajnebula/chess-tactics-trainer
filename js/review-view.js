@@ -20,6 +20,7 @@ import {
 } from './review.js';
 import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { whatWorked, howLost, recordOf } from './what-worked.js';
+import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -381,11 +382,12 @@ export async function openGame(game, saved = null, { atTurn = false } = {}) {
     game, moves, fens, headers, depth,
     evals: cached ? cached.evals : [],
     graded: [], puzzles: [], ply: 0, orient: game.userColor, showBest: true,
-    explore: null, solving: null, running: !cached, atTurn, coach: new Map(),
+    explore: null, solving: null, running: !cached, atTurn, coach: new Map(), openings: [], lines: null,
   };
   picking = false;
   setWin('analysis', null);
   regrade();
+  nameOpening(rv);
   showReview();
   // The game list can be long: open the review at the top, with the board in view.
   scrollTo(0, 0);
@@ -433,9 +435,28 @@ async function lookUpSiteAccuracy(mine) {
   } catch (e) { console.warn(e); }
 }
 
+// The opening book, once it is loaded: which moves it knows, and what to say about them.
+async function nameOpening(mine) {
+  try {
+    mine.lines = await loadBook();
+    mine.openings = gameBook(mine.lines, mine.moves);
+    if (rv !== mine) return;
+    regrade();
+    if (!mine.solving && !$('view-analysis').hidden) renderPanel(current());
+  } catch (e) { console.warn(e); } // the game still opens, with the site's own opening name
+}
+// What the book says about the move you are on. The named moves stay back while they could give
+// away a puzzle you haven't solved.
+function openingHtml(g, pz) {
+  const o = rv.openings[g.i];
+  if (!o?.text) return '';
+  return `<p class="opening">${esc([o.text, spoils(pz) ? '' : o.left].filter(Boolean).join(' '))}</p>`;
+}
+const spoils = (pz) => pz && !rv.showPlayed && !isSolved(store.get(pz.id) || {});
+
 function regrade() {
   if (rv.book == null) rv.book = bookPlies(rv.headers, rv.moves.map((m) => m.san), rv.game.opening?.ply);
-  rv.graded = gradeMoves(rv.moves, rv.evals, { book: rv.book });
+  rv.graded = gradeMoves(rv.moves, rv.evals, { book: rv.book, known: rv.openings.map((o) => o.book) });
 }
 
 // Analysis done: turn the user's mistakes into puzzles (kept with the rest of the collection).
@@ -706,6 +727,7 @@ function nameOf(color) {
 }
 // What the headline doesn't say already.
 function why(g) {
+  if (g.grade === 'book' && rv.openings[g.i]?.text) return ''; // the opening's own words follow
   const text = explain(g, who(g.color)).replace(/^\S+ \S+ is (an? (mistake|inaccuracy|blunder)|the best move)\. ?/, '');
   return text ? `<p>${esc(text)}</p>` : '';
 }
@@ -718,8 +740,7 @@ function coachHtml(g, pz) {
   if (!c) askCoach(g.i, () => moveQuestion(g), () => rv.ply === g.i + 1 && !rv.solving && !rv.explore);
   if (!c?.text) return '';
   // A move that is a puzzle you haven't solved: its answer isn't explained yet.
-  const spoils = pz && !rv.showPlayed && !isSolved(store.get(pz.id) || {});
-  const said = [spoils ? '' : c.text.best, BAD.includes(g.grade) ? c.text.played : ''].filter(Boolean).join(' ');
+  const said = [spoils(pz) ? '' : c.text.best, BAD.includes(g.grade) ? c.text.played : ''].filter(Boolean).join(' ');
   return said ? `<p class="coach">${esc(said)}</p>` : '';
 }
 function moveQuestion(g) {
@@ -732,7 +753,9 @@ function moveQuestion(g) {
     if (m.lan !== best.pv[0]) return { ...same, best: m.lan, line: [m.lan, ...(reply?.pv || [])], mate: reply?.mate < 0 ? 1 - reply.mate : null };
     return { ...same, best: m.lan, line: best.pv, mate: best.mate, secondWin: second?.win };
   }
-  return { ...same, best: best.pv[0], line: best.pv, mate: best.mate, secondWin: second?.win,
+  // When the move left the book, the named moves are listed beside this already.
+  const book = rv.openings[g.i]?.left ? null : bookBest(rv.lines, m.before, best.pv[0]);
+  return { ...same, book, best: best.pv[0], line: best.pv, mate: best.mate, secondWin: second?.win,
     playedUci: m.lan, playedSan: m.san, playedPrior: exchangeBefore(moves, g.i + 1), reply: { line: reply?.pv || [], mate: reply?.mate },
     by: who(g.color), foe: foe === 'You' ? 'you' : foe };
 }
@@ -803,6 +826,7 @@ function renderPanel(cur) {
     const ev = ex.ev;
     const best = ev?.lines?.[0] ? lineSan(ex.chess.fen(), ev.lines[0].pv, 6).join(' ') : '';
     focus = `<div class="rv-move"><p><b>Your line:</b> ${esc(ex.sans.join(' '))}</p>
+      ${bookAt(rv.lines, ex.chess.fen()) ? `<p class="opening">Book: the ${esc(bookAt(rv.lines, ex.chess.fen()).name)}.</p>` : ''}
       <p class="meta">${ev ? `Evaluation ${esc(scoreText(ev, ex.chess.turn()))}${best ? ` · best line ${esc(best)}` : ''}` : 'Stockfish is thinking…'}</p>
       <div class="row"><button type="button" data-act="back">Back to the game</button></div></div>`;
   } else if (g?.grade) {
@@ -812,6 +836,7 @@ function renderPanel(cur) {
     const pz = rv.puzzles.find((p) => p.ply === g.i);
     focus = `<div class="rv-move g-${g.grade}"><p class="rv-grade" data-grade="${g.grade}"><b>${esc(`${g.moveNo}${g.color === 'b' ? '\u2026' : '.'} ${g.san}`)}, ${GRADE_WORDS[g.grade]}</b></p>
       ${why(g)}
+      ${openingHtml(g, pz)}
       ${coachHtml(g, pz)}
       ${bad && g.bestUci && (!pz || rv.showPlayed) ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Try it yourself'}</button></div>` : ''}
@@ -873,7 +898,7 @@ function renderPanel(cur) {
   const mine = game.userColor;
   const n = Math.ceil(moves.length / 2);
   const result = { win: 'Won', loss: 'Lost', draw: 'Drew' }[resultOf(game)];
-  const name = openingName(game);
+  const name = openingName(game) || (rv.openings.some((o) => o.book) ? rv.openings.at(-1).name : '');
   $('rv-head').innerHTML = `<button type="button" class="txt back" data-act="pick">All games</button>
     <h1 class="rv-title">${mine ? `${mine === 'w' ? 'White' : 'Black'}, against ${versusName(game)}` : `${named(white, 'w')} against ${named(black, 'b')}`}</h1>
     <p>${mine && result ? `${result} in ${n} move${n === 1 ? '' : 's'}${HOW[game.how] ? `, ${HOW[game.how]}` : ''}.` : `${n} move${n === 1 ? '' : 's'}${res ? `, ${esc(res)}` : ''}.`}${name ? ` ${esc(name)}.` : ''}</p>`;

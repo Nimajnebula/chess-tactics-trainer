@@ -187,9 +187,14 @@ try {
   const pasted = await page.textContent('.rv-accs') + await page.textContent('.rv-counts');
   check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Accuracy, by Lichess's formula/.test(pasted) && /Chess\.com-style accuracy estimate\s*\d/.test(pasted),
     'a pasted game shows Lichess\'s formula and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
-  check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
+  check(await page.locator('.rv-mv.g-book').count() === 5, 'the moves in Chess.com\'s opening link, and the ones in the opening book, are book moves');
   await page.click('.rv-mv[data-ply="2"]');
   check(/a book move/i.test(await page.textContent('.rv-grade')), 'a book move says so');
+  await page.click('.rv-mv[data-ply="1"]');
+  check(/^This is the King's Pawn Game\. White takes/.test(await page.textContent('.rv-move .opening')), 'and says which opening it makes, and its idea: ' + await page.textContent('.rv-move .opening'));
+  await page.click('.rv-mv[data-ply="6"]');
+  check(/^This leaves the named opening lines\./.test(await page.textContent('.rv-move .opening')), 'the move that leaves the book says so: ' + await page.textContent('.rv-move .opening'));
+  if (process.env.SHOT_OPENING) { await page.click('.rv-mv[data-ply="5"]'); await page.screenshot({ path: process.env.SHOT_OPENING }); }
   check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
 
   // A game you won opens on what worked, and each line goes to its move.

@@ -57,7 +57,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
     <li><b>Missed wins</b> follow Stockfish's line for up to 3 of your moves, while the line stays forcing (checks, captures, promotions). A forced mate in 5 or fewer is played out to the mate.</li>
     <li><b>Blunders and positional moves</b> ask for one move.</li>
     <li>A different first move counts if it gives checkmate, or if Stockfish rates it within 5 points of the best (and, for a missed win, still winning).</li>
-    <li>Once it is over, a few sentences say <b>why the move is best</b> and what yours allowed: the fork, pin or mate, the threat it makes or stops, and what it wins. They are worked out in your browser from Stockfish's line, not written by an AI, and Games shows them for every graded move after the opening.</li>
+    <li>Once it is over, a few sentences say <b>why the move is best</b> and what yours allowed, worked out in your browser from Stockfish's line. <b>Openings</b> are named from Lichess's free list of 3,865 lines, which doesn't hold every good move, so leaving it isn't always a mistake.</li>
     <li>Tags such as <i>fork</i>, <i>mate in 2</i> or <i>quiet move</i> describe the best move and appear once you have solved the puzzle.</li>
   </ul>
 </section>

@@ -300,8 +300,10 @@ export function lineSan(fen, pv = [], n = 6) {
 }
 
 // Per-move report. Needs evals for positions k and k+1 to grade move k; moves not yet
-// checked come back without a grade. `book`: how many plies at the start are book moves.
-export function gradeMoves(moves, evals, { book = 0 } = {}) {
+// checked come back without a grade. `book`: how many plies at the start are book moves, as the site
+// the game came from says. `known`: which moves are in our own opening book; the ones that cost
+// real winning chances keep their own grade, because the book has dubious gambits too.
+export function gradeMoves(moves, evals, { book = 0, known = [] } = {}) {
   const out = [];
   moves.forEach((m, i) => {
     const moveNo = +m.before.split(' ')[5];
@@ -315,7 +317,7 @@ export function gradeMoves(moves, evals, { book = 0 } = {}) {
     const legal = new Chess(m.before).moves().length;
     const prevDrop = out[i - 1]?.drop ?? 0;
     const sacrifice = drop < DROPS.excellent ? sacrificed(m.before, m.lan, a.lines[0]?.pv) : 0;
-    const grade = i < book ? 'book' : gradeMove({ played: m.lan, bestUci: best?.pv[0], bestWin, secondWin: b.lines[1]?.win, playedWin, legal, prevDrop, sacrifice, capture: !!m.captured });
+    const grade = i < book || (known[i] && drop < DROPS.inaccuracy && legal > 1) ? 'book' : gradeMove({ played: m.lan, bestUci: best?.pv[0], bestWin, secondWin: b.lines[1]?.win, playedWin, legal, prevDrop, sacrifice, capture: !!m.captured });
     const accLoss = Math.max(0, accuracyWin(b) - (100 - accuracyWin(a)));
     out.push({
       ...base, grade, drop, bestWin, playedWin, prevDrop,
