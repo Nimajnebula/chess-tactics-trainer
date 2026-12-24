@@ -2107,8 +2107,10 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .walnut[data-won] { animation: won .9s cubic-bezier(.2, .8, .2, 1); }
 @keyframes won { from { box-shadow: 0 0 0 0 #1f8a4c; } 35% { box-shadow: 0 0 0 10px #1f8a4c; } to { box-shadow: 0 0 0 22px rgb(31 138 76 / 0); } }
 @media (prefers-reduced-motion: reduce) { .sq::after, .walnut[data-won] { animation: none !important; } }
-.cr, .cf { font: 600 12px/1 var(--body-font); }
-.cr { top: 6px; left: auto; right: 6px; } .cf { bottom: 6px; right: auto; left: 6px; }
+/* Letters and numbers sit tight in the left corners, the part of a square that every set of pieces
+   leaves free. They grow with the board; the line is as tall as a capital, so no space is lost. */
+.cr, .cf { font: 600 clamp(10px, 2.1cqi, 14px)/.74 var(--body-font); }
+.cr { top: max(2px, .45cqi); left: max(2px, .45cqi); right: auto; } .cf { bottom: max(2px, .45cqi); left: max(2px, .45cqi); right: auto; }
 .sq.dark :is(.cr, .cf) { color: #fff; }
 .sq:not(.dark) :is(.cr, .cf) { color: color-mix(in srgb, var(--dark-sq) 72%, #000); }
 .sq.last :is(.cr, .cf) { color: color-mix(in srgb, var(--pick) 42%, #000); } .sq:is(.dark.last, .sel) :is(.cr, .cf) { color: #fff; }
@@ -2154,6 +2156,9 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #view-train .panel:not(:has(.card.over)) { justify-content: flex-start; padding-top: calc(50vh - 84px); }
   #view-train .panel:not(:has(.card.over)) .card > .say { font-size: clamp(28px, 2.25vw, 44px); }
   #p-facts { margin-top: 56px; }
+  /* What is at the foot of this column starts below the chance, even in a narrow, tall window where
+     the board ends just under the middle: the facts above it reach at least that far down. */
+  #view-train:has(> .win-now:not([hidden])):not(:has(#p-more.open)) #p-facts { display: grid; align-content: start; min-height: max(0px, var(--label) - 104px - 56px + 36px); }
   /* Open, Details fills this column: the chance moves to the top of it and Details starts below. */
   #view-train:has(#p-more.open) { --label: 104px; }
   #view-train:has(> .win-now:not([hidden])) .more:has(> #p-more.open) { padding-top: 56px; }
@@ -2376,7 +2381,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #potw .primary { min-height: 56px; padding: 0 28px; font-size: 17px; }
 
 /* ---------- You: the points you take, as the page itself ---------- */
-[data-page=profile] .side, #view-profile > .head { background: linear-gradient(90deg, var(--side-w) calc(var(--share) * 1%), var(--side-b) 0); }
+/* The menu and the row of pages under it stay on black; the split starts below them, so its edge
+   (which moves with your score) never runs through a menu word. */
+[data-page=profile] .side { background: var(--side-b); }
+#view-profile > .head { --menu: 72px; background: linear-gradient(var(--side-b) 0 0) top / 100% var(--menu) no-repeat, linear-gradient(90deg, var(--side-w) calc(var(--share) * 1%), var(--side-b) 0); }
+@media (min-width: 861px) { #view-profile > .head { align-items: start; } #view-profile > .head .subnav { flex-wrap: nowrap; white-space: nowrap; margin-bottom: 44px; } .pf-now { margin-top: var(--menu); } }
 [data-page=profile] :is(.brand :is(.mark, span), nav, .side .me, .side .mute), #view-profile > .head :is(.subnav, h1, .lede) { color: #fff; mix-blend-mode: difference; }
 [data-page=profile] :is(nav a, .side .me), #view-profile > .head .subnav a { color: #fff; }
 #view-profile > .head { color-scheme: inherit; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; padding-bottom: 52px; }
@@ -2993,20 +3002,21 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 }
 
 /* ---------- Lists of games and positions: Masters, Endgames, Unfinished wins ---------- */
-.mgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 32px; }
+/* The board fills the card's width, with the words under it: big enough to read the pieces. */
+.mgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 40px 28px; }
 .mcard, .mcard:hover { overflow: visible; box-shadow: none; transform: none; }
-.mcard-link { grid-template-columns: 152px minmax(0, 1fr); align-items: start; gap: 20px; padding: 0; }
+.mcard-link { grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 14px; padding: 0; }
 .mcard-body { gap: 8px; } .mcard h3 { font-size: 19px; line-height: 1.2; }
 .mcard .meta { color: var(--ink); font-size: 16px; line-height: 1.4; }
 .mcard-foot { justify-content: flex-start; flex-wrap: wrap; gap: 6px 14px; }
 .mcard .eg-stars i { width: 18px; height: 18px; }
-.mcard-del { top: auto; bottom: 0; right: 0; min-height: 44px; font-size: 15px; }
+.mcard-del { top: auto; bottom: 0; left: 0; right: auto; min-height: 44px; font-size: 15px; } .mcard:has(.mcard-del) { padding-bottom: 56px; }
 :is(.eg-group-head .meta, .mshelf-sub, #fs-body .meta) { color: var(--ink); font-size: 17px; }
 .eg-group-head { margin-bottom: 18px; } .mshelf-sub { margin-bottom: 24px; }
 :is(#view-masters, #view-endgames, #view-finish, #view-import) .hero-stats .meta { font-size: 15px; }
 @media (max-width: 860px) {
-  .mgrid { gap: 24px; } .mcard-link { grid-template-columns: 116px minmax(0, 1fr); gap: 16px; padding: 0; }
-  .mcard h3 { font-size: 18px; } .mcard .meta { font-size: 16px; }
+  .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; } .mcard-link { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
+  .mcard h3 { font-size: 17px; } .mcard .meta { font-size: 15px; }
 }
 /* Import: what you get, as a plain list. */
 #view-import .how { padding: 0; background: none; }
