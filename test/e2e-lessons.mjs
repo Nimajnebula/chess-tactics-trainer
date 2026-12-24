@@ -135,7 +135,7 @@ async function week() {
   check(/four weeks before/.test(await text('#wr-sub')), 'it compares with the four weeks before');
   check(/up from 47%/.test(await text('#wr-body')), 'it says what got better');
   check(/Missing knight forks/.test(await text('#wr-body')) && /3½ points/.test(await text('#wr-body')), 'it names the mistake that cost the most, and how much');
-  check(await page.locator('.menu [aria-current]').first().textContent() === 'Your week', 'its tab is the current one');
+  check(await page.locator('.menu [aria-current] b').first().textContent() === 'Your week', 'its tab is the current one');
   await shot('desktop-week');
   await go('#week/1', '#wr-title');
   check(/0% to|%|No games/.test(await text('#wr-title')), 'the week before has its own page');
