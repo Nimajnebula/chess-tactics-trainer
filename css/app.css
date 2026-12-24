@@ -2682,7 +2682,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
   :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head, :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side { min-height: 0; } :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2864,8 +2864,8 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 /* ---------- A desk: playing on Masters, Endgames, Unfinished wins and Spot the threat, laid out like Train ---------- */
 /* About the game on the left, the board, then what to do. The words stay where they are and the
    edge of the bar moves behind them. */
-:root:has(.desk:not([hidden])) main { padding: 24px var(--pad) 40px; }
-:root:has(.desk:not([hidden])) .foot { display: none; }
+:root:has(.view:not([hidden]) > .desk:not([hidden])) main { padding: 24px var(--pad) 40px; }
+:root:has(.view:not([hidden]) > .desk:not([hidden])) .foot { display: none; }
 .desk:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; align-items: start; }
 .desk > .panel { display: contents; }
 .desk > :is(.board-wrap, .ex-col) { grid-area: 1 / 2; width: var(--bd); max-width: none; }
@@ -2911,7 +2911,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .desk-b { grid-area: 1 / 1; } .desk-a { grid-area: 2 / 1; min-height: 0; }
 }
 @media (max-width: 860px) {
-  :root:has(.desk:not([hidden])) main { padding: 16px 20px 96px; }
+  :root:has(.view:not([hidden]) > .desk:not([hidden])) main { padding: 16px 20px 96px; }
   .desk:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; }
   .desk-b { display: contents; }
   .desk .win-now { order: 1; margin: 0 0 8px; }
@@ -3144,6 +3144,9 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   :root[data-menu-open][data-page] .side nav a[aria-expanded=true] { font-weight: 700; box-shadow: inset 0 3px 0 light-dark(var(--side-b), #fff); }
 }
 
+/* A long line for a computer and a short one for a phone. */
+.slim { display: none; }
+
 /* ---------- One place for everything ---------- */
 /* Puzzles, threats, endgames, openings, master games, unfinished wins and survival share one layout.
    Left of the board: what this is, and your place in the day at the foot. Right of it (.say-col): the
@@ -3212,13 +3215,24 @@ button, a, summary, select, label { touch-action: manipulation; }
   .toast { bottom: calc(var(--tabs) + 10px); }
   main, :root:is([data-page=home], [data-page=train]) main, [data-reviewing] main, [data-first] main { padding-bottom: calc(var(--tabs) + 32px); }
 
-  /* Page tops: the title, one line about it, and on to the page. */
-  main > section > .head { gap: 14px; padding: 8px 20px 22px; margin-bottom: 20px; }
-  main > section > .head .lede { margin-top: 8px; font-size: 16px; line-height: 1.45; }
-  .head .filters { margin-top: 16px; } .head-r { font-size: 16px; }
+  /* Page tops: the title, one short line about it, and on to the page. The top of a page takes about a third of the screen at most. */
+  .wide { display: none; } .slim { display: inline; }
+  main > section > .head { gap: 10px; padding: 4px 20px 14px; margin-bottom: 14px; }
+  main > section > .head { grid-template-columns: minmax(0, 1fr); justify-items: stretch; } main > section > .head > div { width: 100%; }
+  main > section > .head h1:is(*, #x) { font-size: 27px; line-height: 1.12; }
+  main > section > .head .lede { margin-top: 5px; font-size: 16px; line-height: 1.4; }
+  .head .filters { margin-top: 12px; } .head-r { font-size: 16px; }
   .foot { margin-top: 28px; }
   .stats { gap: 8px 24px; } .stats .stat:is(*) span { font-size: 15px; } .stats .stat:is(*) b { font-size: 24px; }
   .stats .stat:is(*) { justify-items: start; text-align: left; }
+  /* Browse puzzles: the kinds under the search box carry the same counts. */
+  #l-stats { display: none; }
+  /* Tactics score: the two choices side by side, the four numbers in one row. */
+  #view-scorecard .head .filters { display: grid; grid-template-columns: auto auto; gap: 8px; } #view-scorecard .head select:is(*, #x) { width: 100%; padding: 6px 2px 6px 6px; }
+  #sc-stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
+  /* Opening results: each choice names itself, so its label is for screen readers only. */
+  .op-filters .lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .op-filters label:is(*, #x) { gap: 0; }
 
   /* Nothing on a phone is set smaller than 14px, and what you read is 15px or more. */
   main :is(.meta, .chip, .tag, .pill, .trend) { font-size: 14px; }
@@ -3232,8 +3246,8 @@ button, a, summary, select, label { touch-action: manipulation; }
   #t-acts { margin-top: 14px; } #t-acts .btn { min-height: 52px; } #t-stats { margin-top: 14px; }
 
   /* Playing: where you are, the board, whose move it is and the buttons, all without scrolling. */
-  :root:is([data-page=train], [data-reviewing]) main, :root:has(.desk:not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
-  :root:is([data-page=train], [data-reviewing]) .side, :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
+  :root:is([data-page=train], [data-reviewing]) main, :root:has(.view:not([hidden]) > .desk:not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
+  :root:is([data-page=train], [data-reviewing]) .side, :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
   :is(#view-train, .desk, #view-survival, #rv-main) .win-now b { font-size: 19px; }
   #view-train .win-now, .desk .win-now, #view-survival[data-sv=play] .win-now { min-height: 26px; margin: 0 0 6px; }
   #view-train .train > :is(.board-wrap, .ex-col), .desk > :is(.board-wrap, .ex-col), #view-survival[data-sv=play] .board-wrap { width: var(--play); min-width: 0; }

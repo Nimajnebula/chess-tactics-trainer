@@ -111,6 +111,36 @@ try {
   const op = await page.evaluate(() => { const s = document.getElementById('o-color'); return { w: s.getBoundingClientRect().width, sw: s.scrollWidth }; });
   check(op.w > 300, `"Playing as" spans the row (${Math.round(op.w)}px)`);
 
+  check(await page.$$eval('.op-filters .lb', (els) => els.length === 3 && els.every((e) => e.offsetWidth <= 1 && e.textContent.trim())), 'the labels of the three choices are there for screen readers only');
+
+  // Page tops: short enough that the page itself starts in the top part of the screen (an iPhone with Safari's bars showing).
+  const line = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim());
+  await page.setViewportSize({ width: 393, height: 659 });
+  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['week', 240], ['friends', 170], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
+    await page.goto(URL_ + '#' + view);
+    await page.waitForSelector(`#view-${view} > .head`);
+    await page.waitForTimeout(250);
+    const top = await page.$eval(`#view-${view} > .head`, (e) => Math.round(e.getBoundingClientRect().bottom + scrollY));
+    // Even after an opening was played out and left: the site's name comes back, and the title is below it.
+    check(await page.evaluate((v) => { const s = document.querySelector('.side').getBoundingClientRect(); return s.height > 40 && document.querySelector(`#view-${v} > .head h1`).getBoundingClientRect().top >= s.bottom; }, view), `#${view} keeps the site's name, and its title is whole`);
+    check(top > 60 && top <= most, `the top of #${view} is short (${top}px, at most ${most})`);
+  }
+  await page.goto(URL_ + '#library');
+  check(await page.isHidden('#l-stats') && /To solve\s*\d/.test(await line('#lib-summary')), 'Browse puzzles: the counts are on the kinds, not twice');
+  await page.goto(URL_ + '#scorecard');
+  check(await line('#view-scorecard .lede') === 'Tactics you found, missed and allowed.', 'a phone gets the short line');
+  // Every choice can be read whole on a narrow phone, and the filters share a row.
+  await page.setViewportSize({ width: 360, height: 780 });
+  const cut = await page.$$eval('#sc-color, #sc-tc', (els) => els.map((e) => { const c = e.cloneNode(true); c.style.cssText = 'width:auto;position:absolute;visibility:hidden'; e.after(c); const need = c.offsetWidth; c.remove(); return Math.round(e.offsetWidth - need); }));
+  check(cut.every((d) => d >= -1), `neither choice on Tactics score is cut off (${cut.join(', ')}px to spare)`);
+  check(await page.evaluate(() => document.getElementById('sc-color').getBoundingClientRect().top === document.getElementById('sc-tc').getBoundingClientRect().top), 'the two choices share a row');
+  // A computer keeps the whole line and the numbers.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  check(/^Every named tactic in your games/.test(await line('#view-scorecard .lede')) && !/Tactics you found, missed/.test(await line('#view-scorecard .lede')), 'a computer gets the long line only');
+  await page.goto(URL_ + '#library');
+  check(await page.isVisible('#l-stats'), 'and the numbers on Browse puzzles');
+  await page.setViewportSize({ width: 360, height: 780 });
+
   // Analysis: the picker is one column; reviewing, the board comes right under the title.
   await page.goto(URL_ + '#analysis');
   await page.waitForSelector('.rv-pick');

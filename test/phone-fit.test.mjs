@@ -27,3 +27,15 @@ test('the header and the board pages keep clear of the notch', () => {
 test('dragging a piece in Safari never selects text', () => {
   assert.match(phones, /\.board \{ -webkit-user-select: none; -webkit-touch-callout: none; \}/);
 });
+
+test('every page top with a short line for phones also has the long one, and only one of them shows', () => {
+  const slims = [...html.matchAll(/(<\/span>)?<span class="slim">([^<]+)<\/span>/g)];
+  assert.ok(slims.length >= 5);
+  for (const m of slims) { assert.ok(m[1], `"${m[2]}" follows its long line`); assert.ok(m[2].length <= 80, m[2]); }
+  assert.match(css, /^\.slim \{ display: none; \}$/m);
+  assert.match(css, /^  \.wide \{ display: none; \} \.slim \{ display: inline; \}$/m);
+});
+test('a board left open on another page does not hide the site\'s name on this one', () => {
+  for (const m of css.matchAll(/:root:has\(([^{]*?):not\(\[hidden\]\)\)[^{,]*(\.side| main)\b/g)) assert.match(m[1], /^(\.view:not\(\[hidden\]\) > |#view-)/, m[0]);
+  assert.match(phones, /\.view:not\(\[hidden\]\) > :is\(#m-study, #eg-play, #fs-play, #th-play, #ol-play\):not\(\[hidden\]\)\) \.side/);
+});

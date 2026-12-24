@@ -90,8 +90,8 @@ function renderList({ games, list, unchecked }) {
   const left = toSpot(list);
   const bare = !games.length && !list.length && !unchecked.length;
   markEmpty('threats', bare);
-  $('th-lede').textContent = list.length && !left ? 'You have spotted every threat you missed. New ones come with your next games.'
-    : 'Your opponent was threatening something here, and your move let it happen. This time, find the threat before you move.';
+  $('th-lede').innerHTML = list.length && !left ? 'You have spotted every threat you missed. New ones come with your next games.'
+    : '<span class="wide">Your opponent was threatening something here, and your move let it happen. This time, find the threat before you move.</span><span class="slim">Threats your own move let happen.</span>';
   const start = $('th-start');
   start.hidden = !left;
   if (left) start.href = link(list[0]);
