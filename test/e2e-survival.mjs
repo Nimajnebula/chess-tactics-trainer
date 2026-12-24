@@ -202,6 +202,9 @@ try {
   const over = (await page.textContent('.sv-over')).replace(/\s+/g, ' ');
   check(/run is over/.test(over) && /3 solved/.test(over), 'three mistakes end the run: ' + over.slice(0, 100));
   check(/new best/.test(over), 'the first run is a new best');
+  // Six puzzles were played: the tactics in them count as practice (js/practice-log.js), found or not.
+  const practiced = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).practice || {}).reduce((t, x) => t + x.n, 0));
+  check(practiced >= 3, `a run counts as practice: ${practiced} tactics logged`);
   check(await page.$$eval('.sv-runlog i', (is) => is.length) === 6, 'the run log shows every puzzle');
   check(await page.$$eval('.sv-miss', (m) => m.filter((x) => x.querySelector('.mini') && /It was .*You played .*Rated \d+/s.test(x.textContent)).length) === 3, 'the three missed puzzles are there to look back at');
   check(await yellow() === 'sv-again' && await page.isVisible('#view-survival .subnav'), 'Play again is the one yellow button, and the tabs are back');

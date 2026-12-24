@@ -9,6 +9,7 @@ import { uciToMove, winPct, confirmPuzzle, endgameStart, longLook, DEFAULTS } fr
 import { checkBrilliant } from './brilliant.js';
 import { chessComGames, lichessGames, pgnGames, fetchGame, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
+import { notePractice } from './carry-over-view.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
 import { SITE_VIEWS, nameChoices, nameView, bySite } from './sites.js';
@@ -689,6 +690,7 @@ function solved(uci, msg) {
   playSound('solved');
   const win = puzzleWin(s.p, { mate: s.chess.isCheckmate() }), low = s.low ?? s.p.playedWin;
   if (win != null && low != null && low < win) swingWin('analysis', low, win, { color: s.p.userColor });
+  notePractice(s.p);
   store.record(s.p.id, s.clean);
   s.msg = s.clean ? `${msg} It rests for a week now.` : `${msg} Not on the first try, so it comes back soon.`;
   s.cls = 'ok';
@@ -720,6 +722,7 @@ function showAnswer() {
   s.chess = new Chess(s.p.fen);
   for (const u of s.p.solution) { const mv = s.chess.move(uciToMove(u)); s.last = mv.lan; }
   s.marks = {};
+  notePractice(s.p);
   store.record(s.p.id, false);
   s.msg = `The answer: ${lineSan(s.p.fen, s.p.solution, 10).join(' ')}. It comes back soon so you can try it again.`;
   s.cls = 'no';

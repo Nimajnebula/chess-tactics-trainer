@@ -3007,3 +3007,14 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .look > .look-pieces { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--light-sq) 50%, var(--dark-sq) 0); }
 .look-pieces .pc { position: static; margin: 5px; }
 .look-credit { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+
+/* ---------- Does practice carry over? (Tactics scorecard) ---------- */
+.co { margin-top: 22px; } .co-line { margin: 0; } .co p, .co h3 { margin: 0; } .co-intro, .co-row p { max-width: 60ch; }
+.co h3 { font: 600 17px/1.35 var(--body-font); }
+.co-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 28px 48px; margin: 8px 0; }
+.co-row { display: grid; gap: 12px; align-content: start; }
+.co .bars { gap: 6px; } .co .split-bar { grid-template-columns: 80px minmax(0, 1fr); gap: 12px; }
+.co .split-bar small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.co-wait { display: grid; gap: 0 48px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin: 0; }
+.co-wait > div { padding: 12px 0; border-top: 1px solid var(--line); } .co-wait dt { font-weight: 600; } .co-wait dd { margin: 2px 0 0; }
+.co .how-calc { margin-top: 0; }
