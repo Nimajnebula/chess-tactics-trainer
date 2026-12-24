@@ -15,7 +15,7 @@ test('no leftover merge-conflict markers in the stylesheet, page or scripts', ()
 });
 
 test('the endgames section rule is no longer swallowed by a stray marker', () => {
-  assert.match(css, /\/\* -+ Endgames page -+ \*\/\n#view-endgames \.head \+ div/);
+  assert.match(css, /(^|[}\/]\n)#view-endgames \.head \+ div \{/);
 });
 
 test('the phone polish comes last, so it wins over the earlier passes', () => {
@@ -23,11 +23,12 @@ test('the phone polish comes last, so it wins over the earlier passes', () => {
 });
 
 test('phone fields use 16px text so tapping one does not zoom the page', () => {
-  assert.match(block(), /input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select, textarea \{ font-size: 16px !important; \}/);
+  assert.match(block(), /input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select, textarea \{ font-size: var\(--t-m\) !important; \}/);
 });
 
 test('the search box has the same border as the other fields, not the sunken browser one', () => {
-  assert.match(phone, /input\[type=search\] \{[^}]*appearance: none;[^}]*border: 1px solid/);
+  assert.match(phone, /input\[type=search\] \{[^}]*appearance: none;/);
+  assert.match(phone, /input\[type=password\], input\[type=search\], select, textarea \{ border: 2px solid var\(--field\); \}/);
 });
 
 test('the Analysis picker is one column on narrow screens', () => {
@@ -43,8 +44,9 @@ test('the pages in the menus are at least 44px tall to tap on phones', () => {
   assert.match(css, /\.menu > div > \.menu-fb \{ min-height: 48px; \}/);
 });
 
-test('boards get a slimmer wood frame on phones so the squares get the room', () => {
-  assert.match(block(), /\.walnut \{ padding: 4px;/);
+test('boards have no frame, so on a phone the squares get all the room', () => {
+  assert.match(css, /\.walnut, \.setup-fig \.mini \{ margin: 0; padding: 0; border: 0;/);
+  assert.doesNotMatch(css, /\.walnut \{[^}]*padding: [1-9]/);
 });
 
 test('Train hides its page title on phones but keeps it for screen readers', () => {

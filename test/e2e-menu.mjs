@@ -80,11 +80,11 @@ try {
   await page.click('#menu-practice a[data-sub=endgames]');
   check((await at(page)).open === null, 'picking the page you are on closes the menu too');
 
-  // The header stays readable over a split page: white on black while a menu is open.
+  // The header stays readable: white on black while a menu is open.
   await page.goto(URL_ + '#profile');
-  check(await page.$$eval('.you-tabs a:not(#x)', (as) => as.filter((a) => a.offsetWidth).map((a) => a.textContent).join()) === 'Overview,Tactics,Openings,Clock', 'You is one page with four tabs');
+  check(await page.$$eval('.you-tabs a:not(#x)', (as) => as.filter((a) => a.offsetWidth).map((a) => a.textContent).join()) === 'Overview,Habits,Tactics,Openings,Clock', 'You is one page with five tabs');
   await word(page, 'practice');
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.side')).backgroundColor === 'rgb(8, 8, 11)' && [...document.querySelectorAll('nav a, .side .me')].every((a) => getComputedStyle(a).color === 'rgb(255, 255, 255)') && getComputedStyle(document.querySelector('nav')).mixBlendMode === 'normal'), 'the header is white on black while a menu is open');
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('.side')).backgroundColor === 'rgb(8, 8, 11)' && [...document.querySelectorAll('.side nav a, .side .me')].every((a) => getComputedStyle(a).color === 'rgb(255, 255, 255)') && getComputedStyle(document.querySelector('nav')).mixBlendMode === 'normal'), 'the header is white on black while a menu is open: ' + await page.evaluate(() => [getComputedStyle(document.querySelector('.side')).backgroundColor, ...[...document.querySelectorAll('.side nav a, .side .me')].map((a) => a.textContent + getComputedStyle(a).color), getComputedStyle(document.querySelector('nav')).mixBlendMode].join(' ')));
   await page.keyboard.press('Escape');
 
   /* ---------- The keyboard ---------- */
@@ -151,7 +151,7 @@ try {
     }
     await p.page.click('.menu a[data-sub=friends]');
     await p.page.waitForSelector('#view-friends:not([hidden])');
-    check((await at(p.page)).open === null && await p.page.$eval('nav a.on', (a) => a.dataset.view) === 'you', `${w}px: a tap opens the page and closes the menu`);
+    check((await at(p.page)).open === null && await p.page.$eval('.side a.on', (a) => a.dataset.view) === 'settings', `${w}px: a tap opens the page and closes the menu`);
     await p.ctx.close();
   }
   const online = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -161,7 +161,7 @@ try {
   await f.goto(URL_ + '#endgames');
   await f.waitForSelector('html.ready');
   await word(f, 'me');
-  check(await f.evaluate(() => { const top = (s) => document.querySelector(s).getBoundingClientRect().top; return Math.abs(top('.menu-fb b') - top('#menu-me a[data-sub=how] b')) <= 1; }), 'on a phone, Feedback lines up with How it works');
+  check(await f.evaluate(() => { const at = (s) => document.querySelector(s).getBoundingClientRect(), a = at('.menu-fb b'), h = at('#menu-me a[data-sub=how] b'); return Math.abs(a.left - h.left) <= 1 && a.top > h.top; }), 'on a phone, Feedback is under How it works, on the same line down');
   await f.click('.menu-fb');
   check(await f.isVisible('#fb-dialog') && (await at(f)).open === null, 'on a phone, Feedback is in the menu under your name');
   await online.close();

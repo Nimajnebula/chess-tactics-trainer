@@ -40,6 +40,9 @@ const go = async (page, hash, sel) => { await page.evaluate((h) => { location.ha
 try {
   const { page, ctx } = await open({ width: 1280, height: 860 }, '#settings/look');
   await page.waitForSelector('[data-look]');
+  check(await page.locator('[data-look=board]:visible').count() === 6, 'six boards to start with');
+  await page.click('.look-more summary');
+  check(await page.locator('[data-look=board]:visible').count() === LOOKS.board.options.length, 'and the rest behind More boards');
   for (const [key, { options }] of Object.entries(LOOKS)) {
     check(await page.locator(`[data-look="${key}"]`).count() === options.length, `Settings offers every choice of ${key}`);
     check(await page.getAttribute(`[data-look="${key}"][aria-pressed="true"]`, 'data-value') === options[0][0], `and ${options[0][1]} is the usual one`);
@@ -61,6 +64,13 @@ try {
     const img = await page.evaluate(() => { const b = document.createElement('b'); b.className = 'pc bQ'; document.body.append(b); const i = getComputedStyle(b).backgroundImage; b.remove(); return i; });
     check(img.includes(v === 'classic' ? 'pieces/bQ.svg' : `pieces/${v}/bQ.svg`), `${v} pieces go on every board`);
   }
+  if (!await page.isVisible('[data-look=board][data-value=pink]')) await page.click('.look-more summary');
+  await pick(page, 'board', 'pink');
+  check(await page.isVisible('[data-look=board][data-value=pink]'), 'a board picked from More stays where it is');
+  await page.reload();
+  await page.waitForSelector('[data-look]');
+  check(await page.isVisible('[data-look=board][data-value=pink][aria-pressed=true]') && await page.locator('[data-look=board]:visible').count() === 6, 'and is one of the six in sight the next time');
+  await pick(page, 'board', 'walnut');
   await pick(page, 'pieces', 'merida');
   await page.reload();
   await page.waitForSelector('[data-look]');
@@ -84,7 +94,7 @@ try {
   const phone = await open({ width: 375, height: 700 }, '#settings/look');
   await phone.page.waitForSelector('[data-look]');
   check(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'on a phone the choices fit the screen');
-  check(await phone.page.$$eval('[data-look]', (l) => l.every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), 'and are big enough to tap');
+  check(await phone.page.$$eval('[data-look]', (l) => l.filter((b) => b.offsetWidth).every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), 'and are big enough to tap');
   check(await phone.page.$$eval('#theme-seg button', (l) => l.every((b) => b.scrollWidth <= b.clientWidth)), 'Match my device fits its button');
   await phone.page.tap('[data-look="colors"][data-value="forest"]');
   check(await phone.page.$eval('.side nav', (e) => getComputedStyle(e).backgroundColor) === 'rgb(247, 244, 233)', 'the menu at the bottom takes the colors too');
@@ -101,8 +111,9 @@ try {
       for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '.pr-lists .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings/look', '.look-board']]) {
         await w.goto(URL_ + hash);
         await w.waitForSelector(`${sel} :is(.sq, .ms)`);
+        await w.waitForTimeout(150);
         // Every square's edges, in screen pixels, after the browser rounds them.
-        const sizes = await w.$$eval(sel, (l) => l.filter((e) => e.offsetWidth).slice(0, 6).map((e) => {
+        const sizes = await w.$$eval(sel, (l) => l.filter((e) => e.checkVisibility({ contentVisibilityAuto: true }) && !e.closest('details:not([open])')).slice(0, 6).map((e) => {
           const d = devicePixelRatio, of = (a, b) => [...new Set([...e.querySelectorAll('.sq, .ms')].map((q) => { const r = q.getBoundingClientRect(); return Math.round(r[b] * d) - Math.round(r[a] * d); }))];
           return [of('left', 'right'), of('top', 'bottom')];
         }));

@@ -5,7 +5,7 @@ import { bySite, siteKey } from './sites.js';
 import { yourPlay } from './your-play.js';
 import { AREAS } from './skills.js';
 import { ratingLabel } from './rating.js';
-import { ratingSectionHtml } from './rating-view.js';
+import { ratingSectionHtml, ratingChartHtml, wireRatingChart } from './rating-view.js';
 import { latestRatings } from './profile.js';
 import { linkedSites } from './accounts.js';
 
@@ -43,7 +43,8 @@ export function renderProfile() {
     body.innerHTML = `<section class="empty-page areas"><div><h2>Five games are enough to start</h2><p>Each area gets a number from 0 to 100, where 50 is level with your opponents. The lowest one is where practice pays most.</p>
         <div class="acts"><a class="btn primary" href="${linkedSites(store.accounts()).length ? '#import' : '#account/link'}">Add my games</a></div></div>
       <dl>${AREAS.map((a) => `<div><dt>${esc(plain(a.name))}</dt><dd>${esc(a.check)}</dd></div>`).join('')}</dl></section>`;
-    end.innerHTML = rating ? ratingSectionHtml(rating) : '';
+    end.innerHTML = rating ? `${ratingSectionHtml(rating)}<div id="pf-chart">${ratingChartHtml(rating)}</div>` : '';
+    wireRatingChart($('pf-chart'));
     return false;
   }
   // With no account linked, whose games are yours is a guess: say so when there was a choice.

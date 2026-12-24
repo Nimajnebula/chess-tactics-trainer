@@ -130,24 +130,24 @@ async function wonOut() {
 
 async function week() {
   const { ctx, page, text, go, shot } = await open(DESK, '#week');
-  await page.waitForSelector('#yo-body [data-you=week]');
-  check(/^This week: \d+%$/.test(await text('#yo-week')), `You leads with the points of the week: ${await text('#yo-week')}`);
+  await page.waitForSelector('#view-profile [data-you=week]');
+  check(/^This week: \d+%$/.test(await text('#yo-week')), `You shows the points of the week: ${await text('#yo-week')}`);
   check(/Up from \d+% in the month before/.test(await text('#yo-body')), 'it compares with the month before');
   check(/47%/.test(await text('.yo-better')), 'and says what got better: ' + await text('.yo-better'));
   check(await page.locator('.yo-weeks li').count() === 6 && await page.locator('.yo-weeks li.on').count() === 1, 'the last six weeks are bars, one of them picked');
-  check(/Work on: missing knight forks/.test(await text('#yo-work')) && /They cost you/.test(await text('.yo-work')), 'it names the mistake that cost the most, and how much: ' + await text('.yo-work'));
+  check(/^Missing knight forks cost you the most$/.test(await text('#pf-name')) && /points? you dropped this week\.$/.test(await text('#pf-lede')), 'it leads with the mistake that cost the most, and how much: ' + await text('#pf-lede'));
   check(await page.locator('#view-profile .you-tabs [aria-current]').textContent() === 'Overview', 'its tab is the current one');
   await shot('desktop-week');
   await go('#week/1', '#yo-week');
   check(!/This week:/.test(await text('#yo-week')), 'the week before has its own page: ' + await text('#yo-week'));
-  await go('#profile', '#yo-body [data-you=week]');
-  await page.locator('#yo-body .btn[data-you=week]').click();
+  await go('#profile', '#view-profile [data-you=week]');
+  await page.locator('#pf-acts .btn[data-you=week]').click();
   await page.waitForSelector('#p-hint');
   check(await page.locator('#board [data-sq="d5"] .wN').count() === 1, 'its puzzles open on the board');
   await ctx.close();
   const none = await open(DESK, '#week', JSON.stringify({ puzzles: {}, games: {}, analysed: {} }));
   await none.page.waitForSelector('#view-profile:not([hidden])');
-  check((await none.text('#view-profile')).length > 20 && await none.page.locator('#yo-body [data-you]').count() === 0, 'without games it says what to do instead');
+  check((await none.text('#view-profile')).length > 20 && await none.page.locator('#view-profile [data-you]').count() === 0, 'without games it says what to do instead');
   await none.ctx.close();
 }
 

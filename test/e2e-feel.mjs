@@ -173,7 +173,7 @@ try {
     await page.goto(`${URL_}#profile`);
     await page.waitForSelector('#pf-chart svg');
     const box = await page.locator('#pf-chart').boundingBox();
-    check(box.y < 400 && box.x > 400, `the rating graph is in the black part at the top (${Math.round(box.x)}, ${Math.round(box.y)})`);
+    check(box.y < 800 && box.x > 400, `the rating graph is beside your week (${Math.round(box.x)}, ${Math.round(box.y)})`);
     await page.waitForTimeout(700);
     await shot('you');
     await ctx.close();

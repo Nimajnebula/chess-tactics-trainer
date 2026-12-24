@@ -140,7 +140,7 @@ try {
   check(await about() === 'false,Details,false' && (await page.$$('#p-more .rv-nav button:visible')).length === 2, 'solved, there are two arrows and Details');
   check(await page.textContent('#puzzle-card .say') === 'Nc7+ wins', 'the big line names the move: ' + await page.textContent('#puzzle-card .say'));
   check(/Kd2\s*23%/.test(await page.textContent('.wcs')) && /Rival/.test(await page.textContent('#p-facts')), 'under it what each move was worth, and above it which game: ' + await page.textContent('.wcs'));
-  check(/In the game you played/.test(await page.textContent('#puzzle-card .status')), 'and one line says what you played in the game');
+  { const line = await page.textContent('#puzzle-card .status'); check(/comes back|first try/.test(line), 'and one line says whether it comes back: ' + line); }
   await page.waitForFunction(() => /Nc7\+/.test(document.querySelector('#puzzle-card .coach')?.textContent || ''), null, { timeout: 30000 });
   check(/^Nc7\+ forks the king on \w\d and the (rook|queen) on \w\d/.test(await page.textContent('#puzzle-card .coach')), 'solved, the coach says why it is the best move: ' + await page.textContent('#puzzle-card .coach'));
   if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
@@ -160,10 +160,11 @@ try {
   check(await page.evaluate(() => { const col = document.querySelector('#p-more').getBoundingClientRect().right; return [...document.querySelectorAll('#p-more button, #p-more p')].filter((e) => e.getBoundingClientRect().right > col + 1).map((e) => e.textContent + Math.round(e.getBoundingClientRect().right - col)).join(); }) === '', 'and stay inside their column');
   await pick('blunder', 'Blunders');
   check(await page.textContent('#f-name') === 'Blunders' && !(await page.$eval('#f-pick', (e) => e.open)), 'the picker says which puzzles these are, and closes');
-  check(await page.isVisible('#p-about'), 'Details stay open for the next puzzle');
+  check(!await page.isVisible('#p-more'), 'with a move to find there are no details to read');
   check(await words() === '' && (await bar()).color === 'black', 'the next one is hidden again: ' + await words());
   await move('d8', 'd1');
   await page.waitForSelector('#p-next');
+  check(await page.isVisible('#p-about'), 'Details stay open for the next puzzle');
   check(await page.textContent('#puzzle-card .say') === 'Rd1 is checkmate', 'mate is announced');
   await page.waitForTimeout(900);
   check(await num() === 100 && near((await bar()).h, await TOP()), 'mate as Black: black up to the header: ' + await num());

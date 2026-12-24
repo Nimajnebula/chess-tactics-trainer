@@ -116,8 +116,9 @@ try {
     check(seen.every((s) => !s.wide), `${at}: nothing runs off the side`);
     check(seen.every((s) => !s.lost.length), `${at}: the chance and the headline can be read on both colors: ${seen.filter((s) => s.lost.length).map((s) => s.name).join(', ') || 'all'}`);
     const playing = seen.filter((s) => s.name !== 'Today' && s.name !== 'the end of the set');
-    // With a move still to find there is no chance to read. Where there is one, it is above the headline.
-    check(seen.filter((s) => s.chance).every((s) => s.chance[3] <= s.say[1] + 1 || s.chance[3] <= s.board[1] + 1), `${at}: a chance is never under the headline`);
+    // With a move still to find there is no chance to read. Where there is one, it is above the headline;
+    // on a phone it is with the words under the board.
+    if (w >= 861) check(seen.filter((s) => s.chance).every((s) => s.chance[3] <= s.say[1] + 1 || s.chance[3] <= s.board[1] + 1), `${at}: a chance is never under the headline`);
     if (w < 861) {
       one('the title is at one height', seen, (s) => s.say[1], 2);
       one('the board starts at one height', seen, (s) => s.board[1], 2);

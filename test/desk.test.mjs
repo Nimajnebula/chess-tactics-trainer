@@ -39,7 +39,7 @@ test('stars, found moves and the level of an endgame have no colors of their own
 
 test('the words on a list of games are big enough to read', () => {
   const list = css.slice(css.indexOf('/* ---------- Lists of games and positions'));
-  assert.match(list, /\.mcard \.meta \{ color: var\(--ink\); font-size: 16px;/);
+  assert.match(list, /\.mcard \.meta \{ color: var\(--ink\); font-size: var\(--t-[sm]\);/);
 });
 
 test('the shared layout takes its colors from the theme', () => {

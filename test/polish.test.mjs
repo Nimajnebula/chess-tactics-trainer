@@ -23,13 +23,15 @@ test('the Winning Side theme comes last: black, white, one yellow and wide headl
   assert.match(look, /--bg: light-dark\(#ffffff, #08080b\);/);
   assert.match(look, /--signal: #ffd644;/);
   assert.match(look, /--head-font: "Zalando Sans Expanded"/);
-  assert.match(look, /--light-sq: #e6e9f1;\n  --dark-sq: #98a4bf;/);
-  assert.match(html, /family=Zalando\+Sans\+Expanded/);
+  assert.match(look, /--own-l: #e6e9f1; --own-d: #98a4bf;/);
+  assert.match(css, /@font-face \{ font-family: 'Zalando Sans Expanded';/);
+  assert.match(html, /<link rel="preload" href="fonts\/zalando-sans-expanded\.woff2/);
+  assert.doesNotMatch(html + css, /fonts\.(googleapis|gstatic)/);
 });
 
-test('the stat cards are one strip with dividers', () => {
-  assert.match(css, /\.stats \{ gap: 0;/);
-  assert.match(css, /\.stat \+ \.stat \{ border-left: 1px solid var\(--line\); \}/);
+test('the numbers at the top of a page are one row, without boxes', () => {
+  assert.match(css, /\.stats \{ display: flex; flex-wrap: wrap;[^}]*border: 0; background: none;/);
+  assert.match(css, /\.stat, \.stat \+ \.stat \{[^}]*border: 0; background: none;/);
 });
 
 test('the board is bare squares: no frame, and no extra card around it', () => {
@@ -47,8 +49,8 @@ test('four words and your own link are the whole menu, the same on a phone', () 
 
 test('on a phone the four words are along the bottom', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /\.side nav \{ position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0; padding: 0 2px env\(safe-area-inset-bottom\);/);
-  assert.match(look, /env\(safe-area-inset-bottom\)/);
+  assert.match(look, /\.side nav \{ position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0;/);
+  assert.match(look, /\.side nav \{ padding: 0 0 env\(safe-area-inset-bottom, 0px\); \}/);
 });
 
 test('the Analysis page explains what you get before you pick a game', () => {
@@ -122,8 +124,9 @@ test('Move of the day lives on Practice, not beside the board', () => {
 
 test('You opens on an overview that says one thing to work on, with one main button', () => {
   const js = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
-  assert.equal(js.match(/btn primary/g).length, 1);
-  assert.match(js, /Work on: /);
+  assert.match(js, /pf-name'\)\.textContent = top \? `\$\{top\.cost\.title\} cost you the most`/);
+  assert.equal(js.match(/pf-acts'\)\.innerHTML/g).length, 1);
+  assert.equal(js.match(/btn primary/g).length, 2); // the same place: solve them, or practice when nothing cost you
   assert.doesNotMatch(js, /<table/);
 });
 
@@ -168,17 +171,16 @@ test('Home stays hidden until the script fills it in, so nothing jumps, with a f
   assert.match(css, /@keyframes tt-reveal \{ to \{ visibility: visible; \} \}/);
 });
 
-test('one card style: 16px corners and the softer shadow', () => {
-  const last = css.slice(css.lastIndexOf('Cleaner pass (v3'));
-  assert.match(last, /--r: 16px;/);
-  assert.match(last, /\.home-train, \.home \.potw-card, \.potw-card, \.sc-focus, \.how, \.form \{ border-radius: var\(--r\); \}/);
+test('one card style: square corners', () => {
+  assert.deepEqual([...css.matchAll(/--r: (\w+);/g)].map((m) => m[1]), ['0px']);
+  assert.match(css, /border-radius: var\(--r\)/);
 });
 
 test('Today has no grid of links: every report is a tab of You', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
   for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
   const you = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
-  for (const v of ['profile', 'scorecard', 'openings', 'clock']) assert.match(you, new RegExp(`\\['${v}', '\\w+'\\]`), v);
+  for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']) assert.match(you, new RegExp(`\\['${v}', '\\w+'\\]`), v);
   assert.match(html, /<a href="#masters" data-sub="masters"/);
 });
 

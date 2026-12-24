@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document ??= { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { dataset: {}, style: { setProperty() {} } } };
-const { weeklyShares, youTabs } = await import('../js/you-view.js');
+const { weeklyShares, youTabs, mostCostly, costText } = await import('../js/you-view.js');
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const html = read('index.html'), app = read('js/app.js');
 const NOW = new Date(2026, 11, 24, 15).getTime(), DAY = 86400000;
@@ -22,16 +22,50 @@ test('the weeks follow on from each other', () => {
   const w = weeklyShares([], NOW);
   for (let i = 1; i < w.length; i++) assert.equal(w[i - 1].range.to, w[i].range.from);
 });
-test('the four tabs are links, and the page you are on is marked once', () => {
+test('the five tabs are links, and the page you are on is marked once', () => {
   const box = {}, was = document.querySelectorAll;
   document.querySelectorAll = () => [box];
   try {
-    for (const v of ['profile', 'scorecard', 'openings', 'clock']) {
+    for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']) {
       youTabs(v);
-      assert.deepEqual([...box.innerHTML.matchAll(/href="#(\w+)"/g)].map((m) => m[1]), ['profile', 'scorecard', 'openings', 'clock']);
+      assert.deepEqual([...box.innerHTML.matchAll(/href="#(\w+)"/g)].map((m) => m[1]), ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']);
       assert.deepEqual([...box.innerHTML.matchAll(/href="#(\w+)" class="on" aria-current="page"/g)].map((m) => m[1]), [v]);
     }
   } finally { document.querySelectorAll = was; }
+});
+
+/* ---------- The one message ---------- */
+const cost = (points, title = 'Missing forks') => ({ key: 'missed:fork', title, points, games: ['a'], puzzles: [] });
+const rep = (costs, back = 0) => ({ costs, back, fix: [], range: { from: NOW - 7 * DAY, to: NOW } });
+test('You leads with the biggest cost of the week', () => {
+  const m = mostCostly(rep([cost(4), cost(3)]), [], []);
+  assert.equal(m.cost.points, 4);
+  assert.equal(costText(m), '4 of the 7 points you dropped this week.');
+});
+test('one cause for everything says so', () => assert.equal(costText(mostCostly(rep([cost(2)]), [], [])), 'Every point you dropped this week.'));
+test('an earlier week says which one', () => assert.match(costText(mostCostly(rep([cost(2), cost(0.5)], 2), [], [])), /^2 of the 2½ points you dropped from December \d+ to \d+\.$/));
+test('a week that cost nothing leads with the biggest cost in all your games', () => {
+  const games = [{ id: 'x', date: NOW - 30 * DAY, result: 'loss' }, { id: 'y', date: NOW - 31 * DAY, result: 'win' }];
+  const p = { id: 'x#1', gameId: 'x', category: 'blunder', moveNo: 5, ply: 9, fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1', solution: ['e1e2'], bestWin: 60, playedWin: 20, userColor: 'w' };
+  const m = mostCostly(rep([]), games, [p]);
+  assert.equal(m.cost.points, 1);
+  assert.equal(costText(m), 'Every point you dropped in your last 2 games.');
+});
+test('nothing to blame, no message', () => assert.equal(mostCostly(rep([]), [{ id: 'y', date: NOW, result: 'win' }], []), null));
+
+/* ---------- One set of sizes and colors ---------- */
+test('every text size is one of the nine in the stylesheet, none under 13px', () => {
+  const css = read('css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const sizes = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) => !/\.c[rf]\b|@font-face|:root/.test(sel))
+    .flatMap(([, sel, body]) => [...body.matchAll(/(?:^|[;\s])font(?:-size)?:\s*([^;]+)/g)].map((m) => [sel.trim(), m[1]]));
+  assert.ok(sizes.length > 200);
+  for (const [sel, v] of sizes) if (/\d(px|rem|em|vw|cqi)\b/.test(v.replace(/\/[^ ]+/, ''))) assert.fail(`${sel}: ${v}`);
+  assert.ok([...css.matchAll(/--t-[\w]+: (\d+)px/g)].every((m) => +m[1] >= 13));
+});
+test('colors have names: only the themes, the boards and the list at the top spell them out', () => {
+  const css = read('css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const loose = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) => !/:root|data-colors|data-board/.test(sel)).flatMap(([, sel, body]) => (body.match(/#[0-9a-f]{6}\b/gi) || []).map((c) => `${sel.trim()} ${c}`));
+  assert.deepEqual(loose, []);
 });
 
 /* ---------- Settings ---------- */

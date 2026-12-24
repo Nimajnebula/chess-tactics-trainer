@@ -270,14 +270,14 @@ test('with the real engine: a blunder into a knight fork is found and named', as
   }
 });
 
-test('strengths and weaknesses are a part of You, and their old address opens it there', () => {
+test('strengths and weaknesses are the Habits tab of You, at the address they always had', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const html = read('index.html'), app = read('js/app.js'), you = read('js/you-view.js');
   assert.match(html, /<a href="#profile" data-view="you">You<\/a>/);
-  assert.match(html.slice(html.indexOf('id="view-profile"'), html.indexOf('id="view-clock"')), /id="yo-body"/);
+  assert.match(html.slice(html.indexOf('id="view-weaknesses"'), html.indexOf('id="view-clock"')), /id="ha-body"/);
   assert.match(html, /id="f-set"/);
   assert.match(you, /<section id="yo-habits">/);
   assert.match(you, /coreWeaknesses\(games, puzzles, \{\}\)/);
-  assert.match(app, /weaknesses: 'profile'/);
-  assert.match(app, /weaknesses: 'yo-habits'/);
+  assert.match(app, /if \(v === 'weaknesses'\) renderHabits\(practiceSet\);/);
+  assert.match(you, /\['weaknesses', 'Habits'\]/);
 });

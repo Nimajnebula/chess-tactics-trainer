@@ -130,7 +130,7 @@ try {
   const p = await open({ width: 360, height: 700 });
   await p.page.waitForSelector('.ck-dot');
   check(await p.fits(), 'the page fits a phone');
-  check(await p.page.$$eval('#view-clock .you-tabs a', (as) => as.length === 4 && as.every((a) => { const r = a.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })) && await p.fits(), 'the four tabs of You fit a phone');
+  check(await p.page.$$eval('#view-clock .you-tabs a', (as) => as.length === 5 && as.every((a) => { const r = a.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })) && await p.fits(), 'the four tabs of You fit a phone');
   await p.page.keyboard.press('Escape');
   await p.shot('phone');
   await p.page.locator('.ck-dot').last().scrollIntoViewIfNeeded();

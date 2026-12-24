@@ -37,19 +37,21 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8767/#weaknesses');
+  check(await page.getAttribute('#ha-body .empty-page .btn.primary', 'href') === '#account/link', 'without games, Habits says how to start');
+  await page.goto('http://127.0.0.1:8767/#profile');
   check(await page.getAttribute('#pf-body .empty-page .btn.primary', 'href') === '#account/link' && (await page.textContent('#yo-body')).trim() === '', 'without games, You says how to start and has no empty sections');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await page.goto('http://127.0.0.1:8767/#weaknesses');
   await page.reload();
   await page.waitForSelector('#yo-habits');
-  check(await page.isVisible('#view-profile') && await page.$eval('nav a.on', (e) => e.dataset.view) === 'you', 'its old address opens You');
+  check(await page.isVisible('#view-weaknesses') && await page.$eval('nav a.on', (e) => e.dataset.view) === 'you', 'its old address opens You');
   const names = (k) => page.$$eval(`#yo-habits ul:nth-of-type(${k}) summary b`, (els) => els.map((e) => e.textContent.trim()));
   const [bad, good] = [await names(1), await names(2)];
   check(bad.some((t) => /Missing knight forks/.test(t)), 'what keeps costing you: ' + bad.join(' | '));
   check(bad.some((t) => /Letting winning positions slip/.test(t)), 'converting shows up');
   check(good.some((t) => /Punishing mistakes/.test(t)), 'and what works: ' + good.join(' | '));
-  check(/In your last 10 games/.test(await page.textContent('#yo-habits')), 'it says how many games it counts');
+  check(/In your last 10 games/.test(await page.textContent('#ha-sub')), 'it says how many games it counts');
   check((await page.$$eval('#yo-habits summary span', (els) => els.map((e) => e.textContent.trim()))).every(Boolean), 'every one says how often');
   const knights = page.locator('#yo-habits li', { hasText: 'Missing knight forks' });
   check(/improving/.test(await knights.locator('summary span').textContent()), 'the knight forks were all in the oldest games: improving');
@@ -62,7 +64,7 @@ try {
   await knights.locator('summary').click();
   check((await knights.locator('details[open] p').textContent()).length > 20, 'a row opens to say what to do about it');
   check(await knights.locator('button').evaluate((e) => e.getBoundingClientRect().height >= 40), 'with a button to practice it');
-  check(!/learn from|model:|Mikhail Tal/i.test(await page.textContent('#view-profile')), 'no comparisons with named players');
+  check(!/learn from|model:|Mikhail Tal/i.test(await page.textContent('#view-weaknesses')), 'no comparisons with named players');
   // The eight areas, once on the page; what is behind each opens under them.
   check(await page.locator('#yo-areas .split-bar').count() === 8, 'eight skill areas, shown once');
   const ratings = await page.$$eval('#yo-areas .split-bar b', (els) => els.map((e) => +e.textContent));
@@ -147,8 +149,8 @@ try {
   }
   await page.goto('http://127.0.0.1:8767/#weaknesses');
   await page.screenshot({ path: '/tmp/weaknesses-phone.png', fullPage: true });
-  await page.waitForSelector('#yo-body .yo-two');
-  const cols = await page.$eval('#yo-body .yo-two', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  await page.waitForSelector('#ha-body .yo-two');
+  const cols = await page.$eval('#ha-body .yo-two', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
   check(cols === 1, 'phone stacks the two columns');
 
   // Progress: a solved position counts down the Practice buttons.

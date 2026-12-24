@@ -99,20 +99,20 @@ test('no page about you compares you with a named player', () => {
 });
 
 /* ---------- Page wiring ---------- */
-test('You is one page with four tabs, and the old addresses still lead there', () => {
+test('You is one page with five tabs, and the old addresses still lead there', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
   assert.match(html, /<a href="#profile" data-view="you">You<\/a>/);
   assert.doesNotMatch(html, /id="menu-you"|id="view-week"/);
-  assert.match(app, /const YOU_VIEWS = \['profile', 'scorecard', 'openings', 'clock'\];/);
-  assert.equal(html.match(/<div data-you-tabs><\/div>/g).length, 4);
-  for (const v of ['profile', 'scorecard', 'openings', 'clock']) {
+  assert.match(app, /const YOU_VIEWS = \['profile', 'weaknesses', 'scorecard', 'openings', 'clock'\];/);
+  assert.equal(html.match(/<div data-you-tabs><\/div>/g).length, 5);
+  for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']) {
     const view = html.slice(html.indexOf(`id="view-${v}"`), html.indexOf('\n  <section', html.indexOf(`id="view-${v}"`)));
     assert.match(view, /data-you-tabs/, v);
   }
   assert.match(app, /if \(v === 'profile'\) renderPlay\(arg\);/);
-  assert.match(app, /const PARTS = \{ weaknesses: 'profile', daily: 'practice' \};/);
+  assert.match(app, /const PARTS = \{ daily: 'practice' \};/);
   assert.match(app, /if \(name === 'week'\) \{ location\.replace\(`#profile/);
 });
 
