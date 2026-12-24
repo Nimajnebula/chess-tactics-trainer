@@ -2528,6 +2528,33 @@ button.cm.show { white-space: nowrap; }
 #view-week .pc-board, #view-week .pc-board:hover { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: 400 16px/1.4 var(--body-font); text-align: left; }
 .wr-boards span { display: block; margin-top: 10px; overflow-wrap: anywhere; }
 
+/* ---------- Your clock ---------- */
+.ck-chart { margin: 0 0 56px; }
+.ck-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 32px; margin: 0 0 24px; }
+.ck-chart figcaption > b { font: 600 28px/1.15 var(--head-font); letter-spacing: -.025em; }
+.ck-legend { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; } .ck-legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.ck-plot { position: relative; height: 300px; margin-left: 52px; border-bottom: 1px solid var(--ink); touch-action: pan-y; }
+.ck-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ck-plot path { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ck-grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.ck-y { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); color: var(--muted); font-size: 14px; }
+.ck-low { position: absolute; inset: 90% 0 0; background: var(--soft); } .ck-low span { position: absolute; right: calc(100% + 10px); top: 50%; width: 46px; transform: translateY(-50%); color: var(--muted); font-size: 13px; line-height: 1.1; text-align: right; }
+.ck-x { position: relative; height: 26px; margin: 8px 0 0 52px; color: var(--muted); font-size: 14px; } .ck-x span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ck-key, .ck-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.ck-dot { position: absolute; margin: -5px; box-shadow: 0 0 0 1.5px var(--bg); }
+.ck-key.line { width: 20px; height: 3px; border-radius: 0; background: var(--ink); }
+:is(.ck-key, .ck-dot).rushed { background: var(--cost); } :is(.ck-key, .ck-dot).trouble { background: var(--pick); border-radius: 0; }
+:is(.ck-key, .ck-dot).time { background: var(--bg); border: 2px solid var(--muted); box-sizing: border-box; }
+.ck-dot.on { z-index: 2; outline: 2px solid var(--ink); outline-offset: 2px; }
+.ck-tip { position: absolute; z-index: 3; padding: 8px 12px; background: var(--side-b); color: #fff; font-size: 14px; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1px var(--n-line); } .ck-tip[hidden] { display: none; }
+.wr-cost .ck-key { margin-right: 10px; }
+#ck-mistakes li > button { margin-top: 12px; min-height: 44px; }
+.ck-easy { margin: 0; padding: 0; list-style: none; }
+.ck-easy li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid var(--line); } .ck-easy li:last-child { border-bottom: 1px solid var(--line); }
+.ck-easy a { min-width: 0; color: inherit; text-decoration: none; } .ck-easy a:hover b { text-decoration: underline; text-underline-offset: 5px; } .ck-easy a > * { display: block; overflow-wrap: anywhere; }
+.ck-easy a > b { font-size: 19px; } .ck-easy span { color: var(--muted); } .ck-easy li > b { flex: none; }
+.ck-left, .ck-how { margin-top: 40px; } .ck-left + .ck-how { margin-top: 8px; } #ck-mistakes h2 { margin-bottom: 22px; }
+
 /* ---------- Play it out ---------- */
 #view-train .card.playing > .po-turn { font-weight: 600; }
 .card.playing .acts > .txt:disabled { opacity: .45; }
@@ -2638,6 +2665,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   #view-train .card.why > .acts { grid-area: 1 / 2; margin: 0; min-height: 0; } #view-train .card.why > .acts .btn { min-height: 48px; padding: 0 18px; } #view-train .card.why > .status { grid-column: 1 / -1; }
   .mshelf-bar { flex-direction: column; align-items: stretch; } .mshelf-pick select { width: 100%; }
   .wr-two { grid-template-columns: minmax(0, 1fr); gap: 36px; } .wr-nums { margin-bottom: 32px; } #wr-fix { margin-top: 40px; }
+  .ck-chart { margin-bottom: 40px; } .ck-chart figcaption > b { font-size: 23px; } .ck-plot { height: 220px; } .ck-tip { white-space: normal; max-width: 220px; }
   .wr-boards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 22px; } .wr-boards span { font-size: 14px; } #wr-fix .btn { flex: 1 0 100%; }
   .foot { margin-top: 36px; }
   .nums { gap: 10px 32px; } .nums b, .stat b, .stat.total b, .stat.streak b { font-size: 24px; }

@@ -105,8 +105,8 @@ test('the Profile page has its own view, first of the You pages', () => {
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
   assert.match(html, /id="pf-body"/);
   assert.match(html, /<a href="#profile" data-view="you">/);
-  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 5, 'You, Your week, Strengths and weaknesses, Openings, and Friends share one set of tabs');
-  assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'weaknesses', 'openings', 'friends'\];/);
+  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 6, 'You, Your week, Strengths and weaknesses, Your clock, Openings, and Friends share one set of tabs');
+  assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'weaknesses', 'clock', 'openings', 'friends'\];/);
   assert.match(app, /if \(v === 'profile'\) renderProfile\(\);/);
 });
 

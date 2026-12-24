@@ -280,9 +280,9 @@ test('plan: weaker with a color links to the openings for that color', () => {
   assert.ok(!pl.steps.some((s) => s.key === 'practice'), 'no positions to practice');
 });
 
-test('plan: losing on time has no page to drill, still a habit and a check', () => {
+test('plan: losing on time leads to Your clock, after the habit', () => {
   const f = { key: 'clock', advice: 'Keep a reserve.', puzzles: [] };
-  assert.deepEqual(trainingPlan(f).steps.map((s) => s.key), ['habit', 'check']);
+  assert.deepEqual(trainingPlan(f).steps.map((s) => s.key), ['habit', 'drill', 'check']);
 });
 
 test('plan: endgame mistakes drill on the Endgames page', () => {
