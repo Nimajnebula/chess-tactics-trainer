@@ -2437,10 +2437,10 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-count span, .switch input { border-width: 2px; }
 
 /* ---------- Boards to play on: Masters, Endgames ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-:is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: round(down, min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px), 8 * var(--px, 1px)); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
-:is(#m-study, #eg-play, #fs-play) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #fs-play) .board-wrap { max-width: none; }
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: round(down, min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px), 8 * var(--px, 1px)); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:is(#m-study, #eg-play, #fs-play, #th-play) > .panel > .card { padding: 0; background: none; }
+:is(#m-study, #eg-play, #fs-play, #th-play) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2665,11 +2665,11 @@ button.cm.show { white-space: nowrap; }
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2714,25 +2714,40 @@ button.cm.show { white-space: nowrap; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
 
-/* ---------- Unfinished wins ---------- */
+/* ---------- Unfinished wins, Spot the threat ---------- */
 /* The words are straight on the bar, so they are drawn like the ones on Train. They stay where
    they are while the edge moves behind them. */
-#fs-play > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
-#fs-play :is(.fs-back, #fs-about > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
-#fs-play .card, #fs-about { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
-#fs-play .card > *, #fs-about > * { margin: 0; }
-#fs-play .po-turn { font-weight: 600; min-height: 3em; }
-#fs-play .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-#fs-about h2 { font-size: 20px; }
+:is(#fs-play, #th-play) > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
+:is(#fs-play, #th-play) :is(.fs-back, :is(#fs-about, #th-about) > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+:is(#fs-play, #th-play) .card, :is(#fs-about, #th-about) { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+:is(#fs-play, #th-play) .card > *, :is(#fs-about, #th-about) > * { margin: 0; }
+:is(#fs-play, #th-play) .po-turn { font-weight: 600; min-height: 3em; }
+:is(#fs-play, #th-play) .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+#th-about h2, #fs-about h2 { font-size: 20px; }
 .fs-back { align-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
 .fs-back::before { content: "\2190"; margin-right: 8px; }
 .fs-none { max-width: 34em; }
 @media (max-width: 860px) {
-  #fs-play > .panel { gap: 12px; }
-  #fs-play .card { gap: 6px; }
-  #fs-play .po-turn { min-height: 0; }
-  #fs-play .fs-back { order: 1; }
+  :is(#fs-play, #th-play) > .panel { gap: 12px; }
+  :is(#fs-play, #th-play) .card { gap: 6px; }
+  :is(#fs-play, #th-play) .po-turn { min-height: 0; }
+  :is(#fs-play, #th-play) .fs-back { order: 1; }
 }
+/* Said about each step: the threat on the board, then your answer. */
+#th-play .card > .say { font: 600 clamp(26px, 2.2vw, 38px)/1.1 var(--head-font); letter-spacing: -.02em; }
+#th-play .th-step { font-weight: 600; }
+#th-about a { color: inherit; }
+@media (min-width: 861px) { #th-play .card { min-height: 230px; align-content: start; } }
+#th-play .th-msg { min-height: 1.5em; font-weight: 600; }
+.th-go { margin: 20px 0 0; }
+/* A last square with no neighbor takes the whole row. */
+.quad:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  #th-play .card > .say { font-size: 24px; }
+  .quad:nth-child(5) { background: var(--side-b); color: #fff; }
+}
+/* Eight or more tabs still fit in one row beside a small window's edge. */
+@media (min-width: 861px) and (max-width: 1060px) { .head .subnav { gap: 4px 16px; } #view-survival > .head .subnav { gap: 0 14px; margin-bottom: 12px; } #view-survival > .head .subnav a { min-height: 32px; } .head .subnav a, .head .subnav a.on { font-size: 15px; } }
 
 /* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
 .fb.txt { flex: none; color: var(--ink); font-weight: 500; }

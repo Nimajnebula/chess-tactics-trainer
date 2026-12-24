@@ -1,4 +1,4 @@
-// The Practice page: four squares of a board, one for each way to train beyond today's moves.
+// The Practice page: squares of a board, one for each way to train beyond today's moves.
 import { miniBoardHtml } from './lounge.js';
 import { isSolved, sortPuzzles } from './library.js';
 import { isBasic } from './basics.js';
@@ -10,6 +10,7 @@ import { BEST_KEY } from './survival-view.js';
 import { OPENER } from './survival.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const THREAT = { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4', side: 'b' };
 const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
 
 // The master game to go on with: one you have started, else the first you haven't.
@@ -21,7 +22,7 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 }
 
 const last = (name) => name.split(' ').pop();
-export function practiceCells({ puzzles = [], unfinished = 0 } = {}) {
+export function practiceCells({ puzzles = [], unfinished = 0, threats = {} } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
   const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0];
@@ -44,6 +45,10 @@ export function practiceCells({ puzzles = [], unfinished = 0 } = {}) {
       board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
     { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
       cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
+    { key: 'threats', dark: false, title: 'Spot the threat', text: `Before you move, find what your opponent is up to.${threats.left ? ` ${threats.left} from your games.` : threats.next ? ' You have spotted every one.' : ''}`,
+      cta: threats.left ? 'Find the next one' : 'See the threats', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
+      ...(threats.left ? { all: ['#threats', 'All threats'] } : {}),
+      board: threats.next ? miniBoardHtml(threats.next.fen, threats.next.userColor, threats.next.lastMove) : miniBoardHtml(THREAT.fen, THREAT.side) },
   ];
 }
 

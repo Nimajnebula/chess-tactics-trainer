@@ -29,6 +29,7 @@
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
+  node test/e2e-threats.mjs     # Spot the threat: the opponent's move, then yours, older puzzles looked up, phones
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
