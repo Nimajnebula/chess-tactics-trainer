@@ -210,6 +210,22 @@ try {
   await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).some((p) => p.solved === 1));
   check(true, 'Sync now brings it to the first device');
 
+  // A rated puzzle on each device before either has synced: both count, and open pages show it.
+  await page.goto(URL0 + '#profile');
+  await two.page.goto(URL0 + '#profile');
+  const rate = (pg, solved) => pg.evaluate(async (ok) => {
+    const url = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;
+    const store = await import(Object.entries(url).find(([k]) => k.endsWith('/store.js'))?.[0] || './js/store.js');
+    store.addRatedTry({ opp: 1500, solved: ok, day: '2026-12-24' });
+  }, solved);
+  await Promise.all([rate(page, true), rate(two.page, true)]);
+  await page.waitForTimeout(6000);
+  for (let i = 0; i < 2; i++) for (const pg of [page, two.page]) { await pg.evaluate(() => dispatchEvent(new Event('visibilitychange'))); await pg.waitForTimeout(600); }
+  const shown = await Promise.all([page, two.page].map((pg) => pg.textContent('.rt-hero')));
+  check(shown[0] === shown[1] && /Puzzles rated\s*2/.test(shown[0]), `the puzzle rating is the same on both devices, without a reload (${shown.map((t) => t.trim().slice(0, 5)).join(' and ')})`);
+  await page.goto(URL0 + '#settings');
+  await two.page.goto(URL0 + '#settings');
+
   /* ---------- Sign out ---------- */
   await two.page.click('#c-signout');
   await two.page.waitForSelector('#acct-cloud a[href="#account/sign-in"]');

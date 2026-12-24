@@ -52,7 +52,7 @@ import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
 import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails, dayRows } from './level.js';
 import { OPENER, needsStarter, starterQueue, opener } from './starter.js';
-import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
+import { counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { basicPuzzles, isBasic, isOwn } from './basics.js';
 import { refreshTitled, versus, opponentTitle } from './titles.js';
@@ -1204,8 +1204,7 @@ const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.
 const isRated = (p) => !isBasic(p) && !p.sent && !p.friend && (p.community || !!store.get(p.id)) && firstTry(p);
 function ratePuzzleTry(solved) {
   if (!cur?.rated) return;
-  const res = ratePuzzle(store.puzzleRating(), cur.level, solved, localDay(Date.now()), Date.now(), cur.p.level ? { measured: true } : { rd: ESTIMATE_RD });
-  store.setPuzzleRating(res.rating);
+  const res = store.addRatedTry({ opp: cur.level, solved, day: localDay(Date.now()), ...(cur.p.level ? { measured: true } : { rd: ESTIMATE_RD }) });
   cur.rated = false;
   cur.change = res;
   noteGain(cur.p.id, res.diff);
@@ -1790,10 +1789,13 @@ safely('Account', () => initAccount({
   onNames: () => { if ([...YOU_VIEWS, 'scorecard'].some((v) => !$(`view-${v}`).hidden)) route(); },
   // New puzzles from a background check: update the counts, and fill an empty Train page.
   // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
-  onPuzzles: ({ reset = false, synced = false } = {}) => {
+  onPuzzles: ({ reset = false, synced = false, rating = false } = {}) => {
     if (reset || (cur && !getPuzzle(cur.p.id))) cur = null;
     dropStarter();
     if (!$('view-library').hidden && (reset || synced)) renderLibrary();
+    // Another device moved your puzzle rating: the pages that show it say the new one.
+    if (rating && !$('view-home').hidden) renderHome();
+    if (rating && !$('view-profile').hidden) renderPlay();
     badges();
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },

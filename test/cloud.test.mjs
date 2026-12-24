@@ -378,3 +378,98 @@ test('signing in to a different account starts over', async () => {
   await a.sync();
   assert.equal(a.store.all().length, 0, 'Sam does not get Ben\'s puzzles');
 });
+
+/* ---------- One puzzle rating on every device ---------- */
+const DAY = '2026-12-24';
+const play = (d, solved = true, opp = 1500) => d.store.addRatedTry({ opp, solved, day: DAY });
+const pause = () => new Promise((r) => setTimeout(r, 3));
+const same = (a, b, n) => { assert.deepEqual(a.store.puzzleRating(), b.store.puzzleRating()); assert.equal(a.store.puzzleRating().n, n); };
+async function phoneAndLaptop() {
+  const sb = fakeSupabase(), phone = await device(sb), laptop = await device(sb);
+  await phone.cloud.signUp('ben@example.com', 'secret1');
+  await laptop.cloud.signIn('ben@example.com', 'secret1');
+  return { sb, phone, laptop };
+}
+test('rating: a try still goes up when another device saved its profile later', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync(); await laptop.sync();
+  play(phone); await pause();
+  laptop.store.setAccount('lichess', { user: 'x' }); await laptop.sync();
+  await phone.sync(); await laptop.sync();
+  same(phone, laptop, 2);
+});
+test('rating: devices that already differ for that reason come together, with old saved ratings', async () => {
+  const { sb, phone, laptop } = await phoneAndLaptop();
+  const old = (n, mt) => ({ r: 1500 + n, rd: 90, vol: 0.06, n, wins: n, hist: [[DAY, 1500 + n]], mt });
+  laptop.store.setPuzzleRating(old(10, 100)); await laptop.sync();
+  await phone.sync();
+  phone.store.setPuzzleRating(old(14, 200));
+  phone.store.markSynced(phone.store.pending().stamps); // the old code forgot to upload it
+  await pause(); laptop.store.setAutoCheck(true); await laptop.sync();
+  await phone.sync(); await laptop.sync();
+  same(phone, laptop, 14);
+  assert.equal(sb.tables.user_profiles[0].data.rating.n, 14);
+  assert.equal(JSON.parse(laptop.store.exportJson()).ratingAside.n, 10, 'the other one is kept');
+});
+test('rating: puzzles played on both devices before either synced all count, once', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync(); await laptop.sync();
+  for (const ok of [true, false, true]) play(phone, ok);
+  for (const ok of [false, true]) play(laptop, ok, 1700);
+  for (let i = 0; i < 3; i++) { await laptop.sync(); await phone.sync(); }
+  same(phone, laptop, 6);
+  assert.equal(phone.store.puzzleRating().wins, 4);
+});
+test('rating: two devices saving at the same moment lose nothing', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync(); await laptop.sync();
+  play(phone); play(laptop);
+  await Promise.all([phone.sync(), laptop.sync()]);
+  for (let i = 0; i < 2; i++) { await phone.sync(); await laptop.sync(); }
+  same(phone, laptop, 3);
+});
+test('rating: an upload whose answer got lost is not counted twice', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone);
+  const put = phone.cloud.putProfile.bind(phone.cloud);
+  phone.cloud.putProfile = async (d) => { await put(d); throw new TypeError('offline'); };
+  await assert.rejects(phone.sync());
+  phone.cloud.putProfile = put;
+  play(laptop); await laptop.sync();
+  await phone.sync(); await laptop.sync();
+  same(phone, laptop, 2);
+});
+test('rating: played before signing in, it joins the account\'s', async () => {
+  const sb = fakeSupabase(), phone = await device(sb), laptop = await device(sb);
+  await phone.cloud.signUp('ben@example.com', 'secret1');
+  play(phone); play(phone); await phone.sync();
+  play(laptop); await laptop.cloud.signIn('ben@example.com', 'secret1');
+  await laptop.sync(); await phone.sync();
+  same(phone, laptop, 3);
+});
+test('rating: a restart reaches the other device, whose older tries stay gone', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync(); await laptop.sync();
+  play(laptop); await pause();
+  phone.store.clearAll(); await phone.sync();
+  await laptop.sync(); await phone.sync();
+  assert.equal(phone.store.puzzleRating(), null);
+  assert.equal(laptop.store.puzzleRating(), null);
+  play(laptop); await laptop.sync(); await phone.sync();
+  same(phone, laptop, 1);
+});
+test('rating: a backup opened on another device does not make the two look like one', async () => {
+  const { phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync();
+  await pause(); laptop.store.importJson(phone.store.exportJson()); await laptop.sync(); await phone.sync();
+  play(phone); play(laptop);
+  for (let i = 0; i < 2; i++) { await phone.sync(); await laptop.sync(); }
+  same(phone, laptop, 3);
+});
+test('rating: a settled account does not keep saving', async () => {
+  const { sb, phone, laptop } = await phoneAndLaptop();
+  play(phone); await phone.sync(); await laptop.sync(); await phone.sync();
+  const puts = () => sb.log.filter((x) => x.method === 'POST' && x.path.includes('user_profiles')).length, n = puts();
+  for (let i = 0; i < 3; i++) { await laptop.sync(); await phone.sync(); }
+  assert.equal(puts(), n);
+});
