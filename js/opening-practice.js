@@ -4,6 +4,7 @@
 import { Chess } from './vendor/chess.js';
 import { bookAt } from './opening-book.js';
 import { usualName } from './opening-ideas.js';
+import { gameUrl } from './master-games.js';
 import { mastersAt, rankOf, pickReply, mainText, percent } from './master-moves.js';
 
 // To pick from before your own games are in, and next to them.
@@ -83,6 +84,20 @@ export function costWords(before, after) {
   if (drop < 3) return 'Stockfish sees nothing wrong with it, so it is a matter of taste.';
   if (drop < 8) return `It is playable, but costs you ${drop} points of winning chances.`;
   return `It costs you ${drop} points of winning chances.`;
+}
+
+// The master games you are still following: how many, and the highest rated ones by name, each a link
+// to that position in the game. how: 'play', 'see' (the table above has the count already), or
+// { until: '5. O-O' } when that move left them.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export function followHtml(follow, how = 'play') {
+  if (!follow?.count) return '';
+  const { count, ply, games = [] } = follow;
+  if (how === 'see' && !games.length) return '';
+  const many = `<b>${count.toLocaleString('en-US')}</b> master game${count === 1 ? '' : 's'}`;
+  const head = how === 'see' ? 'Games that went this way' : how.until ? `You followed ${many} until ${esc(how.until)}` : `You're following ${many}`;
+  const rows = games.map((g) => `<li><a href="${gameUrl(g, ply)}" target="_blank" rel="noopener"><b>${esc(g.white)} – ${esc(g.black)}</b><span>${g.result}, ${esc(g.event)}${g.event.includes(g.year) ? '' : `, ${g.year}`}</span></a></li>`).join('');
+  return `<section class="ol-follow" aria-label="Master games"><h3>${head}</h3>${rows ? `<ul>${rows}</ul>` : ''}</section>`;
 }
 
 // A run through an opening. first: moves found at the first try; asked: your turns so far.

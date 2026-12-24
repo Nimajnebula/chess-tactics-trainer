@@ -115,6 +115,8 @@ A **master** here is a player rated 2300 or higher, which is the rating the FIDE
 
 The **Opening practice** page (`js/opening-practice.js`, `js/opening-practice-view.js`) plays one of your own openings against the replies masters choose most, in the proportion they choose them. When your move is not one masters play, the coach stops, says why and what it costs, and you try again or ask to see their moves. When the book ends, it says how many of your moves were masters' moves and what to play for next. *Look around* walks through the positions without being asked for a move.
 
+As you play, the page says **how many master games you are still following** and names up to three of them, each a link to that position in the game on Lichess. Games played at the board with an hour or more for each player come first, then the highest rated players (`js/master-games.js`). The names are in 256 small files in `data/openings/games/`, about 45 KB each, and only the file with the position on the board is loaded. In a position that one of your unsolved puzzles asks about, the games are counted but not named.
+
 ### What the studies teach
 
 The plans and mistakes in `js/opening-theory.js` come from Lichess studies by titled players (titles checked on their Lichess profiles), written in our own words with every study credited. `test/opening-theory.test.mjs` replays each mistake and has Stockfish confirm that it costs at least 10 points of winning chances. The same reading showed what strong players explain about quiet moves, such as pawn breaks, preparing a central push, room for a bishop, files for the rooks and clearing the way to castle. The coach now names those too (`planFacts` in `js/coach.js`).
@@ -324,7 +326,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/opening-theory.js` | Plans and well-known mistakes by opening, with the studies they come from |
 | `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
 | `js/openings-view.js` | The Openings screen and its chart |
-| `js/master-moves.js`, `js/master-table.js`, `data/openings/masters.json`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
+| `js/master-moves.js`, `js/master-table.js`, `js/master-games.js`, `data/openings/`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
 | `js/opening-practice.js`, `js/opening-practice-view.js` | Opening practice: your openings against the replies masters choose |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |

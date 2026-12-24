@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
 import { positionKey } from '../js/opening-book.js';
 import { RULES, isMasterGame, thinkingTime, packPositions, readMasters, loadMasters, mastersAt, rankOf, mainMoves, mainText, moveWords, pickReply, percent } from '../js/master-moves.js';
+import { fileOf, readGames } from '../js/master-games.js';
 import { mastersHtml, creditHtml, isAsked, HIDDEN } from '../js/master-table.js';
 
 const START = new Chess().fen();
@@ -31,6 +32,7 @@ test('a game counts when both players are rated high enough', () => {
   assert.equal(isMasterGame(game({ BlackElo: '2299' })), false);
   assert.equal(isMasterGame(game({ WhiteElo: '1800' })), false);
 });
+test('online speed chess is blitz, whatever the tags leave out', () => assert.equal(isMasterGame(game({ TimeControl: undefined, BroadcastName: 'Chess.com Speed Chess Championship 2022' })), false));
 test('a player without a rating does not count, title or not', () => {
   assert.equal(isMasterGame(game({ WhiteElo: undefined, WhiteTitle: 'GM' })), false);
   assert.equal(isMasterGame(game({ BlackElo: '' })), false);
@@ -211,9 +213,9 @@ test('every stored move is legal where it is stored, along the main roads', () =
 /* ---------- The build tool ---------- */
 test("the build tool reads Lichess's packed files, which come in parts, and counts a game once", { skip: !zlib.zstdCompressSync && 'needs Node 22.15' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'masters-'));
-  const pgn = (white, result) => `[Event "Open"]\n[White "${white}"]\n[Black "Zo\u00eb"]\n[Result "${result}"]\n[Date "2025.01.02"]\n[WhiteElo "2400"]\n[BlackElo "2400"]\n[TimeControl "90+30"]\n\n`
+  const pgn = (white, result) => `[Event "Open"]\n[White "One, ${white}"]\n[Black "Zo\u00eb Two"]\n[Result "${result}"]\n[Date "2025.01.02"]\n[WhiteElo "2400"]\n[BlackElo "2400"]\n[TimeControl "90+30"]\n[BroadcastName "Cup 2025"]\n[GameURL "https://lichess.org/broadcast/cup/round-1/abcd1234/game000${white.at(-1)}"]\n\n`
     + `1. e4 { [%clk 1:30:00] } 1... e5 2. Nf3! (2. f4 exf4) 2... Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 ${result}\n\n`;
-  const text = Buffer.from([...Array(9)].map((_, i) => pgn(`P${i}`, i < 5 ? '1-0' : i < 7 ? '1/2-1/2' : '0-1')).join('') + pgn('P0', '1-0'));
+  const text = Buffer.from([...Array(9)].map((_, i) => pgn('ABCDEFGHI'[i], i < 5 ? '1-0' : i < 7 ? '1/2-1/2' : '0-1')).join('') + pgn('A', '1-0'));
   // Cut in the middle of a game, with the note Lichess's files have before each part.
   const parts = [text.subarray(0, 700), text.subarray(700)].flatMap((t) => {
     const packed = zlib.zstdCompressSync(t), note = Buffer.alloc(12);
@@ -221,11 +223,14 @@ test("the build tool reads Lichess's packed files, which come in parts, and coun
     return [note, packed];
   });
   fs.writeFileSync(path.join(dir, 'a.pgn.zst'), Buffer.concat(parts));
-  const out = path.join(dir, 'out.json');
-  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/build-master-moves.mjs', import.meta.url)), dir, out]);
+  const out = path.join(dir, 'masters.json');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/build-master-moves.mjs', import.meta.url)), dir, dir]);
   const made = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.deepEqual([made.games, made.from, made.to, made.count], [9, 2025, 2025, 10]);
   const [m, ...rest] = mastersAt(readMasters(made), after('e4', 'e5')).moves;
   assert.deepEqual([m.san, m.white, m.draw, m.black, rest.length], ['Nf3', 5, 2, 2, 0]);
+  const key = positionKey(after('e4', 'e5'));
+  const named = readGames(JSON.parse(fs.readFileSync(path.join(dir, 'games', `${fileOf(key)}.json`), 'utf8')), key);
+  assert.deepEqual([named.length, named[0]], [3, { white: 'A One', black: 'Zo\u00eb Two', year: 2025, result: '1-0', event: 'Cup', id: 'abcd1234/game000A' }]);
   fs.rmSync(dir, { recursive: true });
 });

@@ -34,6 +34,7 @@ export function isMasterGame(tags) {
   if (!['1-0', '0-1', '1/2-1/2'].includes(tags.Result)) return false;
   if (tags.WhiteTitle === 'BOT' || tags.BlackTitle === 'BOT' || tags.FEN) return false;
   if (tags.Variant && !/^(standard|chess)$/i.test(tags.Variant)) return false;
+  if (/speed chess/i.test(`${tags.Event} ${tags.BroadcastName}`)) return false; // blitz and bullet under another name
   if (/blitz|bullet/i.test(`${tags.Event} ${tags.BroadcastName}`) && !SLOW.test(tags.Event)) return false;
   const t = thinkingTime(tags.TimeControl);
   return t == null || t >= 600; // FIDE: ten minutes or less for the game is blitz
