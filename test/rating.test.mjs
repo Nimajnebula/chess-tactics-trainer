@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   glicko2Period, glicko2, START, PUZZLE_RD, PROVISIONAL_RD, MIN_RD, KEEP_HISTORY, cleanRating, ratePuzzle,
-  isProvisional, ratingLabel, diffLabel, counts, newerRating, chartPoints, MAX_CHANGE,
+  isProvisional, ratingLabel, diffLabel, counts, mergeRatings, rateTry, chartPoints, MAX_CHANGE,
 } from '../js/rating.js';
 
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
@@ -111,12 +111,21 @@ test('only the first try at a puzzle counts', () => {
   assert.equal(counts({ attempts: 1 }), false);
   assert.equal(counts(null), false);
 });
-test('of two ratings, the one changed last wins', () => {
-  const a = { r: 1600, mt: 10 }, b = { r: 1700, mt: 20 };
-  assert.equal(newerRating(a, b), b);
-  assert.equal(newerRating(b, a), b);
-  assert.equal(newerRating(null, b), b);
-  assert.equal(newerRating(a, null), a);
+test('of two ratings from before tries were kept, the one changed last wins and the other is set aside', () => {
+  const a = { r: 1600, n: 3, mt: 10 }, b = { r: 1700, n: 4, mt: 20 };
+  assert.deepEqual(mergeRatings(a, b), { rating: b, tries: [], aside: a });
+  assert.deepEqual(mergeRatings(b, a), { rating: b, tries: [], aside: a });
+  assert.equal(mergeRatings(null, b).rating, b);
+  assert.equal(mergeRatings(a, null).rating, a);
+});
+test('a try the account lacks is added once, however often it syncs', () => {
+  const try1 = { t: 5, opp: 1500, solved: true, day: '2026-12-18' }, try2 = { t: 6, opp: 1600, solved: false, day: '2026-12-17' };
+  const phone = rateTry(null, 'phone', try1).rating, laptop = rateTry(null, 'laptop', try2).rating;
+  const both = mergeRatings(laptop, phone, [try2], 'laptop').rating;
+  assert.equal(both.n, 2); assert.equal(both.wins, 1);
+  assert.deepEqual(both.hist.map((h) => h[0]), ['start', '2026-12-18'], 'the chart stays in order');
+  assert.equal(mergeRatings(both, both, [try2], 'laptop').rating, both);
+  assert.equal(mergeRatings(phone, both, [try1], 'phone').rating, both);
 });
 
 test('chart points fill the box, newest on the right', () => {

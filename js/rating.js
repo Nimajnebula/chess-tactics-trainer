@@ -74,6 +74,8 @@ export function cleanRating(x) {
   return {
     r: num(x.r, START.r), rd: Math.min(START.rd, Math.max(MIN_RD, num(x.rd, START.rd))), vol: num(x.vol, START.vol),
     n: Math.max(0, num(x.n, 0) | 0), wins: Math.max(0, num(x.wins, 0) | 0), ...(x.lib > 0 ? { lib: x.lib | 0 } : {}), hist: hist.slice(-KEEP_HISTORY), mt: num(x.mt, 0),
+    // How it is shared between devices (see mergeRatings).
+    ...(Number.isFinite(x.base) ? { base: x.base } : {}), ...(x.from > 0 ? { from: x.from } : {}), ...(x.seen && typeof x.seen === 'object' ? { seen: x.seen } : {}),
   };
 }
 
@@ -101,8 +103,55 @@ export const diffLabel = (d) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0');
 // Whether this try counts: the first try at a puzzle (it has no attempts yet).
 export const counts = (p) => !!p && !(p.attempts > 0);
 
-// Of two saved ratings (this browser's and the account's), the one changed last.
-export const newerRating = (a, b) => (num(b?.mt, 0) > num(a?.mt, 0) ? b : a);
+/* ---------- One rating on every device ----------
+   A phone and a laptop can both play before either has heard from the other. So each device keeps a
+   list of its own latest tries, and the rating says which of them it already counts:
+     base  where the rating began: 0 for a new one, the time of a restart, or, for a rating from
+           before tries were kept, when it last changed. Ratings with the same base add up.
+     from  the time of a restart (or a restored backup): tries from before it no longer count.
+     seen  for each device, the time of its last try that is counted.
+   A device that finds the account's rating without some of its tries plays those again on top of it. */
+export const KEEP_TRIES = 300; // tries a device can play before it has to sync
+const KEEP_DEVICES = 40;
+const baseOf = (x) => x?.base ?? num(x?.mt, 0);
+
+// One try, remembered: { t, opp, solved, day, rd, measured }, played on device `dev`.
+// Returns what ratePuzzle returns.
+export function rateTry(saved, dev, { t, opp, solved, day, rd, measured }) {
+  const cur = cleanRating(saved);
+  // The chart stays in order when an older try is added later.
+  const lastDay = cur.hist.at(-1)?.[0];
+  const on = lastDay && lastDay !== 'start' && lastDay > day ? lastDay : day;
+  const res = ratePuzzle(cur, opp, solved, on, Math.max(cur.mt, t), { rd: rd ?? PUZZLE_RD, measured });
+  const seen = Object.entries({ ...cur.seen, [dev]: t }).sort((a, b) => b[1] - a[1]).slice(0, KEEP_DEVICES);
+  return { ...res, rating: { ...res.rating, base: baseOf(cur), ...(cur.from ? { from: cur.from } : {}), seen: Object.fromEntries(seen) } };
+}
+
+// A rating that starts again (or is restored) at time t: it replaces every rating before it.
+export const restartRating = (x, t) => { const { seen, ...rest } = cleanRating(x); return { ...rest, mt: t, base: t, from: t }; };
+
+// Whether a counts every try that b counts.
+const covers = (a, b) => Object.entries(b.seen || {}).every(([dev, t]) => (a.seen?.[dev] || 0) >= t);
+export const sameRating = (a, b) => !!a && !!b && num(a.r, 0) === num(b.r, 0) && num(a.n, 0) === num(b.n, 0) && num(a.mt, 0) === num(b.mt, 0)
+  && baseOf(a) === baseOf(b) && covers(a, b) && covers(b, a);
+
+// This browser's rating and the account's, made one. tries: this browser's own (oldest first).
+// Ratings with different bases can't be added up: the one that began last counts, and the tries it lacks are added.
+// Returns { rating, tries (those still worth keeping), aside (a rating that had to give way, or null) }.
+export function mergeRatings(mine, account, tries = [], dev = '') {
+  if (!account) return { rating: mine, tries, aside: null };
+  if (!mine) return { rating: account, tries: [], aside: null };
+  const a = baseOf(mine), b = baseOf(account);
+  if (a > b) return { rating: mine, tries, aside: gaveWay(account, mine) };
+  if (a === b && covers(mine, account) && !covers(account, mine)) return { rating: mine, tries, aside: null };
+  // A rating without a base doesn't say what it counts, so only tries made after it are added.
+  const after = Math.max(num(account.from, 0), account.base === undefined ? num(account.mt, 0) : 0);
+  const keep = tries.filter((x) => x.t > after);
+  let rating = account;
+  for (const x of keep) if (x.t > (account.seen?.[dev] || 0)) rating = rateTry(rating, dev, x).rating;
+  return { rating, tries: keep, aside: a === b ? null : gaveWay(mine, account) };
+}
+const gaveWay = (old, now) => (num(old.n, 0) > 0 && !now.from ? old : null);
 
 // The chart: points scaled into a width × height box. Returns { line, pts, min, max, ticks }.
 export function chartPoints(hist, { width = 600, height = 160, pad = 8 } = {}) {
