@@ -226,7 +226,7 @@ try {
   const worked = (await page.textContent('.rv-say .rv-won')).replace(/\s+/g, ' ');
   check(/^What worked/.test(worked.trim()) && /11\. Bxe6 (won|punished)/.test(worked), 'a won game opens on what worked: ' + worked);
   await page.click('.rv-mv[data-ply="15"]');
-  for (let i = 0; i < 14 && !await page.locator('.rv-move .opening.plan').count(); i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 14 && !await page.locator('.rv-move .opening.plan').count(); i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150); } // on a busy machine the move is drawn a moment later
   const plan = await page.locator('.rv-move .opening.plan').allTextContents();
   check(plan.length === 1 && /^Your plan: Castle, then play for d4/.test(plan[0]), 'where the game leaves the book, the plan for your side: ' + plan);
   if (process.env.SHOT_PLAN) await page.screenshot({ path: process.env.SHOT_PLAN });
