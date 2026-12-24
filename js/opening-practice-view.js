@@ -57,7 +57,7 @@ async function getData() {
 
 // Words in place of the page until the master games are here.
 function fill(onBoard, html) {
-  $('ol-about').innerHTML = '';
+  $('ol-about').innerHTML = $('ol-more').innerHTML = '';
   $(onBoard ? 'ol-say' : 'ol-gallery').innerHTML = onBoard ? `<div class="card">${html}</div>` : html;
 }
 
@@ -306,8 +306,9 @@ function render() {
       + (s.shown ? table() + text(said ? plain(said) : '', 'coach') : '');
     acts = `${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show their moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button>`;
   }
-  $('ol-about').innerHTML = `<div class="desk-top rest"><h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}
-      <p>${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</p></div>${follows ? following(follows) : ''}`;
+  $('ol-about').innerHTML = `<div class="desk-top"><h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}
+      <p>${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</p></div>`;
+  $('ol-more').innerHTML = follows ? following(follows) : '';
   $('ol-say').innerHTML = `<div class="card${s.over ? ' over ok' : ''}" aria-live="polite"><h2 class="say">${esc(head)}</h2>${body}<div class="acts">${acts}</div></div>`;
 }
 // The coach's words name moves as buttons that step through a line. There is no line to step through here.

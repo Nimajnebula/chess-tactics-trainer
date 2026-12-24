@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=85b7a4eb">
+<link rel="stylesheet" href="css/app.css?v=7354eeae">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -70,15 +70,12 @@
       <div class="today-l">
         <h1 id="t-title">Winning Side</h1>
         <div class="today-on">
-          <p class="win-now" data-win="home" hidden><b></b> <span></span> <small></small></p>
           <p class="lede" id="t-sub">Puzzles from your own games.</p>
           <div id="t-path"></div>
-        </div>
-        <div class="today-go">
           <div class="acts" id="t-acts"></div>
-          <div class="nums" id="t-stats"></div>
         </div>
       </div>
+      <div class="nums" id="t-stats"></div>
       <div id="home-train"></div>
     </div>
   </section>
@@ -86,40 +83,45 @@
   <section id="view-train" class="view" hidden>
     <h1 class="sr">Puzzles</h1>
     <div class="train">
-      <aside class="panel say-col">
-        <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
-        <div id="puzzle-card"></div>
+      <aside class="panel">
+        <div class="desk-a">
+          <div class="set-line">
+            <div id="p-ticks"></div>
+            <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
+            <details class="pick" id="f-pick">
+              <summary><span class="sr">Puzzles: </span><span id="f-name">All puzzles</span></summary>
+              <div class="pick-box">
+                <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
+                  <button type="button" data-src="mine" aria-pressed="true">My games</button>
+                  <button type="button" data-src="community" aria-pressed="false">Everyone</button>
+                  <button type="button" data-src="level" aria-pressed="false">My level</button>
+                </div>
+                <label><span class="sr">Show</span>
+                  <select id="f-cat">
+                    <option value="today" hidden>Today's five</option>
+                    <option value="all">All puzzles</option>
+                    <option value="missed_win">Missed wins</option>
+                    <option value="blunder">Blunders</option>
+                    <option value="positional">Critical positional moves</option>
+                  </select>
+                </label>
+                <a href="#library">See them all</a>
+              </div>
+            </details>
+          </div>
+          <div id="p-facts"></div>
+        </div>
+        <div class="say-col">
+          <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
+          <div id="puzzle-card"></div>
+        </div>
       </aside>
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="more">
-        <div id="p-facts"></div>
         <div id="p-more" aria-label="About this puzzle" role="group" hidden>
-          <div id="p-about"></div>
+          <div id="p-tools"></div>
           <button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details</button>
-        </div>
-        <div class="set-line">
-          <div id="p-ticks"></div>
-          <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
-          <details class="pick" id="f-pick">
-            <summary><span class="sr">Puzzles: </span><span id="f-name">All puzzles</span></summary>
-            <div class="pick-box">
-              <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
-                <button type="button" data-src="mine" aria-pressed="true">My games</button>
-                <button type="button" data-src="community" aria-pressed="false">Everyone</button>
-                <button type="button" data-src="level" aria-pressed="false">My level</button>
-              </div>
-              <label><span class="sr">Show</span>
-                <select id="f-cat">
-                  <option value="today" hidden>Today's five</option>
-                  <option value="all">All puzzles</option>
-                  <option value="missed_win">Missed wins</option>
-                  <option value="blunder">Blunders</option>
-                  <option value="positional">Critical positional moves</option>
-                </select>
-              </label>
-              <a href="#library">See them all</a>
-            </div>
-          </details>
+          <div id="p-about"></div>
         </div>
       </aside>
     </div>
@@ -130,9 +132,12 @@
   </section>
 
   <section id="view-practice" class="view" hidden>
-    <h1 class="sr">Practice</h1>
-    <div id="pr-body" class="quads"></div>
-    <section class="potw" id="potw" aria-label="Move of the day" hidden></section>
+    <div id="pr-top" class="pr-top"></div>
+    <div class="pr-lists">
+      <section><h2>From your games</h2><div id="pr-games"></div><p class="pr-all"><a class="txt" href="#library">Browse all puzzles</a></p></section>
+      <section><h2>Study</h2><div id="pr-study"></div></section>
+      <section><h2>Challenges</h2><div id="pr-play"></div><div class="potw" id="potw" role="group" aria-label="Move of the day" hidden></div></section>
+    </div>
   </section>
 
   <section id="view-import" class="view" hidden>
@@ -256,6 +261,7 @@
         <div class="desk-a"><a href="#masters" class="back">All games</a><div id="m-about"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="masters" hidden><b></b> <span></span> <small></small></p><div id="m-say"></div></div>
       </aside>
+      <aside class="more"><div id="m-more"></div></aside>
     </div>
   </section>
 
@@ -271,6 +277,7 @@
         <div class="desk-a"><a href="#endgames" class="back">All endgames</a><div id="eg-about"></div><div id="eg-day" class="day-line"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="endgames" hidden><b></b> <span></span> <small></small></p><div id="eg-say"></div></div>
       </aside>
+      <aside class="more"><div id="eg-more"></div></aside>
     </div>
   </section>
 
@@ -288,6 +295,7 @@
         <div class="desk-a"><a href="#lines" class="back">All openings</a><div id="ol-about"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p><div id="ol-say"></div></div>
       </aside>
+      <aside class="more"><div id="ol-more"></div></aside>
     </div>
   </section>
 
@@ -449,13 +457,12 @@
     <div id="sc-body"></div>
   </section>
   <section id="view-survival" class="view" data-sv="intro" hidden>
-    <header class="head">
-      <h1>Puzzle survival</h1>
-    </header>
     <div class="sv">
-      <div class="stats" id="sv-stats" aria-label="This run"></div>
+      <aside class="panel">
+        <div class="desk-a"><h1>Puzzle survival</h1><div class="stats" id="sv-stats" aria-label="This run"></div></div>
+        <div class="sv-say say-col"><p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p><div id="sv-panel"></div></div>
+      </aside>
       <div class="board-wrap"><div class="walnut"><div id="sv-board" aria-label="Survival board"></div></div></div>
-      <div class="sv-say say-col"><p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p><div id="sv-panel"></div></div>
       <div id="sv-missed"></div>
     </div>
   </section>
@@ -656,7 +663,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=986ed5a1",
+  "./js/app.js": "./js/app.js?v=3c43c50c",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
@@ -673,7 +680,7 @@
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
   "./js/empty.js": "./js/empty.js?v=81887b5e",
-  "./js/endgames-view.js": "./js/endgames-view.js?v=9e52f827",
+  "./js/endgames-view.js": "./js/endgames-view.js?v=69d08e2e",
   "./js/endgames.js": "./js/endgames.js?v=2d270888",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=181a5dc4",
@@ -681,7 +688,7 @@
   "./js/feedback.js": "./js/feedback.js?v=7de1ef6d",
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
-  "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
+  "./js/first-puzzle.js": "./js/first-puzzle.js?v=6b6a8c42",
   "./js/fresh.js": "./js/fresh.js?v=18f57176",
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
@@ -692,19 +699,19 @@
   "./js/importers.js": "./js/importers.js?v=2f4d5b26",
   "./js/level.js": "./js/level.js?v=c6d74fa5",
   "./js/library.js": "./js/library.js?v=6999656a",
-  "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
+  "./js/lounge.js": "./js/lounge.js?v=45c24add",
   "./js/master-games.js": "./js/master-games.js?v=835890ca",
   "./js/master-library.js": "./js/master-library.js?v=26d55b59",
   "./js/master-moves.js": "./js/master-moves.js?v=115da18b",
   "./js/master-table.js": "./js/master-table.js?v=27d1ece4",
-  "./js/masters-view.js": "./js/masters-view.js?v=6c996395",
+  "./js/masters-view.js": "./js/masters-view.js?v=87ff1e14",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/menu.js": "./js/menu.js?v=a1fcc651",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=90b0e173",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=ba96af3e",
   "./js/opening-practice.js": "./js/opening-practice.js?v=bee4464f",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
   "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
@@ -713,7 +720,7 @@
   "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
   "./js/practice-log.js": "./js/practice-log.js?v=e7c67f89",
-  "./js/practice-view.js": "./js/practice-view.js?v=ccd8edba",
+  "./js/practice-view.js": "./js/practice-view.js?v=27f0d0d9",
   "./js/prefs.js": "./js/prefs.js?v=8a99a493",
   "./js/profile-view.js": "./js/profile-view.js?v=d9cd32f0",
   "./js/profile.js": "./js/profile.js?v=9a312ff2",
@@ -754,12 +761,12 @@
   "./js/weaknesses.js": "./js/weaknesses.js?v=8b9c5ce8",
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
-  "./js/winbar.js": "./js/winbar.js?v=5b988b7a",
+  "./js/winbar.js": "./js/winbar.js?v=2b670575",
   "./js/you-view.js": "./js/you-view.js?v=f9d8d0d5",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=986ed5a1"></script>
+<script type="module" src="js/app.js?v=3c43c50c"></script>
 </body>
 </html>

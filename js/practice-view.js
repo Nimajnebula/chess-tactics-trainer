@@ -1,4 +1,4 @@
-// The Practice page: squares of a board, one for each way to train beyond today's moves.
+// The Practice page: one thing to work on, then every way to practice in three short lists.
 import { miniBoardHtml, positionAfter } from './lounge.js';
 import { isSolved, sortPuzzles } from './library.js';
 import { isBasic } from './basics.js';
@@ -10,9 +10,12 @@ import { BEST_KEY } from './survival-view.js';
 import { openingStats } from './openings.js';
 import { COMMON } from './opening-practice.js';
 import { OPENER } from './survival.js';
+import { weekReport, pointsText } from './week.js';
+import { missedPattern, patternText } from './set-end.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const THREAT = { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4', side: 'b' };
+const UNFINISHED = { fen: '8/R7/3B2k1/1p5p/2p1r3/7P/6P1/5K2 w - - 0 39', color: 'w' };
 const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
 
 // The master game to go on with: one you have started, else the first you haven't.
@@ -24,45 +27,77 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 }
 
 const last = (name) => name.split(' ').pop();
-export function practiceCells({ puzzles = [], games = [], unfinished = 0, threats = {}, waiting = null } = {}) {
+const board = (p) => miniBoardHtml(p.fen, p.userColor || p.color, p.lastMove);
+const toFind = (n) => (n ? `${n} to find` : 'Every one found');
+
+// One thing to work on, at the top: { title, text, cta, boards } with a set of puzzles to play or an
+// address. What cost you most this week comes first, then a kind of move that keeps getting away.
+export function practiceTop({ puzzles = [], games = [], waiting = null, now = Date.now() } = {}) {
+  const own = puzzles.filter((p) => !isBasic(p));
+  if (!own.length) {
+    return { title: 'Your own games come next', text: `Winning Side finds the moves you missed and turns them into puzzles.${waiting ? ' Until then there is always one from Lichess.' : ''}`,
+      cta: 'Find my moves', href: '#account/link', ...(waiting ? { more: ['#train', 'Play this one'] } : {}), boards: [waiting || puzzles[0]].filter(Boolean) };
+  }
+  const { costs, fix } = weekReport({ games, puzzles, now });
+  if (costs[0] && fix.length) {
+    const gone = costs.reduce((sum, c) => sum + c.points, 0), { title, points } = costs[0];
+    return { title: `Work on ${title.charAt(0).toLowerCase()}${title.slice(1)}`, text: points === gone ? 'They cost you every point you dropped this week.' : `They cost you ${pointsText(points)} this week, more than anything else.`,
+      cta: fix.length === 1 ? 'Solve it' : `Solve ${['', '', 'two', 'three'][fix.length] || 'them'}`, set: { title, ids: fix.map((p) => p.id) }, boards: fix };
+  }
+  const left = sortPuzzles(own.filter((p) => !isSolved(p)));
+  const pattern = missedPattern(own);
+  if (pattern) {
+    return { title: `Work on ${pattern.name.toLowerCase()}`, text: patternText(pattern), cta: 'Practice them', set: { title: pattern.name, ids: pattern.ids },
+      boards: pattern.ids.map((id) => own.find((p) => p.id === id)).slice(0, 3) };
+  }
+  if (left.length) return { title: `${left.length} move${left.length === 1 ? '' : 's'} still to find`, text: 'All from your own games.', cta: left.length === 1 ? 'Find it' : 'Find the next one', set: { title: 'Your games', ids: left.map((p) => p.id) }, boards: left.slice(0, 3) };
+  const eg = nextUp() || endgameById(ENDGAMES[0].id);
+  return { title: 'You found them all', text: `Every move from your games. An endgame is next: ${eg.title.charAt(0).toLowerCase()}${eg.title.slice(1)}.`, cta: 'Play the endgame', href: `#endgames/${eg.id}`,
+    boards: [{ fen: eg.fen, userColor: sideToPlay(eg) }] };
+}
+
+// The lists under it: every way to practice, with a board from it and where you are.
+export function practiceRows({ puzzles = [], games = [], unfinished = [], threats = {}, waiting = null } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
   const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0] || waiting;
+  const open = unfinished.filter((e) => !e.won);
   const m = masterNext();
-  const eg = nextUp();
-  const t = totals();
+  const eg = nextUp(), t = totals(), showEg = eg || endgameById(ENDGAMES[0].id);
+  const top = openingStats(games).find((s) => s.line.length >= 2), opening = top || COMMON[0];
+  const line = positionAfter(opening.line);
   const score = best();
-  const top = openingStats(games).find((s) => s.line.length >= 2);
-  const line = positionAfter((top || COMMON[0]).line);
-  const showEg = eg || endgameById(ENDGAMES[0].id);
-  return [
-    { key: 'mine', dark: true, title: 'Browse puzzles',
-      text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : `The moves you missed, once your games are in.${waiting ? ' Until then, there is always one from Lichess.' : ''}`,
-      ...(!puzzles.length && waiting ? { all: ['#train', 'Play this one'], boardHref: '#train' } : {}),
-      ...(unfinished ? { all: ['#finish', `${unfinished} unfinished win${unfinished === 1 ? '' : 's'}`] } : {}),
-      cta: puzzles.length ? 'Choose one' : 'Find my moves', href: puzzles.length ? '#library' : '#account/link',
-      board: first ? miniBoardHtml(first.fen, first.userColor, first.lastMove) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
-    { key: 'masters', dark: false, title: 'Master games', text: 'Stop at the turning points of famous games and find what the master played.',
-      cta: m.game ? `${m.started ? 'Continue' : 'Start with'} ${m.game.name || `${last(m.game.white)} against ${last(m.game.black)}`}` : 'See the games', href: m.game ? `#masters/${encodeURIComponent(m.game.id)}` : '#masters',
-      all: ['#masters', 'All games'], board: m.game ? thumb(m.game) : '' },
-    { key: 'endgames', dark: false, title: 'Endgames', text: `Play them out against Stockfish. ${t.done} of ${t.total} done.`,
-      cta: eg ? eg.title : 'Play one again', href: eg ? `#endgames/${eg.id}` : '#endgames', all: ['#endgames', 'All endgames'],
-      board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
-    { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
-      cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
-    { key: 'openings', dark: true, title: 'Opening practice', text: `Play ${top ? `your ${top.name}` : 'an opening'} against the replies masters choose. The coach steps in when you leave the book.`,
-      cta: 'Pick an opening', href: '#lines', board: miniBoardHtml(line.fen, (top || COMMON[0]).color, line.lastMove) },
-    { key: 'threats', dark: false, title: 'Spot the threat', text: `Before you move, find what your opponent is up to.${threats.left ? ` ${threats.left} from your games.` : threats.next ? ' You have spotted every one.' : ''}`,
-      cta: threats.left ? 'Find the next one' : 'See the threats', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
-      ...(threats.left ? { all: ['#threats', 'All threats'] } : {}),
-      board: threats.next ? miniBoardHtml(threats.next.fen, threats.next.userColor, threats.next.lastMove) : miniBoardHtml(THREAT.fen, THREAT.side) },
-  ];
+  return {
+    games: [
+      { key: 'mine', title: 'Puzzles', text: own.length ? toFind(left.length) : puzzles.length ? 'Five basic ones for now' : waiting ? 'One from Lichess for now' : 'From your games', href: '#train',
+        board: first ? board(first) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
+      { key: 'threats', title: 'Spot the threat', text: threats.left ? toFind(threats.left) : threats.next ? 'Every one spotted' : 'What is your opponent up to?', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
+        board: threats.next ? board(threats.next) : miniBoardHtml(THREAT.fen, THREAT.side) },
+      { key: 'finish', title: 'Unfinished wins', text: open.length ? `${open.length} to win` : unfinished.length ? 'Every one won' : 'Games you were winning', href: '#finish', board: board(open[0] || unfinished[0] || UNFINISHED) },
+    ],
+    study: [
+      { key: 'openings', title: 'Opening practice', text: opening.name, href: '#lines', board: miniBoardHtml(line.fen, opening.color, line.lastMove) },
+      { key: 'endgames', title: 'Endgames', text: eg ? `${eg.title} next` : `All ${t.total} done`, href: '#endgames', board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
+      { key: 'masters', title: 'Master games', text: m.game ? m.game.name || `${last(m.game.white)} against ${last(m.game.black)}` : 'Famous games', href: '#masters', board: m.game ? thumb(m.game) : '' },
+    ],
+    play: [{ key: 'survival', title: 'Survival', text: score ? `Best run ${score}` : 'Three mistakes end it', href: '#survival', board: miniBoardHtml(OPENER) }],
+  };
 }
 
+export const rowHtml = (c) => `<a class="pr-row" data-quad="${c.key}" href="${c.href}">${c.board}<span><b>${esc(c.title)}</b><small>${esc(c.text)}</small></span></a>`;
+let topSet = null; // the puzzles the button at the top plays
 export function renderPractice(opts) {
-  document.getElementById('pr-body').innerHTML = practiceCells(opts).map((c) => `<section class="quad${c.dark ? ' dark' : ''}" data-quad="${c.key}">
-      <div><h2>${c.title}</h2><p>${esc(c.text)}</p>
-        <p class="quad-go"><a class="txt u" href="${c.href}">${esc(c.cta)}</a>${c.all ? `<a class="txt" href="${c.all[0]}">${c.all[1]}</a>` : ''}</p></div>
-      <a class="quad-b" href="${c.boardHref || c.href}" tabindex="-1" aria-hidden="true">${c.board}</a>
-    </section>`).join('');
+  const top = practiceTop(opts), rows = practiceRows(opts);
+  topSet = top.set || null;
+  const label = (p) => `Play ${p.opponent ? `the position from your game against ${p.opponent}` : 'this position'}`;
+  document.getElementById('pr-top').innerHTML = `<div><h1>${esc(top.title)}</h1><p>${esc(top.text)}</p>
+      <div class="acts">${top.set ? `<button type="button" class="btn primary" data-top>${esc(top.cta)}</button>` : `<a class="btn primary" href="${top.href}">${esc(top.cta)}</a>`}${top.more ? `<a class="txt" href="${top.more[0]}">${top.more[1]}</a>` : ''}</div></div>
+    <div class="pr-boards">${top.boards.map((p) => (top.set ? `<button type="button" class="pc-board" data-top="${esc(p.id)}" aria-label="${esc(label(p))}">${board(p)}</button>` : board(p))).join('')}</div>`;
+  for (const [key, list] of Object.entries(rows)) document.getElementById(`pr-${key}`).innerHTML = list.map(rowHtml).join('');
+}
+export function wirePractice(play) {
+  document.getElementById('pr-top').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-top]');
+    if (b && topSet) play({ ...topSet, first: b.dataset.top || undefined });
+  });
 }
