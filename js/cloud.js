@@ -45,6 +45,14 @@ export const CONNECT_ERRORS = {
   last_one: 'Your account needs at least one connected chess account. Connect another one first.',
 };
 
+// What the database answers when a password can't be reset (supabase/recovery.sql), in plain words.
+export const RESET_ERRORS = {
+  wrong: 'That email and recovery key do not go together. Check both and try again.',
+  short: 'Choose a longer password (at least 6 characters).',
+  long: 'That password is too long. Choose one of at most 72 characters.',
+};
+const NO_KEYS = 'Recovery keys are not turned on for this site yet.';
+
 export function checkCredentials(email, password) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return 'Type your email address.';
   if (String(password || '').length < 6) return 'Passwords are at least 6 characters.';
@@ -118,6 +126,32 @@ export class Cloud {
     const s = this.session;
     this.session = null;
     if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
+  }
+
+  // A new recovery key for the signed-in player (supabase/recovery.sql). It is told once and never
+  // saved here; the key before it stops working.
+  async makeKey() {
+    try {
+      return (await this.rest('rpc/make_recovery_key', { method: 'POST', body: {}, answer: true })).key;
+    } catch (err) {
+      if (err.status === 404) err.message = NO_KEYS;
+      else if (err.status) err.message = `No new key was made: the account service answered with an error (${err.status}). Try again in a minute.`;
+      throw err;
+    }
+  }
+
+  // Signed out with the password forgotten: the key gives a new one. Resolves with the next key.
+  async resetPassword(email, key, password) {
+    const res = await this.fetch(`${this.cfg.url}/rest/v1/rpc/reset_password`, {
+      method: 'POST',
+      headers: this.headers(null, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ address: email.trim(), recovery_key: key, new_password: password }),
+    });
+    const r = await res.json().catch(() => ({}));
+    if (res.status === 404) throw new Error(NO_KEYS);
+    if (!res.ok) throw new Error(`The password was not changed: the account service answered with an error (${res.status}). Try again in a minute.`);
+    if (!r.key) throw new Error(RESET_ERRORS[r.error] || 'That did not work. Try again.');
+    return r.key;
   }
 
   // Connected chess accounts (supabase/connect.sql). Each call resolves with the list as it is now.

@@ -38,6 +38,7 @@
   node test/e2e-clock.mjs       # Clock management: rushed mistakes, time trouble, looking up older games, phones
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
+  node test/e2e-password.mjs    # the recovery key: shown with a new account, a new password with it, a new key from Settings, phones
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
