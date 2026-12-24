@@ -33,6 +33,7 @@ import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
 import { renderWeek, wireWeek } from './week-view.js';
+import { initFeedback } from './feedback.js';
 import { initSubmenus } from './submenu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -1630,6 +1631,10 @@ document.addEventListener('click', (e) => {
 // mixed a cached old file with a new page): log it and start the rest.
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
+safely('Feedback', () => initFeedback({
+  context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
+  token: async () => (cloud.user ? cloud.token() : null),
+}));
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
   // Old games just learned who played them: the open Your play page counts again.
