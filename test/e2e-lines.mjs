@@ -82,7 +82,7 @@ try {
   check(!await page.locator('#ol-panel .mm').count() && !/Ba4|Bxc6/.test(await panel()), 'masters\' moves stay hidden while it is your turn to find one');
   await says(/You're following 62 master games.*Ana Alpha – Bo Beta.*½-½, Test Cup, 2024.*Cy Gamma – Di Delta/);
   check(true, 'it says how many master games you are following, and names some');
-  check(await page.getAttribute('.ol-follow a', 'href') === 'https://lichess.org/broadcast/-/-/round123/gameone1#6', 'each opens at the position on the board');
+  check(await page.getAttribute('.ol-follow a', 'href') === '#game/round123/gameone1/6', 'each opens on this site at the position on the board');
   check(await page.evaluate(() => document.documentElement.dataset.winbar) === 'lines', 'the page behind the board is the evaluation bar');
   await page.waitForFunction(() => /^\d+%$/.test(document.querySelector('[data-win=lines] b').textContent), null, { timeout: 20000 });
   check(true, 'and it shows your winning chance: ' + await page.textContent('[data-win=lines]'));

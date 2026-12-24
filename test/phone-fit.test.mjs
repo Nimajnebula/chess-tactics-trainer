@@ -37,7 +37,7 @@ test('every page top with a short line for phones also has the long one, and onl
 });
 test('a board left open on another page does not hide the site\'s name on this one', () => {
   for (const m of css.matchAll(/:root:has\(([^{]*?):not\(\[hidden\]\)\)[^{,]*(\.side| main)\b/g)) assert.match(m[1], /^(\.view:not\(\[hidden\]\) > |#view-)/, m[0]);
-  assert.match(phones, /\.view:not\(\[hidden\]\) > :is\(#m-study, #eg-play, #fs-play, #th-play, #ol-play\):not\(\[hidden\]\)\) \.side/);
+  assert.match(phones, /\.view:not\(\[hidden\]\) > :is\(#m-study, #eg-play, #fs-play, #th-play, #ol-play, #gm-play\):not\(\[hidden\]\)\) \.side/);
 });
 test('Your games: a game that is not analyzed yet is one row with its button on a phone', () => {
   const view = readFileSync(new URL('../js/review-view.js', import.meta.url), 'utf8');

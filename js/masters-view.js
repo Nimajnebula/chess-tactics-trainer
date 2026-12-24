@@ -6,8 +6,9 @@ import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { analyzeMasterGame, MASTER_DEFAULTS } from './analyzer.js';
 import { chessComGames, lichessGames, pgnGames } from './importers.js';
-import { CLASSICS, TOP_PLAYERS } from './masters.js';
+import { CLASSICS, TOP_PLAYERS, classicPgn } from './masters.js';
 import { miniBoardHtml } from './lounge.js';
+import { idIn, ownHref } from './master-games.js';
 import { mountExplorer } from './explore.js';
 import { setWin, waitWin, showWinBar, winFor } from './winbar.js';
 import { libraryIndex, libraryGames, loadedGame, collectionOf, searchGames, PAGE_SIZE } from './master-library.js';
@@ -27,6 +28,13 @@ const findGame = (id) => allGames().find((g) => g.id === id) || loadedGame(id);
 // "Event, year" for the famous games; "Event, round 5" for games from the library
 // (broadcasts number boards too, "5.2", which readers don't need).
 const placeOf = (g) => (g.collection ? [g.event, g.round && `round ${String(g.round).split('.')[0]}`] : [g.event, g.year]).filter(Boolean).join(', ');
+
+// A game by its id, for the page that plays through it (js/game-view.js). Null when there is none.
+export async function masterGame(id) {
+  if (!findGame(id) && (await libraryIndex()).some((e) => e.id === collectionOf(id))) await libraryGames(collectionOf(id));
+  const g = findGame(id);
+  return g ? { white: g.white, black: g.black, place: placeOf(g), url: g.url, pgn: g.pgn || classicPgn(g) } : null;
+}
 
 let filter = 'All';
 let board = null;
@@ -316,7 +324,8 @@ function render() {
   const open = $('m-about').dataset.id === game.id && !!$('m-about').querySelector('details')?.open;
   $('m-about').dataset.id = game.id;
   $('m-about').innerHTML = `<div class="desk-top${s.done ? '' : ' rest'}"><h2>${esc(game.title)}</h2>
-      <p>${esc(game.white)} vs ${esc(game.black)}, ${esc(placeOf(game))}${game.url ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open the game</a>` : ''}</p>
+      <p>${esc(game.white)} vs ${esc(game.black)}, ${esc(placeOf(game))}</p>
+      <p><a href="${ownHref(game.id)}">Play through the whole game</a>${game.url && !idIn(game.url) ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it where it was played</a>` : ''}</p>
       <p><span class="found" role="img" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></p>
       ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>
       ${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}

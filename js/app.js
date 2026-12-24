@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
+import { initGame, showGame } from './game-view.js';
 import { initLines, showLines, linesActive } from './opening-practice-view.js';
 import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
@@ -86,9 +87,9 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 // Your play holds what used to be two pages of their own. Their addresses open it at that section.
 const PARTS = { weaknesses: 'profile', clock: 'profile', daily: 'practice' };
 const YOU_VIEWS = ['profile', 'week', 'openings', 'friends'];
-const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', scorecard: 'you', how: 'you', account: 'settings', import: 'analysis',
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', game: 'practice', scorecard: 'you', how: 'you', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -97,7 +98,7 @@ function route() {
   // there is an account or a linked username to manage.
   if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
-  const moved = location.hash !== lastHash;
+  const moved = location.hash !== lastHash, from = lastHash;
   if (lastHash !== null && moved) toTop();
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
@@ -122,6 +123,7 @@ function route() {
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
   if (v === 'lines') showLines(arg, rest);
+  if (v === 'game') showGame(location.hash, from);
   if (v === 'analysis') showReview(arg && decodeURIComponent(arg));
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
@@ -145,7 +147,7 @@ function route() {
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // like Masters and Endgames, it shows its own bar once a position is open
   else if (v === 'threats') showThreats(arg);
-  else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  else if (!['analysis', 'masters', 'endgames', 'game'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
   if (part && moved) stayHere();
   if (part && moved) $(part === 'daily' ? 'potw' : part).scrollIntoView();
@@ -1818,6 +1820,7 @@ safely('Masters', initMasters);
 safely('Endgames', () => initEndgames({ session: daySteps }));
 safely('Unfinished wins', initFinish);
 safely('Opening practice', initLines);
+safely('Master game', initGame);
 safely('Spot the threat', () => initThreats({ session: daySteps }));
 safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
