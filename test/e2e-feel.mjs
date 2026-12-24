@@ -198,9 +198,10 @@ try {
     check(tabs.length === 2 && tabs.every((t) => !t.cut && t.right <= 375) && Math.abs(tabs[0].w - tabs[1].w) <= 1, 'Create account and Sign in are the same width, with nothing cut off: ' + tabs.map((t) => t.w).join(', '));
     await page.evaluate(() => localStorage.setItem('tactics-trainer.welcomed', '1'));
     await page.goto(`${URL_}#train`);
-    await page.waitForSelector('#puzzle-card .btn.primary');
+    await page.waitForSelector('#puzzle-card .starter a');
     const acts = await page.$$eval('#puzzle-card .acts > *', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height), Math.round(r.width)]; }));
-    check(acts[0][2] > 320 && acts.every((a) => a[1] >= 44), 'an empty Train has one wide button and even links under it: ' + JSON.stringify(acts));
+    const add = await page.$eval('#puzzle-card .starter a', (e) => e.getBoundingClientRect().height);
+    check(acts.length === 3 && acts.every((a) => a[1] >= 44) && add >= 44, 'Train without games has a puzzle, with buttons and a link to add games that are easy to tap: ' + JSON.stringify(acts) + ', ' + Math.round(add));
     for (const v of ['library', 'openings', 'scorecard', 'profile']) {
       await page.goto(`${URL_}#${v}`);
       await page.waitForSelector(`#view-${v} .empty-page .btn.primary`);

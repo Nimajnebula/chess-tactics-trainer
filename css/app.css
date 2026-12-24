@@ -2119,6 +2119,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .coach:empty { display: none; }
 #view-train .card > :is(.acts, .row) { margin-top: 12px; min-height: 56px; }
 #view-train .more { display: flex; flex-direction: column; min-height: var(--bd); gap: 20px; }
+#view-train .card > .starter { margin-top: 22px; font-size: 14px; line-height: 1.5; } .starter a { color: inherit; font-weight: 600; white-space: nowrap; padding: 14px 0; }
 #view-train .card > .gain { margin-top: 10px; } .gain b { font-weight: 600; } .gain span { margin-left: 6px; font-weight: 600; }
 #view-train .card.over.ok > .say { animation: say .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes say { from { transform: translateY(10px); } }
@@ -2465,6 +2466,7 @@ button.cm.show { white-space: nowrap; }
 .empty-page h2 { max-width: 14em; } .empty-page > div > p { max-width: 32em; margin: 14px 0 32px; }
 .empty-page dl { margin: 0; }
 .empty-page dl > div { padding: 16px 0; border-top: 1px solid var(--line); } .empty-page dl > div:last-child { border-bottom: 1px solid var(--line); }
+.ep-board { display: block; width: 100%; max-width: 400px; justify-self: end; } .ep-board:hover .mini { box-shadow: 0 0 0 4px var(--pick); }
 .empty-page dt { font: 600 19px/1.3 var(--body-font); } .empty-page dd { margin: 2px 0 0; color: var(--muted); }
 
 /* ---------- The end of today's set ---------- */
@@ -2665,6 +2667,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   #view-train :is(.walnut, .board-wrap) { width: 100%; margin: 0; }
   #view-train #puzzle-card { order: 4; margin-top: 18px; }
   #view-train .card { display: flex; flex-direction: column; } #view-train .card > .gain { order: 1; }
+  #view-train .card > p.starter { order: 5; margin-top: 0; }
   #view-train .card > h2 { font-size: 28px; } #view-train .card > p { margin-top: 8px; } #view-train .card > :is(.acts, .row) { margin-top: 8px; }
   #p-facts { order: 5; margin: 18px 0 0; gap: 14px; }
   #p-more:not([hidden]) { order: 6; margin-top: 10px; max-height: none; grid-template-columns: auto 1fr; column-gap: 20px; }
