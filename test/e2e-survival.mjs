@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
-import { classicPuzzles } from '../js/survival.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8775', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
@@ -33,7 +32,7 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 // Every position the survival page can show, by piece placement.
 const known = new Map();
 const lichess = JSON.parse(readFileSync(`${root}data/level-puzzles.json`, 'utf8')).puzzles.map(([, fen, , answer]) => ({ fen, solution: answer.split(' ') }));
-for (const p of [...lichess, ...classicPuzzles(), own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
+for (const p of [...lichess, own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
@@ -112,9 +111,9 @@ try {
   await page.click('nav a[data-view="practice"]'); await page.click('[data-quad=survival] a.u');
   await page.waitForSelector('#sv-start');
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'Survival is one of the Practice pages');
-  await page.waitForFunction(() => /\d+ puzzles:/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  await page.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
-  check(/2 from other players/.test(pool) && /1 from your games/.test(pool) && /famous combinations/.test(pool) && /from Lichess/.test(pool), 'the pool counts every source: ' + pool);
+  check(/^\d+ Lichess puzzles, rated \d+ to \d+\.$/.test(pool), 'only Lichess puzzles, with their ratings: ' + pool);
   const yellow = () => page.$$eval('#view-survival button, #view-survival a', (els) => els.filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === 'rgb(255, 214, 68)').map((e) => e.id).join());
   const look = () => page.evaluate(() => { const d = document.documentElement; return { bar: d.dataset.winbar, rest: 'rest' in d.dataset, mine: +d.style.getPropertyValue('--mine'), words: document.querySelector('[data-win=survival]').textContent.replace(/\s+/g, ' ').trim() }; });
   const tops = () => page.evaluate(() => ['[data-win=survival]', '#sv-panel .say', '#sv-stats .solved', '#sv-stats .sv-lives', '#sv-board'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top)).join());
@@ -155,12 +154,12 @@ try {
   for (let k = 0; k < 3; k++) {
     const fen = await placement('#sv-board');
     const p = known.get(fen);
-    if (!p) { check(false, 'unknown survival position ' + fen); break; }
+    if (!lichess.some((x) => x.fen === p?.fen)) { check(false, 'not a Lichess puzzle position ' + fen); break; }
     for (let i = 0; i < p.solution.length; i += 2) { await move('#sv-board', p.solution[i]); await page.waitForTimeout(800); }
     await page.waitForFunction((n) => document.querySelector('#sv-stats .stat.solved b')?.textContent === String(n), k + 1);
     await page.waitForFunction(() => /^\d+% chance/.test(document.querySelector('[data-win=survival]').textContent), null, { timeout: 1400 }).catch(() => {});
     const up = await look();
-    check(!up.rest && /^\d+% chance/.test(up.words), 'solved, the bar comes on: ' + up.words);
+    check(!up.rest && /^\d+% chance/.test(up.words) && await page.getAttribute('.sv-about a', 'href').then((h) => /lichess\.org\/training\/\w+$/.test(h)), 'solved, the bar comes on: ' + up.words);
     check(await tops() === at, 'and the words stay where they were');
     await page.waitForFunction((n) => document.querySelector('#sv-panel .sv-about')?.textContent.startsWith(`Puzzle ${n + 1},`), k + 1);
     ratings.push(+(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0]);
@@ -261,8 +260,18 @@ try {
   await p2.click('[data-src-switch="mine"]');
   check(await p2.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Back to your puzzles switches back');
   await p2.goto(URL0 + '#survival');
-  await p2.waitForFunction(() => /famous combinations/.test(document.querySelector('#sv-pool')?.textContent || ''));
-  check(!/other players/.test(await p2.textContent('#sv-pool')), 'Survival works on the famous combinations alone');
+  await p2.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  check(true, 'Survival needs no database');
+  // The puzzle file does not load: it says so, and Start a run tries again.
+  await p2.route('**/data/level-puzzles.json*', (r) => r.fulfill({ status: 404, body: '' }));
+  await p2.reload();
+  await p2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  await p2.click('#sv-start'); await p2.waitForTimeout(300);
+  check(await p2.isVisible('#sv-start') && /could not be loaded/.test(await p2.textContent('#sv-pool')), 'without the puzzles it says so instead of starting');
+  await p2.unroute('**/data/level-puzzles.json*');
+  await p2.click('#sv-start');
+  await p2.waitForSelector('#sv-panel .sv-rating');
+  check(true, 'and Start a run works once they load');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {

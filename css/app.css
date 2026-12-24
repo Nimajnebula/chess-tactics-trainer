@@ -1309,7 +1309,7 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
   .ex-wrap.exploring { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 }
 
-/* ==============================================================
+/* =======================================================}
    Cleaner pass (v3, from the Figma mockup): a slimmer header with an
    underline for the page you are on and the utility links (Import, How it
    works, Account) grouped on the right; underline tabs for the Puzzles
@@ -1399,7 +1399,7 @@ main { padding-top: 30px; }
 /* Masters: an empty board holds each card's place until its position is drawn. */
 .mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }
 
-/* ==============================================================
+/* =======================================================}
    Phone polish: on a board page the board and the next step come first,
    filters fit without being cut off, the board runs nearly edge to edge,
    and tabs and buttons are easy to tap.
@@ -1780,7 +1780,7 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .rt-tip.end { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
 .rt-tip.start { transform: translate(-8px, calc(-100% - 12px)); }
 
-/* ==============================================================
+/* =======================================================}
    First visit (account, chess accounts, first games), Settings, and the
    Analysis page's list of your latest games.
    ============================================================== */
@@ -1957,7 +1957,7 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 }
 @media (max-width: 600px) { #view-analysis:has(.rv-last) .head .lede { display: none; } }
 
-/* =====================================================================
+/* ==============================================================}
    Winning Side (Ben's pick, Dec 2026): the page is an evaluation bar.
    Your color rises from the bottom of the page as high as your chance of
    winning (js/winbar.js sets --mine). Black and white fields, one yellow
@@ -2437,10 +2437,10 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-count span, .switch input { border-width: 2px; }
 
 /* ---------- Boards to play on: Masters, Endgames ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-:is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
-:is(#m-study, #eg-play, #fs-play) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #fs-play) .board-wrap { max-width: none; }
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:is(#m-study, #eg-play, #fs-play, #th-play) > .panel > .card { padding: 0; background: none; }
+:is(#m-study, #eg-play, #fs-play, #th-play) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2528,6 +2528,33 @@ button.cm.show { white-space: nowrap; }
 #view-week .pc-board, #view-week .pc-board:hover { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: 400 16px/1.4 var(--body-font); text-align: left; }
 .wr-boards span { display: block; margin-top: 10px; overflow-wrap: anywhere; }
 
+/* ---------- Your clock ---------- */
+.ck-chart { margin: 0 0 56px; }
+.ck-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 32px; margin: 0 0 24px; }
+.ck-chart figcaption > b { font: 600 28px/1.15 var(--head-font); letter-spacing: -.025em; }
+.ck-legend { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; } .ck-legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.ck-plot { position: relative; height: 300px; margin-left: 52px; border-bottom: 1px solid var(--ink); touch-action: pan-y; }
+.ck-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ck-plot path { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ck-grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.ck-y { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); color: var(--muted); font-size: 14px; }
+.ck-low { position: absolute; inset: 90% 0 0; background: var(--soft); } .ck-low span { position: absolute; right: calc(100% + 10px); top: 50%; width: 46px; transform: translateY(-50%); color: var(--muted); font-size: 13px; line-height: 1.1; text-align: right; }
+.ck-x { position: relative; height: 26px; margin: 8px 0 0 52px; color: var(--muted); font-size: 14px; } .ck-x span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ck-key, .ck-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.ck-dot { position: absolute; margin: -5px; box-shadow: 0 0 0 1.5px var(--bg); }
+.ck-key.line { width: 20px; height: 3px; border-radius: 0; background: var(--ink); }
+:is(.ck-key, .ck-dot).rushed { background: var(--cost); } :is(.ck-key, .ck-dot).trouble { background: var(--pick); border-radius: 0; }
+:is(.ck-key, .ck-dot).time { background: var(--bg); border: 2px solid var(--muted); box-sizing: border-box; }
+.ck-dot.on { z-index: 2; outline: 2px solid var(--ink); outline-offset: 2px; }
+.ck-tip { position: absolute; z-index: 3; padding: 8px 12px; background: var(--side-b); color: #fff; font-size: 14px; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1px var(--n-line); } .ck-tip[hidden] { display: none; }
+.wr-cost .ck-key { margin-right: 10px; }
+#ck-mistakes li > button { margin-top: 12px; min-height: 44px; }
+.ck-easy { margin: 0; padding: 0; list-style: none; }
+.ck-easy li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid var(--line); } .ck-easy li:last-child { border-bottom: 1px solid var(--line); }
+.ck-easy a { min-width: 0; color: inherit; text-decoration: none; } .ck-easy a:hover b { text-decoration: underline; text-underline-offset: 5px; } .ck-easy a > * { display: block; overflow-wrap: anywhere; }
+.ck-easy a > b { font-size: 19px; } .ck-easy span { color: var(--muted); } .ck-easy li > b { flex: none; }
+.ck-left, .ck-how { margin-top: 40px; } .ck-left + .ck-how { margin-top: 8px; } #ck-mistakes h2 { margin-bottom: 22px; }
+
 /* ---------- Play it out ---------- */
 #view-train .card.playing > .po-turn { font-weight: 600; }
 .card.playing .acts > .txt:disabled { opacity: .45; }
@@ -2593,6 +2620,7 @@ button.cm.show { white-space: nowrap; }
   #view-train .card.why > .acts { grid-area: 1 / 2; margin: 0; min-height: 0; } #view-train .card.why > .acts .btn { min-height: 48px; padding: 0 18px; } #view-train .card.why > .status { grid-column: 1 / -1; }
   .mshelf-bar { flex-direction: column; align-items: stretch; } .mshelf-pick select { width: 100%; }
   .wr-two { grid-template-columns: minmax(0, 1fr); gap: 36px; } .wr-nums { margin-bottom: 32px; } #wr-fix { margin-top: 40px; }
+  .ck-chart { margin-bottom: 40px; } .ck-chart figcaption > b { font-size: 23px; } .ck-plot { height: 220px; } .ck-tip { white-space: normal; max-width: 220px; }
   .wr-boards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 22px; } .wr-boards span { font-size: 14px; } #wr-fix .btn { flex: 1 0 100%; }
   .foot { margin-top: 36px; }
   .nums { gap: 10px 32px; } .nums b, .stat b, .stat.total b, .stat.streak b { font-size: 24px; }
@@ -2665,11 +2693,11 @@ button.cm.show { white-space: nowrap; }
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :is(#m-study, #eg-play, #fs-play, #th-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play, #th-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2714,26 +2742,62 @@ button.cm.show { white-space: nowrap; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
 
-/* ---------- Unfinished wins ---------- */
+/* ---------- Unfinished wins, Spot the threat ---------- */
 /* The words are straight on the bar, so they are drawn like the ones on Train. They stay where
    they are while the edge moves behind them. */
-#fs-play > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
-#fs-play :is(.fs-back, #fs-about > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
-#fs-play .card, #fs-about { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
-#fs-play .card > *, #fs-about > * { margin: 0; }
-#fs-play .po-turn { font-weight: 600; min-height: 3em; }
-#fs-play .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-#fs-about h2 { font-size: 20px; }
+:is(#fs-play, #th-play) > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
+:is(#fs-play, #th-play) :is(.fs-back, :is(#fs-about, #th-about) > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+:is(#fs-play, #th-play) .card, :is(#fs-about, #th-about) { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+:is(#fs-play, #th-play) .card > *, :is(#fs-about, #th-about) > * { margin: 0; }
+:is(#fs-play, #th-play) .po-turn { font-weight: 600; min-height: 3em; }
+:is(#fs-play, #th-play) .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+#th-about h2, #fs-about h2 { font-size: 20px; }
 .fs-back { align-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
 .fs-back::before { content: "\2190"; margin-right: 8px; }
 .fs-none { max-width: 34em; }
 @media (max-width: 860px) {
-  #fs-play > .panel { gap: 12px; }
-  #fs-play .card { gap: 6px; }
-  #fs-play .po-turn { min-height: 0; }
-  #fs-play .fs-back { order: 1; }
+  :is(#fs-play, #th-play) > .panel { gap: 12px; }
+  :is(#fs-play, #th-play) .card { gap: 6px; }
+  :is(#fs-play, #th-play) .po-turn { min-height: 0; }
+  :is(#fs-play, #th-play) .fs-back { order: 1; }
 }
+/* Said about each step: the threat on the board, then your answer. */
+#th-play .card > .say { font: 600 clamp(26px, 2.2vw, 38px)/1.1 var(--head-font); letter-spacing: -.02em; }
+#th-play .th-step { font-weight: 600; }
+#th-about a { color: inherit; }
+@media (min-width: 861px) { #th-play .card { min-height: 230px; align-content: start; } }
+#th-play .th-msg { min-height: 1.5em; font-weight: 600; }
+.th-go { margin: 20px 0 0; }
+/* A last square with no neighbor takes the whole row. */
+.quad:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  #th-play .card > .say { font-size: 24px; }
+  .quad:nth-child(5) { background: var(--side-b); color: #fff; }
+}
+/* Eight or more tabs still fit in one row beside a small window's edge. */
+@media (min-width: 861px) and (max-width: 1060px) { .head .subnav { gap: 4px 16px; } #view-survival > .head .subnav { gap: 0 14px; margin-bottom: 12px; } #view-survival > .head .subnav a { min-height: 32px; } .head .subnav a, .head .subnav a.on { font-size: 15px; } }
 
+/* ---------- Friends ---------- */
+.fr { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px 72px; align-items: start; } .fr[hidden] { display: none; }
+.fr > * { display: grid; gap: 56px; } .fr section > p, .fr-gate p { margin: 0; max-width: 36em; } #fr-asking:empty, #fr-people:empty { display: none; }
+.fr-gate { display: grid; gap: 14px; justify-items: start; }
+#fr-feed .acts { margin: 20px 0 0; } #fr-feed .mgrid { margin-top: 28px; }
+#fr-asking, #fr-people { display: grid; gap: 40px; }
+.fr-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding: 22px 24px; background: var(--soft); } .fr-ask h2 { margin: 0 0 4px; }
+.fr-ask .acts, #fr-feed .acts, .fr-gate .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.fr-ask a, .fr-list a, .fr-own a { color: inherit; text-underline-offset: 4px; }
+.fr-move .mcard-link, .fr-move .mcard-link:hover { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fr-form { display: grid; gap: 14px; margin-top: 14px; } .fr-form label { display: grid; gap: 6px; font-weight: 600; } .fr-form :is(input, select) { width: 100%; min-height: 48px; } .fr-form button { justify-self: start; }
+#fr-msg { min-height: 1.5em; margin: 10px 0 0; }
+.fr-list { list-style: none; margin: 8px 0 0; padding: 0; } .fr-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.fr-list li > div { display: grid; } .fr-list b { overflow-wrap: anywhere; } .fr-list .txt { flex: none; font-size: 16px; }
+.fr-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px; margin: 22px 0 0; padding: 0; list-style: none; } .fr-own li > :is(b, a) { display: block; margin-top: 8px; overflow-wrap: anywhere; } .fr-own li > a { margin-top: 2px; font-size: 16px; }
+#fr-own > .meta, #fr-status { margin: 14px 0 0; }
+@media (max-width: 1180px) { .fr { grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; } }
+@media (max-width: 860px) {
+  .fr { grid-template-columns: minmax(0, 1fr); gap: 44px; } .fr > * { display: contents; } #fr-mine { order: 1; }
+  .fr-own { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .fr-form button { justify-self: stretch; }
+}
 /* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
 .fb.txt { flex: none; color: var(--ink); font-weight: 500; }
 .fb svg, #view-train .set-line .fb { display: none; }
@@ -2758,7 +2822,7 @@ button.cm.show { white-space: nowrap; }
 [data-page=survival] .foot { display: none; }
 #view-survival { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 286px))); }
 [data-winbar=survival] :is(#view-survival > .head > :is(h1, .subnav), #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
-[data-winbar=survival] :is(.subnav a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
+[data-winbar=survival] :is(.subnav a, .sv-about a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
 #view-survival > .head { display: block; margin: 0; padding: 0; background: none; }
 #view-survival > .head h1 { font-size: clamp(38px, 4.45vw, 64px); max-width: 9em; }
 #view-survival > .head .subnav { flex-wrap: wrap; gap: 0 22px; margin: 0 0 28px; }

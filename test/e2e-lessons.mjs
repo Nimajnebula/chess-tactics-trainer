@@ -141,10 +141,10 @@ async function week() {
   check(/0% to|%|No games/.test(await text('#wr-title')), 'the week before has its own page');
   for (const w of [1200, 1000, 870]) {
     await page.setViewportSize({ width: w, height: 860 });
-    for (const v of ['profile', 'week', 'weaknesses', 'openings']) {
+    for (const v of ['profile', 'week', 'weaknesses', 'clock', 'openings', 'friends']) {
       await go(`#${v}`, `#view-${v} .subnav a`);
       const box = await page.evaluate((id) => { const a = [...document.querySelectorAll(`#view-${id} .subnav a`)].map((e) => e.getBoundingClientRect()); return { rows: new Set(a.map((r) => Math.round(r.top))).size, right: Math.max(...a.map((r) => r.right)) }; }, v);
-      check(box.rows === 1 && box.right <= w, `${v}: the four tabs stay on one row at ${w}px`);
+      check(box.rows === 1 && box.right <= w, `${v}: the six tabs stay on one row at ${w}px`);
     }
   }
   await page.setViewportSize(DESK);

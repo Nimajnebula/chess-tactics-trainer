@@ -22,7 +22,7 @@ Five pages, in the top bar (at the bottom of the screen on phones), and Settings
 - **Train**: one puzzle at a time. Another list can be picked beside the board. The list says whose puzzles they are: *My games*, *Everyone* (puzzles players shared, nearest to your rating first), or *My level*: 2,058 Lichess puzzles from beginner to about 2350, nearest to your puzzle rating first (`js/level.js`, `data/level-puzzles.json`). They never join your collection. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even. *Share* makes a link with the whole puzzle in it (`js/share-link.js`), so a friend can solve it with no account: nothing is stored on a server, and the link names neither the opponent nor the game. Chats show one picture for every link, `img/share.png` (`node tools/share-image.mjs` draws it), because a static site can't make one for each puzzle.
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
-- **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. Openings and Strengths and weaknesses are its other tabs. *Does practice carry over?*, on the Tactics scorecard, compares how often you found each tactic you practiced before you started and since (`js/carry-over.js`). It needs 8 chances on each side, and calls a change a change only when luck would rarely make one that big.
+- **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. *Your clock* (`js/clock.js`) reads the clock times in your games: which big mistakes were rushed, which came in time trouble, and where time went on easy moves. Games imported before clock times were kept are looked up once. Openings and Strengths and weaknesses are its other tabs. *Does practice carry over?*, on the Tactics scorecard, compares how often you found each tactic you practiced before you started and since (`js/carry-over.js`). It needs 8 chances on each side, and calls a change a change only when luck would rarely make one that big.
 - **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the site's colors, the board and the pieces (`js/theme.js`), adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
 **The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
@@ -78,6 +78,12 @@ To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS`
 ## Unfinished wins
 
 The **Unfinished wins** page under Practice collects every game where your winning chances reached 80% and you lost or drew. Each one opens at the last position where the win was still there, and you play it against Stockfish until you win it: by checkmate, or by still having at least a 95% chance after 10 moves. You can take back moves and start over. New imports save the position with the game. Games imported before that use their puzzles, or are looked up on Chess.com or Lichess when the page opens, 20 at a time.
+
+## Spot the threat
+
+The **Threats** page under Practice collects the mistakes where your opponent was already threatening something before you moved, and your move let it happen. You play the opponent's move first, then your own answer to it. The background stays neutral until your last move is played.
+
+`js/threat.js` finds them. Stockfish looks at the position before your move as if it were the opponent's turn. Their best move counts as a threat when it mates or wins something, costs you at least 20 points of winning chances, and was still there after the move you played. Any other move that is just as strong has to be a threat too, and is accepted as an answer. In 100 mistakes from 48 club games on Lichess, 16 had one. New imports save the threat with the puzzle; very large imports and older puzzles are looked at while the page's list is open. Asking to be shown the move keeps the position on the list.
 
 ## Endgames
 
@@ -201,6 +207,18 @@ To turn on sharing (free Supabase project, about five minutes):
 
 Note: Supabase pauses free projects after a week with no traffic; the move of the day is hidden until it is woken up in the dashboard.
 
+## Friends
+
+The **Friends** page under You is a friends list and a feed of friends' brilliant moves, each one a puzzle: you get the position and look for the move. It needs an account with a connected Chess.com or Lichess account; everything else on the site works without it.
+
+- **Adding a friend**: by Chess.com or Lichess name. Nothing is shown until they accept, and either of you can end it at any time. A declined request isn't told to the one who asked.
+- **What counts as brilliant** (`js/brilliant.js`): the grade on the Games page (a sound sacrifice, close to the best move, in a position that wasn't already won), and on top of that the piece that moved is the one given up, and it still holds after a longer look by Stockfish. So a move marked brilliant on the Games page is sometimes left out. New games are checked as they are imported, and older ones 20 at a time while the Friends page is open.
+- **What a friend sees**: your connected names, and for each brilliant move the position, the move, both players' names, ratings and titles, the time control and the date. Only from your own games on accounts you connected. Never your email, the result or a link to the game, or your other puzzles. The database decides this (`private.friends_page` in `supabase/friends.sql`), not the page.
+
+Solving a friend's move doesn't change your puzzle rating, and friends are never ranked or compared.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`, `accounts.sql` and `connect.sql`), paste `supabase/friends.sql` and run it. It must end with **ready**. Running it again is safe. Until it is run, the page says friends are not turned on yet and the rest of the site is unchanged.
+
 ## Feedback
 
 **Feedback** in the header (a speech bubble on phones, beside the board on Train) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
@@ -263,10 +281,13 @@ node test/e2e-daily.mjs              # Move of the day, with a mocked shared dat
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
+node test/e2e-clock.mjs              # Your clock: rushed mistakes, time trouble, older games
+node test/e2e-threats.mjs            # Spot the threat: find the opponent's move, then your answer
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
 node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
+node test/e2e-friends.mjs            # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database)
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
@@ -292,6 +313,8 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/feedback.js`, `supabase/feedback.sql` | The Feedback button and form, and the table messages go to |
+| `js/brilliant.js` | Finds the brilliant moves in your games |
+| `js/friends.js`, `js/friends-view.js`, `supabase/friends.sql` | The Friends page: its wording and checks, its screen, and who can see what |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
 | `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |

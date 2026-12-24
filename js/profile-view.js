@@ -74,7 +74,7 @@ export function renderProfile() {
   const low = prof.weakest;
   const lowArea = low ? area(low.key) : null;
   const drill = lowArea?.drill;
-  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => bar(plain(a.name), a.rating, { key: a.key, note: `${a.line}${a.early ? ' Few games so far, so this is an early estimate.' : ''}`, go: drill && a.key === low.key ? `<a class="btn primary" href="${esc(drill.href)}">Practice this</a>` : '' })).join('');
+  const bars = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((a) => bar(plain(a.name), a.rating, { key: a.key, note: `${a.line}${a.early ? ' Few games so far, so this is an early estimate.' : ''}`, go: drill && a.key === low.key ? `<a class="btn primary" href="${esc(drill.href)}">${low.key === 'time' ? 'See your clock' : 'Practice this'}</a>` : '' })).join('');
   const ops = openingStats(games, []).filter((o) => o.name).slice(0, 8);
   body.innerHTML = `
     ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account/link">Link your account</a>.</p>` : ''}
