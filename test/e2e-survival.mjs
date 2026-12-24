@@ -120,7 +120,7 @@ try {
   // No words of the page run into each other, whatever the window.
   const clear = async (when) => {
     const was = page.viewportSize(), hits = [];
-    for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 600], [1100, 800], [900, 640], [768, 1024], [390, 844], [360, 640]]) {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 600], [1100, 800], [900, 640], [768, 1024], [390, 844], [360, 640], [1200, 800], [1200, 900], [1181, 1000], [1280, 1000], [1366, 1200]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
       hits.push(...await page.evaluate((tag) => {
@@ -132,7 +132,7 @@ try {
     }
     await page.setViewportSize(was);
     await page.waitForTimeout(800);
-    check(!hits.length, `${when}, nothing overlaps in nine window sizes: ${hits.join('; ') || 'clear'}`);
+    check(!hits.length, `${when}, nothing overlaps in 14 window sizes: ${hits.join('; ') || 'clear'}`);
   };
   check((await look()).bar === 'survival' && (await look()).mine === 50, 'the page is the evaluation bar, at rest before a run');
   check(await yellow() === 'sv-start', 'Start a run is the one yellow button');

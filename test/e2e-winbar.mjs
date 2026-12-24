@@ -69,14 +69,17 @@ try {
     return out;
   };
   const same = (t) => t.every((x) => x === t[0]);
+  // Wide and narrow, short and tall: the board's side follows whichever is smaller, so each mix lays out differently.
+  const SIZES = [1181, 1200, 1280, 1366, 1440, 1600, 1920].flatMap((w) => [560, 650, 720, 800, 900, 1000, 1200].map((h) => [w, h])).concat([[861, 700], [900, 600], [1024, 768], [1024, 1366], [1100, 800], [1180, 1000], [768, 1024], [390, 844], [360, 640]]);
   // The chance never lands on other words, with Details closed or open, whatever the window.
   const clear = async (when) => {
     const was = page.viewportSize(), hits = [];
     for (const open of [false, true]) {
       if (open) await page.click('#p-details');
-      for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 560], [1100, 800], [900, 600], [768, 1024], [390, 844]]) {
+      for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
-        await page.waitForTimeout(200);
+        await page.evaluate(() => { document.getAnimations().forEach((a) => a.finish()); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
         hits.push(...await page.evaluate((tag) => {
           const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1);
           const l = seen('[data-win=train]')[0].getBoundingClientRect();
@@ -87,7 +90,7 @@ try {
     await page.click('#p-details');
     await page.setViewportSize(was);
     await page.waitForTimeout(800);
-    check(!hits.length, `${when}, the chance covers no other words, Details closed or open: ${hits.join('; ') || 'clear'}`);
+    check(!hits.length, `${when}, the chance covers no other words, Details closed or open, in ${SIZES.length} window sizes: ${hits.join('; ') || 'clear'}`);
   };
   const homeTops = await tops('#t-title', '#t-sub', '#t-acts');
   check(same(homeTops), 'the words of Today stay put while the bar moves: ' + homeTops.join(' | '));
