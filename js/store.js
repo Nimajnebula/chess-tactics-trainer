@@ -155,10 +155,13 @@ export function updatePuzzle(id, fields) {
   return true;
 }
 
+// Analyzing a game again keeps that you won its position on the Unfinished wins page.
+const playedOut = (g) => (g?.wonOut ? { wonOut: g.wonOut, ...(g.wonOutMoves ? { wonOutMoves: g.wonOutMoves } : {}) } : {});
+
 export function addGame(gameId, puzzles, summary) {
   const first = analysedAt(gameId) || Date.now();
   state.analysed[gameId] = Date.now();
-  if (summary) { state.games[gameId] = { id: gameId, ...summary, first }; touch('g', gameId); }
+  if (summary) { state.games[gameId] = { id: gameId, ...summary, ...playedOut(state.games[gameId]), first }; touch('g', gameId); }
   for (const p of puzzles) {
     if (!state.puzzles[p.id]) { state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() }; touch('p', p.id); }
   }

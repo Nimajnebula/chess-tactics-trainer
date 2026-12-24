@@ -5,6 +5,7 @@ import { moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 import { gameSkills, pgnClocks, SKILL_RULES } from './skill-stats.js';
 import { userResult, lostOnTime } from './openings.js';
 import { PEER_NODES } from './skill-score.js';
+import { findLead } from './finish.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -269,8 +270,14 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     win: all.win, material: fens.map(pieceMaterial), clocks: isDaily(game) ? null : pgnClocks(game.pgn),
     color: game.userColor, first: moves[0].color, result: userResult(game), onTime: lostOnTime(game.how), nodes,
   });
+  // A game you were winning and didn't win keeps the last position where the win was there (js/finish.js).
+  const look = async (fen) => {
+    if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+    return (await evaluate(engine, fen, 1, cfg.depth, new Map(), cfg.confirmNodes)).win;
+  };
+  const lead = ['loss', 'draw'].includes(userResult(game)) ? await findLead(moves, track, look) : null;
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}) };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}), ...(lead ? { lead } : {}) };
   return { puzzles, summary };
 }
 

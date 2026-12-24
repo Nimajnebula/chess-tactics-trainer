@@ -10,6 +10,8 @@ export const EMPTY = {
     rows: [['What costs you most', 'Missed forks, say, or endgames you were winning.'], ['What you do well', 'So you know which positions to aim for.'], ['What to do about it', 'Puzzles from your own games for each weak spot.']] },
   openings: { title: 'How each opening treats you', text: 'Every opening you play gets its own score, as White and as Black.',
     rows: [['Your score', 'How many points you take with it.'], ['After 15 moves', 'Whether you leave the opening better or worse.'], ['What decided it', 'The move each game turned on.']] },
+  finish: { title: 'The wins that got away', text: 'Games you were winning and didn\'t win collect here.',
+    rows: [['The position', 'The last moment the win was still there.'], ['Stockfish defends', 'You play your side until you win.'], ['No clock', 'Take back a move or start over as often as you like.']] },
   scorecard: { title: 'Every tactic, counted', text: 'Forks, pins, skewers and mates from your games, side by side.',
     rows: [['Found', 'The ones you saw and played.'], ['Missed', 'The ones that were there for you.'], ['Allowed', 'The ones you let your opponent have.']] },
 };

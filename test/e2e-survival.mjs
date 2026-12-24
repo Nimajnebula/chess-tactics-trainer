@@ -125,7 +125,7 @@ try {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
       hits.push(...await page.evaluate((tag) => {
-        const els = [...document.querySelectorAll('[data-win=survival], #view-survival .subnav, #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top), .sv-top > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
+        const els = [...document.querySelectorAll('[data-win=survival], #view-survival .subnav, #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
         const out = document.documentElement.scrollWidth > innerWidth ? [`${tag}: too wide`] : [];
         els.forEach((a, i) => els.slice(i + 1).forEach((b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) out.push(`${tag}: ${a.id || a.className} on ${b.id || b.className}`); }));
         return out;
