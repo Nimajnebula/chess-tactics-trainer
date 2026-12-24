@@ -69,7 +69,7 @@ There are 19 famous games with 44 moments, in `js/masters.js`.
 
 ### Games from top events
 
-Next to the famous games, each top event is in the same menu at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
+Next to the famous games, each top event is in the same menu at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), which Lichess releases under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
 
 To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS` in `tools/build-master-library.mjs` and run `node tools/build-master-library.mjs [event ids]` (a few seconds a game). It keeps decisive classical games of 30 plies or more, leaves out rapid, blitz, armageddon and playoff games, and keeps up to four moments a game.
 
@@ -102,6 +102,16 @@ The **Openings** page groups every imported game by opening (or by variation) an
 - **why**: how often you came out of the opening better or worse, how often you converted a good position, and what decided each loss (worse out of the opening, an early mistake, a mistake after move 15, the clock, or a slow slide). Mistakes you repeated in the same position are called out, with buttons to practice them.
 
 - **what to play for** with your color, and up to four **well-known mistakes** in that opening to avoid or punish, with links to the studies they come from. A mistake that would answer one of your unsolved puzzles is left out.
+
+### What masters play here
+
+For a position from the opening, a small table shows the moves masters choose, how often, and how those games ended for White and Black (`js/master-moves.js`, `js/master-table.js`). It is on the Openings page, under a game's opening moves on the Games page, and in Opening practice. It never shows a position that one of your unsolved puzzles asks about.
+
+A **master** here is a player rated 2300 or higher, which is the rating the FIDE Master title takes, and both players must be. The games come from [Lichess broadcasts](https://database.lichess.org/#broadcasts): finished standard and rapid games, no blitz. The first 16 moves are counted by position, and a position is kept when at least 8 games reached it (`RULES`). The result, `data/openings/masters.json`, ships with the site, so nothing is asked of any server while you look around. To rebuild it, see the top of `tools/build-master-moves.mjs`.
+
+### Opening practice
+
+The **Openings** page under Practice (`js/opening-practice.js`, `js/opening-practice-view.js`) plays one of your own openings against the replies masters choose most, in the proportion they choose them. When your move is not one masters play, the coach stops, says why and what it costs, and you try again or ask to see their moves. When the book ends, it says how many of your moves were masters' moves and what to play for next. *Look around* walks through the positions without being asked for a move.
 
 ### What the studies teach
 
@@ -275,6 +285,7 @@ Missed-win puzzles follow the engine's line while it stays forcing (checks, capt
 node --test test/*.test.mjs          # all unit tests (analysis with the real engine, importers, opening report)
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
+node test/e2e-lines.mjs              # What masters play here, and practicing an opening against their replies
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
@@ -306,6 +317,8 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/opening-theory.js` | Plans and well-known mistakes by opening, with the studies they come from |
 | `js/openings.js` | Opening names, results, scores, move-15 chances and the "why" findings |
 | `js/openings-view.js` | The Openings screen and its chart |
+| `js/master-moves.js`, `js/master-table.js`, `data/openings/masters.json`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
+| `js/opening-practice.js`, `js/opening-practice-view.js` | Opening practice: your openings against the replies masters choose |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/skills.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |
@@ -331,3 +344,5 @@ Five site themes, seven boards and six piece sets, at the end of `css/app.css` (
 ## Licenses
 
 Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`). The six piece sets in `img/pieces` are by five artists, under MIT, GPLv2+, CC BY 4.0 and CC0: see `img/pieces/LICENSES.md`. Sets that rule out commercial use were left out.
+
+The master games in `data/masters/` and the counts in `data/openings/masters.json` are made from Lichess broadcasts, and are shared under the same license: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
