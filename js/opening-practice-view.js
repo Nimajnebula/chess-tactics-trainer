@@ -29,6 +29,7 @@ const REPLY_MS = 350; // a moment to see your own move before the answer comes
 let board = null;
 let data = null; // { db, book }
 let s = null; // the opening on the board, see start()
+let left = null; // { s, at }: the practice someone left to look at a master game, and its address
 let token = 0; // a newer position makes an older search's answer void
 
 export function initLines() {
@@ -39,6 +40,7 @@ export function initLines() {
     if (b.dataset.master) return pick(b.dataset.master);
     ({ 'ol-try': tryAgain, 'ol-show': show, 'ol-back': back, 'ol-again': () => start(s), 'ol-look': () => look(true), 'ol-from': () => look(false) }[b.id])?.();
   });
+  $('ol-play').addEventListener('click', (e) => { if (e.target.closest('.ol-follow a')) left = { s, at: location.hash }; });
   addEventListener('keydown', (e) => {
     if (!s?.see || $('view-lines').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.key !== 'ArrowLeft') return;
     e.preventDefault(); back();
@@ -62,8 +64,11 @@ function fill(onBoard, html) {
 // Called by the router with what follows "#lines/".
 export async function showLines(arg, rest) {
   const want = readHref(arg, rest);
+  const kept = left?.at === location.hash ? left.s : null;
+  left = null;
   $('ol-gallery').hidden = !!want;
   $('ol-play').hidden = !want;
+  if (want && kept && kept === s) { draw(s.tried ? { [last().to]: 'tried' } : {}); return render(); } // back from a game: go on where you were
   token++;
   if (!want) s = null;
   const mine = token;
