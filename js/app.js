@@ -36,7 +36,8 @@ import { mountExplorer } from './explore.js';
 import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
-import { renderWeek, wireWeek } from './week-view.js';
+import { renderYou, wireYou, youTabs } from './you-view.js';
+import { settingsGroup, wireSettings } from './settings-view.js';
 import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
@@ -84,11 +85,11 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
 // Your play holds what used to be two pages of their own. Their addresses open it at that section.
-const PARTS = { weaknesses: 'profile', clock: 'profile', daily: 'practice' };
-const YOU_VIEWS = ['profile', 'week', 'openings', 'friends'];
-const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', scorecard: 'you', how: 'you', account: 'settings', import: 'analysis',
+const PARTS = { weaknesses: 'profile', daily: 'practice' };
+const YOU_VIEWS = ['profile', 'week', 'openings', 'clock'];
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', scorecard: 'you', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'clock', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -106,7 +107,9 @@ function route() {
   const part = PARTS[name] ? name : null;
   const v = VIEWS.includes(name) ? name : PARTS[name] || 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
-  const section = SECTION[v] || v;
+  // A step of today's session is still Today, wherever its board is.
+  const inDay = (v === 'train' && onDay) || (['threats', 'endgames'].includes(v) && arg && daySteps.at(v === 'threats' ? 'threat' : 'endgame', decodeURIComponent(arg)));
+  const section = inDay ? 'home' : SECTION[v] || v;
   document.documentElement.dataset.page = v;
   if (v !== 'analysis') document.documentElement.removeAttribute('data-reviewing'); // a game left open there must not hide the top of this page
   document.querySelectorAll('.side a[data-view]').forEach((a) => {
@@ -126,8 +129,10 @@ function route() {
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
-  if (v === 'profile') renderPlay();
-  if (v === 'week') renderWeek(arg, practiceSet);
+  if (v === 'profile') renderPlay(arg);
+  if (v === 'clock') renderClock(practiceSet);
+  youTabs(v);
+  if (v === 'week') { location.replace(`#profile${arg ? `/${arg}` : ''}`); return; }
   if (v === 'friends') showFriends();
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
@@ -137,6 +142,7 @@ function route() {
   if (v === 'done') renderDone();
   if (v === 'practice') { drawPractice(); renderDaily(); whenWaiting('practice', drawPractice); }
   if (v === 'account') showSetup(arg);
+  if (v === 'settings') settingsGroup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (fromFriend) openSent(arg);
@@ -159,12 +165,13 @@ function whenWaiting(view, draw) {
 }
 
 // Your play: the numbers, then what is behind them. Without games there is only the first part.
-function renderPlay() {
+function renderPlay(back) {
   const any = renderProfile();
-  for (const id of ['weaknesses', 'clock']) $(id).hidden = !any;
-  if (any) { renderWeaknesses(practiceSet); renderClock(practiceSet); }
+  $('weaknesses').hidden = true;
+  $('pf-body').hidden = any; $('pf-end').hidden = true;
+  $('yo-body').hidden = !any;
+  if (any) renderYou(back, practiceSet);
 }
-
 // Your play: a switch between Chess.com and Lichess, shown when your games come from both, plus
 // All games when both accounts are linked. One choice for the three pages; picking one draws the page again.
 function siteSwitches() {
@@ -349,7 +356,7 @@ function renderDone() {
         ${days ? `<p><b>${days} day${days === 1 ? '' : 's'}</b>in a row</p>` : ''}
         <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p></div>
       ${pattern ? `<p class="lede done-pattern">${esc(patternText(pattern))} <button type="button" class="link" data-pattern>Practice them</button></p>` : ''}
-      <div class="acts"><a class="btn primary" href="#home">Finish</a><a class="txt" href="#train">Keep training</a><a class="txt" href="#week">Your week</a></div></div>
+      <div class="acts"><a class="btn primary" href="#profile">See your progress</a><a class="txt" href="#train">Keep training</a></div></div>
     <ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul>`;
   const root = document.documentElement;
   if (fresh) { root.dataset.jump = ''; root.style.setProperty('--gone', 0.5); $('done-body').getBoundingClientRect(); getComputedStyle(root).getPropertyValue('--gone'); delete root.dataset.jump; }
@@ -1825,7 +1832,8 @@ safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isS
 safely('Openings', wireOpenings);
 safely('Weaknesses', wireWeaknesses);
 safely('Scorecard', wireScorecard);
-safely('Your week', wireWeek);
+safely('Your play', wireYou);
+safely('Settings', wireSettings);
 safely('Your clock', wireClock);
 safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solveFriends, onNews: badges }));
 // Move of the day is only there when players have shared one.

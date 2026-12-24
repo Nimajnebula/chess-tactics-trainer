@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=b3a91a90">
+<link rel="stylesheet" href="css/app.css?v=2654e212">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -38,41 +38,30 @@
     <a href="#home" data-view="home">Today</a>
     <a href="#practice" data-view="practice" data-menu="practice" role="button" aria-expanded="false" aria-controls="menu-practice">Practice</a>
     <a href="#analysis" data-view="analysis">Your games</a>
-    <a href="#profile" data-view="you" data-menu="you" role="button" aria-expanded="false" aria-controls="menu-you">You</a>
+    <a href="#profile" data-view="you">You</a>
   </nav>
-  <a class="me" id="me-link" href="#settings" data-view="settings">Settings</a>
+  <a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me" role="button" aria-expanded="false" aria-controls="menu-me">Settings</a>
 </header>
 <div class="menu-dim" aria-hidden="true"></div>
 <div class="menu" id="menu-practice" role="navigation" aria-label="Practice" hidden>
-    <p id="menu-own">From your own games</p>
-    <div role="group" aria-labelledby="menu-own">
+    <section aria-labelledby="menu-own"><p id="menu-own">Your games</p>
       <a href="#train" data-sub="train"><b>Puzzles</b> <span>Find the move you missed</span></a>
-      <a href="#library" data-sub="library"><b>Browse puzzles</b> <span>Pick one from the full list</span></a>
-      <a href="#threats" data-sub="threats"><b>Spot the threat</b> <span>See what your opponent wants</span></a>
-      <a href="#finish" data-sub="finish"><b>Unfinished wins</b> <span>Win the games you let slip</span></a>
-    </div>
-    <p id="menu-all">For everyone</p>
-    <div role="group" aria-labelledby="menu-all">
+      <a href="#threats" data-sub="threats"><b>Threats</b> <span>See what your opponent wants</span></a>
+      <a href="#finish" data-sub="finish"><b>Unfinished wins</b> <span>Win the ones you let slip</span></a></section>
+    <section aria-labelledby="menu-learn"><p id="menu-learn">Study</p>
+      <a href="#lines" data-sub="lines"><b>Openings</b> <span>Your side, against master replies</span></a>
+      <a href="#endgames" data-sub="endgames"><b>Endgames</b> <span>Play them out</span></a>
+      <a href="#masters" data-sub="masters"><b>Master games</b> <span>Find the move they played</span></a></section>
+    <section aria-labelledby="menu-all"><p id="menu-all">Challenges</p>
       <a href="#survival" data-sub="survival"><b>Survival</b> <span>Three mistakes end the run</span></a>
-      <a href="#endgames" data-sub="endgames"><b>Endgames</b> <span>Play them out against Stockfish</span></a>
-      <a href="#masters" data-sub="masters"><b>Master games</b> <span>Find the move the master played</span></a>
-      <a href="#lines" data-sub="lines"><b>Opening practice</b> <span>Your side, against master replies</span></a>
-      <a href="#daily" data-sub="daily" id="menu-daily"><b>Move of the day</b> <span>The best move from players' games</span></a>
-    </div>
+      <a href="#daily" data-sub="daily" id="menu-daily"><b>Move of the day</b> <span>The same one for everyone</span></a></section>
 </div>
-<div class="menu" id="menu-you" role="navigation" aria-label="You" hidden>
-    <p id="menu-play">How you play</p>
-    <div role="group" aria-labelledby="menu-play">
-      <a href="#profile" data-sub="profile"><b>Your play</b> <span>Strengths, weaknesses, clock</span></a>
-      <a href="#week" data-sub="week"><b>Your week</b> <span>What got better, what cost you</span></a>
-      <a href="#scorecard" data-sub="scorecard"><b>Tactics score</b> <span>Tactics you find and miss</span></a>
-      <a href="#openings" data-sub="openings"><b>Opening results</b> <span>Where you win and lose</span></a>
-    </div>
-    <p id="menu-site">The site</p>
+<div class="menu" id="menu-me" role="navigation" aria-label="Account" hidden>
+    <p class="sr" id="menu-site">Account</p>
     <div role="group" aria-labelledby="menu-site">
-      <a href="#friends" data-sub="friends"><b>Friends</b> <span>Solve each other's best moves</span></a>
-      <a href="#settings" data-sub="settings"><b>Settings</b> <span>Account, colors, training</span></a>
-      <a href="#how" data-sub="how"><b>How it works</b> <span>How your puzzles are chosen</span></a>
+      <a href="#friends" data-sub="friends"><b>Friends</b></a>
+      <a href="#settings" data-sub="settings"><b>Settings</b></a>
+      <a href="#how" data-sub="how"><b>How it works</b></a>
     </div>
 </div>
 <main>
@@ -444,6 +433,7 @@
       </div>
       <div class="stats" id="sc-stats" aria-label="Your tactics at a glance"></div>
     </header>
+    <div data-you-tabs></div>
     <div id="sc-body"></div>
   </section>
   <section id="view-survival" class="view" data-sv="intro" hidden>
@@ -474,6 +464,7 @@
       </div>
     </header>
     <div>
+      <div data-you-tabs></div>
       <div id="op-high"></div>
       <div id="op-list"></div>
     </div>
@@ -487,6 +478,8 @@
       </div>
       <div class="pf-now"><div id="pf-ratings" class="nums"></div><div id="pf-chart"></div></div>
     </header>
+    <div data-you-tabs></div>
+    <div id="yo-body"></div>
     <div id="pf-body"></div>
     <section id="weaknesses" class="pf-part" aria-labelledby="pf-weak-h" hidden>
       <header class="part-head">
@@ -504,12 +497,14 @@
       </header>
       <div id="wk-body"></div>
     </section>
-    <section id="clock" class="pf-part" aria-labelledby="pf-clock-h" hidden>
-      <header class="part-head">
+    <div id="pf-end"></div>
+  </section>
+
+  <section id="view-clock" class="view" hidden>
+    <header class="head hero">
         <div>
-          <h2 id="pf-clock-h">Clock management</h2>
-          <p class="pf-say" id="ck-title"></p>
-          <p id="ck-sub"></p>
+          <h1 id="ck-title"></h1>
+          <p class="lede" id="ck-sub"></p>
           <div class="filters">
             <label><span class="sr">Time control</span><select id="ck-tc">
               <option value="all">All time controls</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
@@ -519,10 +514,11 @@
         </div>
         <div class="stats" id="ck-stats" aria-label="Your clock at a glance"></div>
       </header>
+    <div data-you-tabs></div>
+    <div id="clock">
       <div id="ck-body"></div>
       <p id="ck-status" class="meta" aria-live="polite"></p>
-    </section>
-    <div id="pf-end"></div>
+    </div>
   </section>
 
   <section id="view-week" class="view" hidden>
@@ -578,32 +574,33 @@
         <h1>Settings</h1>
       </div>
     </header>
+    <nav class="set-nav" id="set-nav" aria-label="Settings"></nav>
     <div class="settings">
-      <section aria-labelledby="set-train">
+      <section aria-labelledby="set-train" data-group="training">
         <h2 id="set-train">Training</h2>
         <div id="train-prefs"></div>
       </section>
-      <section aria-labelledby="set-look" id="set-looks">
+      <section aria-labelledby="set-look" data-group="look" id="set-looks">
         <h2 id="set-look">Appearance</h2>
-        <div><div class="srow"><div><b>Light or dark</b><p>Applies to this browser, like the rest here.</p></div><div class="seg" id="theme-seg" role="group" aria-label="Light or dark"></div></div>
+        <div><div id="look-now" aria-hidden="true"></div><div class="srow"><div><b>Light or dark</b><p>Applies to this browser, like the rest here.</p></div><div class="seg" id="theme-seg" role="group" aria-label="Light or dark"></div></div>
           <div id="look-rows"></div>
           <p class="look-credit">Pieces: Staunton and Fantasy by Maurizio Monge, Merida by Armando Hernandez Marroquin, Classic by Colin M.L. Burnett, Cartoon by RhosGFX, and <a href="https://nikoichu.itch.io/">Paper Cut by Nikolay Anzarov</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></div>
       </section>
-      <section id="set-app" aria-labelledby="set-app-h" hidden>
+      <section id="set-app" aria-labelledby="set-app-h" data-group="account" hidden>
         <h2 id="set-app-h">Put it on your phone</h2>
         <div id="app-how"></div>
       </section>
-      <section id="set-account" aria-labelledby="set-account-h">
+      <section id="set-account" aria-labelledby="set-account-h" data-group="account">
         <h2 id="set-account-h">Your account</h2>
         <div id="acct-cloud"></div>
       </section>
-      <section aria-labelledby="set-sites">
+      <section aria-labelledby="set-sites" data-group="games">
         <h2 id="set-sites">Chess accounts</h2>
         <div><div id="acct-sites" class="acct-sites"></div>
           <p class="meta">Winning Side never sees your Chess.com or Lichess password.</p>
           <div class="srow" id="set-pgn" hidden><div><b>A file of games</b><p>Add any PGN, from a club or a tournament.</p></div><a class="btn" href="#import">Add a PGN</a></div></div>
       </section>
-      <section aria-labelledby="set-import">
+      <section aria-labelledby="set-import" data-group="games">
         <h2 id="set-import">New games</h2>
         <div>
           <label class="switch"><input type="checkbox" role="switch" id="acct-auto" checked><span><b>Import new games automatically</b><small>Each time you open the site, games you played since the last visit become puzzles, up to 50 at a time.</small></span></label>
@@ -614,7 +611,7 @@
           <div id="acct-status" aria-live="polite"></div>
         </div>
       </section>
-      <section aria-labelledby="set-backup">
+      <section aria-labelledby="set-backup" data-group="data">
         <h2 id="set-backup">Back up your puzzles</h2>
         <div>
           <p>A backup is a piece of text that holds everything you have saved here. Keep it somewhere safe, or paste it into another browser to move your puzzles there.</p>
@@ -627,7 +624,7 @@
           <p id="b-msg" class="meta" aria-live="polite"></p>
         </div>
       </section>
-      <section aria-labelledby="set-clear">
+      <section aria-labelledby="set-clear" data-group="data">
         <h2 id="set-clear">Start over</h2>
         <div>
           <p>Clears every puzzle and game you imported, on your other devices too if you are signed in, and adds five basic puzzles. Your reports and puzzle rating start fresh. Your day streak, linked accounts and the Master games page stay as they are.</p>
@@ -638,7 +635,7 @@
           <p id="s-msg" class="meta" aria-live="polite"></p>
         </div>
       </section>
-      <section id="set-delete" aria-labelledby="set-delete-h" hidden>
+      <section id="set-delete" aria-labelledby="set-delete-h" data-group="account" hidden>
         <h2 id="set-delete-h">Delete account</h2>
         <div>
           <p>Erases your account, everything saved in it and the puzzles you shared with other players while signed in, for good. Your games on Chess.com and Lichess are not touched.</p>
@@ -675,7 +672,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=35bf770f",
+  "./js/app.js": "./js/app.js?v=b300baee",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -744,6 +741,7 @@
   "./js/scorecard.js": "./js/scorecard.js?v=96fd2ef8",
   "./js/session.js": "./js/session.js?v=c534521c",
   "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
+  "./js/settings-view.js": "./js/settings-view.js?v=e888de4d",
   "./js/share-link.js": "./js/share-link.js?v=da2798a4",
   "./js/shared.js": "./js/shared.js?v=b9172538",
   "./js/sites.js": "./js/sites.js?v=369c1d89",
@@ -773,10 +771,11 @@
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=5b988b7a",
+  "./js/you-view.js": "./js/you-view.js?v=5316f39e",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=35bf770f"></script>
+<script type="module" src="js/app.js?v=b300baee"></script>
 </body>
 </html>
