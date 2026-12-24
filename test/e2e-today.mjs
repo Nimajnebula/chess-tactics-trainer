@@ -113,11 +113,11 @@ try {
   check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 
-  /* ---------- Practice: the four squares ---------- */
+  /* ---------- Practice: the squares ---------- */
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
-  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,threats', 'Practice is five squares');
-  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'endgames'], ['survival', '#survival', 'survival']]) {
+  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,openings,threats', 'Practice is six squares');
+  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'endgames'], ['survival', '#survival', 'survival'], ['openings', '#lines', 'practice']]) {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
     await page.waitForFunction((v) => location.hash === v, view);

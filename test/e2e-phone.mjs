@@ -51,7 +51,7 @@ try {
   await page.reload();
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'clock', 'masters', 'endgames', 'finish', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'clock', 'masters', 'endgames', 'finish', 'lines', 'lines/w/e4_e5_Nf3_Nc6_Bb5', 'lines/see-b/e4_c5', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);

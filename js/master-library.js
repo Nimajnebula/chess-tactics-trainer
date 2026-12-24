@@ -1,7 +1,7 @@
 // The master game library: games from top classical events, shipped with the site.
 // Stockfish found each game's moments ahead of time (tools/build-master-library.mjs), so
 // the Masters page only has to download a small JSON file per event, never analyze.
-// The games come from Lichess broadcasts, whose game exports Lichess releases under CC0.
+// The games come from Lichess broadcasts, which Lichess releases under CC BY-SA 4.0.
 import { Chess } from './vendor/chess.js';
 
 export const LIBRARY_DIR = 'data/masters';
