@@ -76,3 +76,18 @@ export function lookHtml(key, now) {
   const group = ([kind, from], i) => `${kind ? `<p class="look-kind">${kind}</p>` : ''}<div class="looks" data-of="${key}" role="group" aria-label="${kind ? `${label}: ${kind}` : label}">${options.slice(from, kinds[i + 1]?.[1]).map(button).join('')}</div>`;
   return `<div class="lookrow"><b>${label}</b><p>${note}</p>${kinds.map(group).join('')}</div>`;
 }
+
+/* ---------- The strip around the clock ---------- */
+// A phone paints it in the page's theme color: the color the page starts with, which changes with
+// the page, the evaluation bar's side and the site's colors. css/app.css gives body that color.
+export function followTop(doc = globalThis.document) {
+  const metas = [...doc.querySelectorAll('meta[name=theme-color]')];
+  const paint = () => {
+    const css = getComputedStyle(doc.body);
+    const color = doc.documentElement.dataset.page === 'done' ? css.getPropertyValue('--side-b').trim() : css.backgroundColor;
+    if (color) for (const m of metas) if (m.content !== color) m.content = color;
+  };
+  paint();
+  new MutationObserver(paint).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-page', 'data-winbar', 'data-side', 'data-theme', 'data-colors'] });
+  for (const q of ['(prefers-color-scheme: dark)', '(max-width: 860px)']) matchMedia(q).addEventListener('change', paint);
+}

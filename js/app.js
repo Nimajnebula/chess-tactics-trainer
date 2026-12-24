@@ -61,7 +61,7 @@ import { playersHtml, needsDetails, siteOf } from './players.js';
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
 import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
-import { THEMES, theme, setTheme, LOOKS, looks, setLook, lookHtml } from './theme.js';
+import { THEMES, theme, setTheme, LOOKS, looks, setLook, lookHtml, followTop } from './theme.js';
 import { yourPlay } from './your-play.js';
 import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
@@ -1778,6 +1778,7 @@ document.addEventListener('click', (e) => {
 // mixed a cached old file with a new page): log it and start the rest.
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
+safely('Clock strip', () => followTop());
 safely('Feedback', () => initFeedback({
   context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
   token: async () => (cloud.user ? cloud.token() : null),

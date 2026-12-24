@@ -262,6 +262,7 @@ GitHub Pages lets browsers keep a file for 10 minutes. Right after an update, a 
 An import takes at most your newest **500** games (some players have tens of thousands, far more than is useful to study at once). Pick 500 and leave Analysis on **Auto: 5 minutes or less**. Three things make that possible:
 
 - **A quick screen first.** Stockfish takes one small look at every position of the game. Only your moves where that look shows a drop in winning chances, or where it preferred a check, capture or promotion, get the full two-line check. Most moves need nothing more, so a game takes a fraction of the time.
+- **Phones**: board sizes come from the part of the screen Safari leaves free (`svh`), so the board, whose move it is and the buttons fit without scrolling, clear of the notch and the home indicator. The strip around the clock takes the color the page starts with (`followTop` in `js/theme.js`).
 - **Several engines at once.** One Stockfish per processor core (leaving one free, up to eight; fewer on low-memory phones) analyzes games side by side.
 - **Pacing.** The import measures how fast your computer is going and picks the depth so the whole batch finishes within the setting's time limit: a handful of games get that setting's deepest check, hundreds get a lighter one. Newest games go first.
 
