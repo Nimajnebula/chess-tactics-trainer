@@ -316,15 +316,39 @@ function drawConnect(box) {
     return `<form class="acct-site proving" data-site="chesscom">
         <div class="acct-what"><span class="acct-name">Chess.com</span><b>Show that ${esc(proving)} is you</b></div>
         <ol><li>Copy your code: <code id="prove-code">${esc(cloud.code)}</code> <button type="button" data-copy-code>Copy</button></li>
-          <li>Open <a href="https://www.chess.com/settings" target="_blank" rel="noopener">your Chess.com settings</a>, paste it into <b>Location</b> and save.</li>
-          <li>Come back here and check. After that you can put your location back.</li></ol>
-        <div class="row"><button type="submit" class="primary" id="prove-go">Check my profile</button><button type="button" class="txt" data-prove-stop>Use a different name</button></div>${err(site)}</form>`;
+          <li>Open <a href="https://www.chess.com/settings/profile" target="_blank" rel="noopener">your Chess.com profile settings</a>, paste it into <b>Location</b> under Details, and save.</li>
+          <li>Once it is saved, come back here and check. After you are connected you can put your location back.</li></ol>
+        <div class="row"><button type="submit" class="primary" id="prove-go">Check my profile</button><button type="button" class="txt" data-prove-stop>Use a different name</button></div>${err(site)}
+        ${recheckAt ? `<p class="meta" id="prove-wait" role="status">Leave the code there. This page checks again every minute while it is open.</p>` : ''}</form>`;
   }).join('');
   if (focus) (document.getElementById(focus) || box.querySelector(`[name="${CSS.escape(focus)}"]`))?.focus();
 }
 
+// Chess.com publishes a profile change late, so after a first look the page keeps looking by
+// itself: once a minute, for up to half an hour, while it is on screen.
+const RECHECK_MS = 60000, RECHECKS = 30;
+let recheckAt = null; // the timer
+let rechecks = 0;
+function stopRecheck() { clearInterval(recheckAt); recheckAt = null; rechecks = 0; }
+function startRecheck() {
+  stopRecheck();
+  recheckAt = setInterval(async () => {
+    const form = document.querySelector('.view:not([hidden]) form.proving');
+    if (!proving || !cloud.user) { stopRecheck(); return; }
+    if (document.hidden || !form) return;
+    if (++rechecks > RECHECKS) { stopRecheck(); renderAccount(); return; }
+    const name = proving;
+    try {
+      await cloud.connectChesscom(name);
+      setProving('');
+      connected('chesscom', !!form.closest('#setup-body'));
+    } catch (err) { if (!['no_code', 'too_fast', 'unreachable'].includes(err.code) && !(err instanceof TypeError)) { stopRecheck(); errors.chesscom = reachText(err); renderAccount(); } }
+  }, RECHECK_MS);
+}
+
 function setProving(user) {
   proving = user;
+  stopRecheck();
   try { if (user) sessionStorage.setItem('tactics-trainer.proving', user); else sessionStorage.removeItem('tactics-trainer.proving'); } catch {}
 }
 
@@ -361,9 +385,10 @@ async function onProve(form) {
     if (!proving) {
       const { user, error } = cleanUsername('chesscom', form.user.value);
       if (error) throw new Error(error);
-      const found = await lookupPlayer('chesscom', user);
+      // The profile is not looked at yet: Chess.com keeps handing out the copy it made for the last
+      // look, so looking before the code is saved would hide the code afterwards.
       if (!cloud.code) await cloud.loadConnections();
-      setProving(found.user);
+      setProving(user);
       delete errors.chesscom;
       renderAccount();
     } else {
@@ -373,6 +398,7 @@ async function onProve(form) {
     }
   } catch (err) {
     errors.chesscom = reachText(err);
+    if (proving && err.code === 'no_code') startRecheck();
     renderAccount();
   }
 }

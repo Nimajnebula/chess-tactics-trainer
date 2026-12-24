@@ -37,7 +37,7 @@ export function authMessage(status, body = {}) {
 // What the database answers when a chess account can't be connected (supabase/connect.sql), in plain words.
 export const CONNECT_ERRORS = {
   no_player: 'There is no Chess.com player with that name.',
-  no_code: 'Your code is not in that Chess.com profile yet. Check that you saved it. Chess.com can take a few minutes to show the change, so try again shortly.',
+  no_code: 'Chess.com does not show your code yet. After you save it, it can take a while to appear there.',
   too_fast: 'One moment, then try again.',
   unreachable: 'That site did not answer. Try again in a minute.',
   refused: 'Lichess did not confirm that sign-in. Try connecting again.',

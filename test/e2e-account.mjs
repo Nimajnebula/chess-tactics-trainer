@@ -95,18 +95,24 @@ try {
   check(/3 to 25/.test(await page.textContent(`${cc} .err`)), 'a username with a space is refused');
   await page.fill(`${cc} input`, 'nobody');
   await page.click(`${cc} button[type=submit]`);
-  await page.waitForFunction(() => /No Chess.com player/.test(document.querySelector('.setup form[data-site="chesscom"] .err')?.textContent || ''));
+  await page.click('#prove-go');
+  await page.waitForFunction(() => /no Chess.com player/.test(document.querySelector('.setup form[data-site="chesscom"] .err')?.textContent || ''));
   check(true, 'an unknown player is refused');
+  await page.click('[data-prove-stop]');
+  let looks = 0; // at the profile, from this browser
+  page.on('request', (r) => { if (/pub\/player\/testuser$/i.test(r.url())) looks++; });
   await page.fill(`${cc} input`, 'https://www.chess.com/member/TestUser');
   await page.click(`${cc} button[type=submit]`);
   await page.waitForSelector('#prove-code');
   const code = await page.textContent('#prove-code');
+  check(looks === 0, 'the profile is not looked at before the code is in it (Chess.com would keep that copy)');
   check(/^WS-/.test(code) && await page.locator('.setup .linked').count() === 0, 'typing a name connects nothing: it asks for a code in that profile');
   await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-code.png' });
   sb.chesscom.testuser = 'Ohio';
   await page.click('#prove-go');
-  await page.waitForFunction(() => /not in that Chess.com profile yet/.test(document.querySelector('.setup .proving .err')?.textContent || ''));
+  await page.waitForFunction(() => /does not show your code yet/.test(document.querySelector('.setup .proving .err')?.textContent || ''));
   check(sb.connections.length === 0, 'without the code, the account is not connected');
+  check(await page.isVisible('#prove-wait'), 'and the page says it keeps checking');
   await page.reload();
   await page.waitForSelector('#prove-code');
   check(await page.textContent('#prove-code') === code, 'the code is still there after a reload');
@@ -304,6 +310,25 @@ try {
   await old.page.goto(URL0 + '#home'); await old.page.reload();
   await old.page.waitForSelector('#sync-toast a[href="#account/link"]');
   check(true, 'an account with nothing connected is reminded when the site opens');
+
+  // Chess.com shows a saved code late: the page finds it by itself.
+  const late = old.page;
+  await late.click('#sync-toast a[href="#account/link"]');
+  await late.waitForSelector('.setup form[data-site="chesscom"]');
+  await late.clock.install();
+  await late.click('.setup form[data-site="chesscom"] button[type=submit]');
+  const lateCode = await late.textContent('#prove-code');
+  sb.chesscom.testuser = 'Ohio';
+  await late.click('#prove-go');
+  await late.waitForSelector('#prove-wait');
+  const before = sb.log.filter((x) => /connect_chesscom/.test(x.path)).length;
+  await late.clock.runFor(61000);
+  await late.waitForTimeout(300);
+  check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === before + 1 && await late.isVisible('#prove-code'), 'a minute later it looks again, and waits on');
+  sb.chesscom.testuser = lateCode;
+  await late.clock.runFor(61000);
+  await late.waitForSelector('.setup .linked[data-site="chesscom"]');
+  check(true, 'when Chess.com shows the code, it connects without another click');
 
   check(!old.errors.length, 'no page errors for them: ' + old.errors.join(' | '));
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));
