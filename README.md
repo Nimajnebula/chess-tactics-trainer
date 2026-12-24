@@ -201,6 +201,12 @@ To turn on sharing (free Supabase project, about five minutes):
 
 Note: Supabase pauses free projects after a week with no traffic; the move of the day is hidden until it is woken up in the dashboard.
 
+## Feedback
+
+**Feedback** in the header (a speech bubble on phones, beside the board on Train) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`), paste `supabase/feedback.sql` and run it. Running it again is safe. Read the messages under **Table Editor → feedback**, newest at the bottom. Nobody can read them with the site's key, at most 100 an hour are accepted, and deleting an account deletes the messages sent from it.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -259,6 +265,7 @@ node test/e2e-today.mjs              # today's set from start to finish, and how
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
+node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
@@ -283,6 +290,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/how.js` | The How it works page, built from the analyzer's settings |
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
+| `js/feedback.js`, `supabase/feedback.sql` | The Feedback button and form, and the table messages go to |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
 | `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |
