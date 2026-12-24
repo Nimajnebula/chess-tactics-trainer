@@ -48,6 +48,21 @@ export function levelQueue(list, target, seed = 0) {
   return [...left.filter((p) => !p.attempts), ...left.filter((p) => p.attempts)];
 }
 
+// The day's puzzles on Today for a player with none of their own: n new ones near the player's level,
+// easiest first. Before the first rated puzzle nobody knows that level, so they climb from easy to
+// average, which also finds it soonest. Returns their rows, to be saved with the day.
+export function dayRows(all, progress = {}, saved = null, n = 5, seed = 0) {
+  const left = all.filter(([key]) => !progress[`lichess:${key}`]).map((row) => ({ row, rating: row[4] }));
+  if (saved) return nearLevel(left, levelTarget(saved), seed).slice(0, n).sort((a, b) => a.rating - b.rating).map((x) => x.row);
+  const out = [];
+  for (let i = 0; i < n && left.length; i++) {
+    const [best] = nearLevel(left, 900 + (n > 1 ? (600 * i) / (n - 1) : 0), seed + i);
+    left.splice(left.indexOf(best), 1);
+    out.push(best);
+  }
+  return out.sort((a, b) => a.rating - b.rating).map((x) => x.row);
+}
+
 let rows = null; // the file's rows, or the download under way
 export function loadLevelRows(fetchFn = fetch) {
   rows ??= (async () => {

@@ -1,5 +1,6 @@
 // The Endgames page: pick a position and play it out against Stockfish.
 import { playSound } from './sound.js';
+import { practicedToday } from './store.js';
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
@@ -18,16 +19,18 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const starRow = (n, of = 3) => `<span class="eg-stars" aria-label="${n} of ${of} stars">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(of - n)}</span>`;
 
 let board = null;
+let day = null; // today's session, from js/app.js: { at, mark, next, line }
 let s = null; // { eg, chess, me, sans, myMoves, helps, ev, thinking, token, over, msg, cls, warn, win }
 
-export function initEndgames() {
+export function initEndgames({ session = null } = {}) {
+  day = session;
   board = new Board($('eg-board'), { onMove: (uci) => userMove(uci) });
   $('eg-panel').addEventListener('click', (e) => {
     const id = e.target.closest('button')?.id;
     if (!s || !id) return;
     if (id === 'eg-hint') hint();
     else if (id === 'eg-undo') takeBack();
-    else if (id === 'eg-again') start(s.eg.id);
+    else if (id === 'eg-again') start(s.eg.id, s.day);
   });
   $('eg-panel').addEventListener('change', (e) => {
     if (e.target.id === 'eg-strength') { setStrength(e.target.value); render(); }
@@ -42,7 +45,8 @@ export function showEndgames(arg) {
   $('eg-lede').hidden = !!eg;
   showWinBar(eg ? 'endgames' : null);
   renderStats();
-  if (eg) { if (s?.eg.id !== eg.id) start(eg.id); else render(); }
+  const mine = !!eg && !!day?.at('endgame', eg.id);
+  if (eg) { if (s?.eg.id !== eg.id || (mine && !s.day)) start(eg.id, mine); else render(); }
   else { if (s) s.token++; s = null; renderGallery(); }
 }
 
@@ -81,10 +85,11 @@ function cardHtml(e) {
 }
 
 /* ---------- Playing ---------- */
-function start(id) {
+// ofDay: this is the endgame of today's session, so the way on leads there.
+function start(id, ofDay = false) {
   const eg = endgameById(id);
   const token = (s?.token || 0) + 1;
-  s = { eg, chess: new Chess(eg.fen), me: sideToPlay(eg), sans: [], myMoves: 0, helps: 0, ev: null, thinking: false, token, over: null, msg: '', cls: '', warn: '', win: null };
+  s = { eg, day: ofDay, chess: new Chess(eg.fen), me: sideToPlay(eg), sans: [], myMoves: 0, helps: 0, ev: null, thinking: false, token, over: null, msg: '', cls: '', warn: '', win: null };
   board.set({ chess: s.chess, orientation: s.me, lastMove: null, marks: {}, locked: false });
   delete board.el.parentElement.dataset.won;
   bar();
@@ -105,7 +110,7 @@ function render() {
       <p class="eg-earned">${starRow(win.stars)}</p>
       <p>${win.stars === 3 ? 'Three stars, no help needed.' : win.stars === 2 ? 'Two stars. Try it without help for three.' : 'One star. Try it with less help for more.'}</p>
       <p>Done in ${s.myMoves} move${s.myMoves === 1 ? '' : 's'}.${win.newBest && win.wins > 1 ? ' Your best yet!' : win.best < s.myMoves ? ` Your best: ${win.best}.` : ''}</p>
-      <div class="acts">${next() ? `<a class="btn primary" href="#endgames/${next().id}">Next: ${esc(next().title)}</a>` : '<a class="btn primary" href="#endgames">All endgames</a>'}<button type="button" id="eg-again" class="txt">Play it again</button></div>`;
+      <div class="acts">${s.day ? `<a class="btn primary" href="${day.next().href}">${day.next().label}</a>` : next() ? `<a class="btn primary" href="#endgames/${next().id}">Next: ${esc(next().title)}</a>` : '<a class="btn primary" href="#endgames">All endgames</a>'}<button type="button" id="eg-again" class="txt">Play it again</button></div>`;
   } else if (over) {
     body = `<h2 class="say prompt">${esc(REASONS[over.reason] || 'Game over.')}</h2>
       <p class="status no">${eg.goal === 'draw' ? 'The draw got away this time.' : eg.mateIn ? 'The mate got away this time.' : 'The win got away this time.'} Take back a move or start over.</p>
@@ -118,6 +123,8 @@ function render() {
       <div class="acts"><button type="button" id="eg-hint" class="txt"${s.thinking ? ' disabled' : ''}>Hint</button><button type="button" id="eg-undo" class="txt"${s.thinking || !s.myMoves ? ' disabled' : ''}>Take back</button><button type="button" id="eg-again" class="txt">Start over</button></div>`;
   }
   $('eg-say').innerHTML = `<div class="card eg-play-card">${body}</div>`;
+  $('eg-play').toggleAttribute('data-session', s.day);
+  $('eg-day').innerHTML = s.day ? day.line('endgame') : '';
   // The words on the other side stay as they are while you play, so an open list stays open.
   const open = [...$('eg-about').querySelectorAll('details')].map((d) => d.open && $('eg-about').dataset.id === eg.id);
   $('eg-about').dataset.id = eg.id;
@@ -157,7 +164,11 @@ function check() {
   bar();
   board.set({ locked: true });
   if (o.state === 'won') { playSound('solved'); board.el.parentElement.dataset.won = ''; }
-  if (o.state === 'won') s.win = recordWin(s.eg.id, { helps: s.helps, moves: s.myMoves });
+  if (o.state === 'won') {
+    s.win = recordWin(s.eg.id, { helps: s.helps, moves: s.myMoves });
+    practicedToday();
+    day?.mark('endgame', s.eg.id, 1);
+  }
   renderStats();
   render();
   return true;

@@ -53,7 +53,7 @@ try {
   check(/No puzzles yet/.test(await page.textContent('#puzzle-card')), 'with only a losing puzzle, Train says there are none yet');
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#t-acts .btn');
-  check(/Every game turns on one move/.test(await page.textContent('#t-title')) && await page.isVisible('#t-acts a[href="#account/link"]'), 'and Today asks for games');
+  check(/Lichess puzzles near your level, until your own games are in/.test(await page.textContent('#t-sub')) && await page.isVisible('#t-acts a[href="#account/link"]'), 'and Today asks for games');
   check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
 } finally {
   await browser.close();

@@ -136,7 +136,7 @@ try {
   check(new Set(rv.nav.map(Math.round)).size === 1, 'the move buttons sit on one row');
 
   // Endgames: playing one starts with the board, and Hint shows before the intro story.
-  await page.goto(URL_ + '#endgames/queen-mate');
+  await page.goto(URL_ + '#endgames/two-rooks'); // not the one today's session is at
   await page.waitForSelector('#eg-hint');
   const eg = await page.evaluate(() => ({
     board: document.getElementById('eg-board').getBoundingClientRect().top,
