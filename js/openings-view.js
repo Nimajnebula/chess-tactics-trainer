@@ -11,6 +11,10 @@ import { ratings, pgnRatings } from './importers.js';
 import { isSolved } from './library.js';
 import { planFor, slipsFor, studyCredit } from './opening-theory.js';
 import { isPlayable } from './analyzer.js';
+import { loadMasters } from './master-moves.js';
+import { loadBook } from './opening-book.js';
+import { mastersHtml, creditHtml, askedPositions, isAsked } from './master-table.js';
+import { startLine, lineHref, partsAt, partsText } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -59,11 +63,12 @@ export function renderOpenings(onPractice) {
       <span class="meta">Every opening you've played, with your results, a chart of your winning chances, and the games.</span></div>`;
     return;
   }
+  shown = stats;
   $('op-list').innerHTML = `<div class="op-list-head"><h2>All your openings <span class="meta">${stats.length}</span></h2><button type="button" class="ghost" id="op-fewer">Show fewer</button></div>${stats.map(renderOpening).join('')}`;
   for (const d of $('op-list').querySelectorAll('details')) {
     if (open.has(d.dataset.key)) d.open = true;
-    d.addEventListener('toggle', () => { d.open ? open.add(d.dataset.key) : open.delete(d.dataset.key); if (d.open) wireChart(d); });
-    if (d.open) wireChart(d);
+    d.addEventListener('toggle', () => { d.open ? open.add(d.dataset.key) : open.delete(d.dataset.key); if (d.open) opened(d); });
+    if (d.open) opened(d);
   }
 }
 
@@ -101,6 +106,30 @@ function renderHighlights(stats) {
   <p class="meta">Click a card for the details. Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
 }
 
+let shown = []; // the openings in the list, to fill in what masters play once one is open
+function opened(d) {
+  wireChart(d);
+  const box = d.querySelector('.op-masters');
+  const s = shown.find((x) => x.key === d.dataset.key);
+  if (!box || !s || box.dataset.full) return;
+  box.dataset.full = '1';
+  Promise.all([loadMasters(), loadBook()]).then(([db, book]) => { box.innerHTML = opMastersHtml(db, book, s); })
+    .catch((e) => { console.warn(e); delete box.dataset.full; box.innerHTML = '<p class="meta">The master games did not load. Close this opening and open it again.</p>'; });
+}
+
+// Your usual line next to what masters play: where you part from them, else where the opening begins.
+export function opMastersHtml(db, book, s, asked = askedPositions()) {
+  const start = startLine(book, s.name, s.line);
+  const off = partsAt(db, s.line, s.color);
+  const parts = off && !isAsked(off.fen, asked) ? off : null;
+  const line = parts ? s.line.slice(0, parts.ply) : start;
+  return `<h3>What masters play here</h3>
+        <p>${parts ? esc(partsText(parts)) : off ? '' : 'Your usual moves are ones masters play too.'} <span class="meta">${line.length ? `After <span class="line">${esc(movesText(line, 0))}</span>:` : 'On the first move:'}</span></p>
+        ${mastersHtml(db, positionAfter(line).fen, { play: false, asked })}
+        <div class="acts"><a class="btn" href="${lineHref(s.color, start)}">Practice this opening</a><a class="txt u" href="${lineHref(s.color, line, true)}">Look around</a></div>
+        ${creditHtml(db)}`;
+}
+
 function renderOpening(s) {
   const why = explain(s).map((t) => `<li>${esc(t)}</li>`).join('');
   const repeats = repeatedMistakes(s.games).filter((ps) => isPlayable(ps[0]));
@@ -130,6 +159,7 @@ function renderOpening(s) {
         <h3>Your winning chances, move by move</h3>
         ${chart(s)}
       </div>
+      ${s.line.length >= 2 ? '<div class="op-masters"><p class="meta">Getting the master games…</p></div>' : ''}
       ${theoryHtml(s)}
       <div class="op-games">
         <h3>Games</h3>

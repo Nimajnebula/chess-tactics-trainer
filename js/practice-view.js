@@ -1,5 +1,5 @@
 // The Practice page: squares of a board, one for each way to train beyond today's moves.
-import { miniBoardHtml } from './lounge.js';
+import { miniBoardHtml, positionAfter } from './lounge.js';
 import { isSolved, sortPuzzles } from './library.js';
 import { isBasic } from './basics.js';
 import { CLASSICS } from './masters.js';
@@ -7,6 +7,8 @@ import { thumb } from './masters-view.js';
 import { progressOf } from './study.js';
 import { nextUp, endgameById, sideToPlay, ENDGAMES, totals } from './endgames.js';
 import { BEST_KEY } from './survival-view.js';
+import { openingStats } from './openings.js';
+import { COMMON } from './opening-practice.js';
 import { OPENER } from './survival.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -22,7 +24,7 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 }
 
 const last = (name) => name.split(' ').pop();
-export function practiceCells({ puzzles = [], unfinished = 0, threats = {} } = {}) {
+export function practiceCells({ puzzles = [], games = [], unfinished = 0, threats = {} } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
   const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0];
@@ -30,6 +32,8 @@ export function practiceCells({ puzzles = [], unfinished = 0, threats = {} } = {
   const eg = nextUp();
   const t = totals();
   const score = best();
+  const top = openingStats(games).find((s) => s.line.length >= 2);
+  const line = positionAfter((top || COMMON[0]).line);
   const showEg = eg || endgameById(ENDGAMES[0].id);
   return [
     { key: 'mine', dark: true, title: 'Your puzzles',
@@ -45,6 +49,8 @@ export function practiceCells({ puzzles = [], unfinished = 0, threats = {} } = {
       board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
     { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
       cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
+    { key: 'openings', dark: true, title: 'Openings', text: `Play ${top ? `your ${top.name}` : 'an opening'} against the replies masters choose. The coach steps in when you leave the book.`,
+      cta: 'Pick an opening', href: '#lines', board: miniBoardHtml(line.fen, (top || COMMON[0]).color, line.lastMove) },
     { key: 'threats', dark: false, title: 'Spot the threat', text: `Before you move, find what your opponent is up to.${threats.left ? ` ${threats.left} from your games.` : threats.next ? ' You have spotted every one.' : ''}`,
       cta: threats.left ? 'Find the next one' : 'See the threats', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
       ...(threats.left ? { all: ['#threats', 'All threats'] } : {}),

@@ -27,6 +27,8 @@ import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { whatWorked, howLost, recordOf } from './what-worked.js';
 import { slipAt, slipText, openingPlan } from './opening-theory.js';
 import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
+import { loadMasters, mastersAt, moveWords } from './master-moves.js';
+import { mastersHtml, isAsked } from './master-table.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -452,6 +454,16 @@ async function nameOpening(mine) {
     regrade();
     if (!mine.solving && !$('view-analysis').hidden) renderPanel(current());
   } catch (e) { console.warn(e); } // the game still opens, with the site's own opening name
+  try {
+    mine.masters = await loadMasters();
+    if (rv === mine && !mine.solving && !$('view-analysis').hidden) renderPanel(current());
+  } catch (e) { console.warn(e); } // without the master games, the rest is still there
+}
+// What masters play from the position on the board, folded until asked for. While the game's puzzles
+// are being found, and for a position you still have to solve, it stays away.
+function mastersBox(fen, next) {
+  if (!rv.masters || rv.running || rv.checking || spoils(next) || isAsked(fen) || !mastersAt(rv.masters, fen)) return '';
+  return `<details class="mm-box"${rv.mmOpen ? ' open' : ''}><summary>What masters play here</summary>${mastersHtml(rv.masters, fen)}<p class="mm-n">From <a href="#lines">Lichess broadcasts</a>, players rated ${rv.masters.rating} or higher.</p></details>`;
 }
 // What the book says about the move you are on. The named moves stay back while they could give
 // away a puzzle you haven't solved.
@@ -462,7 +474,8 @@ function openingHtml(g, pz) {
   // wait for the game's puzzles to be known, and for one on this move or the next to be solved.
   const free = !rv.running && !rv.checking && !spoils(pz) && !spoils(rv.puzzles.find((p) => p.ply === g.i + 1));
   const slip = free && slipAt(m.before, m.lan);
-  const known = slip ? `<p class="opening slip">${esc(slipText(slip))}</p>` : '';
+  const said = free && !slip ? moveWords(mastersAt(rv.masters, m.before), m.lan, { free: !isAsked(m.before) }) : '';
+  const known = slip ? `<p class="opening slip">${esc(slipText(slip))}</p>` : said ? `<p class="opening masters">${esc(said)}</p>` : '';
   if (!o?.text) return known;
   return `<p class="opening">${esc([o.text, spoils(pz) ? '' : o.left].filter(Boolean).join(' '))}</p>${known}${!o.book && free ? planHtml(o.name) : ''}`;
 }
@@ -896,7 +909,7 @@ function renderPanel(cur) {
       <p><b>${ex.coach?.at ? 'On the board:' : 'Your line:'}</b> ${esc(ex.sans.join(' '))}</p>
       ${bookAt(rv.lines, ex.chess.fen()) ? `<p class="opening">Book: the ${esc(bookAt(rv.lines, ex.chess.fen()).name)}.</p>` : ''}
       <p class="meta">${ev ? `Evaluation ${esc(scoreText(ev, ex.chess.turn()))}${best ? ` · best line ${esc(best)}` : ''}` : 'Stockfish is thinking…'}</p>
-      <div class="row"><button type="button" data-act="back">Back to the game</button></div></div>`;
+      ${mastersBox(ex.chess.fen())}<div class="row"><button type="button" data-act="back">Back to the game</button></div></div>`;
   } else if (g?.grade) {
     const ev = rv.evals[rv.ply];
     nextBest = ev?.lines?.[0] ? lineSan(rv.fens[rv.ply], ev.lines[0].pv, 6).join(' ') : '';
@@ -908,7 +921,8 @@ function renderPanel(cur) {
       ${coachHtml(g, pz)}
       ${bad && g.bestUci && (!pz || rv.showPlayed) ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Try it yourself'}</button></div>` : ''}
-      ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide the comparison' : 'Compare with the best move'}</button></p>` : ''}</div>`;
+      ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide the comparison' : 'Compare with the best move'}</button></p>` : ''}
+      ${mastersBox(rv.fens[rv.ply], rv.puzzles.find((p) => p.ply === rv.ply))}</div>`;
   } else if (rv.ply === 0 && worked.length) {
     const cost = costly(rv.puzzles);
     focus = `<div class="rv-move rv-won"><h2>What worked</h2>${workedList}
@@ -1029,6 +1043,10 @@ function graphTip(e) {
 function panelClick(e) {
   const t = e.target;
   if (t.closest('.cm')) return showCoachMove(t);
+  const master = t.closest('[data-master]');
+  if (master) return boardMove(master.dataset.master);
+  // The fold with the masters' moves stays the way you left it from move to move.
+  if (t.closest('.mm-box > summary')) { rv.mmOpen = !t.closest('.mm-box').open; return; }
   const ply = t.closest('[data-ply]');
   if (ply) return goPly(+ply.dataset.ply);
   const sv = t.closest('[data-solve]');
