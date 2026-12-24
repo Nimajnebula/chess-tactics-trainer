@@ -11,6 +11,16 @@ export function costly(puzzles = []) {
   return list.sort((a, b) => lost(b) - lost(a) || (a.ply || 0) - (b.ply || 0))[0] || null;
 }
 
+// What the costly move did, in plain words, to go after the move itself: "42... Rh1 let the win slip".
+export function costWords(p) {
+  const was = p.bestWin ?? 50, left = p.playedWin ?? 50;
+  const at = (v) => (v >= 65 ? 'won' : v > 35 ? 'even' : 'lost');
+  return {
+    'won won': 'gave back part of your lead', 'won even': 'let the win slip', 'won lost': 'turned a winning position into a losing one',
+    'even even': 'gave up some ground', 'even lost': 'gave away an even position', 'lost lost': 'made a bad position worse',
+  }[`${at(was)} ${at(left)}`] || 'gave up some ground';
+}
+
 const white = (color, win) => (color === 'b' ? 100 - win : win);
 
 // The saved record of a game ([[move number, your chances], ...], your moves only) as White's

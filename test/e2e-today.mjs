@@ -107,6 +107,8 @@ try {
   await page.goto(URL_ + '#analysis');
   await page.waitForSelector('.gl-row');
   check(await page.locator('.gl-row').count() === 7 && await page.locator('.gl-row svg').count() === 7, 'every game has a row with its graph');
+  check(await text('.gl-row .gl-res') === 'Lost' && /^7\. Kf2 [a-z ]+$/.test(await text('.gl-row .gl-cost')), 'how it ended has its own marker, and the costly move is told in words: ' + await text('.gl-row .gl-cost'));
+  check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 
   /* ---------- Practice: the four squares ---------- */

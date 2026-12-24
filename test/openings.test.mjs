@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameFromChessComUrl, openingLabel, userResult, openingStats, explain, commonLine, lossReason, highlights, openingInfo } from '../js/openings.js';
+import { nameFromChessComUrl, openingLabel, userResult, openingStats, explain, commonLine, lossReason, highlights, openingInfo, nameFromMoves } from '../js/openings.js';
 
 test('chess.com opening URLs become readable names', () => {
   assert.equal(nameFromChessComUrl('https://www.chess.com/openings/Sicilian-Defense-Old-Sicilian-Variation-3.d4'), 'Sicilian Defense: Old Sicilian Variation');
@@ -120,7 +120,8 @@ const RESULTS = [
 RESULTS.forEach(([g, want], i) => test(`userResult case ${i + 1}: ${JSON.stringify(g)} -> ${want}`, () => assert.equal(userResult(g), want)));
 
 test('label falls back to the first moves when there is no name or ECO', () => {
-  assert.equal(openingLabel({ opening: {}, line: ['e4', 'c5', 'Nf3'] }), 'Starts 1. e4 c5');
+  assert.equal(openingLabel({ opening: {}, line: ['e4', 'c5', 'Nf3'] }), 'Sicilian Defense');
+  assert.equal(openingLabel({ opening: {}, line: ['a3', 'e5'] }), 'Starts 1. a3 e5');
   assert.equal(openingLabel({}), 'Unknown opening');
 });
 test('variation label with no variation is the family', () => assert.equal(openingLabel({ opening: { name: 'Italian Game' } }, 'variation'), 'Italian Game'));
@@ -265,4 +266,26 @@ test('highlights of nothing', () => {
   const h = highlights([]);
   assert.equal(h.favorite, null);
   assert.equal(h.worst, null);
+});
+
+test('games without an opening name get one from their first moves', () => {
+  const name = (line) => nameFromMoves(line.split(' '));
+  assert.equal(name('e4 e6 d4 d5'), 'French Defense');
+  assert.equal(name('e4 c6 d4 d5'), 'Caro-Kann Defense');
+  assert.equal(name('e4 e5 Nf3 Nc6 Bb5 a6 Ba4'), 'Ruy Lopez');
+  assert.equal(name('e4 e5 Nf3 Nc6 Bc4 Bc5'), 'Italian Game');
+  assert.equal(name('d4 Nf6 c4 g6 Nc3 Bg7'), "King's Indian Defense");
+  assert.equal(name('d4 Nf6 Nf3 g6 Bf4'), 'London System');
+  assert.equal(name('Nf3 Nf6'), 'Reti Opening');
+  assert.equal(name('a3 e5'), '');
+});
+test('the longest known line names the opening', () => {
+  assert.equal(nameFromMoves(['e4', 'e5']), "King's Pawn Opening");
+  assert.equal(nameFromMoves(['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5']), "Petrov's Defense");
+  assert.equal(nameFromMoves([]), '');
+});
+test("the site's own opening name wins over the one from the moves", () => {
+  assert.equal(openingLabel({ opening: { name: 'French Defense: Advance Variation' }, line: ['e4', 'e6'] }), 'French Defense');
+  assert.equal(openingLabel({ opening: { eco: 'C00' }, line: ['e4', 'e6'] }), 'French Defense');
+  assert.equal(openingLabel({ opening: { eco: 'A00' }, line: ['a3'] }), 'ECO A00');
 });
