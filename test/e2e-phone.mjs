@@ -51,7 +51,7 @@ try {
   await page.reload();
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'practice', 'profile', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -92,11 +92,11 @@ try {
   // Your puzzles: the search box has the plain one-pixel border, and fills the row.
   await page.goto(URL_ + '#library');
   const q = await page.evaluate(() => { const i = document.getElementById('l-q'); const cs = getComputedStyle(i);
-    return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .subnav').getBoundingClientRect().top,
+    return { border: cs.borderTopWidth + ' ' + cs.borderTopStyle, w: i.getBoundingClientRect().width, tabs: document.querySelector('#view-library .submenu').getBoundingClientRect().top,
       stats: document.getElementById('l-stats').getBoundingClientRect().top }; });
   check(q.border === '2px solid', `the search box has the same 2px border as the other fields, not the sunken one (${q.border})`);
   check(q.w >= 320, `the search box fills the row (${Math.round(q.w)}px)`);
-  check(q.tabs < q.stats, 'the Practice tabs come before the counts on Your puzzles');
+  check(q.tabs < q.stats, 'the Practice menu comes before the counts on Your puzzles');
 
   // Openings: "Playing as" has its own row, so "White and Black" is not cut off.
   await page.goto(URL_ + '#openings');

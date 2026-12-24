@@ -36,12 +36,6 @@ const lib = { events: null, event: null, games: [], all: null, q: '', shown: PAG
 export function initMasters() {
   board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
   explorer = mountExplorer({ boardEl: $('m-board'), board, prefix: 'm-ex', getEngine, isShown: () => !$('view-masters').hidden && !$('m-study').hidden });
-  $('m-players').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-p]');
-    if (!b) return;
-    filter = b.dataset.p;
-    renderGallery();
-  });
   $('m-games').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { removeAdded(del.dataset.del); renderGallery(); return; }
@@ -100,15 +94,13 @@ function renderGallery() {
   const games = allGames();
   const players = playerFilters(games);
   if (filter !== 'All' && !players.some((p) => p.name === filter)) filter = 'All';
-  $('m-players').innerHTML = [{ name: 'All', count: games.length }, ...players].map((p) =>
-    `<button type="button" role="tab" class="tab all${p.name === filter ? ' on' : ''}" aria-selected="${p.name === filter}" data-p="${esc(p.name)}">${esc(p.name)} <b>${p.count}</b></button>`).join('');
   const shown = games.filter((g) => filter === 'All' || (g.stars || ['Others']).includes(filter));
   // The first few boards are drawn now; the rest fill in over the next frames, so the page opens at once.
   const gen = ++galleryGen;
   const later = [];
   $('m-games').innerHTML = shown.map((g, i) => cardHtml(g, i, later)).join('') || '<p class="empty">No games here yet.</p>';
   fillThumbs(later, () => gen === galleryGen, '#m-games');
-  if (lib.event) renderShelves(); // the famous games count includes added ones
+  renderShelves(); // the famous games count includes added ones
 }
 
 // later: games whose board is drawn after the page is up (all but the first few).
@@ -148,17 +140,28 @@ function fillThumbs(games, current, sel) {
 
 /* ---------- Collections: the famous games, or one top event at a time ---------- */
 function wireLibrary() {
-  $('m-shelves').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ev]');
-    if (!b) return;
+  $('m-shelves').addEventListener('change', (e) => {
+    const { player, event } = shelfOf(e.target.value);
     if (lib.q.trim()) { lib.q = ''; $('m-lib-q').value = ''; }
-    pickShelf(b.dataset.ev);
+    filter = player;
+    if (event === FAMOUS) renderGallery();
+    pickShelf(event);
   });
   $('m-lib-q').addEventListener('input', () => { lib.q = $('m-lib-q').value; lib.shown = PAGE_SIZE; search(); });
   $('m-lib-more').addEventListener('click', () => { lib.shown += PAGE_SIZE; renderLibrary(); });
 }
 
 const FAMOUS = 'famous';
+// The one menu of the page: every famous game, one player's famous games ("by:Tal") or an event.
+export const shelfOf = (value) => (value.startsWith('by:') ? { event: FAMOUS, player: value.slice(3) } : { event: value, player: 'All' });
+export function shelvesHtml({ total, players = [], events = [], value = FAMOUS, searching = false }) {
+  const opt = (v, text) => `<option value="${esc(v)}"${!searching && v === value ? ' selected' : ''}>${esc(text)}</option>`;
+  const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.join('')}</optgroup>` : '');
+  return (searching ? '<option value="" selected hidden>Every game</option>' : '')
+    + opt(FAMOUS, `Famous games (${total})`)
+    + group('Famous games by player', players.map((p) => opt(`by:${p.name}`, `${p.name} (${p.count})`)))
+    + group('Top events', events.map((e) => opt(e.id, `${e.name} (${e.count})`)));
+}
 async function loadLibrary() {
   if (!lib.events) {
     lib.event ??= FAMOUS;
@@ -211,17 +214,17 @@ async function search() {
 const searching = () => !!lib.q.trim();
 function renderShelves() {
   const events = lib.events || [];
-  const on = (id) => !searching() && lib.event === id;
-  const famousCount = allGames().length;
-  $('m-shelves').innerHTML = [{ id: FAMOUS, name: 'Famous games', count: famousCount }, ...events].map((e) =>
-    `<button type="button" role="tab" class="tab all${on(e.id) ? ' on' : ''}" aria-selected="${on(e.id)}" data-ev="${esc(e.id)}">${esc(e.name)} <b>${e.count}</b></button>`).join('');
+  const games = allGames();
+  const famousCount = games.length;
+  const at = lib.event || FAMOUS;
+  $('m-shelves').innerHTML = shelvesHtml({ total: famousCount, players: playerFilters(games), events, value: at === FAMOUS && filter !== 'All' ? `by:${filter}` : at, searching: searching() });
   const total = events.reduce((n, e) => n + e.count, 0);
   const ev = events.find((e) => e.id === lib.event);
   $('m-shelf-sub').textContent = !lib.events && lib.error ? lib.error
     : searching() ? `Searching all ${famousCount + total} games.`
     : ev ? `${ev.name}: decisive classical games. Stockfish has already found the moments, so they open right away.`
-      : total ? `Classics from Morphy to Kasparov. Pick an event above for ${total} games from today's top tournaments.` : 'Classics from Morphy to Kasparov.';
-  const famous = lib.event === FAMOUS && !searching();
+      : total ? `Classics from Morphy to Kasparov, and ${total} games from today's top events in the menu.` : 'Classics from Morphy to Kasparov.';
+  const famous = at === FAMOUS && !searching();
   $('m-famous').hidden = !famous;
   $('m-lib').hidden = famous;
 }

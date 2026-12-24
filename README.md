@@ -19,11 +19,11 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 Five pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
 
 - **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did, what it did to your puzzle rating, which days of the week you played, and the pattern you miss most (`js/set-end.js`).
-- **Train**: one puzzle at a time. Another list can be picked beside the board.
+- **Train**: one puzzle at a time. Another list can be picked beside the board. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even.
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
-- **You**: how many of the points you take, your ratings, and your best and weakest skill. Openings and Strengths and weaknesses are its other tabs.
-- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the account, linked usernames, backup and start over.
+- **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. Openings and Strengths and weaknesses are its other tabs.
+- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
 **The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
 
@@ -53,13 +53,13 @@ Your missed wins and blunders in that game become puzzles, with the same ids and
 
 ## Masters
 
-The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (filter by Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
+The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (one menu narrows them to Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
 
 There are 19 famous games with 44 moments, in `js/masters.js`.
 
 ### Games from top events
 
-Next to the famous games, each top event has its own tab at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
+Next to the famous games, each top event is in the same menu at the top of the Masters page: a library of decisive classical games from top events (World Championship 2024, the Candidates and Women's Candidates 2024 and 2026, Tata Steel, Norway Chess, the Sinquefield Cup and the World Cup). The games come from [Lichess broadcasts](https://lichess.org/broadcast), whose game exports Lichess releases under CC0. Stockfish found each game's moments ahead of time, so the site never analyzes them: each event is one small JSON file in `data/masters/`, downloaded only when it is opened, and the gallery shows 24 cards at a time. The player search looks through every event (downloading them all on the first search) and the famous games.
 
 To rebuild the library or add an event, add its Lichess broadcast id to `EVENTS` in `tools/build-master-library.mjs` and run `node tools/build-master-library.mjs [event ids]` (a few seconds a game). It keeps decisive classical games of 30 plies or more, leaves out rapid, blitz, armageddon and playoff games, and keeps up to four moments a game.
 
@@ -242,6 +242,7 @@ node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the 
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
+node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 

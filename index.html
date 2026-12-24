@@ -6,11 +6,16 @@
 <title>Winning Side</title>
 <meta name="description" content="Every game turns on one move. Winning Side finds it in yours, and gives you another go.">
 <link rel="icon" type="image/svg+xml" href="img/mark.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/app-180.png">
+<meta name="apple-mobile-web-app-title" content="Winning Side">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08080b">
 <script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=ffce5faf">
+<link rel="stylesheet" href="css/app.css?v=44c0abd8">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -163,12 +168,11 @@
     </header>
     <div id="m-gallery">
       <div class="mshelf-bar">
-        <div id="m-shelves" class="tabs shelves" role="tablist" aria-label="Collection"></div>
+        <label class="mshelf-pick"><span class="sr">Which games</span><select id="m-shelves"></select></label>
         <label class="mlib-search"><span class="sr">Find a player</span><input id="m-lib-q" type="search" autocomplete="off" spellcheck="false" placeholder="Find a player, e.g. Gukesh"></label>
       </div>
       <p class="meta mshelf-sub" id="m-shelf-sub"></p>
       <div id="m-famous">
-        <div id="m-players" class="tabs players" role="tablist" aria-label="Player"></div>
         <div id="m-games" class="mgrid"></div>
       </div>
       <div id="m-lib" hidden>
@@ -362,7 +366,7 @@
   <section id="view-openings" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Your openings</h1>
         <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
@@ -384,7 +388,7 @@
   <section id="view-weaknesses" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Strengths &amp; weaknesses</h1>
         <div class="filters">
@@ -403,7 +407,7 @@
   <section id="view-profile" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile" class="on" aria-current="page">You</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile" class="on" aria-current="page">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1 id="pf-name">Your play</h1>
         <p class="lede" id="pf-sub"></p>
@@ -411,6 +415,19 @@
       <div class="pf-now"><div id="pf-ratings" class="nums"></div><div id="pf-chart"></div></div>
     </header>
     <div id="pf-body"></div>
+  </section>
+
+  <section id="view-week" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week" class="on" aria-current="page">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
+        <h1 id="wr-title">Your week</h1>
+        <p class="lede" id="wr-sub"></p>
+      </div>
+      <p class="head-r wr-nav" id="wr-nav"></p>
+    </header>
+    <div id="wr-body"></div>
   </section>
 
   <section id="view-settings" class="view" hidden>
@@ -429,6 +446,10 @@
         <h2 id="set-look">Appearance</h2>
         <div><div class="seg" id="theme-seg" role="group" aria-labelledby="set-look"></div>
           <p class="meta">Applies to this browser.</p></div>
+      </section>
+      <section id="set-app" aria-labelledby="set-app-h" hidden>
+        <h2 id="set-app-h">Put it on your phone</h2>
+        <div id="app-how"></div>
       </section>
       <section id="set-account" aria-labelledby="set-account-h">
         <h2 id="set-account-h">Your account</h2>
@@ -511,7 +532,8 @@
   "./js/account-view.js": "./js/account-view.js?v=2fa2a73e",
   "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=72111da0",
+  "./js/app-install.js": "./js/app-install.js?v=af81746c",
+  "./js/app.js": "./js/app.js?v=2da27d25",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -521,7 +543,7 @@
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
-  "./js/empty.js": "./js/empty.js?v=8fa2975f",
+  "./js/empty.js": "./js/empty.js?v=b7e117d8",
   "./js/endgames-view.js": "./js/endgames-view.js?v=f93e1551",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
@@ -535,7 +557,7 @@
   "./js/library.js": "./js/library.js?v=6999656a",
   "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
   "./js/master-library.js": "./js/master-library.js?v=4b156ed9",
-  "./js/masters-view.js": "./js/masters-view.js?v=bbf2c95c",
+  "./js/masters-view.js": "./js/masters-view.js?v=4e9f08cf",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
@@ -545,10 +567,13 @@
   "./js/openings-view.js": "./js/openings-view.js?v=fb0dd5c5",
   "./js/openings.js": "./js/openings.js?v=c72e40a4",
   "./js/players.js": "./js/players.js?v=0351552c",
+  "./js/playout-view.js": "./js/playout-view.js?v=80e3918e",
+  "./js/playout.js": "./js/playout.js?v=44f98409",
   "./js/practice-view.js": "./js/practice-view.js?v=704b034b",
   "./js/prefs.js": "./js/prefs.js?v=1e74e4e6",
   "./js/profile-view.js": "./js/profile-view.js?v=f536579f",
   "./js/profile.js": "./js/profile.js?v=c8fefb23",
+  "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=29b6c605",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
   "./js/review-view.js": "./js/review-view.js?v=079b2c05",
@@ -566,6 +591,7 @@
   "./js/store.js": "./js/store.js?v=ad6bd25d",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
+  "./js/submenu.js": "./js/submenu.js?v=58b854e3",
   "./js/survival-view.js": "./js/survival-view.js?v=8ef8e8d4",
   "./js/survival.js": "./js/survival.js?v=0a960fc1",
   "./js/theme.js": "./js/theme.js?v=52f7005c",
@@ -576,12 +602,14 @@
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
   "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=74839a8b",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
+  "./js/week-view.js": "./js/week-view.js?v=eec1db65",
+  "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=a92a6a50",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=72111da0"></script>
+<script type="module" src="js/app.js?v=2da27d25"></script>
 </body>
 </html>
