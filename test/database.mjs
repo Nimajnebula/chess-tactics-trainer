@@ -1,4 +1,4 @@
-// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql and feedback.sql on a real, throwaway PostgreSQL (with a small
+// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql, recovery.sql and feedback.sql on a real, throwaway PostgreSQL (with a small
 // stand-in for Supabase's roles and auth.uid()) and checks who can see, claim and delete what.
 // Run: node test/database.mjs   (needs PostgreSQL 14 or newer installed; as root it runs as "postgres")
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -216,6 +216,35 @@ try {
   check(ask(F, 'emma').sent.length === 1, 'the next day starts again');
   sql(as(E, 'select public.delete_my_account();'));
   check(mine(H).friends.length === 1 && seen(H) === '21' && mine(F).sent.length === 0, 'deleting an account ends its friendships and takes its moves along');
+
+  /* ---------- recovery.sql: a new password with a recovery key ----------
+     Supabase's own sign-in tables have these columns. */
+  sql('alter table auth.users add column email text, add column encrypted_password text, add column updated_at timestamptz; create table auth.sessions (user_id uuid references auth.users (id) on delete cascade);');
+  check(sql(file('recovery.sql')).endsWith('ready'), 'recovery.sql runs, and says ready');
+  const J = '00000000-0000-4000-8000-0000000000aa', K = '00000000-0000-4000-8000-0000000000ab';
+  sql(`insert into auth.users (id, email, encrypted_password) values ('${J}', 'jo@example.com', 'x'), ('${K}', 'kim@example.com', 'y'); insert into auth.sessions values ('${J}'), ('${J}'), ('${K}');`);
+  const keyOf = (uid) => JSON.parse(sql(as(uid, 'select public.make_recovery_key();'))).key;
+  const reset = (email, key, pw) => JSON.parse(sql(as(null, `select public.reset_password('${email}', '${key}', '${pw}');`)));
+  const password = (uid, pw) => sql(`select encrypted_password = extensions.crypt('${pw}', encrypted_password) and encrypted_password like '$2a$10$%' from auth.users where id = '${uid}';`) === 't';
+  const keyJ = keyOf(J), keyK = keyOf(K);
+  check(/^([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/.test(keyJ) && keyJ !== keyK, `each player gets a key of their own (${keyJ})`);
+  check(refused(as(null, 'select public.make_recovery_key();')), 'signed out, no key can be made');
+  check([null, K].every((u) => refused(as(u, 'select * from public.recovery_keys;')) && refused(as(u, `select private.recovery_key_for('jo@example.com');`)) && refused(as(u, `select private.new_recovery_key('${J}');`))), "nobody can read the keys or make one for someone else");
+  check(!sql('select string_agg(k::text, \'\') from public.recovery_keys k;').includes(keyJ.replace(/-/g, '')) && !sql('select string_agg(k::text, \'\') from public.recovery_keys k;').includes(keyJ), 'and the key itself is not kept');
+  check([reset('jo@example.com', keyK, 'better22'), reset('kim@example.com', keyJ, 'better22'), reset('no@example.com', keyJ, 'better22'), reset('jo@example.com', '', 'better22')].every((r) => r.error === 'wrong' && !r.key), 'the wrong key, email or none at all get the same answer');
+  check(reset('jo@example.com', keyJ, 'abc').error === 'short' && reset('jo@example.com', keyJ, 'a'.repeat(73)).error === 'long' && sql(`select encrypted_password from auth.users where id = '${J}';`) === 'x', 'a password that is too short or long changes nothing, and the key still works');
+  const next = reset(' Jo@Example.com', keyJ.toLowerCase().replace(/-/g, ' '), 'better22').key;
+  check(password(J, 'better22') && sql(`select encrypted_password from auth.users where id = '${K}';`) === 'y', 'the right key sets the new password, for that player only');
+  check(sql(`select string_agg(user_id::text, ',') from auth.sessions;`) === K, 'and signs their devices out, and nobody else\'s');
+  check(reset('jo@example.com', keyJ, 'third333').error === 'wrong' && !!reset('jo@example.com', next, 'third333').key && password(J, 'third333'), 'a key works once, and gives the next');
+  const byHand = sql("select private.recovery_key_for('KIM@example.com');");
+  check(reset('kim@example.com', keyK, 'better22').error === 'wrong' && !!reset('kim@example.com', byHand, 'better22').key, 'the site owner can make one for someone who lost theirs');
+  check(sql("select private.recovery_key_for('no@example.com');") === 'No account has that email.', 'and is told when the email is unknown');
+  sql(file('recovery.sql'));
+  const kept = keyOf(J); sql(file('recovery.sql'));
+  check(!!reset('jo@example.com', kept, 'fifth555').key, 'running the script again keeps the keys');
+  sql(as(J, 'select public.delete_my_account();'));
+  check(sql('select string_agg(user_id::text, \',\') from public.recovery_keys;') === K, 'deleting the account deletes its key');
 } catch (e) { check(false, e.stack); } finally {
   try { asPg(bin('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']); } catch {}
   rmSync(dir, { recursive: true, force: true });

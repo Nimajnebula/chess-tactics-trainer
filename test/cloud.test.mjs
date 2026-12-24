@@ -7,7 +7,7 @@ import { fakeSupabase } from './fake-supabase.mjs';
 const mem = new Map();
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-const { Cloud, syncOnce, authMessage, checkCredentials, nextCursor, cloudConfig, SESSION_KEY, TABLES, OVERLAP_MS } = await import('../js/cloud.js');
+const { Cloud, syncOnce, authMessage, RESET_ERRORS, checkCredentials, nextCursor, cloudConfig, SESSION_KEY, TABLES, OVERLAP_MS } = await import('../js/cloud.js');
 
 const cfg = { url: 'https://demo.supabase.co', key: 'sb_publishable_test' };
 let devices = 0;
@@ -77,6 +77,53 @@ test('when email confirmation is on, sign-up asks for it', async () => {
   assert.deepEqual(await c.signUp('ben@example.com', 'secret1'), { confirm: true });
   assert.equal(c.user, null);
   await assert.rejects(c.signIn('ben@example.com', 'secret1'), /not been confirmed/);
+});
+/* ---------- Recovery keys (supabase/recovery.sql) ---------- */
+const visitor = (sb) => new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
+const withKey = async () => {
+  const sb = fakeSupabase(), phone = visitor(sb);
+  await phone.signUp('ben@example.com', 'secret1');
+  return { sb, phone, key: await phone.makeKey() };
+};
+test('key: it gives a new password, and the old one no longer works', async () => {
+  const { sb, key } = await withKey();
+  await visitor(sb).resetPassword(' ben@example.com ', key.toLowerCase().replace('-', ' '), 'better22');
+  await assert.rejects(visitor(sb).signIn('ben@example.com', 'secret1'), /do not match/);
+  await visitor(sb).signIn('ben@example.com', 'better22');
+});
+test('key: used once, and the next one works', async () => {
+  const { sb, key } = await withKey();
+  const next = await visitor(sb).resetPassword('ben@example.com', key, 'better22');
+  assert.notEqual(next, key);
+  await assert.rejects(visitor(sb).resetPassword('ben@example.com', key, 'third333'), { message: RESET_ERRORS.wrong });
+  await visitor(sb).resetPassword('ben@example.com', next, 'third333');
+});
+test('key: other devices are signed out', async () => {
+  const { sb, phone, key } = await withKey();
+  await visitor(sb).resetPassword('ben@example.com', key, 'better22');
+  await assert.rejects(phone.token({ force: true }), (e) => e.signedOut);
+});
+test('key: a wrong key and an unknown email get the same answer', async () => {
+  const { sb, key } = await withKey();
+  await assert.rejects(visitor(sb).resetPassword('ben@example.com', 'nope', 'better22'), { message: RESET_ERRORS.wrong });
+  await assert.rejects(visitor(sb).resetPassword('eve@example.com', key, 'better22'), { message: RESET_ERRORS.wrong });
+});
+test('key: a new one replaces the old one', async () => {
+  const { sb, phone, key } = await withKey();
+  await phone.makeKey();
+  await assert.rejects(visitor(sb).resetPassword('ben@example.com', key, 'better22'), { message: RESET_ERRORS.wrong });
+});
+test('key: it is not saved with the session', async () => {
+  const sb = fakeSupabase(), storage = memStorage(), c = new Cloud({ cfg, fetchFn: sb.fetch, storage });
+  await c.signUp('ben@example.com', 'secret1');
+  const key = await c.makeKey();
+  assert.ok(!storage.getItem(SESSION_KEY).includes(key));
+});
+test('key: before the script is run, it says so', async () => {
+  const { sb, phone } = await withKey();
+  sb.noKeys = true;
+  await assert.rejects(phone.makeKey(), /not turned on/);
+  await assert.rejects(visitor(sb).resetPassword('ben@example.com', 'x', 'better22'), /not turned on/);
 });
 test('a second sign-up with the same email is refused', async () => {
   const sb = fakeSupabase();
