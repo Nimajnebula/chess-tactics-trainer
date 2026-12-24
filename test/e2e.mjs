@@ -268,7 +268,8 @@ try {
   await page.selectOption('#m-shelves', 'famous');
   await page.click('.mcard a[href="#masters/reti"]');
   await page.waitForSelector('#m-study:not([hidden]) .mstudy');
-  check(/Find the move R\u00e9ti played \(3 moves\)/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
+  check(/Find the move R\u00e9ti played/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
+  check(/It takes 3 moves/.test(await page.textContent('.mstudy .status')), 'it says how many moves to find');
   check(/sacrifice/.test(await page.textContent('.story-text')), 'the game\'s story is shown');
   await page.click('#m-board [data-sq="a2"]'); await page.click('#m-board [data-sq="a3"]');
   await page.waitForFunction(() => /isn't what R\u00e9ti played/.test(document.querySelector('.mstudy .status')?.textContent || ''));
@@ -288,7 +289,7 @@ try {
   await page.screenshot({ path: '/tmp/e2e-master-solved.png' });
   await page.click('#m-end');
   check(await page.isHidden('#m-ex-tools'), 'the end of the game closes the analysis board');
-  check(/R\u00e9ti won\. You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
+  check(/R\u00e9ti won\.\s+You found 1 of 1 moments/.test(await page.textContent('.mstudy')), 'the end shows the result and what you found');
   await page.goto('http://127.0.0.1:8765/#masters');
   await page.waitForSelector('.mcard');
   check(/All found/.test(await page.textContent('.mcard:has(a[href="#masters/reti"])')), 'the gallery remembers the game is done');
@@ -342,27 +343,27 @@ try {
   // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
+    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'profile', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
       // On phones the How and Endgames pages leave the bottom bar.
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      // The same five pages everywhere: in one row at the top, or along the bottom of a phone.
-      const row = nav.length === 5 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
-      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header lists the five pages in one row`);
-      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the five pages are along the bottom`);
+      // The same seven pages everywhere: in one row at the top, or along the bottom of a phone.
+      const row = nav.length === 7 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
+      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header lists the seven pages in one row`);
+      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the seven pages are along the bottom`);
       const settings = await page.$eval('#me-link', (a) => a.classList.contains('on'));
       check(nav.filter((n) => n.on).length === (v === 'account' ? 0 : 1) && settings === (v === 'account'), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
-  // Every other page is one click from one of the five.
+  // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['practice', '.pr-more a[href="#how"]', 'how'],
-    ['library', '.subnav a[data-sub=scorecard]', 'scorecard'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
+  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['week', '.subnav a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
+    ['library', '.subnav a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
     await page.click(from === 'home' ? sel : `#view-${from} ${sel}`);
     await page.waitForSelector(`#view-${to}:not([hidden])`);
@@ -429,7 +430,7 @@ try {
   check(!(await page.textContent('#view-home')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan), 'Today does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-practice')), 'Move of the day sits on Practice');
   const links = await page.$$eval('nav a, .subnav a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
+  check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
   await page.setViewportSize({ width: 1440, height: 900 });
   const first = await page.evaluate(() => ['.ht-board', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
   check(first.every((b) => b <= 900) && Math.abs(first[0] - first[1]) <= 8, `Today fits one screen at 1440x900, and both columns end on one line (${first.join(', ')}px)`);

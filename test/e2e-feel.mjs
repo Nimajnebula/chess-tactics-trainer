@@ -201,7 +201,7 @@ try {
     await page.waitForSelector('#puzzle-card .btn.primary');
     const acts = await page.$$eval('#puzzle-card .acts > *', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height), Math.round(r.width)]; }));
     check(acts[0][2] > 320 && acts.every((a) => a[1] >= 44), 'an empty Train has one wide button and even links under it: ' + JSON.stringify(acts));
-    for (const v of ['library', 'openings', 'weaknesses', 'scorecard', 'profile']) {
+    for (const v of ['library', 'openings', 'scorecard', 'profile']) {
       await page.goto(`${URL_}#${v}`);
       await page.waitForSelector(`#view-${v} .empty-page .btn.primary`);
       check(await fits(page) && await page.locator(`#view-${v} .btn.primary`).evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).length) === 1, `${v} without games fits, says what will be there and has one button`);

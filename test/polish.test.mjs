@@ -1,4 +1,4 @@
-// The design polish: the stylesheet parses cleanly, and the five pages are wired up.
+// The design polish: the stylesheet parses cleanly, and the seven pages are wired up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -37,17 +37,17 @@ test('the board is bare squares: no frame, and no extra card around it', () => {
   assert.match(css.slice(css.lastIndexOf('Winning Side (Ben')), /\.walnut, \.setup-fig \.mini \{ margin: 0; padding: 0; border: 0; outline: 0;/);
 });
 
-test('five pages and your own link are the whole menu, the same on a phone', () => {
+test('seven pages and your own link are the whole menu, the same on a phone', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)">(\w+)</g)].map((m) => [m[1], m[2]]),
-    [['home', 'Today'], ['train', 'Train'], ['analysis', 'Games'], ['practice', 'Practice'], ['you', 'You']]);
+    [['home', 'Today'], ['train', 'Train'], ['endgames', 'Endgames'], ['survival', 'Survival'], ['analysis', 'Games'], ['practice', 'Practice'], ['you', 'You']]);
   assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings">/);
   assert.doesNotMatch(html + app, /more-sheet|nav-more/);
 });
 
-test('on a phone the five pages are words along the bottom', () => {
+test('on a phone the seven pages are words along the bottom', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /\.side nav \{ position: fixed; z-index: 20; inset: auto 0 0 0; display: grid; grid-template-columns: repeat\(5, 1fr\);/);
+  assert.match(look, /\.side nav \{ position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0; padding: 0 2px env\(safe-area-inset-bottom\);/);
   assert.match(look, /env\(safe-area-inset-bottom\)/);
 });
 
@@ -64,7 +64,7 @@ test('American spelling in the page text', () => {
 
 test('Home is the first page and the default route', () => {
   assert.ok(html.indexOf('id="view-home"') < html.indexOf('id="view-train"'));
-  assert.match(app, /const v = VIEWS\.includes\(name\) \? name : 'home';/);
+  assert.match(app, /const v = VIEWS\.includes\(name\) \? name : PARTS\[name\] \|\| 'home';/);
   assert.match(html, /<a href="#home" data-view="home">/);
   assert.match(html, /<a class="brand" href="#home">/);
 });
@@ -75,11 +75,27 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-test('Your puzzles, Masters, Endgames, Survival and the Scorecard are the Practice pages', () => {
+test('Your puzzles, Unfinished wins, Threats, Masters and Openings are the Practice pages', () => {
   const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Practice">(.*?)<\/div>/g)];
   assert.equal(subs.length, 5);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'masters', 'endgames', 'survival', 'scorecard']);
-  assert.match(app, /library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice'/);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'threats', 'masters', 'lines']);
+  assert.match(app, /library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', lines: 'practice', threats: 'practice'/);
+});
+
+test('Endgames and Survival are pages of their own: in the menu, with no tabs of another page', () => {
+  for (const v of ['endgames', 'survival']) {
+    const start = html.indexOf(`id="view-${v}"`);
+    assert.doesNotMatch(html.slice(start, html.indexOf('</header>', start)), /subnav/, v);
+    assert.doesNotMatch(app, new RegExp(`\\b${v}: '(practice|you)'`), v);
+    assert.doesNotMatch(html, new RegExp(`data-sub="${v}"`), v);
+  }
+});
+
+test('the Scorecard is one of the You pages, and every You page has the same tabs', () => {
+  const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="You">(.*?)<\/div>/g)].map(([, inner]) => [...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]));
+  assert.ok(subs[0].includes('scorecard'));
+  assert.equal(subs.length, subs[0].length);
+  for (const s of subs) assert.deepEqual(s, subs[0]);
 });
 
 test('Move of the day lives on Practice, not beside the board', () => {
@@ -114,7 +130,7 @@ test('Train is the puzzle, the board and the evaluation: no strip of other puzzl
 
 test('no label above a title: only the tabs of the section', () => {
   assert.doesNotMatch(html, /class="eyebrow"/);
-  for (const v of ['library', 'scorecard', 'survival', 'masters', 'endgames', 'profile', 'weaknesses', 'openings']) {
+  for (const v of ['library', 'scorecard', 'masters', 'lines', 'profile', 'week', 'openings', 'friends']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
@@ -147,8 +163,9 @@ test('one card style: 16px corners and the softer shadow', () => {
 
 test('Today has no grid of links: every report is a word in the menu or a tab', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
-  for (const v of ['weaknesses', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
-  for (const v of ['masters', 'endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  for (const v of ['week', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  assert.match(html, /<a href="#masters" data-sub="masters"/);
+  for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"`), v);
 });
 
 test('Train keeps its switches in one picker and the rest of the puzzle behind Details', () => {
@@ -163,7 +180,7 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
 
 test('the board and both columns share one size, so they end on the same line', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /--bd: min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\);/);
+  assert.match(look, /--bd: round\(down, min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\), 8 \* var\(--px, 1px\)\);/);
   assert.match(look, /#view-train \.panel \{[^}]*min-height: var\(--bd\); \}/);
   assert.match(look, /#view-train \.more \{[^}]*min-height: var\(--bd\);/);
 });
@@ -177,5 +194,14 @@ test('the Masters gallery draws its first boards at once and the rest over the n
   // Both the famous games and the games from top events draw their boards this way.
   assert.match(js, /fillThumbs\(later, \(\) => gen === galleryGen, '#m-games'\)/);
   assert.match(js, /fillThumbs\(later, \(\) => gen === lib\.gen, '#m-lib-games'\)/);
-  assert.match(css, /\.mini\.mwait \{ background: repeating-conic-gradient/);
+  assert.match(css, /\.mini\.mwait \{ background: color-mix\(in srgb, var\(--light-sq\), var\(--dark-sq\)\)/);
+});
+
+// Two browser tests on one port share a server when they run at once, and the first to finish stops it for both.
+test('every browser test has a port of its own', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dir = new URL('./', import.meta.url);
+  const ports = readdirSync(dir).filter((f) => /^e2e.*\.mjs$/.test(f)).map((f) => readFileSync(new URL(f, dir), 'utf8').match(/'http\.server', '(\d+)'/)?.[1]).filter(Boolean);
+  assert.ok(ports.length > 30);
+  assert.deepEqual(ports.filter((p, i) => ports.indexOf(p) !== i), []);
 });

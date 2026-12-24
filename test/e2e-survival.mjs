@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
-import { classicPuzzles } from '../js/survival.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8775', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
@@ -33,7 +32,7 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 // Every position the survival page can show, by piece placement.
 const known = new Map();
 const lichess = JSON.parse(readFileSync(`${root}data/level-puzzles.json`, 'utf8')).puzzles.map(([, fen, , answer]) => ({ fen, solution: answer.split(' ') }));
-for (const p of [...lichess, ...classicPuzzles(), own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
+for (const p of [...lichess, own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
@@ -109,25 +108,59 @@ try {
   check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.
-  await page.click('nav a[data-view="practice"]'); await page.click('[data-quad=survival] a.u');
+  await page.click('nav a[data-view="survival"]');
   await page.waitForSelector('#sv-start');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'Survival is one of the Practice pages');
-  await page.waitForFunction(() => /\d+ puzzles:/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'survival', 'Survival has its own place in the menu');
+  await page.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
-  check(/2 from other players/.test(pool) && /1 from your games/.test(pool) && /famous combinations/.test(pool) && /from Lichess/.test(pool), 'the pool counts every source: ' + pool);
+  check(/^\d+ Lichess puzzles, rated \d+ to \d+\.$/.test(pool), 'only Lichess puzzles, with their ratings: ' + pool);
+  const yellow = () => page.$$eval('#view-survival button, #view-survival a', (els) => els.filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === 'rgb(255, 214, 68)').map((e) => e.id).join());
+  const look = () => page.evaluate(() => { const d = document.documentElement; return { bar: d.dataset.winbar, rest: 'rest' in d.dataset, mine: +d.style.getPropertyValue('--mine'), words: document.querySelector('[data-win=survival]').textContent.replace(/\s+/g, ' ').trim() }; });
+  const tops = () => page.evaluate(() => ['[data-win=survival]', '#sv-panel .say', '#sv-stats .solved', '#sv-stats .sv-lives', '#sv-board'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top)).join());
+  // No words of the page run into each other, whatever the window.
+  const clear = async (when) => {
+    const was = page.viewportSize(), hits = [];
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 600], [1100, 800], [900, 640], [768, 1024], [390, 844], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(120);
+      hits.push(...await page.evaluate((tag) => {
+        const els = [...document.querySelectorAll('[data-win=survival], #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
+        const out = document.documentElement.scrollWidth > innerWidth ? [`${tag}: too wide`] : [];
+        els.forEach((a, i) => els.slice(i + 1).forEach((b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) out.push(`${tag}: ${a.id || a.className} on ${b.id || b.className}`); }));
+        return out;
+      }, `${width}x${height}`));
+    }
+    await page.setViewportSize(was);
+    await page.waitForTimeout(800);
+    check(!hits.length, `${when}, nothing overlaps in nine window sizes: ${hits.join('; ') || 'clear'}`);
+  };
+  check((await look()).bar === 'survival' && (await look()).mine === 50, 'the page is the evaluation bar, at rest before a run');
+  check(await yellow() === 'sv-start', 'Start a run is the one yellow button');
+  await clear('before a run');
   await page.click('#sv-start');
   await page.waitForSelector('#sv-panel .sv-rating');
+  const still = await look();
+  check(still.rest && still.mine === 50 && /^\?% chance for (White|Black)$/.test(still.words), 'while you solve, the bar rests in the middle: ' + still.words);
+  check(!/mate|win/i.test(await page.textContent('#sv-panel')), 'and the words do not say how good the position is');
+  check(await yellow() === '', 'no yellow while you solve');
+  const at = await tops();
+  await clear('during a run');
   const r1 = +(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0];
 
+  // The next puzzle comes on its own a moment after a solved one.
   // Solve three in a row; each should be at least as hard as the run's easiest.
   const ratings = [r1];
   for (let k = 0; k < 3; k++) {
     const fen = await placement('#sv-board');
     const p = known.get(fen);
-    if (!p) { check(false, 'unknown survival position ' + fen); break; }
+    if (!lichess.some((x) => x.fen === p?.fen)) { check(false, 'not a Lichess puzzle position ' + fen); break; }
     for (let i = 0; i < p.solution.length; i += 2) { await move('#sv-board', p.solution[i]); await page.waitForTimeout(800); }
     await page.waitForFunction((n) => document.querySelector('#sv-stats .stat.solved b')?.textContent === String(n), k + 1);
-    await page.waitForFunction((prev) => document.querySelector('#sv-panel .sv-rating') && !/Solved/.test(document.querySelector('#sv-panel .status')?.textContent || '') && document.querySelector('#sv-panel .card-top .meta')?.textContent.includes(`Puzzle ${prev + 1}`), k + 1);
+    await page.waitForFunction(() => /^\d+% chance/.test(document.querySelector('[data-win=survival]').textContent), null, { timeout: 1400 }).catch(() => {});
+    const up = await look();
+    check(!up.rest && /^\d+% chance/.test(up.words) && await page.getAttribute('.sv-about a', 'href').then((h) => /lichess\.org\/training\/\w+$/.test(h)), 'solved, the bar comes on: ' + up.words);
+    check(await tops() === at, 'and the words stay where they were');
+    await page.waitForFunction((n) => document.querySelector('#sv-panel .sv-about')?.textContent.startsWith(`Puzzle ${n + 1},`), k + 1);
     ratings.push(+(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0]);
   }
   check(true, 'three survival puzzles solved, ratings ' + ratings.join(' '));
@@ -150,33 +183,55 @@ try {
     const fen = await placement('#sv-board');
     const p = known.get(fen);
     await move('#sv-board', blunder(p));
-    await page.waitForFunction(() => /isn't it|works too|checkmate/.test(document.querySelector('#sv-panel .status')?.textContent || '') || document.querySelector('.sv-over'), null, { timeout: 30000 });
-    const status = await page.$eval('#sv-panel', (e) => e.textContent);
-    if (/works too/.test(status)) { check(false, 'the blunder was accepted: ' + status); break; }
-    if (k < 2) {
-      check(/(life|lives) left/.test(status), 'a mistake costs a life: ' + status.replace(/\s+/g, ' ').slice(0, 120));
-      await page.click('#sv-next');
-      await page.waitForSelector('#sv-panel .sv-rating');
-    }
+    await page.waitForFunction(() => /isn't it|Solved/.test(document.querySelector('#sv-panel').textContent), null, { timeout: 30000, polling: 50 });
+    const status = (await page.textContent('#sv-panel')).replace(/\s+/g, ' ');
+    if (/Solved/.test(status)) { check(false, 'the blunder was accepted: ' + status); break; }
+    check(await page.$$eval('#sv-board .sq.tried', (q) => q.length) === 1, 'the wrong move stays on the board, marked');
+    check(/Two lives left|One life left|last life/.test(status), 'a mistake costs a life: ' + status.slice(0, 80));
+    await page.waitForFunction(() => /^ ?It was /.test(document.querySelector('#sv-panel .say').textContent));
+    const right = await page.$eval('#sv-board .sq.good', (q) => q.dataset.sq);
+    check(right === p.solution[0].slice(2, 4), 'then the right move is on the board: ' + right);
+    check(await page.$$eval('#sv-stats .sv-lives i.on', (is) => is.length) === 2 - k, `${2 - k} hearts left`);
+    check(await yellow() === 'sv-next' && await page.textContent('#sv-next') === (k < 2 ? 'Next puzzle' : 'See how you did'), 'one yellow button goes on: ' + await page.textContent('#sv-next'));
+    if (!k) { check(await tops() === at, 'the words did not move'); await clear('after a mistake'); }
+    await page.click('#sv-next');
+    if (k < 2) await page.waitForFunction((n) => document.querySelector('#sv-panel .sv-about')?.textContent.startsWith(`Puzzle ${n},`), k + 5);
   }
   await page.waitForSelector('.sv-over', { timeout: 5000 });
   const over = (await page.textContent('.sv-over')).replace(/\s+/g, ' ');
-  check(/Run over/.test(over) && /3 solved/.test(over), 'three mistakes end the run: ' + over.slice(0, 100));
+  check(/run is over/.test(over) && /3 solved/.test(over), 'three mistakes end the run: ' + over.slice(0, 100));
   check(/new best/.test(over), 'the first run is a new best');
+  // Six puzzles were played: the tactics in them count as practice (js/practice-log.js), found or not.
+  const practiced = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).practice || {}).reduce((t, x) => t + x.n, 0));
+  check(practiced >= 3, `a run counts as practice: ${practiced} tactics logged`);
   check(await page.$$eval('.sv-runlog i', (is) => is.length) === 6, 'the run log shows every puzzle');
+  check(await page.$$eval('.sv-miss', (m) => m.filter((x) => x.querySelector('.mini') && /It was .*You played .*Rated \d+/s.test(x.textContent)).length) === 3, 'the three missed puzzles are there to look back at');
+  check(await yellow() === 'sv-again', 'Play again is the one yellow button');
+  await clear('after a run');
   const best = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.survival-best')));
   check(best?.score === 3 && best.rating >= ratings[0], 'the best score is saved');
-  check(await page.textContent('#sv-stats .stat.total b') === '3', 'Best shows on the page');
+  check(await page.textContent('#sv-panel .stat.total b') === '3', 'Best shows on the page');
   const coll = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles).length);
   check(coll === 1, 'survival adds nothing to your collection');
 
-  // Play again starts over with three lives.
+  // A lower score is not a new best. Play again starts over with three lives.
   await page.click('#sv-again');
   await page.waitForSelector('#sv-panel .sv-rating');
   check(await page.$$eval('#sv-stats .sv-lives i.on', (is) => is.length) === 3, 'Play again starts with three lives');
   await page.click('#sv-end');
   await page.waitForSelector('.sv-over');
+  check(await page.isVisible('#sv-board') && !await page.$('.sv-miss'), 'with nothing missed, the board stays');
   check(/0 solved/.test(await page.textContent('.sv-over')), 'End run stops the run');
+  check(!/new best/.test(await page.textContent('.sv-over')), 'and no new best is claimed');
+
+  // Leaving during a run and coming back goes on where you were.
+  await page.click('#sv-again');
+  await page.waitForSelector('#sv-panel .sv-rating');
+  const mid = await placement('#sv-board');
+  await page.goto(URL0 + '#train'); await page.waitForTimeout(200); await page.goto(URL0 + '#survival'); await page.waitForTimeout(200);
+  check(await placement('#sv-board') === mid && (await look()).bar === 'survival', 'a run waits for you while you look at another page');
+  await page.click('#sv-end');
+  await page.waitForSelector('.sv-over');
 
   // 3. Phone width: board first, nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -204,8 +259,18 @@ try {
   await p2.click('[data-src-switch="mine"]');
   check(await p2.getAttribute('#f-src [data-src="mine"]', 'aria-pressed') === 'true', 'Back to your puzzles switches back');
   await p2.goto(URL0 + '#survival');
-  await p2.waitForFunction(() => /famous combinations/.test(document.querySelector('#sv-pool')?.textContent || ''));
-  check(!/other players/.test(await p2.textContent('#sv-pool')), 'Survival works on the famous combinations alone');
+  await p2.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  check(true, 'Survival needs no database');
+  // The puzzle file does not load: it says so, and Start a run tries again.
+  await p2.route('**/data/level-puzzles.json*', (r) => r.fulfill({ status: 404, body: '' }));
+  await p2.reload();
+  await p2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#sv-pool')?.textContent || ''));
+  await p2.click('#sv-start'); await p2.waitForTimeout(300);
+  check(await p2.isVisible('#sv-start') && /could not be loaded/.test(await p2.textContent('#sv-pool')), 'without the puzzles it says so instead of starting');
+  await p2.unroute('**/data/level-puzzles.json*');
+  await p2.click('#sv-start');
+  await p2.waitForSelector('#sv-panel .sv-rating');
+  check(true, 'and Start a run works once they load');
 
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {

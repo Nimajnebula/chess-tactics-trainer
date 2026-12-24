@@ -5,6 +5,10 @@ import { moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 import { gameSkills, pgnClocks, SKILL_RULES } from './skill-stats.js';
 import { userResult, lostOnTime } from './openings.js';
 import { PEER_NODES } from './skill-score.js';
+import { findLead } from './finish.js';
+import { clockRecord } from './clock.js';
+import { findBrilliant } from './brilliant.js';
+import { findThreat, threatLook } from './threat.js';
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -158,10 +162,11 @@ export async function analyzeGame(game, engine, opts) {
 // winning chances before each of their moves, and their winning chances after move `atMove`.
 // Winning chances for the side to move in every position from ply `from` to the end, with the
 // quick search's best move. Uses evaluations that came with the game (Lichess) when present.
-// Returns { win: [], best: [] } indexed by ply (position before that ply; index n = final).
+// Returns { win: [], best: [], pv: [] } indexed by ply (position before that ply; index n = final).
 export async function screenGame(fens, from, engine, { nodes = DEFAULTS.screenNodes, evals, signal } = {}) {
   const win = [];
   const best = [];
+  const pv = []; // the first moves of the line, to see a sacrifice in it
   for (let k = Math.max(0, from); k < fens.length; k++) {
     if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
     const c = new Chess(fens[k]);
@@ -177,8 +182,9 @@ export async function screenGame(fens, from, engine, { nodes = DEFAULTS.screenNo
     const { lines } = await engine.analyse(fens[k], { nodes, multipv: 1 });
     win[k] = lines[0] ? winPct(lines[0]) : 50;
     best[k] = lines[0]?.pv[0];
+    pv[k] = lines[0]?.pv.slice(0, 4);
   }
-  return { win, best };
+  return { win, best, pv };
 }
 
 // Pure decision for the screen: does the user's move at ply i need the full check?
@@ -250,7 +256,14 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     const after = await evaluate(engine, m.after, 1, cfg.depth, cache);
     let puzzle = puzzleFor(game, moves, i, before, after, cfg);
     if (puzzle) puzzle = await confirmPuzzle(puzzle, game, moves, engine, { cfg, signal });
-    if (puzzle) puzzles.push(puzzle);
+    if (!puzzle) continue;
+    // Was the opponent threatening something you didn't see (js/threat.js)? A quick import leaves
+    // it to the Spot the threat page.
+    if (cfg.confirmNodes >= THREAT_NODES) puzzle.threat = await findThreat(puzzle, (fen, o) => {
+      if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+      return threatLook(engine)(fen, o);
+    }) || false;
+    puzzles.push(puzzle);
   }
   // Winning chances once both sides have played `atMove` moves (white to move).
   let at15 = null;
@@ -269,9 +282,31 @@ export async function analyzeGameFull(game, engine, { cfg = DEFAULTS, onProgress
     win: all.win, material: fens.map(pieceMaterial), clocks: isDaily(game) ? null : pgnClocks(game.pgn),
     color: game.userColor, first: moves[0].color, result: userResult(game), onTime: lostOnTime(game.how), nodes,
   });
+  // A game you were winning and didn't win keeps the last position where the win was there (js/finish.js).
+  const look = longLook(engine, { cfg, signal });
+  const lead = ['loss', 'draw'].includes(userResult(game)) ? await findLead(moves, track, async (fen) => (await look(fen)).win) : null;
+  // Your brilliant moves, for your friends to find (js/brilliant.js). false: looked for, none there.
+  const brilliant = all ? await findBrilliant(moves, game.userColor, all, look, { headers: chess.getHeaders(), openingPly: game.opening?.ply }) : [];
   onProgress?.(1);
-  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}) };
+  const summary = { plies: moves.length, line: moves.slice(0, 16).map((m) => m.san), at15, curve, endgameAt: endgameStart(fens), ...chancesTaken(moves, track, puzzles), ...(sk ? { sk } : {}), ...(lead ? { lead } : {}), brilliant: brilliant.length ? brilliant : false, tm: clockRecord(game, moves, curve) };
   return { puzzles, summary };
+}
+
+// A longer search of one position, for what is kept with a game: look(fen, lines) -> { win, lines }.
+export const longLook = (engine, { cfg = DEFAULTS, signal } = {}) => async (fen, multipv = 1) => {
+  if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
+  return evaluate(engine, fen, multipv, cfg.depth, new Map(), cfg.confirmNodes);
+};
+
+// The brilliant moves of a game imported before they were kept.
+export async function brilliantIn(game, engine, { cfg = DEFAULTS, signal } = {}) {
+  const chess = new Chess();
+  chess.loadPgn(game.pgn);
+  const moves = chess.history({ verbose: true });
+  if (!moves.length) return [];
+  const fens = [...moves.map((m) => m.before), moves[moves.length - 1].after];
+  const screen = await screenGame(fens, SKILL_RULES.from, engine, { nodes: cfg.screenNodes, signal });
+  return findBrilliant(moves, game.userColor, screen, longLook(engine, { cfg, signal }), { headers: chess.getHeaders(), openingPly: game.opening?.ply });
 }
 
 // The puzzle (if any) for the user's move at ply i, given the evaluations before it (two lines)
@@ -365,8 +400,9 @@ export function endgameStart(fens) {
 }
 
 const SKILL_NODES = PEER_NODES;
+const THREAT_NODES = 150000;
 // Days per move: the clock says nothing about time management.
-const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
+export const isDaily = (g) => /^(daily|correspondence)$/.test(g.timeClass || '') || /\//.test(g.timeControl || '');
 
 export const CHANCE = { atLeast: 70, jump: 20, kept: 15 };
 

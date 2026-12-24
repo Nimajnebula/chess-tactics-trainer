@@ -114,7 +114,7 @@ try {
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'You*,Your week,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
+  check(tabs.join() === 'Your play*,Your week,Scorecard,Openings,Friends', 'the tabs of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({
@@ -134,7 +134,7 @@ try {
   check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
   // Every choice can be read without pointing at it, and the one you are on looks different.
   await page.mouse.move(0, 0);
-  for (const v of ['profile', 'weaknesses', 'openings']) {
+  for (const v of ['profile', 'week', 'openings']) {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(URL_ + '#' + v);
@@ -156,20 +156,25 @@ try {
   const li = await page.textContent('#pf-ratings');
   check(/rapid, Lichess/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
   check(await page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'the switch marks Lichess');
-  await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
-  await page.waitForSelector('.wk-tiles');
-  check(/Games analyzed\s*10/.test(await page.textContent('.wk-tiles')) && await page.$eval('#view-weaknesses .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'Strengths & weaknesses keeps the Lichess choice');
-  await page.click('#view-weaknesses .site-seg button[data-site="all"]');
+  await page.click('.pf-jump a[href="#weaknesses"]');
+  await page.waitForFunction(() => Math.abs(document.getElementById('weaknesses').getBoundingClientRect().top) < 4);
+  check(true, 'the link under the title goes down to Strengths and weaknesses');
+  check(/Games analyzed\s*10/.test(await page.textContent('.wk-tiles')), 'Strengths and weaknesses counts the same 10 Lichess games');
+  await page.click('#view-profile .site-seg button[data-site="all"]');
   await page.waitForFunction(() => /Games analyzed\s*30/.test(document.querySelector('.wk-tiles')?.textContent || ''));
   check(true, 'All games brings back all 30');
-  await page.click('#view-weaknesses .subnav a[data-sub="profile"]');
   await page.waitForSelector('.pf-two');
 
-  // Strengths & weaknesses and Openings share the tabs; the menu still marks You.
-  await page.click('#view-profile .subnav a[data-sub="weaknesses"]');
-  await page.waitForSelector('.wk');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'Strengths & weaknesses is a tab of You');
-  await page.click('#view-weaknesses .subnav a[data-sub="openings"]');
+  // The old pages are sections now; Openings is a tab; the menu still marks You.
+  for (const part of ['weaknesses', 'clock']) {
+    await page.goto(URL_ + '#week');
+    await page.goto(URL_ + '#' + part);
+    await page.waitForFunction((id) => { const top = document.getElementById(id).getBoundingClientRect().top; return Math.abs(top) < 4 || (top < innerHeight && scrollY + innerHeight >= document.documentElement.scrollHeight - 2); }, part);
+    check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-profile .subnav a.on', (a) => a.dataset.sub) === 'profile', `the old address #${part} opens Your play at that section`);
+  }
+  await page.click('.pf-behind summary');
+  check(await page.locator('.pf-behind dl > div:visible').count() === 8, 'the numbers behind the eight areas open under them');
+  await page.click('#view-profile .subnav a[data-sub="openings"]');
   await page.waitForSelector('#view-openings:not([hidden])');
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Openings is a tab of You');
 

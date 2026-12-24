@@ -52,7 +52,7 @@ try {
   check(await page.isHidden('#m-famous'), 'the famous games make way');
   check(await libCards(page).count() === Math.min(24, first.length), `${index[0].name}: its games are shown`);
   check(asked.join() === `index.json,${index[0].id}.json`, 'only that event was downloaded: ' + asked.join());
-  check(/CC0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
+  check(/CC BY-SA 4\.0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
   check((await libCards(page).first().boundingBox()).y < 500, 'the first event game is near the top of the page');
   await page.waitForFunction(() => !document.querySelector('#m-lib-games .mwait'), null, { timeout: 8000 });
   check(await page.$$eval('#m-lib-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every library card gets its board');
@@ -98,9 +98,14 @@ try {
   check((await page.textContent('.mstudy')).includes(index[0].name), 'the event is named');
   check(await page.getAttribute('.mstudy a[target=_blank]', 'href') === g.url, 'it links to the game on Lichess');
   check(/Moment 1 of/.test(await page.textContent('.mstudy .eyebrow')), 'moment 1 is up');
+  const bar = () => page.evaluate(() => { const r = document.documentElement; return { on: r.dataset.winbar, win: document.querySelector('[data-win=masters]').textContent.trim(), rest: getComputedStyle(r).getPropertyValue('--win').trim() }; });
+  const rest = await bar();
+  check(rest.on === 'masters' && /^\?%/.test(rest.win), 'the bar does not say how good the position is while you look: ' + JSON.stringify(rest));
   await page.click('#m-show');
   await page.waitForFunction(() => /Here is what happened/.test(document.querySelector('.mstudy .status')?.textContent || ''), null, { timeout: 15000 });
   check(true, 'Show me plays the moment out');
+  await page.waitForFunction(() => /^\d+%/.test(document.querySelector('[data-win=masters]').textContent.trim()), null, { timeout: 30000 });
+  check(true, 'then the bar shows the chances: ' + (await bar()).win);
   check(await page.locator('.mstudy .found i.helped').count() === 1, 'it counts as found with help');
   await page.click('.mstudy .back');
   await page.waitForSelector('#m-lib-games .mcard');

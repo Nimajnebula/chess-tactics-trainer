@@ -105,9 +105,11 @@ test('the Profile page has its own view, first of the You pages', () => {
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
   assert.match(html, /id="pf-body"/);
   assert.match(html, /<a href="#profile" data-view="you">/);
-  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 4, 'You, Your week, Strengths and weaknesses, and Openings share one set of tabs');
-  assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'weaknesses', 'openings'\];/);
-  assert.match(app, /if \(v === 'profile'\) renderProfile\(\);/);
+  assert.equal([...html.matchAll(/aria-label="You">/g)].length, 5, 'Your play, Your week, the Scorecard, Openings, and Friends share one set of tabs');
+  assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'openings', 'friends'\];/);
+  assert.match(app, /if \(v === 'profile'\) renderPlay\(\);/);
+  assert.match(app, /const PARTS = \{ weaknesses: 'profile', clock: 'profile' \};/);
+  for (const id of ['weaknesses', 'clock']) assert.match(html, new RegExp(`<section id="${id}" class="pf-part"`), id);
 });
 
 test('the profile page text uses American spelling', () => {

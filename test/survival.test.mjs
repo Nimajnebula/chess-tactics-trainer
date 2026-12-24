@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   difficulty, communityPuzzles, communityId, recordCommunity, survivalPool, targetRating, pickNext,
-  newRun, scoreRun, topRating, better, fromLabel, LIVES, START_RATING, STEP, MIN_RATING, MAX_RATING,
+  newRun, scoreRun, topRating, better, poolText, LIVES, START_RATING, STEP, MIN_RATING, MAX_RATING,
 } from '../js/survival.js';
-import { classicPuzzles } from '../js/survival.js';
+import { levelPuzzle } from '../js/level.js';
+import * as S from '../js/survival.js';
+import { Chess } from '../js/vendor/chess.js';
 import { allUrl, fetchAllShared } from '../js/shared.js';
 import { puzzlePlayers } from '../js/players.js';
 
@@ -15,6 +17,7 @@ const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20'; // Nc7+ forks king and q
 const MATE1 = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 30'; // Ra8#
 const HANGING = '4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 40'; // Rxd5 wins a loose queen
 const row = (o = {}) => ({ fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: '2026-12-01T10:00:00Z', ...o });
+const LICHESS = JSON.parse(readFileSync(new URL('../data/level-puzzles.json', import.meta.url), 'utf8')).puzzles.map((r) => levelPuzzle(r));
 const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length]; };
 
 /* ---------- Difficulty ---------- */
@@ -64,8 +67,8 @@ test('broken puzzles get a middle rating instead of throwing', () => {
   assert.equal(difficulty(null), 1200);
 });
 
-test('the famous combinations spread over several hundred rating points', () => {
-  const rs = classicPuzzles().map(difficulty);
+test('estimates spread over several hundred rating points', () => {
+  const rs = LICHESS.filter((_, i) => i % 20 === 0).map(({ rating, ...p }) => difficulty(p));
   assert.ok(rs.length > 20);
   assert.ok(Math.max(...rs) - Math.min(...rs) >= 600, `${Math.min(...rs)}..${Math.max(...rs)}`);
 });
@@ -157,22 +160,35 @@ test('fetchAllShared throws on an error and copes with a non-list reply', async 
 /* ---------- Survival ---------- */
 const P = (fen, rating, extra = {}) => ({ fen, rating, solution: ['e2e4'], category: 'missed_win', userColor: 'w', ...extra });
 
-test('the pool takes every source, once per position, and skips master games from your collection', () => {
-  const own = [P('a', 900), P('m', 1500, { category: 'master' })];
-  const community = [P('a', 1000), P('b', 1100)];
-  const classics = [P('b', 1200), P('c', 1300)];
-  const pool = survivalPool({ own, community, classics });
-  assert.deepEqual(pool.map((p) => p.fen), ['a', 'b', 'c']);
-  assert.deepEqual(pool.map((p) => p.from), ['yours', 'community', 'classic']);
+test('only Lichess puzzles, once per position: no other player\'s, none from your games, no master games', () => {
+  const L = (fen, rating) => P(fen, rating, { level: true });
+  const pool = survivalPool([L('a', 900), P('b', 1100, { community: true }), P('c', 1200), P('m', 1500, { category: 'master' }), L('a', 950), L('d', 1300)]);
+  assert.deepEqual(pool.map((p) => [p.fen, p.rating]), [['a', 900], ['d', 1300]]);
 });
 
-test('the pool rates puzzles that have no rating yet', () => {
-  const pool = survivalPool({ classics: classicPuzzles().slice(0, 3) });
-  assert.ok(pool.every((p) => Number.isFinite(p.rating)));
+test('every puzzle in the pool has its own Lichess rating, from beginner to master strength', () => {
+  const pool = survivalPool(LICHESS);
+  assert.equal(pool.length, LICHESS.length);
+  assert.ok(pool.every((p) => /^lichess:/.test(p.id) && Number.isFinite(p.rating)));
+  const text = poolText(pool);
+  const [, n, low, high] = text.match(/^(\d+) Lichess puzzles, rated (\d+) to (\d+)\.$/).map(Number);
+  assert.ok(n > 2000 && low < 500 && high > 2300, text);
 });
 
-test('the pool skips puzzles with no answer', () => {
-  assert.equal(survivalPool({ own: [{ fen: 'x', solution: [] }, { solution: ['e2e4'] }] }).length, 0);
+test('the pool skips puzzles with no answer or no rating', () => {
+  assert.equal(survivalPool([{ fen: 'x', solution: [], rating: 900, level: true }, { solution: ['e2e4'], rating: 900, level: true }, { fen: 'y', solution: ['e2e4'], level: true }]).length, 0);
+});
+
+test('a perfect run climbs step by step with the Lichess ratings, right up to the hardest', () => {
+  const pool = survivalPool(LICHESS);
+  let run = newRun();
+  for (let i = 0; i < 40; i++) {
+    const p = pickNext(pool, run.used, run.solved);
+    const aim = Math.min(targetRating(i), 2250);
+    assert.ok(Math.abs(p.rating - aim) <= 110, `puzzle ${i + 1}: aimed for ${aim}, got ${p.rating}`);
+    run = scoreRun(run, p, true);
+  }
+  assert.ok(topRating(run) >= 2250, String(topRating(run)));
 });
 
 test('the target rating starts low and climbs with each solve, up to the top', () => {
@@ -276,13 +292,6 @@ test('the best score only goes up', () => {
   assert.equal(better({ score: 1, rating: 800, at: 1 }, r, 9).score, 2);
 });
 
-test('fromLabel says where a puzzle came from', () => {
-  assert.equal(fromLabel({ from: 'yours' }), 'From your games');
-  assert.equal(fromLabel({ from: 'community' }), 'Shared by a player');
-  assert.equal(fromLabel({ from: 'classic', white: 'Morphy', black: 'Duke', year: 1858 }), 'Morphy vs Duke, 1858');
-  assert.equal(fromLabel({ from: 'classic' }), 'Famous game');
-});
-
 /* ---------- The pages ---------- */
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -318,4 +327,29 @@ test('survival best score is kept in this browser', () => {
 test('the new pages use American spelling', () => {
   const survival = readFileSync(new URL('../js/survival.js', import.meta.url), 'utf8');
   for (const s of [view, survival, html]) assert.doesNotMatch(s, /\b(practise|colour|favourite|recognise|analysed)\b/i);
+});
+
+/* ---------- The look: the same page as Train ---------- */
+test('a mistake is kept with the run, to look back at', () => {
+  const miss = { tried: 'Qd2', best: 'Qc2+' };
+  const run = S.scoreRun(S.newRun(), { fen: 'x', rating: 900 }, false, miss);
+  assert.deepEqual(run.history, [{ fen: 'x', rating: 900, ok: false, miss }]);
+  assert.deepEqual(S.scoreRun(S.newRun(), { fen: 'x', rating: 900 }, true).history, [{ fen: 'x', rating: 900, ok: true }]);
+});
+
+test('what a mistake leaves you with, in words', () => {
+  assert.deepEqual([2, 1, 0].map(S.livesLeft), ['Two lives left.', 'One life left.', 'That was your last life.']);
+});
+
+test('the board before a run is a legal position', () => {
+  assert.ok(new Chess(S.OPENER).moves().length > 0);
+});
+
+test('Survival has the evaluation bar behind it, and nothing about the position before it is solved', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('index.html'), /<p class="win-now" data-win="survival" hidden>/);
+  const view = read('js/survival-view.js');
+  assert.match(view, /hidden: !cur\.done \|\| win == null/);
+  assert.doesNotMatch(view, /mate in/);
+  assert.match(read('js/app.js'), /v === 'survival' \? 'survival'/);
 });

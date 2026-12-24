@@ -9,7 +9,6 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
   const shared = []; // shared_puzzles, each with the owner the database notes privately
   const log = [];
-  const mails = []; // addresses a confirmation email went to
   const connections = []; // { user_id, site, user }, as supabase/connect.sql keeps them
   const codeOf = (uid) => `WS-0000000${uid.slice(-1)}`;
   const mine = (uid) => ({ connections: connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user })), code: codeOf(uid) });
@@ -19,6 +18,38 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
     connections.push({ user_id: uid, site, user });
     return mine(uid);
   };
+  // supabase/friends.sql, in short: the same answers for the same calls.
+  const friendships = []; // { id, asker, asked, site, user, state }
+  const namesOf = (uid) => connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user }));
+  const other = (f, uid) => (f.asker === uid ? f.asked : f.asker);
+  function friendsPage(uid) {
+    const pals = friendships.filter((f) => f.state === 'friends' && [f.asker, f.asked].includes(uid));
+    const moves = pals.flatMap((f) => tables.user_games.filter((g) => g.user_id === other(f, uid) && Array.isArray(g.data.brilliant))
+      .filter((g) => namesOf(g.user_id).some((n) => n.user.toLowerCase() === g.data.user?.toLowerCase()))
+      .flatMap(({ data: g }) => g.brilliant.map((b) => ({ friend: f.id, site: g.site, date: g.date, side: g.userColor, user: g.user, user_elo: g.myRating, opponent: g.opponent, opponent_elo: g.oppRating,
+        time_class: g.timeClass, time_control: g.timeControl, fen: b.fen, solution: b.solution, last_move: b.lastMove, move_no: b.moveNo, win: b.win, mate: b.mate }))));
+    return {
+      friends: pals.map((f) => ({ id: f.id, names: namesOf(other(f, uid)) })), moves: moves.sort((a, b) => b.date - a.date),
+      asking: friendships.filter((f) => f.asked === uid && f.state === 'pending').map((f) => ({ id: f.id, names: namesOf(f.asker) })),
+      sent: friendships.filter((f) => f.asker === uid && ['pending', 'declined'].includes(f.state)).map((f) => ({ id: f.id, names: [{ site: f.site, user: f.user }] })),
+    };
+  }
+  function friendCall(uid, fn, body) {
+    const at = friendships.findIndex((f) => f.id === body.which), f = friendships[at];
+    if (fn === 'ask_friend') {
+      if (!namesOf(uid).length) return { error: 'no_account' };
+      const them = connections.find((c) => c.site === body.which && c.user.toLowerCase() === body.player.toLowerCase());
+      if (!them) return { error: 'no_player' };
+      if (them.user_id === uid) return { error: 'yourself' };
+      const pair = friendships.find((x) => [x.asker, x.asked].includes(uid) && [x.asker, x.asked].includes(them.user_id));
+      if (pair?.state === 'friends') return { error: 'already' };
+      if (!pair) friendships.push({ id: `f${++n}`, asker: uid, asked: them.user_id, site: them.site, user: them.user, state: 'pending' });
+      else if (pair.asked === uid) pair.state = 'friends';
+    }
+    if (fn === 'answer_friend' && f?.asked === uid && f.state === 'pending') f.state = body.yes ? 'friends' : 'declined';
+    if (fn === 'remove_friend' && f && [f.asker, f.asked].includes(uid)) friendships.splice(at, 1);
+    return friendsPage(uid);
+  }
   let clock = Date.UTC(2026, 11, 17, 12);
   let n = 0;
   const now = () => new Date((clock += 1000)).toISOString();
@@ -39,24 +70,11 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
     if (!headers.apikey) return reply(401, { message: 'No API key found in request' });
 
     if (u.pathname === '/auth/v1/signup') {
-      // As Supabase does with confirming on: a confirmed address gets a made-up user and no email,
-      // one still waiting gets its email again.
-      if (users.has(body.email) && confirmEmail) {
-        const had = users.get(body.email);
-        if (!had.confirmed) mails.push(body.email);
-        return reply(200, { id: had.confirmed ? 'made-up' : had.id, email: body.email, identities: had.confirmed ? [] : [{ id: had.id }] });
-      }
       if (users.has(body.email)) return reply(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
       if (String(body.password).length < 6) return reply(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
       const user = { id: `00000000-0000-4000-8000-${String(users.size + 1).padStart(12, '0')}`, email: body.email, password: body.password, confirmed: !confirmEmail };
       users.set(body.email, user);
-      if (confirmEmail) mails.push(user.email);
-      return reply(200, confirmEmail ? { id: user.id, email: user.email, identities: [{ id: user.id }] } : session(user));
-    }
-    if (u.pathname === '/auth/v1/resend') {
-      if (api.mailLimit) return reply(429, { code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' });
-      if (body.type === 'signup' && users.get(body.email)?.confirmed === false) mails.push(body.email);
-      return reply(200, {});
+      return reply(200, confirmEmail ? { id: user.id, email: user.email } : session(user));
     }
     if (u.pathname === '/auth/v1/token') {
       const grant = u.searchParams.get('grant_type');
@@ -114,6 +132,14 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       return reply(200, mine(uid));
     }
 
+    const friendFn = u.pathname.match(/^\/rest\/v1\/rpc\/(my_friends|ask_friend|answer_friend|remove_friend)$/)?.[1];
+    if (friendFn) {
+      if (api.noFriends) return reply(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      return reply(200, friendCall(uid, friendFn, body));
+    }
+
     if (u.pathname === '/rest/v1/shared_puzzles') {
       const bearer = String(headers.authorization || '').replace('Bearer ', '');
       if (bearer && !tokens.has(bearer)) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
@@ -156,7 +182,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false, noConnect: false, mailLimit: false, mails, chesscom: {}, lichess: {}, connections, connect,
+    noDelete: false, noConnect: false, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.

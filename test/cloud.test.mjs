@@ -78,38 +78,6 @@ test('when email confirmation is on, sign-up asks for it', async () => {
   assert.equal(c.user, null);
   await assert.rejects(c.signIn('ben@example.com', 'secret1'), /not been confirmed/);
 });
-test('confirming on: the email goes out, and can be sent again', async () => {
-  const sb = fakeSupabase({ confirmEmail: true });
-  const c = new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
-  await c.signUp('ben@example.com', 'secret1');
-  await c.resend(' ben@example.com ');
-  assert.deepEqual(sb.mails, ['ben@example.com', 'ben@example.com']);
-  assert.deepEqual(sb.log.at(-1).body, { type: 'signup', email: 'ben@example.com' });
-});
-test('confirming on: signing up again with an address that has an account says so', async () => {
-  const sb = fakeSupabase({ confirmEmail: true });
-  const c = new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
-  await c.signUp('ben@example.com', 'secret1');
-  assert.deepEqual(await c.signUp('ben@example.com', 'secret1'), { confirm: true }, 'still waiting: another email');
-  sb.users.get('ben@example.com').confirmed = true;
-  await assert.rejects(c.signUp('ben@example.com', 'secret1'), /Sign in instead/);
-});
-test('an unconfirmed sign-in can be told apart', async () => {
-  const sb = fakeSupabase({ confirmEmail: true });
-  const c = new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
-  await c.signUp('ben@example.com', 'secret1');
-  await assert.rejects(c.signIn('ben@example.com', 'secret1'), { code: 'email_not_confirmed' });
-  await assert.rejects(c.signIn('ben@example.com', 'wrong12'), (e) => e.code !== 'email_not_confirmed');
-});
-test('too many emails at once is said to be that', async () => {
-  const sb = fakeSupabase({ confirmEmail: true });
-  const c = new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() });
-  await c.signUp('ben@example.com', 'secret1');
-  sb.mailLimit = true;
-  await assert.rejects(c.resend('ben@example.com'), /Too many emails/);
-});
-test('message: the email service refused', () => assert.match(authMessage(500, { msg: 'Error sending confirmation email' }), /could not be sent/));
-test('message: only the team can get email', () => assert.match(authMessage(400, { error_code: 'email_address_not_authorized' }), /cannot send email/));
 test('a second sign-up with the same email is refused', async () => {
   const sb = fakeSupabase();
   await new Cloud({ cfg, fetchFn: sb.fetch, storage: memStorage() }).signUp('ben@example.com', 'secret1');

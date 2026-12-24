@@ -1,15 +1,13 @@
-// The Strengths and weaknesses screen: core strengths, core weaknesses, where mistakes happen,
+// Strengths and weaknesses, a section of Your play: core strengths, core weaknesses, where mistakes happen,
 // and tactic patterns found, missed and allowed.
 import * as store from './store.js';
-import { emptyHtml, markEmpty } from './empty.js';
-import { linkedSites } from './accounts.js';
-import { isOwn } from './basics.js';
 import { coreWeaknesses, PATTERNS, RULES, savedMotifs, seedMotifCache } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { AT_MOVE } from './openings.js';
 import { statBadge, phaseTip } from './lounge.js';
 import { scorecard, rateText } from './scorecard.js';
-import { skillProfile, scaleText, trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
+import { trainingPlan, moveChecklist, trendText, focusFinding } from './skills.js';
+import { carryLine } from './carry-over-view.js';
 import { isSolved } from './library.js';
 import { yourPlay } from './your-play.js';
 
@@ -53,15 +51,9 @@ export function renderWeaknesses(onPractice) {
   const box = $('wk-body');
   if (!r.n) {
     $('w-stats').innerHTML = '';
-    const older = !games.length && store.all().some(isOwn);
-    markEmpty('weaknesses', !games.length && !older);
-    if (!games.length && !older) { box.innerHTML = emptyHtml('weaknesses', { linked: linkedSites(store.accounts()).length > 0 }); return; }
-    box.innerHTML = `<p class="empty">${games.length
-      ? 'No games match these filters.'
-      : 'Your puzzles were made before this page existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill it in.'}</p>`;
+    box.innerHTML = '<p class="empty">No games match these filters.</p>';
     return;
   }
-  markEmpty('weaknesses', false);
   const solvedIn = (ids) => ids.filter((id) => { const p = store.get(id); return p && isSolved(p); }).length;
   // One finding as a slim row: number, title, one line of detail; the tip folds out on click.
   const card = (f, i, good = false) => {
@@ -105,13 +97,11 @@ export function renderWeaknesses(onPractice) {
       ${more.length ? `<details class="also"><summary>${moreTitle} <b>${more.length}</b></summary><div class="wks">${more.map((f) => card(f, null, good)).join('')}</div></details>` : ''}
     </section>`;
   const PH_SHORT = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' };
-  const prof = skillProfile(games, all, filters);
   const top = plan(focusFinding(r.core), solvedIn, r.core);
-  const profile = profileHtml(prof);
   box.innerHTML = `
     ${st.missingData ? `<p class="meta note">${st.missingData} of these games were analyzed before strengths were tracked. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and they are checked once more.</p>` : ''}
     ${r.enough ? '' : `<p class="meta note">Patterns need at least ${RULES.minGames} games.</p>`}
-    ${top || profile ? `<div class="wk-top${top ? '' : ' solo'}">${top}${profile}</div>` : ''}
+    ${top ? `<div class="wk-top solo">${top}</div>` : ''}
     <div class="sw">
       ${col(true, "What's working", st.core, st.more, 'Also going well',
         st.enough ? 'Nothing stands out clearly yet. Import more games to sharpen the picture.' : 'Import a few more games to find patterns.')}
@@ -131,11 +121,12 @@ export function renderWeaknesses(onPractice) {
         ${sc.rows.length ? `<p class="sc-mini"><b>${rateText(sc.totals)}</b><span>of the tactics you had, you found (${sc.totals.found} of ${sc.totals.found + sc.totals.missed})</span></p>
           ${sc.focus[0] ? `<p class="tip">Most costly: <b>${esc(sc.focus[0].name)}</b>, ${[sc.focus[0].missed ? `missed ${sc.focus[0].missed}` : '', sc.focus[0].allowed ? `allowed ${sc.focus[0].allowed}` : ''].filter(Boolean).join(' and ')}.</p>` : ''}`
           : '<p class="meta">No forks, pins, skewers or other named tactics in these games yet.</p>'}
+        ${carryLine(games, all, filters)}
         <a class="btn" href="#scorecard">Open the full scorecard</a>
       </section>
     </div>
     <details class="how-calc"><summary>How this is worked out</summary>
-      <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. A pattern counts as a weakness when it shows up in at least ${RULES.minCount} games and ${Math.round(RULES.minRate * 100)}% of them, and as a strength when you found it at least 3 times, and at least 3 times in 4. Big mistakes are split by phase: the opening is moves 1 to ${AT_MOVE}. A weakness is "improving" when it showed up in a smaller share of your most recent third of games (at least 4) than in the games before. The skill profile compares each area of your play with players of your own rating: 50 is typical for them, under 40 needs work, 70 or more is a strength. See <a href="#how">how puzzles are chosen</a>.</p>
+      <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. A pattern counts as a weakness when it shows up in at least ${RULES.minCount} games and ${Math.round(RULES.minRate * 100)}% of them, and as a strength when you found it at least 3 times, and at least 3 times in 4. Big mistakes are split by phase: the opening is moves 1 to ${AT_MOVE}. A weakness is "improving" when it showed up in a smaller share of your most recent third of games (at least 4) than in the games before. See <a href="#how">how puzzles are chosen</a>.</p>
     </details>`;
 }
 
@@ -160,22 +151,6 @@ function plan(f, solvedIn, core) {
       <p class="meta">${esc(f.detail)}${pl.trend ? ` ${esc(pl.trend.text)}` : ''}</p>
       <ol class="pl-steps">${pl.steps.map(step).join('')}</ol>
       ${checks.length ? `<div class="pl-checks"><h3>Before every move</h3><ul>${checks.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul></div>` : ''}
-    </section>`;
-}
-
-// The skill profile: each area a coach would look at, rated against players of your strength (50 is typical).
-function profileHtml(prof) {
-  if (!prof.rated) return '';
-  const word = { strong: 'Strong', solid: 'Solid', weak: 'Needs work' };
-  const row = (x) => `<details class="sk ${x.level || 'none'}" data-area="${x.key}">
-      <summary><span class="sk-name">${esc(x.name)}</span><span class="sk-bar" aria-hidden="true"><i style="width:${x.rating ?? 0}%"></i></span>
-        <b>${x.rating ?? '–'}</b><span class="sk-lvl">${x.early ? 'Early' : x.level ? word[x.level] : 'Too few'}</span></summary>
-      <p class="meta">${esc(x.line)}${x.early ? ' Few games so far, so this is an early estimate.' : ''}</p>
-    </details>`;
-  return `<section class="wpanel profile" aria-labelledby="sk-title">
-      <h2 id="sk-title">Your skill profile</h2>
-      <div class="sks">${prof.areas.map(row).join('')}</div>
-      <p class="meta sk-note">${esc(scaleText(prof))} Open one to see the numbers behind it.</p>
     </section>`;
 }
 

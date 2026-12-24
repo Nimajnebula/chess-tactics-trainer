@@ -46,7 +46,7 @@ try {
   await page.waitForSelector('#t-acts .btn');
   check(await text('#t-title') === 'Five moves to find, TestUser', 'the site opens on today: ' + await text('#t-title'));
   check(/^From five games you played/.test(await text('#t-sub')), 'and says where they come from: ' + await text('#t-sub'));
-  check(await page.locator('nav a').count() === 5 && (await text('nav')).replace(/ /g, '') === 'TodayTrainGamesPracticeYou', 'five pages in the menu');
+  check(await page.locator('nav a').count() === 7 && (await text('nav')).replace(/ /g, '') === 'TodayTrainEndgamesSurvivalGamesPracticeYou', 'seven pages in the menu');
   await page.click('#t-acts .btn');
   await page.waitForSelector('#puzzle-card .say');
 
@@ -113,15 +113,15 @@ try {
   check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 
-  /* ---------- Practice: the four squares ---------- */
+  /* ---------- Practice: the squares ---------- */
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
-  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival', 'Practice is four squares');
-  for (const [quad, view] of [['mine', '#library'], ['endgames', '#endgames'], ['survival', '#survival']]) {
+  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,openings,threats', 'Practice is six squares');
+  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'endgames'], ['survival', '#survival', 'survival'], ['openings', '#lines', 'practice']]) {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
     await page.waitForFunction((v) => location.hash === v, view);
-    check(await page.locator('nav a[data-view="practice"].on').count() === 1, `${quad} opens ${view}, with Practice still marked`);
+    check(await page.locator(`nav a[data-view="${menu}"].on`).count() === 1, `${quad} opens ${view}, with ${menu} marked in the menu`);
   }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {

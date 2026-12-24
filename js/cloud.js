@@ -7,6 +7,7 @@
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { SHARE_KEY } from './shared.js';
+import { FRIEND_ERRORS } from './friends.js';
 
 export const SESSION_KEY = 'tactics-trainer.session';
 export const TABLES = { p: 'user_puzzles', g: 'user_games', profile: 'user_profiles' };
@@ -30,10 +31,6 @@ export function authMessage(status, body = {}) {
   if (code === 'weak_password' || /password should be/i.test(msg)) return 'Choose a longer password (at least 6 characters).';
   if (code === 'validation_failed' || /invalid format|unable to validate email/i.test(msg)) return 'That does not look like an email address.';
   if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return 'New accounts are turned off on this site.';
-  // The site's own email service (Supabase, Authentication > Emails > SMTP Settings).
-  if (code === 'over_email_send_rate_limit') return 'Too many emails were asked for just now. Wait a few minutes and try again.';
-  if (code === 'email_address_not_authorized') return 'This site cannot send email to that address yet.';
-  if (/error sending/i.test(msg)) return 'The email could not be sent. Try again in a few minutes.';
   if (code === 'over_request_rate_limit' || status === 429) return 'Too many tries. Wait a minute and try again.';
   return msg || `Sign-in failed (${status}).`;
 }
@@ -91,7 +88,6 @@ export class Cloud {
     if (!res.ok) {
       const err = new Error(authMessage(res.status, data));
       err.status = res.status;
-      err.code = data.error_code || (/not confirmed/i.test(data.msg || '') ? 'email_not_confirmed' : '');
       throw err;
     }
     return data;
@@ -111,13 +107,8 @@ export class Cloud {
   async signUp(email, password) {
     const data = await this.auth('signup', { email: email.trim(), password });
     if (data.access_token) return { session: this.keep(data) };
-    // With confirming on, Supabase answers as if all went well when the address already has an
-    // account, but sends nothing: the only sign is a user with no way to sign in.
-    if (Array.isArray(data.identities) && !data.identities.length) throw new Error(authMessage(422, { error_code: 'user_already_exists' }));
     return { confirm: true };
   }
-  // The confirmation email once more.
-  async resend(email) { await this.auth('resend', { type: 'signup', email: email.trim() }); }
 
   async signIn(email, password) {
     return this.keep(await this.auth('token?grant_type=password', { email: email.trim(), password }));
@@ -147,6 +138,20 @@ export class Cloud {
   connectChesscom(username) { return this.chess('connect_chesscom', { username }); }
   connectLichess(code, verifier) { return this.chess('connect_lichess', { code, verifier }); }
   disconnect(site) { return this.chess('disconnect_chess', { which: site }); }
+
+  // Friends (supabase/friends.sql). Each call resolves with everything the Friends page shows.
+  async friends(fn = 'my_friends', body = {}) {
+    let r;
+    try {
+      r = await this.rest(`rpc/${fn}`, { method: 'POST', body, answer: true });
+    } catch (err) {
+      if (err.status === 404) { err.code = 'off'; err.message = 'Friends are not turned on for this site yet.'; }
+      else if (err.status) err.message = `The account service answered with an error (${err.status}). Try again in a minute.`;
+      throw err;
+    }
+    if (r?.error) throw Object.assign(new Error(FRIEND_ERRORS[r.error] || 'That did not work. Try again.'), { code: r.error });
+    return r;
+  }
 
   // Deletes the account for good. The database function (supabase/accounts.sql) removes the
   // sign-in, every row the player saved and every puzzle they shared while signed in. Only then is the session forgotten.

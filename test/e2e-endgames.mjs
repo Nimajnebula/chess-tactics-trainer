@@ -28,8 +28,8 @@ try {
   // Gallery
   await page.goto(URL_ + '#endgames');
   await page.waitForSelector('.eg-card');
-  check(await page.locator('#view-endgames .subnav a[data-sub="endgames"].on').count() === 1, 'Endgames is one of the Practice tabs, and marked as open');
-  check(await page.locator('nav a[data-view="practice"].on').count() === 1, 'the menu marks Practice');
+  check(await page.locator('nav a.on').count() === 1 && await page.locator('nav a[data-view="endgames"].on').count() === 1, 'Endgames is in the menu, and marked as open');
+  check(await page.locator('#view-endgames .subnav, #view-endgames .submenu').count() === 0, 'it has no tabs of another page');
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
   const cards = await page.locator('.eg-card').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);
@@ -112,6 +112,8 @@ try {
   await page.goto(URL_ + '#endgames/back-rank');
   await page.waitForSelector('#eg-board [data-sq]');
   check(/Checkmate in one move/.test(await page.textContent('#eg-panel')), 'pattern goal says one move');
+  const bar = () => page.evaluate(() => document.documentElement.dataset.winbar + ' ' + document.querySelector('[data-win=endgames]').textContent.replace(/\s+/g, ' ').trim());
+  check(/^endgames 100% chance for Black/.test(await bar()), 'the page behind the board shows your chances: ' + await bar());
   check(/Famous checkmate patterns/.test(await page.textContent('#eg-panel .eyebrow')), 'eyebrow names the group');
   await move('g8', 'f8');
   await page.waitForFunction(() => /got away/.test(document.querySelector('#eg-panel').textContent));
@@ -120,14 +122,18 @@ try {
   await move('d8', 'd1');
   await page.waitForSelector('#eg-panel .eg-win');
   check(/Checkmate!/.test(await page.textContent('#eg-panel .eg-win')), 'back-rank mate delivered');
+  check(/^endgames 100%/.test(await bar()), 'mate fills the bar: ' + await bar());
   check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 2, 'two stars after a take back');
+  await page.click('#eg-about summary');
+  await page.click('#eg-again');
+  check(await page.locator('#eg-about details[open]').count() === 1, 'an open list stays open when the words change');
   await page.goto(URL_ + '#endgames/anastasia');
   await page.waitForSelector('#eg-board [data-sq]');
-  check(/0 of 2 played/.test(await page.textContent('#eg-panel .eg-goal')), 'counts moves toward the limit');
+  check(/0 of 2 played/.test(await page.textContent('#eg-panel .eg-turn')), 'counts moves toward the limit');
   await move('h5', 'h7');
   await waitTurn();
   await page.waitForFunction(() => document.querySelector('#eg-board [data-sq="h7"]').innerHTML.includes('bK'));
-  check(/1 of 2 played/.test(await page.textContent('#eg-panel .eg-goal')), 'one of two played');
+  check(/1 of 2 played/.test(await page.textContent('#eg-panel .eg-turn')), 'one of two played');
   await move('e3', 'h3');
   await page.waitForSelector('#eg-panel .eg-win');
   check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 3, "three stars for Anastasia's mate with no help");

@@ -1,4 +1,4 @@
-// Runs supabase/setup.sql, accounts.sql and connect.sql on a real, throwaway PostgreSQL (with a small
+// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql and feedback.sql on a real, throwaway PostgreSQL (with a small
 // stand-in for Supabase's roles and auth.uid()) and checks who can see, claim and delete what.
 // Run: node test/database.mjs   (needs PostgreSQL 14 or newer installed; as root it runs as "postgres")
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -138,6 +138,84 @@ try {
   check(sql(as(D, `insert into public.user_puzzles (id, data) values ('p', '{}'); select count(*) from public.user_puzzles;`)) === '1', 'an account with nothing connected still reaches its saved puzzles');
   sql(as(C, 'select public.delete_my_account();'));
   check(sql('select count(*) from public.chess_connections;') === '0' && sql('select count(*) from public.chess_codes;') === '1', 'deleting the account deletes its connections and code');
+  /* ---------- feedback.sql: the Feedback button ---------- */
+  sql(file('feedback.sql'));
+  const note = (text, cols = '', vals = '') => `insert into public.feedback (message${cols}) values ('${text}'${vals});`;
+  sql(as(null, note('signed out', ', name, page, position, device', `, 'Ann', '#train', '${fen(1)}', 'phone'`)));
+  sql(as(D, note('signed in')));
+  sql(file('feedback.sql'));
+  const notes = () => sql("select string_agg(message || ':' || coalesce(user_id::text, '-'), ',' order by id) from public.feedback;");
+  check(notes() === `signed out:-,signed in:${D}`, 'anyone can send feedback, the database notes the account, and running the file again keeps it');
+  check([null, D].every((u) => ['select * from public.feedback;', "update public.feedback set message = 'x';", 'delete from public.feedback;'].every((q) => refused(as(u, q)))), 'nobody can read, change or delete feedback with the site\'s key');
+  check(refused(as(null, note('x', ', user_id', `, '${D}'`))) && refused(as(null, note('x', ', created_at', ", '2020-01-01'"))), 'or send it in another name or time');
+  check(['   ', 'x'.repeat(2001)].every((t) => /check constraint/.test(run(as(null, note(t))).stderr)), 'an empty or huge message is refused');
+  sql(as(D, 'select public.delete_my_account();'));
+  check(notes() === 'signed out:-', 'deleting an account deletes the feedback it sent');
+  sql(as(null, `insert into public.feedback (message) select 'm' from generate_series(1, 99);`));
+  check(/Too many messages/.test(run(as(null, note('one more'))).stderr), 'after 100 messages in an hour the rest are refused');
+  sql("update public.feedback set created_at = now() - interval '2 hours';");
+  check(run(as(null, note('later'))).status === 0, 'and an hour later they go through again');
+
+  /* ---------- friends.sql: who sees whose brilliant moves ---------- */
+  sql(`delete from auth.users;`);
+  check(sql(file('friends.sql')) === 'ready' && sql(file('friends.sql')) === 'ready', 'friends.sql runs, and runs again');
+  const [E, F, H, I] = ['e', 'f', '1', '2'].map((x) => `00000000-0000-4000-8000-00000000000${x}`);
+  sql(`insert into auth.users values ('${E}'), ('${F}'), ('${H}'), ('${I}');
+    insert into public.chess_connections (user_id, site, username) values ('${E}', 'chesscom', 'Emma'), ('${E}', 'lichess', 'emma_li'), ('${F}', 'chesscom', 'Finn'), ('${H}', 'lichess', 'Hana');`);
+  const move = (n) => ({ ply: 20, moveNo: 11, fen: fen(n), lastMove: null, san: 'Ra8#', solution: ['a1a8'], win: 80, mate: 1 });
+  const save = (uid, id, g) => sql(as(uid, `insert into public.user_games (id, data) values ('${id}', '${JSON.stringify(g)}') on conflict (user_id, id) do update set data = excluded.data;`));
+  const G = (o) => ({ site: 'Chess.com', user: 'emma', opponent: 'Rival', userColor: 'w', date: 1000, myRating: 1500, url: 'https://secret.example', curve: [[5, 50]], result: 'loss', ...o });
+  save(E, 'g1', G({ brilliant: [move(11)] }));
+  save(E, 'g2', G({ brilliant: [move(12)], date: 3000, site: 'Lichess', user: 'EMMA_LI' }));
+  save(E, 'g3', G({ brilliant: false })); save(E, 'g4', G({}));
+  save(E, 'g5', G({ brilliant: [move(13)], user: 'hikaru' })); save(E, 'g6', G({ brilliant: [move(14)], user: undefined }));
+  save(F, 'g1', G({ user: 'finn', brilliant: [move(21)] }));
+  save(H, 'g1', G({ user: 'hana', site: 'Lichess', brilliant: [move(31)] }));
+  const ask = (uid, name, site = 'chesscom') => call(uid, `ask_friend('${site}', '${name}')`);
+  const mine = (uid) => call(uid, 'my_friends()');
+  const seen = (uid) => mine(uid).moves.map((m) => m.fen).filter((f) => f?.length < 100).map((f) => f.split(' ')[5]).join();
+  const calls = ['my_friends()', "ask_friend('chesscom', 'finn')", `answer_friend('${E}', true)`, `remove_friend('${E}')`];
+  check(calls.every((f) => refused(as(null, `select public.${f};`))), 'signed out, there are no friends to see');
+  check(['friendships', 'friend_lookups'].every((t) => [null, E].every((u) => refused(as(u, `select * from public.${t};`)) && refused(as(u, `delete from public.${t};`)))), 'nobody reads or changes the tables directly');
+  check(refused(as(E, `insert into public.friendships (asker, asked, site, username, state) values ('${E}', '${F}', 'chesscom', 'x', 'friends');`)) && refused(as(E, `select private.friends_page('${F}');`)), 'or makes themselves a friend');
+  check(ask(I, 'emma').error === 'no_account', 'without a connected chess account nobody can ask');
+  check(ask(E, 'nobody').error === 'no_player' && ask(E, "x''; --").error === 'no_player' && ask(E, 'finn', 'lichess').error === 'no_player', 'only the name on that site finds a player');
+  check(ask(E, 'EMMA').error === 'yourself', 'not yourself');
+  const first = ask(F, 'emma');
+  check(first.sent.length === 1 && first.sent[0].names[0].user === 'Emma' && first.friends.length === 0 && first.moves.length === 0, 'asking shows nothing until the other says yes');
+  check(!JSON.stringify(first).includes('emma_li'), 'and does not tell their other name');
+  const req = mine(E).asking;
+  check(req.length === 1 && req[0].names[0].user === 'Finn' && seen(E) === '', 'the other sees who asks');
+  check(call(F, `answer_friend('${req[0].id}', true)`).friends.length === 0 && call(H, `answer_friend('${req[0].id}', true)`).friends.length === 0 && mine(E).friends.length === 0, 'only the one who was asked can say yes');
+  const yes = call(E, `answer_friend('${req[0].id}', true)`);
+  check(yes.friends[0].names[0].user === 'Finn' && yes.asking.length === 0 && seen(E) === '21', 'after a yes you see their brilliant moves');
+  check(seen(F) === '12,11', "and they see yours, newest first, from your own games only (not another player's)");
+  const text = JSON.stringify(mine(F));
+  check(!/secret|curve|loss|hikaru/.test(text) && !text.includes(E), 'no game link, result, or account id goes along');
+  check(seen(H) === '' && mine(H).friends.length === 0, 'nobody else sees them');
+  check(ask(F, 'emma_li', 'lichess').error === 'already', 'friends once, whichever name is used');
+  save(E, 'g7', G({ brilliant: { a: 1 }, date: 'soon' })); save(E, 'g8', G({ brilliant: ['x', 5, null, { fen: 'y'.repeat(9000) }], date: 'soon' })); save(E, 'g9', G({ brilliant: [{}], date: {} }));
+  check(mine(F).moves.length === 3, 'a badly saved game does not break the page of a friend');
+  call(F, `remove_friend('${yes.friends[0].id}')`);
+  check(seen(E) === '' && seen(F) === '' && mine(E).friends.length === 0, 'removing a friend ends it for both, at once');
+
+  ask(H, 'emma');
+  const no = mine(E).asking[0].id;
+  check(call(E, `answer_friend('${no}', false)`).asking.length === 0 && mine(H).sent.length === 1, 'a no is not told to the one who asked');
+  check(ask(H, 'emma').sent.length === 1 && mine(E).asking.length === 0, 'asking again does not bother them again');
+  check(call(H, `remove_friend('${no}')`).sent.length === 0 && ask(H, 'emma').sent.length === 1 && mine(E).asking.length === 0, 'nor does taking it back first');
+  check(ask(E, 'hana', 'lichess').friends.length === 1 && seen(H) === '12,11', 'but the one who said no can still ask, and then they are friends');
+  ask(F, 'hana', 'lichess');
+  check(call(F, `remove_friend('${mine(F).sent[0].id}')`).sent.length === 0 && mine(H).asking.length === 0, 'a request can be taken back');
+  ask(F, 'hana', 'lichess');
+  check(ask(H, 'finn').friends.length === 2, 'asking someone who asked you makes you friends');
+  check(call(I, `remove_friend('${mine(H).friends[0].id}')`).friends.length === 0 && mine(H).friends.length === 2, 'a stranger can not end a friendship');
+  sql(`update public.friend_lookups set n = 60 where user_id = '${F}';`);
+  check(ask(F, 'emma').error === 'too_many', 'names can not be tried without end');
+  sql(`update public.friend_lookups set day = day - 1 where user_id = '${F}';`);
+  check(ask(F, 'emma').sent.length === 1, 'the next day starts again');
+  sql(as(E, 'select public.delete_my_account();'));
+  check(mine(H).friends.length === 1 && seen(H) === '21' && mine(F).sent.length === 0, 'deleting an account ends its friendships and takes its moves along');
 } catch (e) { check(false, e.stack); } finally {
   try { asPg(bin('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']); } catch {}
   rmSync(dir, { recursive: true, force: true });

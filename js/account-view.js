@@ -27,13 +27,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const MODE = 'auto';
 const MAX_ENGINES = 2;
 
-let hooks = { onPuzzles: () => {}, onNames: () => {}, isBusy: () => false };
+let hooks = { onPuzzles: () => {}, onNames: () => {}, onReady: () => {}, isBusy: () => false };
 export { cloud };
 let changing = null; // the connected site being swapped for another account
 let proving = ''; // the Chess.com username waiting for its code to be found
 try { proving = localStorage.getItem('tactics-trainer.proving') || ''; } catch {}
 let cloudMsg = { text: '', cls: '' };
-let unconfirmed = ''; // the address a confirmation email is on its way to: it can be sent again
 let syncTimer = null;
 let syncing = null; // the cloud sync in progress (a promise)
 let again = false; // a change came in while it ran: sync once more after it
@@ -134,7 +133,6 @@ function setupClick(e) {
     $('c-email-in').value = email;
     $('setup-body').querySelector(`[data-mode="${m}"]`).focus();
   }
-  if (e.target.closest('#c-again')) sendAgain(e.target);
   if (e.target.closest('[data-skip]')) welcomed();
   if (e.target.closest('#setup-go')) {
     welcomed();
@@ -258,8 +256,6 @@ function renderSetup() {
   if (step === 'sign-in') {
     $('c-msg')?.remove();
     if (cloudMsg.text) $('c-form').insertAdjacentHTML('beforeend', `<p class="${cloudMsg.cls}" id="c-msg" role="status">${esc(cloudMsg.text)}</p>`);
-    $('c-again')?.remove();
-    if (unconfirmed && mode === 'in') $('c-form').insertAdjacentHTML('beforeend', '<button type="button" class="txt" id="c-again">Send the email again</button>');
   }
 }
 
@@ -427,7 +423,7 @@ export function catchReturn() {
   // Following a link should not sign anyone in to an account, so it asks for the password.
   const mail = new URLSearchParams(location.hash.slice(1));
   if (mail.get('access_token') || mail.get('error_description')) {
-    cloudMsg = mail.get('access_token') ? { text: 'Your email is confirmed. Sign in to go on.', cls: '' } : { text: `${mail.get('error_description')}. Try signing in: your address may be confirmed already. If it is not, you can have a new email sent there.`, cls: 'err' };
+    cloudMsg = mail.get('access_token') ? { text: 'Your email is confirmed. Sign in to go on.', cls: '' } : { text: `${mail.get('error_description')}. Sign in, or create the account again for a new link.`, cls: 'err' };
     history.replaceState(null, '', `${location.pathname}#account/sign-in`);
   }
 }
@@ -519,13 +515,6 @@ function renderCloud() {
 
 function setCloudMsg(text, cls = '') { cloudMsg = { text, cls }; renderSetup(); renderCloud(); }
 
-async function sendAgain(button) {
-  const to = unconfirmed;
-  button.disabled = true;
-  try { await cloud.resend(to); setCloudMsg(`Sent again to ${to}. If it is not there in a few minutes, look in your spam folder.`); }
-  catch (err) { setCloudMsg(reachText(err), 'err'); }
-}
-
 async function onSignIn(e) {
   e.preventDefault();
   const form = e.target;
@@ -541,9 +530,8 @@ async function onSignIn(e) {
       const r = await cloud.signUp(email, password);
       if (r.confirm) {
         mode = 'in';
-        unconfirmed = email;
         $('setup-body').dataset.drawn = '';
-        setCloudMsg(`Almost done: we sent an email to ${email}. Open the link in it, then come back and sign in. If it is not there in a few minutes, look in your spam folder.`);
+        setCloudMsg('Almost done: open the confirmation email we sent, then come back and sign in.');
         $('c-email-in').value = email;
         return;
       }
@@ -551,16 +539,15 @@ async function onSignIn(e) {
       await cloud.signIn(email, password);
     }
     welcomed();
-    unconfirmed = '';
     cloudMsg = { text: '', cls: '' };
     button.textContent = creating ? 'Saving your puzzles…' : 'Bringing your puzzles over…';
     await cloudSync({ loud: true });
     await refreshConnections();
     // Straight on: to connecting a chess account, or with one connected, to the site itself.
+    hooks.onReady();
     if (linkedSites(importAccounts()).length) { location.hash = '#home'; runSync(); }
     else location.hash = '#account/link';
   } catch (err) {
-    unconfirmed = err.code === 'email_not_confirmed' ? email : '';
     setCloudMsg(err instanceof TypeError ? 'Could not reach the sign-in service. Check your connection and try again.' : err.message, 'err');
   } finally {
     button.disabled = false;
@@ -644,6 +631,7 @@ export async function startAccount() {
   if (cloud.user && waiting) { startRecheck(); await lookAgain(); }
   else if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
   renderAccount();
+  hooks.onReady();
   await fillNames();
   if (store.autoCheck()) await runSync();
 }

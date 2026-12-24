@@ -134,6 +134,14 @@ export const sideToPlay = (eg) => eg.fen.split(' ')[1];
 
 const pieces = (chess, color, type) => chess.board().flat().filter((p) => p && p.color === color && p.type === type).length;
 
+// Your winning chance for the bar behind the board. `win` is what the computer's last search says,
+// or null before it has moved: then the goal says what the position is worth.
+export function endgameWin(eg, chess, me, win = null) {
+  if (chess.isCheckmate()) return chess.turn() === me ? 0 : 100;
+  if (chess.isGameOver()) return 50;
+  return win ?? (eg.goal === 'draw' ? 50 : 100);
+}
+
 // Where the game stands after a move. `chess` is the position now, `me` the player's color,
 // `myMoves` how many moves the player has made, `eval` the computer's last score from its own
 // side ({ cp } or { mate }), if any.
