@@ -303,7 +303,9 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 
 ## Looks
 
-Five site themes, seven boards and six piece sets, at the end of `css/app.css` ("Colors, boards and pieces") and listed in `js/theme.js`. A theme is a light side, a dark side, their grays, a board and one accent, which only the main button wears. Write page colors as variables (`--side-b`, `--paper`, `--n-card`, `--n-line`, ...), never as a fixed black, or the themes miss them; `test/looks.test.mjs` checks this and measures every theme's contrast.
+Five site themes, 17 boards and six piece sets, at the end of `css/app.css` ("Colors, boards and pieces") and listed in `js/theme.js`. A theme is a light side, a dark side, their grays, a board and one accent, which only the main button wears. Write page colors as variables (`--side-b`, `--paper`, `--n-card`, `--n-line`, ...), never as a fixed black, or the themes miss them; `test/looks.test.mjs` checks this and measures every theme's contrast.
+
+The wood, marble and stone boards are pictures made from noise by `tools/board-textures.py`, 32 squares of one color in a file. A board's width is rounded to whole screen pixels per square (`--px`), so squares are equal at Windows' 125% and 150% display scaling too.
 
 ## Licenses
 

@@ -177,5 +177,5 @@ test('the Masters gallery draws its first boards at once and the rest over the n
   // Both the famous games and the games from top events draw their boards this way.
   assert.match(js, /fillThumbs\(later, \(\) => gen === galleryGen, '#m-games'\)/);
   assert.match(js, /fillThumbs\(later, \(\) => gen === lib\.gen, '#m-lib-games'\)/);
-  assert.match(css, /\.mini\.mwait \{ background: repeating-conic-gradient/);
+  assert.match(css, /\.mini\.mwait \{ background: color-mix\(in srgb, var\(--light-sq\), var\(--dark-sq\)\)/);
 });
