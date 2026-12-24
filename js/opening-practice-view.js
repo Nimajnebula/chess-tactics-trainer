@@ -11,7 +11,7 @@ import { openingStats, movesText } from './openings.js';
 import { uciToMove, winPct } from './analyzer.js';
 import { scoreText } from './review.js';
 import { coachFor } from './coach.js';
-import { coachWords } from './coach-links.js';
+import { coachWords, plainWords as plain } from './coach-links.js';
 import { loadBook, bookAt, bookBest } from './opening-book.js';
 import { openingPlan } from './opening-theory.js';
 import { loadMasters, mastersAt } from './master-moves.js';
@@ -19,7 +19,7 @@ import { mastersHtml, creditHtml, isAsked } from './master-table.js';
 import { loadGames } from './master-games.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import { openings, learnHref, readLearn } from './opening-lessons.js';
-import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, lessonsHtml, previewLesson } from './lesson-view.js';
+import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, showSetups } from './lesson-view.js';
 import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +37,6 @@ let token = 0; // a newer position makes an older search's answer void
 export function initLines() {
   board = new Board($('ol-board'), { onMove: (uci) => (lessonActive() ? lessonMove(uci) : userMove(uci)) });
   initLesson(board);
-  for (const type of ['pointerover', 'focusin']) $('ol-gallery').addEventListener(type, (e) => previewLesson(e.target));
   $('ol-panel').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!s || !b) return;
@@ -86,8 +85,8 @@ export async function showLines(arg, rest) {
     return;
   }
   if (mine !== token || $('view-lines').hidden) return;
-  if (learn?.lesson) openLesson(learn, data.db);
-  else if (learn) $('ol-gallery').innerHTML = lessonsHtml(learn.opening);
+  if (learn?.lesson) openLesson(learn, data);
+  else if (learn) showSetups(learn.opening, data.db);
   else if (want) start(want); else renderGallery();
 }
 
@@ -322,7 +321,4 @@ function render() {
       <p>${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</p></div>${follows ? following(follows) : ''}`;
   $('ol-say').innerHTML = `<div class="card${s.over ? ' over ok' : ''}" aria-live="polite"><h2 class="say">${esc(head)}</h2>${body}<div class="acts">${acts}</div></div>`;
 }
-// The coach's words name moves as buttons that step through a line. There is no line to step through here.
-const plain = (html) => html.replace(/<button[^>]*class="cm show"[^>]*>.*?<\/button>/g, '').replace(/<\/?button[^>]*>/g, '');
-
 export const linesActive = () => !!s || lessonActive();

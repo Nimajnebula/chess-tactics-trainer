@@ -125,7 +125,9 @@ A game named in Opening practice, and every game on the Master games page, opens
 
 ### Opening lessons
 
-**Learn the Sicilian Defense**, at the top of Opening practice, teaches the theory one move at a time (`js/opening-lessons.js` for the text and rules, `js/lesson-view.js` for the page). There are 14 lessons for Black: the first moves, seven setups, and six answers for when White avoids them. Fifteen sidelines branch off at the move where White does something else. Each step shows what the move is for, with arrows, and the master games you are following. At the end you play the lesson from memory, and then practice it against masters' replies. Another good move is never called wrong: the page says masters play it too, and that this lesson goes another way.
+**Learn the Sicilian Defense**, at the top of Opening practice, teaches the theory by having you play it (`js/opening-lessons.js` for the text and rules, `js/lesson-view.js` for the page). You pick one of seven setups by its picture, and get a plan: the first moves, the setup, and what White can do instead, the most common first. The bars show how many master games go that way when you play that setup.
+
+In a lesson White moves, the page says what White wants and what to look for, and you find the move on the board. Then it says what your move did, with arrows. Hint marks the piece, and Show me plays the move. A wrong move stays on the board while the page says what it costs and what White answers. Another good move is never called wrong: the page says how often masters play it, and that this lesson goes another way. Next to the board are the moves so far, White's other tries (fifteen sidelines, each a short lesson of its own) and the master games you are following. At the end you play the lesson from memory, without the ideas.
 
 The words are our own. Each lesson names the studies by titled players, or the Wikipedia page, that it rests on. The Classical has no such source, so it rests on the master games and Stockfish alone. `test/opening-lessons.test.mjs` replays every line: every position was reached in at least 8 master games (except the last moves of the Kan and the Grand Prix Attack, which are marked `rare`), Stockfish sees none of your moves costing more than 6 points of winning chances, and every piece the words place on a square is there.
 
@@ -306,7 +308,7 @@ node --test test/*.test.mjs          # all unit tests (analysis with the real en
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-lines.mjs              # What masters play here, and practicing an opening against their replies
-node test/e2e-learn.mjs              # Opening lessons: the Sicilian, its sidelines, playing it from memory, phones
+node test/e2e-learn.mjs              # Opening lessons: pick a setup, find its moves, sidelines, from memory, phones
 node test/e2e-game.mjs               # A master game played through on the site: from Opening practice and Master games, back again, no connection, phones
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
@@ -343,7 +345,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/master-moves.js`, `js/master-table.js`, `js/master-games.js`, `data/openings/`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
 | `js/opening-practice.js`, `js/opening-practice-view.js` | Opening practice: your openings against the replies masters choose |
-| `js/opening-lessons.js`, `js/lesson-view.js` | Opening lessons: the Sicilian move by move, its sidelines, and playing it from memory |
+| `js/opening-lessons.js`, `js/lesson-view.js` | Opening lessons: picking a setup of the Sicilian, finding its moves, its sidelines, and playing it from memory |
 | `js/game-view.js` | A whole master game, move by move |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |

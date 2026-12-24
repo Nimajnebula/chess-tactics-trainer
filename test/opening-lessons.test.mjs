@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Chess } from '../js/vendor/chess.js';
-import { openings, lessonAt, lessonsOf, nextLesson, learnHref, readLearn, yourMoves, allDone, saveLesson, doneText, LESSON_STUDIES } from '../js/opening-lessons.js';
+import { openings, lessonAt, lessonsOf, nextLesson, setupOf, pickSetup, planOf, metIn, learnHref, readLearn, yourMoves, allDone, saveLesson, doneText, LESSON_STUDIES } from '../js/opening-lessons.js';
 import { STUDIES, slipAt } from '../js/opening-theory.js';
 import { readMasters, mastersAt, RULES } from '../js/master-moves.js';
 import { nodeEngine } from './node-engine.mjs';
@@ -24,7 +24,7 @@ for (const it of all) {
   test(`${it.name}: you move last, and the arrows start from a piece`, () => {
     assert.equal(new Chess(it.steps.at(-1).fen).turn(), it.lesson.id === 'basics' ? 'b' : 'w');
     assert.ok(yourMoves(it).length >= 2);
-    for (const st of it.steps) for (const [a, b] of st.arrows) { assert.ok(new Chess(st.fen).get(a), `${st.sans}: ${a}`); assert.notEqual(a, b); }
+    for (const st of it.steps) for (const [fen, arrows] of [[st.fen, st.arrows], [st.ask?.fen, st.ask?.arrows || []]]) for (const [a, b] of arrows) { assert.ok(new Chess(fen).get(a), `${st.sans}: ${a}`); assert.notEqual(a, b); }
   });
   test(`${it.name}: masters have played every position`, () => {
     const c = new Chess();
@@ -35,9 +35,23 @@ for (const it of all) {
   });
   test(`${it.name}: a piece the words put on a square is there`, () => {
     for (const st of it.steps) {
-      const board = new Chess(st.fen);
-      for (const [, piece, sq] of st.text.matchAll(/the (knight|bishop|queen|rook|king|pawn) on ([a-h][1-8])/gi)) assert.equal(board.get(sq)?.type, PIECE[piece.toLowerCase()], `${st.sans.join(' ')}: ${piece} on ${sq}`);
+      for (const [fen, words] of [[st.fen, st.text], [st.ask?.fen, `${st.ask?.white} ${st.ask?.task}`]]) {
+        if (!fen) continue;
+        const board = new Chess(fen);
+        for (const [, piece, sq] of words.matchAll(/(knight|bishop|queen|rook|king|pawn) on ([a-h][1-8])/gi)) assert.equal(board.get(sq)?.type, PIECE[piece.toLowerCase()], `${st.sans.join(' ')}: ${piece} on ${sq}`);
+      }
     }
+  });
+  test(`${it.name}: every move of yours has an idea to go by, and it does not name the move`, () => {
+    const asked = it.steps.map((st) => st.ask).filter(Boolean);
+    assert.deepEqual(asked.map((a) => a.uci), yourMoves(it).map((m) => m.uci));
+    for (const a of asked) {
+      assert.ok(a.task.length > 4 && a.task.length <= 130, `${a.san}: ${a.task}`);
+      const words = `${a.white} ${a.task}`.split(/[^A-Za-z0-9+-]+/), to = a.uci.slice(2, 4);
+      assert.ok(!words.includes(a.san), `${a.san}: ${a.task}`);
+      if (!a.san.includes('x')) assert.ok(!a.task.split(/\W+/).includes(to), `${a.san}: ${a.task}`);
+    }
+    for (const st of it.steps.slice(1)) assert.ok(st.sans.length === (st.ask && st.ask.ply > it.steps[0].ply ? 2 : st.sans.length) && st.sans.length <= 2, st.sans.join(' '));
   });
   test(`${it.name}: none of its moves is a known mistake`, () => { for (const m of yourMoves(it)) assert.equal(slipAt(m.fen, m.uci), null, m.san); });
 }
@@ -101,7 +115,7 @@ test('a sideline leaves the lesson at White\'s move and never repeats it', () =>
   }
 });
 test('American English, full sentences, no dashes, short steps', () => {
-  for (const it of all) for (const w of [...it.steps.map((s) => s.text), it.end]) {
+  for (const it of all) for (const w of [...it.steps.flatMap((s) => [s.text, s.ask?.white, s.ask?.task]), it.end].filter(Boolean)) {
     assert.doesNotMatch(w, /\b(centre|colour|defence|favour|practise|neighbour|grey|analyse|manoeuvre)/i, w);
     assert.doesNotMatch(w, /[—–]/, w);
     assert.match(w, /^[A-Za-z].*[.?]$/, w);
@@ -121,20 +135,58 @@ test('addresses lead to the list, a lesson, a sideline and a step', () => {
   assert.equal(learnHref('sicilian.najdorf.bg5', 3), '#lines/learn/sicilian.najdorf.bg5~3');
   const at = readLearn('learn', 'sicilian.najdorf.bg5~3');
   assert.equal(at.lesson.key, 'sicilian.najdorf.bg5'); assert.equal(at.step, 3);
-  assert.equal(readLearn('learn', 'sicilian.najdorf~999').step, lessonAt('sicilian.najdorf').steps.length);
+  assert.equal(readLearn('learn', 'sicilian.najdorf~999').step, lessonAt('sicilian.najdorf').steps.length - 1);
   assert.equal(readLearn('learn', 'sicilian.najdorf~x').step, 0);
   assert.equal(readLearn('learn', 'sicilian.nonsense').opening.id, 'sicilian');
   assert.equal(lessonAt('sicilian.najdorf.nonsense'), null);
 });
-test('one lesson leads to the next, and the last one to none', () => {
-  assert.equal(nextLesson('sicilian.basics'), 'sicilian.najdorf');
-  assert.equal(nextLesson('sicilian.najdorf.bg5'), 'sicilian.taimanov');
-  assert.equal(nextLesson('sicilian.smith-morra'), null);
+test('a setup brings its own plan: the first moves, the setup, then what White can do instead, most common first', () => {
+  assert.deepEqual(sicilian.setups.map((x) => x.id).sort(), sicilian.lessons.filter((l) => l.group === 'main').map((l) => l.id).sort());
+  for (const setup of sicilian.setups) {
+    const plan = planOf(sicilian, setup, db), shares = plan.slice(2).map((x) => x.share);
+    assert.deepEqual(plan.slice(0, 2).map((x) => x.key), ['sicilian.basics', `sicilian.${setup.id}`]);
+    assert.deepEqual(shares, [...shares].sort((a, b) => b - a));
+    assert.ok(plan.every((x) => x.share > 0 && x.share <= 1), setup.id);
+    // Bb5 comes with check against d6 and without against Nc6. Against e6 it isn't a line to learn.
+    const second = lessonAt(`sicilian.${setup.id}`).moves[3], has = (id) => plan.some((x) => x.key === `sicilian.${id}`);
+    assert.equal(has('moscow'), second === 'd6', setup.id); assert.equal(has('rossolimo'), second === 'Nc6', setup.id);
+    assert.ok(lessonAt(`sicilian.${setup.id}`).steps[setup.look], setup.id);
+  }
+  // Every lesson is needed by some setup.
+  const used = new Set(sicilian.setups.flatMap((x) => planOf(sicilian, x, db).map((y) => y.key)));
+  assert.equal(used.size, sicilian.lessons.length);
+});
+test('how often White goes for a lesson, by master games, when you play its moves', () => {
+  const pc = (id) => Math.round(100 * metIn(db, lessonAt(`sicilian.${id}`)));
+  const share = (line, san) => mastersAt(db, after(line).fen()).moves.find((m) => m.san === san).share;
+  assert.equal(pc('najdorf'), Math.round(100 * share('e4 c5', 'Nf3') * share('e4 c5 Nf3 d6', 'd4')));
+  assert.equal(pc('najdorf'), pc('dragon')); // the same moves of White's
+  assert.equal(pc('moscow'), Math.round(100 * share('e4 c5', 'Nf3') * share('e4 c5 Nf3 d6', 'Bb5+')));
+  assert.equal(pc('alapin'), Math.round(100 * share('e4 c5', 'c3')));
+  assert.ok(pc('rossolimo') > pc('sveshnikov'), 'against Nc6 masters choose Bb5 more often than d4');
+});
+test('the setup you pick is kept', () => {
+  const s = mem();
+  assert.equal(setupOf(sicilian, s).id, 'najdorf');
+  pickSetup(sicilian, 'dragon', s);
+  assert.equal(setupOf(sicilian, s).id, 'dragon');
+  pickSetup(sicilian, 'nonsense', s);
+  assert.equal(setupOf(sicilian, s).id, 'dragon');
+  assert.equal(setupOf(sicilian, { getItem: () => 'broken' }).id, 'najdorf');
+});
+test('one lesson leads to the next one of your plan that you have not done', () => {
+  const plan = planOf(sicilian, sicilian.setups[0], db);
+  assert.equal(nextLesson('sicilian.basics', plan), 'sicilian.najdorf');
+  assert.equal(nextLesson('sicilian.najdorf.bg5', plan), 'sicilian.moscow');
+  assert.equal(nextLesson('sicilian.najdorf', plan, { 'sicilian.moscow': {} }), 'sicilian.closed');
+  assert.equal(nextLesson('sicilian.smith-morra', plan), 'sicilian.basics', 'back to what you skipped');
+  assert.equal(nextLesson('sicilian.basics', plan, Object.fromEntries(plan.map((x) => [x.key, {}]))), null);
+  assert.equal(nextLesson('sicilian.dragon', plan), 'sicilian.basics', 'a lesson outside the plan leads into it');
 });
 test('your best try from memory is kept', () => {
   const s = mem();
   assert.equal(doneText(allDone(s).x), '');
-  assert.equal(doneText(saveLesson('x', {}, s)), 'Read');
+  assert.equal(doneText(saveLesson('x', {}, s)), 'Done');
   assert.equal(doneText(saveLesson('x', { first: 3, asked: 8 }, s)), '3 of 8 from memory');
   saveLesson('x', { first: 8, asked: 8 }, s);
   saveLesson('x', { first: 2, asked: 8 }, s);

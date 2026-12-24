@@ -1,5 +1,6 @@
-// Browser test: the opening lessons in Opening practice. The Sicilian move by move, its sidelines, the
-// master games you follow, and playing a lesson from memory. It uses the site's own master moves; Lichess is mocked.
+// Browser test: the opening lessons in Opening practice. Picking a setup of the Sicilian, finding its
+// moves, sidelines, the master games you follow, and playing a lesson from memory. It uses the site's own
+// master moves; Lichess is mocked.
 // Run: node test/e2e-learn.mjs   (needs playwright and Chrome; starts python's http.server on :8907)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -40,6 +41,8 @@ const piece = (page, sq) => page.$eval(`#ol-board [data-sq="${sq}"]`, (e) => e.q
 const go = (page, key, step) => page.evaluate((h) => { location.hash = h; }, learnHref(key, step));
 const drag = async (page, uci) => { await page.click(`#ol-board [data-sq="${uci.slice(0, 2)}"]`); await page.click(`#ol-board [data-sq="${uci.slice(2, 4)}"]`); };
 const yourTurn = (page) => page.waitForFunction(() => document.querySelector('#ol-say .say')?.textContent === 'Your move');
+const atStep = async (page) => +((await hash(page)).split('~')[1] || 0);
+const dark = (page, n, sel) => page.evaluate(([a, b]) => { const r = (q) => document.querySelector(`${b} [data-sq="${q}"]`).getBoundingClientRect().top; return r('a8') > r('a1'); }, [n, sel]);
 // Plays the rest of a lesson from memory, without a mistake.
 async function playOut(page, key, from = 0) {
   for (const m of yourMoves(lessonAt(key)).slice(from)) { await yourTurn(page); await drag(page, m.uci); }
@@ -49,98 +52,144 @@ async function playOut(page, key, from = 0) {
 try {
   const { page, errors } = await open({ width: 1440, height: 900 }, { deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
 
-  /* ---------- The way in, and the list ---------- */
+  /* ---------- The way in, and picking a setup ---------- */
   await page.goto(URL_ + '#lines');
   await page.waitForSelector('.ll-in');
   check(await page.$eval('#ol-gallery', (g) => !!(g.querySelector('.ll-in').compareDocumentPosition(g.querySelector('.ol-card')) & 4)), 'Opening practice starts with learning the Sicilian');
   check(await text(page, '.ll-in .btn') === 'Start learning', 'with one button to start');
   await shot(page, 'opening-practice');
   await page.click('.ll-in .btn');
-  await page.waitForSelector('.ll-hero');
-  check(await hash(page) === '#lines/learn/sicilian', 'the lessons have an address');
-  check(await page.locator('.es-list a').count() === keys.length - 1, 'every setup and sideline is in the list, and the first moves are on top');
-  const groups = await page.$$eval('#ol-gallery .es h2', (h) => h.map((x) => x.textContent));
-  check(groups.length === 2, `the setups you choose from come before what White can do instead: ${groups.join(', ')}`);
-  await page.hover('.es-row a[href$="sicilian.dragon"]');
-  check(await page.$eval('.es:has(a[href$="sicilian.dragon"]) .es-board', (a) => a.getAttribute('href')) === '#lines/learn/sicilian.dragon', 'the board next to the list shows the lesson you point at');
-  await shot(page, 'the-lessons');
+  await page.waitForSelector('.ll-plan li');
+  check(await hash(page) === '#lines/learn/sicilian', 'the page of the opening has an address');
+  const setups = () => page.$$eval('.ll-setups button > b', (b) => b.map((x) => x.textContent).join());
+  const plan = () => page.$$eval('.ll-plan li .ll-what > b', (b) => b.map((x) => x.textContent));
+  check(await setups() === 'Najdorf,Four Knights,Sveshnikov,Dragon' && await page.locator('.ll-setups [aria-pressed=true]').count() === 1, 'four setups to pick from by their picture, one of them picked');
+  check((await plan()).join() === 'The first moves,Najdorf,Bb5+ against d6,2. Nc3,2. c3,Grand Prix Attack,2. d4', 'and the lessons that setup needs: ' + (await plan()).join(', '));
+  const bars = await page.$$eval('.ll-bar', (b) => b.map((x) => x.textContent.trim()));
+  check(bars[0] === '100%' && bars[1] === '62%' && bars.at(-1) === 'Under 1%', 'with how many master games go that way: ' + bars.join(', '));
+  const inBars = await page.$$eval('.ll-bar', (b) => b.every((x) => { const t = x.querySelector('i').textContent ? x.querySelector('i') : x.querySelector('em'), r = document.createRange(); r.selectNodeContents(t); const a = r.getBoundingClientRect(), o = x.getBoundingClientRect(), w = x.querySelector('i').getBoundingClientRect(); return a.left > o.left && a.right < o.right && (t.tagName === 'I' ? a.right < w.right : a.left > w.right); }));
+  check(inBars, 'each number stands on one side of its bar');
+  await page.click('[data-setup=sveshnikov]');
+  check((await plan())[2] === 'Bb5 against Nc6' && await page.evaluate(() => document.activeElement.dataset.setup) === 'sveshnikov', 'another setup brings another plan, and keeps the keyboard');
+  await page.click('#ll-more');
+  check(await page.locator('.ll-setups button').count() === 7 && !await page.locator('#ll-more').count(), 'More setups shows the other three');
+  await page.click('[data-setup=kan]');
+  await page.reload();
+  await page.waitForSelector('.ll-plan li');
+  check(await page.locator('[data-setup=kan][aria-pressed=true]').count() === 1, 'the one you pick is kept');
+  await page.click('[data-setup=najdorf]');
+  await shot(page, 'pick-a-setup');
 
-  /* ---------- A lesson, move by move ---------- */
-  await page.click('.ll-hero .btn');
-  await says(page, /Step 1 of/);
-  check(await hash(page) === '#lines/learn/sicilian.basics' && await text(page, '#ol-panel .back') === 'Sicilian Defense lessons', 'the first lesson opens, with the way back to the list');
-  const flipped = await page.evaluate(() => document.querySelector('#ol-board [data-sq="a8"]').getBoundingClientRect().top > document.querySelector('#ol-board [data-sq="a1"]').getBoundingClientRect().top);
-  check(flipped, 'the board is seen from Black\'s side');
-  check(await page.isDisabled('#ll-prev'), 'there is nothing before the first step');
+  /* ---------- Playing along ---------- */
+  await page.click('.ll-plan .btn');
+  await yourTurn(page);
+  check(await hash(page) === '#lines/learn/sicilian.basics' && await text(page, '#ol-panel .back') === 'Sicilian Defense', 'the plan starts with the first moves, with the way back');
+  check(await dark(page, 0, '#ol-board') && await piece(page, 'e4') === 'wP' && await piece(page, 'c7') === 'bP', 'White has moved, the board is seen from Black\'s side, and it is your turn');
+  check(/Guard d4 from the side/.test(await text(page, '#ol-say p b')) && !/c5/.test(await text(page, '#ol-say')), 'the page says what to look for, not the move');
+  check(await page.locator('.ll-moves li').count() === 1 && await page.locator('.ll-moves i').count() === 1, 'the list has an empty box for it');
+  await drag(page, 'c7c5');
+  await page.waitForSelector('#ll-next');
+  check(await head(page) === 'Yes, 1... c5' && (await text(page, '#ol-say p')).length > 40, 'found: it says what your move did');
   await page.click('#ll-next');
-  await page.waitForFunction(() => document.querySelector('#ol-board [data-sq="c5"] .pc.bP'));
-  check(await head(page) === '1. e4 c5' && await piece(page, 'e4') === 'wP', 'Next plays White\'s move and your answer');
-  check((await text(page, '#ol-say p')).length > 60, 'and says what the move is for');
-  check(/~1$/.test(await hash(page)), 'the address follows the step');
+  await yourTurn(page);
+  check(await atStep(page) === 1 && await piece(page, 'f3') === 'wN', 'Next plays White\'s move, and the address follows');
 
   await go(page, 'sicilian.najdorf', 1);
+  await yourTurn(page);
   await says(page, /You're following [\d,]+ master games/);
   await page.waitForSelector('.ol-follow li a');
   const named = await page.locator('.ol-follow li').count();
   check(named >= 1 && named <= 3, `it says how many master games you follow and names ${named}`);
-  const count = async () => +(await text(page, '.ol-follow')).match(/following ([\d,]+)/)[1].replace(/,/g, '');
-  const before = await count();
-  await shot(page, 'a-step');
-  await page.keyboard.press('ArrowRight');
-  await says(page, /Step 3 of/);
-  await page.waitForFunction((n) => +document.querySelector('.ol-follow').textContent.match(/following ([\d,]+)/)?.[1].replace(/,/g, '') < n, before);
-  check(true, 'the right arrow key goes on, and fewer games follow the longer line');
-  await page.keyboard.press('ArrowLeft');
-  await says(page, /Step 2 of/);
-  check(await piece(page, 'e3') === '' && await piece(page, 'a6') === 'bP', 'the left arrow key takes the step back');
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft');
+  check(await page.locator('.ll-forks li').count() === 2 && /\d+%/.test(await text(page, '.ll-forks')), 'White\'s other moves are offered where they come up, with how often masters choose them');
+  await page.waitForFunction(() => /\d%/.test(document.querySelector('.win-now[data-win=lines]').innerText));
+  await page.waitForTimeout(900);
+  const cut = await page.evaluate(() => { const edge = document.querySelector('.winbar i').getBoundingClientRect().top; return [...document.querySelectorAll('.say-col[class] :is(b, span, small, .say)')].filter((e) => e.closest('#ol-panel') && e.offsetHeight).some((e) => { const r = e.getBoundingClientRect(); return edge > r.top + r.height * .15 && edge < r.bottom - r.height * .15; }); });
+  check(!cut, 'the edge between the halves goes through none of the words');
+  await shot(page, 'your-move');
+  await page.click('#ll-hint');
+  check(await page.$$eval('#ol-board .hint', (h) => h.map((x) => x.dataset.sq).join()) === 'e7', 'Hint marks the piece, not where it goes');
+
+  await drag(page, 'b7b5');
+  await says(page, /Not b5/);
+  check(await page.locator('#ol-board .tried').count() === 1 && await piece(page, 'b5') === 'bP', 'a move that isn\'t it stays on the board, marked');
+  await says(page, /costs you \d+ points.*White's best answer is \w+/, 30000);
+  check(!/e5/.test(await text(page, '#ol-say')), 'it says what it costs and what White answers, without the solution: ' + await text(page, '#ol-say p'));
+  check(/Take space in the center/.test(await text(page, '#ol-say')), 'and the idea is still there');
+  await shot(page, 'a-miss');
+  await page.click('#ll-try');
+  await yourTurn(page);
+  check(await piece(page, 'b7') === 'bP', 'Try again takes it back');
+  await drag(page, 'e7e6');
+  await says(page, /e6 is good too.*Masters play it in \d+% of games here\. This lesson goes another way\./);
+  check(true, 'another good move is not called a mistake');
+  await page.click('#ll-try');
+  await drag(page, 'e7e5');
+  await page.waitForSelector('#ll-next');
+  check(await head(page) === 'Yes, 6... e5', 'and then the right one');
   await page.waitForTimeout(700);
-  const st = najdorf.steps[3], want = new Chess(st.fen);
-  check(await page.evaluate(() => location.hash.split('~')[1]) === '3' && await piece(page, st.sans.at(-1).slice(-2)) === `${want.get(st.sans.at(-1).slice(-2)).color}${want.get(st.sans.at(-1).slice(-2)).type.toUpperCase()}`, 'quick steps back and forth end on the right position');
+  await shot(page, 'found');
+
+  /* ---------- Back and forth ---------- */
+  await page.keyboard.press('ArrowRight');
+  await yourTurn(page);
+  check(await atStep(page) === 2 && await piece(page, 'b3') === 'wN', 'the right arrow key goes on');
+  await page.keyboard.press('ArrowRight');
+  check(await atStep(page) === 2, 'but not past a move you have to find');
+  await page.keyboard.press('ArrowLeft');
+  check(await atStep(page) === 1 && await piece(page, 'e5') === 'bP', 'the left one goes back to your last move');
+  await page.keyboard.press('ArrowLeft');
+  await yourTurn(page);
+  check(await piece(page, 'e5') === '' && await piece(page, 'e3') === 'wB', 'and then to before it');
+  await page.click('#ll-show');
+  await page.waitForSelector('#ll-next');
+  check(await head(page) === '6... e5' && await piece(page, 'e5') === 'bP', 'Show me plays the move for you');
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowRight');
+  await yourTurn(page);
+  await page.waitForTimeout(700);
+  check(await atStep(page) === 2 && await piece(page, 'b3') === 'wN' && await piece(page, 'd4') === '', 'quick steps back and forth end on the right position');
 
   /* ---------- A sideline ---------- */
-  await go(page, 'sicilian.najdorf', 2);
-  await page.waitForSelector('.ll-forks');
-  check(await page.locator('.ll-forks li').count() === 2 && /\d+%/.test(await text(page, '.ll-forks')), 'White\'s other moves are offered where they come up, with how often masters choose them');
-  await shot(page, 'a-sideline-offered');
+  await go(page, 'sicilian.najdorf', 1);
   await page.click('.ll-forks a[href*="bg5"]');
-  await says(page, /Step 1 of/);
-  check(/6\. Bg5/.test(await head(page)) && /sicilian\.najdorf\.bg5/.test(await hash(page)), 'a sideline is a short lesson of its own');
-  while (await page.locator('#ll-next').count()) await page.click('#ll-next');
+  await yourTurn(page);
+  check(/sicilian\.najdorf\.bg5$/.test(await hash(page)) && await piece(page, 'g5') === 'wB', 'a sideline is a short lesson of its own, from White\'s other move');
+  while (!await page.locator('#ll-play').count()) { await yourTurn(page); await page.click('#ll-show'); await page.click('#ll-next'); await page.waitForSelector('#ll-play, #ll-hint:not([disabled])'); }
   await page.click('#ol-say a.txt');
-  await says(page, /Step 3 of/);
-  check(/sicilian\.najdorf~2$/.test(await hash(page)), 'and leads back to where you left the main line');
+  await yourTurn(page);
+  check(/sicilian\.najdorf~1$/.test(await hash(page)) && await piece(page, 'e3') === 'wB', 'and leads back to where you left the main line');
 
   /* ---------- A master game, and back ---------- */
+  await drag(page, 'e7e5');
+  await page.waitForSelector('#ll-next');
   await page.waitForSelector('.ol-follow li a');
   const here = await page.evaluate(() => document.querySelector('#ol-say').innerText);
   await page.click('.ol-follow li a');
   await page.waitForSelector('#gm-list .rv-mv', { timeout: 15000 });
-  check(await page.evaluate(() => document.querySelector('#gm-board [data-sq="a8"]').getBoundingClientRect().top > document.querySelector('#gm-board [data-sq="a1"]').getBoundingClientRect().top), 'a game from a lesson opens on this site, from Black\'s side');
+  check(await dark(page, 0, '#gm-board'), 'a game from a lesson opens on this site, from Black\'s side');
   await page.click('#gm-back');
   await page.waitForSelector('#view-lines:not([hidden]) #ll-next');
-  check(/~2$/.test(await hash(page)) && await page.evaluate(() => document.querySelector('#ol-say').innerText) === here, 'Back returns to the step you left');
+  check(/~1$/.test(await hash(page)) && await page.evaluate(() => document.querySelector('#ol-say').innerText) === here, 'Back returns to the move you left');
 
   /* ---------- From memory ---------- */
-  while (await page.locator('#ll-next').count()) await page.click('#ll-next');
-  check(await head(page) === 'What to play for' && await text(page, '#ol-say .btn.primary') === 'Play it from memory', 'the lesson ends with what to play for, and playing it yourself');
-  check(await page.locator('.ll-src a').count() > 0, 'and credits where to learn more');
+  while (!await page.locator('#ll-play').count()) { await page.click('#ll-next'); await page.waitForSelector('#ll-play, #ll-hint:not([disabled])'); if (await page.locator('#ll-hint').count()) await page.click('#ll-show'); }
+  check(await head(page) === 'What to play for' && await text(page, '#ol-say .btn.primary') === 'Play it from memory', 'the lesson ends with what to play for, and playing it from memory');
+  check(await page.locator('.ll-src a').count() > 0 && /Next: Bb5\+ against d6/.test(await text(page, '#ol-say')), 'credits where to learn more, and names the next lesson of your plan');
   await page.waitForTimeout(600);
   await shot(page, 'end-of-lesson');
   await page.click('#ll-play');
   await yourTurn(page);
-  check(!await page.locator('.ll-src').count() && !await page.locator('.ll-forks').count() && !/a6/.test(await text(page, '#ol-panel')), 'from memory, the page keeps the next move to itself');
+  check(!await page.locator('.ll-src').count() && !await page.locator('.ll-forks').count() && !/a6|Keep White/.test(await text(page, '#ol-panel')), 'from memory, the page keeps the move and the idea to itself');
   await drag(page, 'h7h5');
-  await says(page, /h5 is not the move here\. Try again\./);
-  check(await page.locator('#ol-board .tried').count() === 1 && await piece(page, 'h7') === 'bP', 'a wrong move is taken back and marked');
+  await says(page, /Not h5/);
+  await page.click('#ll-try');
   await drag(page, 'g7g6'); // the Dragon
-  await says(page, /Masters play g6 here too, in \d+% of games\. This lesson goes another way\./);
-  check(true, 'another good move is not called a mistake');
+  await says(page, /g6 is good too/);
+  await page.click('#ll-try');
   await page.click('#ll-show');
   await says(page, /The move is a6/);
-  check(await page.isDisabled('#ll-show'), 'Show the move says it once');
+  check(await page.isDisabled('#ll-show'), 'Show me says it, and you play it');
   await drag(page, 'a7a6');
-  await says(page, /a6\. .*move 2 of 8|move 2 of 8.*a6\. /);
+  await says(page, /move 2 of 8/);
   await yourTurn(page);
   check(await piece(page, 'e3') === 'wB', 'the right move is played, and White answers with the lesson\'s move');
   await shot(page, 'from-memory');
@@ -160,12 +209,13 @@ try {
   check(await head(page) === 'You know it by heart', 'a run without a mistake says so');
   await shot(page, 'by-heart');
   await page.click('#ol-panel .back');
-  await page.waitForSelector('.ll-hero');
-  check(/By heart|8 of 8/i.test(await text(page, '.es-row:has(a[href$="sicilian.najdorf"])')), 'and the list remembers it: ' + await text(page, '.es-row:has(a[href$="sicilian.najdorf"]) span'));
+  await page.waitForSelector('.ll-plan li');
+  const row = '.ll-plan li:has(a[href$="sicilian.najdorf"]) .ll-did';
+  check(await text(page, row) === 'Known by heart' && await text(page, '.ll-plan .btn') === 'Start with the first moves', 'and the plan remembers it');
   await page.goto(URL_ + '#lines');
   await page.reload();
   await page.waitForSelector('.ll-in');
-  check(await text(page, '.ll-in .btn') === 'Go on learning' && /1 of 14 done/.test(await text(page, '.ll-in')), 'so does Opening practice, after a reload');
+  check(await text(page, '.ll-in .btn') === 'Go on learning' && /1 of 7 done/.test(await text(page, '.ll-in')), 'so does Opening practice, after a reload');
 
   /* ---------- Next to the practice that was there ---------- */
   await page.goto(URL_ + '#lines/b/e4_c5');
@@ -175,8 +225,8 @@ try {
   await page.keyboard.press('ArrowRight');
   check(!/learn/.test(await hash(page)), 'and the lesson\'s keys leave it alone');
   await page.goto(URL_ + '#lines/learn/sicilian.nonsense');
-  await page.waitForSelector('.ll-hero');
-  check(true, 'an address without a lesson shows the list');
+  await page.waitForSelector('.ll-plan li');
+  check(true, 'an address without a lesson shows the setups');
 
   // An unsolved puzzle in a position of the lesson: the games' names could give it away.
   await page.evaluate(async (fen) => {
@@ -184,7 +234,7 @@ try {
     store.addPuzzle({ id: 'test:asked', gameId: 'x', site: 'Chess.com', category: 'blunder', fen, solution: ['a7a6'], bestSan: 'a6', playedSan: 'h5', userColor: 'b', bestWin: 55, playedWin: 30, moveNo: 5, themes: [] });
   }, najdorf.steps[0].fen);
   await go(page, 'sicilian.najdorf', 0);
-  await says(page, /Step 1 of/);
+  await yourTurn(page);
   await page.waitForTimeout(500);
   check(await page.locator('.ol-follow').count() === 1 && await page.locator('.ol-follow a').count() === 0, 'in the position of a puzzle you have not solved, the games are counted but not named');
 
@@ -192,7 +242,7 @@ try {
   let wrong = [];
   for (const key of [...keys, ...keys.flatMap((k) => lessonAt(k).forks.map((f) => f.key))]) {
     const it = lessonAt(key);
-    await go(page, key, it.steps.length);
+    await go(page, key, it.steps.length - 1);
     await page.waitForFunction((n) => document.querySelector('#ol-about h2')?.textContent === n && document.querySelector('#ll-play'), it.name).catch(() => wrong.push(key));
     const last = new Chess(it.steps.at(-1).fen), placed = await page.$$eval('#ol-board .pc', (p) => p.length);
     if (placed !== last.board().flat().filter(Boolean).length) wrong.push(`${key} board`);
@@ -205,24 +255,28 @@ try {
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });
   const p = phone.page;
   await p.goto(URL_ + '#lines/learn/sicilian');
-  await p.waitForSelector('.ll-hero');
-  check(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'on a phone the list fits the width');
+  await p.waitForSelector('.ll-plan li');
+  check(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'on a phone the page of the opening fits the width');
   await shot(p, 'phone-lessons');
   await p.goto(URL_ + '#lines/learn/sicilian.najdorf~1');
-  await p.waitForSelector('#ll-next');
+  await p.waitForSelector('#ll-hint');
   let out = [];
-  for (const key of keys) {
-    for (let i = 0; i <= lessonAt(key).steps.length; i++) {
+  for (const key of [...keys, ...keys.flatMap((k) => lessonAt(k).forks.map((f) => f.key))]) {
+    const n = lessonAt(key).steps.length - 1;
+    for (let i = 0; i <= n; i++) {
       await go(p, key, i);
-      await p.waitForFunction(([n, h]) => document.querySelector('#ol-about h2')?.textContent === n && location.hash === h && document.querySelector('#ll-next, #ll-play'), [lessonAt(key).name, learnHref(key, i)]);
-      const at = await p.evaluate(() => { scrollTo(0, 0); const r = (e) => e.getBoundingClientRect(); return { b: r(document.querySelector('#ol-say .btn.primary')).bottom, nav: r(document.querySelector('nav')).top, w: r(document.querySelector('#ol-board')).width, page: document.documentElement.scrollWidth }; });
-      if (at.b > at.nav || at.w < 380 || at.page > 390) out.push(`${key}~${i} ${Math.round(at.b - at.nav)}`);
+      await p.waitForFunction(([name, h]) => document.querySelector('#ol-about h2')?.textContent === name && location.hash === h && document.querySelector('#ll-hint:not([disabled]), #ll-next, #ll-play'), [lessonAt(key).name, learnHref(key, i)]);
+      for (const said of await p.locator('#ll-show').count() ? [false, true] : [false]) {
+        if (said) { await p.click('#ll-show'); await p.waitForSelector('#ll-next'); }
+        const at = await p.evaluate(() => { scrollTo(0, 0); const r = (e) => e.getBoundingClientRect(); return { b: r(document.querySelector('#ol-say .acts button')).bottom, nav: r(document.querySelector('nav')).top, w: r(document.querySelector('#ol-board')).width, page: document.documentElement.scrollWidth }; });
+        if (at.b > at.nav || at.w < 380 || at.page > 390) out.push(`${key}~${i} ${Math.round(at.b - at.nav)}`);
+      }
     }
   }
-  check(!out.length, 'at every step the board fills the width and Next is on the screen: ' + (out.join(', ') || 'all'));
-  await go(p, 'sicilian.najdorf', 2);
-  await p.waitForSelector('.ll-forks'); await p.waitForTimeout(1500);
-  await shot(p, 'phone-step');
+  check(!out.length, 'at every move the board fills the width and the buttons are on the screen: ' + (out.join(', ') || 'all'));
+  await go(p, 'sicilian.najdorf', 1);
+  await yourTurn(p); await p.waitForTimeout(1500);
+  await shot(p, 'phone-your-move');
   check(!phone.errors.length, 'no page errors on a phone');
 } catch (e) { console.error(e); ok = false; }
 finally { await browser.close(); server.kill(); }
