@@ -34,8 +34,7 @@ export function mountFirst(box, { account = true } = {}) {
   box.innerHTML = `<div class="today first">
     <div class="today-l">
       <h1 id="fp-title"></h1>
-      <div class="today-on"><p class="win-now" data-win="first" hidden><b></b> <span></span> <small></small></p><p class="lede" id="fp-sub" aria-live="polite"></p></div>
-      <div class="today-go"><div class="acts" id="fp-acts"></div></div>
+      <div class="today-on"><p class="win-now" data-win="first" hidden><b></b> <span></span> <small></small></p><p class="lede" id="fp-sub" aria-live="polite"></p><div class="acts" id="fp-acts"></div></div>
     </div>
     <div class="fp-board"><div class="walnut"><div id="fp-board" aria-label="A position to play"></div></div></div>
   </div>`;

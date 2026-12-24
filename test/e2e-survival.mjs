@@ -104,7 +104,7 @@ try {
   await page.waitForFunction(() => /Shared by a player/.test(document.querySelector('#view-train .train')?.textContent || ''));
   check(await page.getAttribute('#f-src [data-src="community"]', 'aria-pressed') === 'true', 'Other players is remembered');
   await page.click('#f-pick summary'); await page.click('#f-src [data-src="mine"]');
-  await page.waitForFunction(() => /You played .* here/.test(document.querySelector('#puzzle-card')?.textContent || ''));
+  await page.waitForFunction(() => /You played .* in this game/.test(document.querySelector('#puzzle-card')?.textContent || ''));
   check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.
@@ -116,15 +116,16 @@ try {
   check(/^\d+ Lichess puzzles, rated \d+ to \d+\.$/.test(pool), 'only Lichess puzzles, with their ratings: ' + pool);
   const yellow = () => page.$$eval('#view-survival button, #view-survival a', (els) => els.filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === 'rgb(255, 214, 68)').map((e) => e.id).join());
   const look = () => page.evaluate(() => { const d = document.documentElement; return { bar: d.dataset.winbar, rest: 'rest' in d.dataset, mine: +d.style.getPropertyValue('--mine'), words: document.querySelector('[data-win=survival]').textContent.replace(/\s+/g, ' ').trim() }; });
-  const tops = () => page.evaluate(() => ['[data-win=survival]', '#sv-panel .say', '#sv-stats .solved', '#sv-stats .sv-lives', '#sv-board'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top)).join());
-  // No words of the page run into each other, whatever the window.
+  const tops = () => page.evaluate(() => ['#sv-panel .say', '#sv-stats .solved', '#sv-stats .sv-lives', '#sv-board'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top)).join());
+  // No words of the page run into each other, whatever the window. On a phone the buttons stay above
+  // the menu while the words scroll under them, so they are left out there.
   const clear = async (when) => {
     const was = page.viewportSize(), hits = [];
     for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 600], [1100, 800], [900, 640], [768, 1024], [390, 844], [360, 640], [1200, 800], [1200, 900], [1181, 1000], [1280, 1000], [1366, 1200]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
       hits.push(...await page.evaluate((tag) => {
-        const els = [...document.querySelectorAll('[data-win=survival], #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
+        const els = [...document.querySelectorAll('[data-win=survival], #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(innerWidth <= 860 && e.matches('.acts')) && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
         const out = document.documentElement.scrollWidth > innerWidth ? [`${tag}: too wide`] : [];
         els.forEach((a, i) => els.slice(i + 1).forEach((b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) out.push(`${tag}: ${a.id || a.className} on ${b.id || b.className}`); }));
         return out;
@@ -140,7 +141,7 @@ try {
   await page.click('#sv-start');
   await page.waitForSelector('#sv-panel .sv-rating');
   const still = await look();
-  check(still.rest && still.mine === 50 && /^\?% chance for (White|Black)$/.test(still.words), 'while you solve, the bar rests in the middle: ' + still.words);
+  check(still.rest && still.mine === 50 && still.words === '', 'while you solve, the bar rests in the middle and says nothing: ' + still.words);
   check(!/mate|win/i.test(await page.textContent('#sv-panel')), 'and the words do not say how good the position is');
   check(await yellow() === '', 'no yellow while you solve');
   const at = await tops();
@@ -206,7 +207,8 @@ try {
   check(practiced >= 3, `a run counts as practice: ${practiced} tactics logged`);
   check(await page.$$eval('.sv-runlog i', (is) => is.length) === 6, 'the run log shows every puzzle');
   check(await page.$$eval('.sv-miss', (m) => m.filter((x) => x.querySelector('.mini') && /It was .*You played .*Rated \d+/s.test(x.textContent)).length) === 3, 'the three missed puzzles are there to look back at');
-  check(await yellow() === 'sv-again', 'Play again is the one yellow button');
+  await page.mouse.move(0, 0); await page.waitForTimeout(300); // the mouse was on it: the buttons stay in one place
+  check(await yellow() === 'sv-again', 'Play again is the one yellow button: ' + await yellow());
   await clear('after a run');
   const best = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.survival-best')));
   check(best?.score === 3 && best.rating >= ratings[0], 'the best score is saved');
@@ -237,9 +239,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.click('#sv-again');
   await page.waitForSelector('#sv-panel .sv-rating');
-  const fit = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, board: document.querySelector('#sv-board').getBoundingClientRect(), panel: document.querySelector('#sv-panel').getBoundingClientRect().top }));
+  const fit = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, board: document.querySelector('#sv-board').getBoundingClientRect(), panel: document.querySelector('#sv-panel .sv-about').getBoundingClientRect().top }));
   check(fit.w <= 390, `fits a phone (${fit.w}px)`);
-  check(fit.board.top < fit.panel, 'the board comes before the panel on a phone');
+  check(fit.board.top < fit.panel, 'the board comes before the words about the puzzle on a phone');
   await page.goto(URL0 + '#train');
   await page.click('#f-pick summary');
   const seg = await page.$eval('#f-src', (e) => e.getBoundingClientRect().right);

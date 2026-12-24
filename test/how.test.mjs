@@ -59,9 +59,9 @@ test('it links to the weaknesses page and has no missing values', () => {
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
 });
 
-test('the page is linked from Practice', () => {
+test('the page is in the menu under your name', () => {
   const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(index, /<a href="#how">How it works<\/a>/);
+  assert.match(index, /<a href="#how" data-sub="how"><b>How it works<\/b><\/a>/);
   assert.match(index, /id="view-how"/);
   assert.match(index, /id="how-body"/);
 });

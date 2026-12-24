@@ -57,10 +57,16 @@ test('a solved puzzle names its move and what kind it was', () => {
   const p = { ...P, bestSan: 'Ne4' };
   assert.equal(sayFor(p, { done: true, cls: 'ok' }), 'Ne4 wins');
   assert.equal(sayFor({ ...p, category: 'positional' }, { done: true, cls: 'ok' }), 'Ne4, the quiet one');
-  assert.equal(sayFor({ ...p, category: 'blunder' }, { done: true, cls: 'ok' }), 'Ne4 is the move');
+  assert.equal(sayFor({ ...p, category: 'blunder' }, { done: true, cls: 'ok' }), 'Ne4 it is');
   assert.equal(sayFor({ ...p, bestSan: 'Qh7#' }, { done: true, cls: 'ok', mate: true }), 'Qh7 is checkmate');
   assert.equal(sayFor(P, { done: true, cls: 'ok' }), 'You found it');
   assert.equal(sayFor(P, { done: true, cls: 'ok', mate: true }), 'Checkmate');
+});
+
+test('before you play the headline is the job: beat the move you played', () => {
+  assert.equal(sayFor(P, { beat: 'Kf1' }), 'Beat Kf1');
+  assert.equal(sayFor(P, { beat: 'Kf1', cls: 'no', tried: 'Kg1' }), "Kg1 isn't it");
+  assert.match(sayFor(P), / to move$/);
 });
 
 test('another good move is the one that is named', () => {
@@ -138,7 +144,7 @@ test('while a puzzle is being solved the bar rests in the middle and gives nothi
   showWinBar('train');
   setWin('train', 98, { color: 'b', hidden: true });
   assert.deepEqual([vars['--mine'], dataset.winbar], [50, 'train']);
-  assert.deepEqual(text(), ['?%', 'chance for Black', '']);
+  assert.deepEqual([label.hidden, ...text()], [true, '', '', '']);
   setWin('train', 98, { color: 'b' });
   assert.deepEqual([vars['--mine'], label.hidden, text()[0]], [98, false, '98%']);
 }));
@@ -166,7 +172,7 @@ test('a move swings the bar from what it was worth to what is left', () => page(
     assert.equal(vars['--mine'], 15);
     assert.ok(parseInt(text()[0], 10) > 90, text()[0]); // the number starts where it was
     setWin('train', 15, { color: 'w', hidden: true }); // the piece goes back
-    assert.equal(text()[0], '?%');
+    assert.equal(text()[0], '');
   } finally { delete globalThis.requestAnimationFrame; }
 }));
 
@@ -202,8 +208,8 @@ test('the words on the edge', () => {
   assert.deepEqual(edgeText(null, 'w', '…'), ['', 'Calculating…', '']);
 });
 
-test('the chance is there as text on all three pages with a bar', () => {
-  for (const p of ['home', 'train', 'analysis']) assert.match(read('index.html'), new RegExp(`<p class="win-now" data-win="${p}" hidden><b></b> <span></span> <small></small></p>`));
+test('the chance is there as text on every page where a move is played', () => {
+  for (const p of ['train', 'analysis', 'survival', 'threats', 'endgames', 'finish', 'lines', 'masters', 'game']) assert.match(read('index.html'), new RegExp(`<p class="win-now" data-win="${p}" hidden><b></b> <span></span> <small></small></p>`));
 });
 
 test('Today has the bar of its next move', () => {

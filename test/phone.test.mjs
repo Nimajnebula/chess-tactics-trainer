@@ -15,7 +15,7 @@ test('no leftover merge-conflict markers in the stylesheet, page or scripts', ()
 });
 
 test('the endgames section rule is no longer swallowed by a stray marker', () => {
-  assert.match(css, /\/\* -+ Endgames page -+ \*\/\n#view-endgames \.head \+ div/);
+  assert.match(css, /(^|[}\/]\n)#view-endgames \.head \+ div \{/);
 });
 
 test('the phone polish comes last, so it wins over the earlier passes', () => {
@@ -23,11 +23,12 @@ test('the phone polish comes last, so it wins over the earlier passes', () => {
 });
 
 test('phone fields use 16px text so tapping one does not zoom the page', () => {
-  assert.match(block(), /input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select, textarea \{ font-size: 16px !important; \}/);
+  assert.match(block(), /input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select, textarea \{ font-size: var\(--t-m\) !important; \}/);
 });
 
 test('the search box has the same border as the other fields, not the sunken browser one', () => {
-  assert.match(phone, /input\[type=search\] \{[^}]*appearance: none;[^}]*border: 1px solid/);
+  assert.match(phone, /input\[type=search\] \{[^}]*appearance: none;/);
+  assert.match(phone, /input\[type=password\], input\[type=search\], select, textarea \{ border: 2px solid var\(--field\); \}/);
 });
 
 test('the Analysis picker is one column on narrow screens', () => {
@@ -43,8 +44,9 @@ test('the pages in the menus are at least 44px tall to tap on phones', () => {
   assert.match(css, /\.menu > div > \.menu-fb \{ min-height: 48px; \}/);
 });
 
-test('boards get a slimmer wood frame on phones so the squares get the room', () => {
-  assert.match(block(), /\.walnut \{ padding: 4px;/);
+test('boards have no frame, so on a phone the squares get all the room', () => {
+  assert.match(css, /\.walnut, \.setup-fig \.mini \{ margin: 0; padding: 0; border: 0;/);
+  assert.doesNotMatch(css, /\.walnut \{[^}]*padding: [1-9]/);
 });
 
 test('Train hides its page title on phones but keeps it for screen readers', () => {
@@ -59,8 +61,11 @@ test('reviewing a game on a phone drops the long intro and puts the current move
 test('playing an endgame or a master game on a phone starts with the board', () => {
   assert.match(block(), /#view-endgames:has\(#eg-play:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
   assert.match(block(), /#view-masters:has\(#m-study:not\(\[hidden\]\)\) > \.head \{ position: absolute;/);
-  // The chance line, the board, what to do, then the story and the extras.
-  assert.match(css, /\.desk \.win-now \{ order: 1;[^}]*\}\s*\.desk > :is\(\.board-wrap, \.ex-col\) \{ order: 2;[^]*?\.desk-b > div \{ order: 3; \} \.desk-a \{ order: 4;/);
+  // The title, the board, what to do, then the story and the extras, and the buttons last, above the menu.
+  const o = (re) => Number(css.match(re)[1]);
+  const order = [o(/\.say-col \.say, [^{]*\{ --o: (\d)/), o(/\.desk, \.sv\) > :is\(\.board-wrap, \.ex-col\) \{ --o: (\d)/), o(/\.card > \*, \.sv-top > \*, \.sv-low > \*\) \{ --o: (\d)/), o(/\.desk-a > div:not\(\.day-line\) \{ --o: (\d)/), o(/\.desk > \.more, #view-train #p-more \{ --o: (\d)/), o(/\.say-col \.acts\):is\(\*, #x\) \{ --o: (\d)/)];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.equal(new Set(order).size, order.length);
 });
 
 test('the Openings filters give "Playing as" its own row on phones', () => {

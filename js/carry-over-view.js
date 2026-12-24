@@ -26,7 +26,7 @@ function compare(games, puzzles, filters) {
   return carryOver({ log: currentLog(), games: gs, puzzles: ps });
 }
 
-// One line for Strengths and weaknesses: the clearest change, or nothing when there is none.
+// One line for the You page: the clearest change, or nothing when there is none.
 export function carryLine(games, puzzles, filters) {
   const x = compare(games, puzzles, filters).compared.find((r) => r.state !== 'unclear');
   return x ? `<p class="co-line">Since you practiced <b>${esc(x.name)}</b>, you found ${x.since.found} of ${x.since.n}. Before, ${x.before.found} of ${x.before.n}.</p>` : '';

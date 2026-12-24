@@ -4,9 +4,6 @@ import { miniBoardHtml } from './lounge.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export const EMPTY = {
-  week: { title: 'One page a week, about your own games', text: 'It takes a few games to fill it in.',
-    now: ['#train', 'Play a puzzle now'],
-    rows: [['What got better', 'This week next to the four weeks before.'], ['What cost you the most', 'The mistakes your lost points went to.'], ['Three puzzles to fix it', 'Positions from your own games, picked for that mistake.']] },
   library: { title: 'Your puzzles collect here', text: 'Each one is a moment from a game you played, waiting for a better move.',
     rows: [['Missed wins', 'You had a winning move and played something else.'], ['Blunders', 'One move gave the game away.'], ['Positional', 'A quiet move decided who came out better.']] },
   openings: { title: 'How each opening treats you', text: 'Every opening you play gets its own score, as White and as Black.',
@@ -21,6 +18,12 @@ export const EMPTY = {
   scorecard: { title: 'Every tactic, counted', text: 'Forks, pins, skewers and mates from your games, side by side.',
     now: ['#train', 'Play a puzzle now'],
     rows: [['Found', 'The ones you saw and played.'], ['Missed', 'The ones that were there for you.'], ['Allowed', 'The ones you let your opponent have.']] },
+  weaknesses: { title: 'Your habits, good and bad', text: 'A few games are enough to see what keeps costing you, and what keeps working.',
+    now: ['#train', 'Play a puzzle now'],
+    rows: [['Costing you', 'Mistakes that come back from game to game, with puzzles against each one.'], ['Working for you', 'What you do well again and again.'], ['Your level', 'Eight areas, next to players of your rating.']] },
+  clock: { title: 'Your time, move by move', text: 'Chess.com and Lichess save the clock with every game.',
+    now: ['#train', 'Play a puzzle now'],
+    rows: [['Rushed', 'Big mistakes you played too fast.'], ['Time trouble', 'The ones that came with little time left.'], ['Easy moves', 'Recaptures and forced moves that ate your clock.']] },
 };
 
 // linked: an account is linked already, so more games are what is missing. waiting: the puzzle that

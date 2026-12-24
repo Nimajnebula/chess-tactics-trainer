@@ -34,22 +34,22 @@ export function edgeText(win, color, score = null) {
   return [`${w}%`, `chance for ${SIDE[color] || 'White'}`, score || ''];
 }
 
-// The big line under the board's eye level: whose move it is, or how it went.
-export function sayFor(p, { done = false, cls = '', mate = false, step = 0, moves = 1, tried = '', alt = '' } = {}) {
+// The big line beside the board: the job (beat: the move you played in your game), or how it went.
+export function sayFor(p, { done = false, cls = '', mate = false, step = 0, moves = 1, tried = '', alt = '', beat = '' } = {}) {
   const best = alt || p.bestSan || '';
   if (done) {
     if (cls === 'no') return best ? `It was ${best}` : 'Here is the solution';
     if (p.category === 'brilliant' && best && !alt) return `${best} is brilliant`;
     if (mate) return best ? `${best.replace(/[#+]+$/, '')} is checkmate` : 'Checkmate';
     if (!best) return 'You found it';
-    return p.category === 'missed_win' || p.category === 'basic' ? `${best} wins` : p.category === 'positional' ? `${best}, the quiet one` : `${best} is the move`;
+    return p.category === 'missed_win' || p.category === 'basic' ? `${best} wins` : p.category === 'positional' ? `${best}, the quiet one` : `${best} it is`;
   }
   if (cls === 'no') return tried ? `${tried} isn't it` : 'Not that one';
   if (cls === 'ok') {
     const left = moves - Math.ceil(step / 2);
     return left === 1 ? 'That\'s it. One more' : 'That\'s it. Keep going';
   }
-  return `${SIDE[p.userColor] || 'White'} to move`;
+  return beat ? `Beat ${beat}` : `${SIDE[p.userColor] || 'White'} to move`;
 }
 
 // The number on its way from one chance to another, t from 0 to 1.
@@ -102,8 +102,9 @@ function draw() {
   if (ruler || globalThis.MutationObserver) nudgeSoon();
   const box = document.querySelector(`[data-win="${page}"]`);
   if (!box) return;
-  const [num, text, sf] = hidden ? ['?%', `chance for ${SIDE[color] || 'White'}`, ''] : edgeText(win, color, score);
-  box.hidden = (!num && !text) || (hidden && page === 'home');
+  // With a move still to find there is no number to give.
+  const [num, text, sf] = hidden ? ['', '', ''] : edgeText(win, color, score);
+  box.hidden = !num && !text;
   const on = run?.name === page && win != null && !hidden ? (now() - run.at) / RUN_MS : 1;
   box.querySelector('b').textContent = on < 1 ? `${between(run.from, win, on)}%` : num;
   box.querySelector('span').textContent = text;
@@ -111,15 +112,14 @@ function draw() {
 }
 
 // On a phone the words are under the board, right where the edge of the bar comes down, so it
-// moves a few pixels to the nearest gap. On a computer they stand beside the board and it only does so
-// for a page that asks for it ([data-clear], the panel of an opening lesson).
+// moves a few pixels to the nearest gap. On a computer it does the same for the words beside the board.
 const NARROW = '(max-width: 860px)';
 let ruler = null;
 let due = 0;
 function nudge() {
   const root = document.documentElement;
   const view = document.querySelector('main > .view:not([hidden])');
-  const section = matchMedia(NARROW).matches ? view : view?.querySelector('[data-clear]');
+  const section = matchMedia(NARROW).matches ? view : view?.querySelector('.panel:has(.say-col)');
   if (!page || !section) { root.style.removeProperty('--nudge'); return; }
   if (!ruler) {
     ruler = document.createElement('div');

@@ -114,7 +114,7 @@ try {
   // The session goes on to an endgame; skip it.
   await page.click('[data-day-skip=endgame]');
   await page.waitForSelector('#view-done:not([hidden])');
-  check(/today done/.test(await page.textContent('#done-body h1')), `N moves on, to the end of today's set: "${await page.textContent('#done-body h1')}"`);
+  check(/today done/.test(await page.textContent('#done-body .lede')), `N moves on, to the end of today's set: "${await page.textContent('#done-body .lede')}"`);
 
   // Collection: the Practice label shows over the pieces on hover.
   await page.goto(URL_ + '#library');

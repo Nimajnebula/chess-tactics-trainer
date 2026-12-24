@@ -25,6 +25,7 @@ export class Board {
     this.arrows = []; // [[from, to], ...] drawn over the position
     this.shown = null; // the pieces as last drawn, to see what moved
     this.glide = null; // { glides, taken, at } while pieces are on their way
+    this.at = null; // the square the keyboard is on
     this.dropped = null; // the move made by dragging: that piece is already there
     el.classList.add('board');
     el.addEventListener('pointerdown', (e) => this.#down(e));
@@ -33,7 +34,9 @@ export class Board {
     el.addEventListener('pointercancel', () => this.#endDrag());
     el.addEventListener('keydown', (e) => {
       if (this.promo && e.key === 'Escape') { e.preventDefault(); this.#closePromo(); return; }
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.sq) { e.preventDefault(); this.#tap(e.target.dataset.sq); }
+      const sq = e.target.dataset.sq;
+      if (sq && !this.locked && STEPS[e.key]) { e.preventDefault(); e.stopPropagation(); this.#step(sq, STEPS[e.key]); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && sq) { e.preventDefault(); this.#tap(e.target.dataset.sq); }
     });
   }
 
@@ -124,6 +127,7 @@ export class Board {
     const targets = new Set(this.selected ? this.chess.moves({ square: this.selected, verbose: true }).map((m) => m.to) : []);
     const lm = this.lastMove ? [this.lastMove.slice(0, 2), this.lastMove.slice(2, 4)] : [];
     const turn = this.chess.turn();
+    const held = this.el.contains(document.activeElement) ? document.activeElement.dataset?.sq : null; // drawn again under the keyboard: it stays on its square
     let html = '';
     ranks.forEach((r, ri) => files.forEach((f, fi) => {
       const sq = f + r;
@@ -139,13 +143,30 @@ export class Board {
       const coordR = fi === 0 ? `<i class="cr">${r}</i>` : '';
       const coordF = ri === 7 ? `<i class="cf">${f}</i>` : '';
       const piece = p ? `<b class="pc ${p.color}${p.type.toUpperCase()}"></b>` : '';
-      html += `<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" tabindex="-1" aria-label="${label}">${coordR}${coordF}${piece}</div>`;
+      html += `<div class="${cls.join(' ')}" data-sq="${sq}" role="button" tabindex="-1" aria-label="${label}${targets.has(sq) ? ', can move here' : ''}"${sq === this.selected ? ' aria-pressed="true"' : ''}>${coordR}${coordF}${piece}</div>`;
     }));
     this.el.innerHTML = html + this.#arrowsHtml();
     this.#slide();
-    this.el.setAttribute('role', 'grid');
-    this.el.querySelectorAll('[data-sq]').forEach((d) => { if (this.#ownPiece(d.dataset.sq) || targets.has(d.dataset.sq)) d.tabIndex = 0; });
+    this.el.setAttribute('role', 'group');
+    if (!this.el.hasAttribute('aria-label')) this.el.setAttribute('aria-label', 'Chessboard');
+    // One stop for Tab, and the arrow keys go from square to square. With a piece picked, Tab goes through its moves.
+    const cells = [...this.el.querySelectorAll('[data-sq]')];
+    const stop = held || this.selected || (this.#ownPiece(this.at) && this.at) || cells.map((d) => d.dataset.sq).reverse().find((sq) => this.#ownPiece(sq));
+    for (const d of cells) if (d.dataset.sq === stop || targets.has(d.dataset.sq)) d.tabIndex = 0;
+    if (held && !this.promo) this.el.querySelector(`[data-sq="${held}"]`)?.focus({ preventScroll: true });
     if (this.promo) this.#drawPromo();
+  }
+
+  // The keyboard goes one square over, as the board is turned.
+  #step(sq, [df, dr]) {
+    const way = this.orientation === 'w' ? 1 : -1;
+    const f = FILES.indexOf(sq[0]) + df * way, r = +sq[1] + dr * way;
+    if (f < 0 || f > 7 || r < 1 || r > 8) return;
+    this.at = FILES[f] + r;
+    const to = this.el.querySelector(`[data-sq="${this.at}"]`);
+    if (!this.selected) this.el.querySelector(`[data-sq="${sq}"]`).tabIndex = -1;
+    to.tabIndex = 0;
+    to.focus();
   }
 
   // The promotion choice: four pieces in a column over the square the pawn goes to, queen first.
@@ -192,8 +213,8 @@ export class Board {
   }
 
   #ownPiece(sq) {
-    const p = this.chess?.get(sq);
-    return p && p.color === this.chess.turn();
+    const p = sq && this.chess?.get(sq);
+    return !!p && p.color === this.chess.turn();
   }
 
   #down(e) {
@@ -274,5 +295,6 @@ export class Board {
   }
 }
 
+const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const PROMOS = ['q', 'n', 'r', 'b'];
 const NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };

@@ -88,6 +88,7 @@ try {
   await page.goto(URL_ + '#profile');
   await page.waitForSelector('#pf-chart svg');
   check(/Puzzles rated\s*2/.test(await page.textContent('.pf-rating')), 'Profile counts the rated puzzles');
+  await page.locator('#pf-chart').scrollIntoViewIfNeeded();
   const box = await (await page.$('#pf-chart .rt-hit')).boundingBox();
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2);
   await page.waitForSelector('#pf-chart .rt-tip:not([hidden])');

@@ -58,7 +58,7 @@ export function lineFor(p) {
 }
 
 // A small static board for the up-next strip.
-export function miniBoardHtml(fen, orientation = 'w', lastMove = null) {
+export function miniBoardHtml(fen, orientation = 'w', lastMove = null, { coords = false } = {}) {
   const rows = String(fen).split(' ')[0].split('/');
   const grid = rows.map((row) => {
     const out = [];
@@ -78,7 +78,7 @@ export function miniBoardHtml(fen, orientation = 'w', lastMove = null) {
       const dark = (f + (8 - r)) % 2 === 1 ? ' dark' : '';
       const last = lm.includes(sq) ? ' last' : '';
       const pc = grid[r]?.[f];
-      html += `<i class="ms${dark}${last}">${pc ? `<b class="pc ${pc}"></b>` : ''}</i>`;
+      html += `<i class="ms${dark}${last}">${coords && f === files[0] ? `<i class="cr">${8 - r}</i>` : ''}${coords && r === ranks[7] ? `<i class="cf">${FILES[f]}</i>` : ''}${pc ? `<b class="pc ${pc}"></b>` : ''}</i>`;
     }
   }
   return `<div class="mini" aria-hidden="true">${html}</div>`;

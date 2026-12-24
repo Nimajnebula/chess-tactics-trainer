@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Chess } from '../js/vendor/chess.js';
 import { findLead, trackOf, unfinished, openCount, nextOpen, endedText, cardText, beforeText, afterText, wonText } from '../js/finish.js';
 import { analyzeGameFull, uciToMove } from '../js/analyzer.js';
-import { practiceCells } from '../js/practice-view.js';
+import { practiceRows } from '../js/practice-view.js';
 import { area, trainingPlan } from '../js/skills.js';
 
 const FEN = '7k/8/5K2/8/8/8/8/Q7 w - - 0 1';
@@ -109,10 +109,12 @@ test('Converting sends you to your unfinished wins', () => {
   assert.equal(trainingPlan({ key: 'convert', advice: 'x' }).steps.find((s) => s.key === 'drill').action.href, '#finish');
   assert.equal(area('endgame').drill.href, '#endgames');
 });
-test('Practice links to them only when there are some', () => {
+test('Practice says how many are still to win, and shows the next one', () => {
   globalThis.localStorage ??= { getItem: () => null };
-  const mine = (n) => practiceCells({ unfinished: n }).find((c) => c.key === 'mine').all;
-  assert.equal(mine(0), undefined);
-  assert.deepEqual(mine(1), ['#finish', '1 unfinished win']);
-  assert.deepEqual(mine(4), ['#finish', '4 unfinished wins']);
+  const row = (list) => practiceRows({ unfinished: list }).games.find((c) => c.key === 'finish');
+  const e = (won) => ({ won, fen: '8/R7/3B2k1/1p5p/2p1r3/7P/6P1/5K2 w - - 0 39', color: 'w' });
+  assert.equal(row([]).href, '#finish');
+  assert.equal(row([]).text, 'Games you were winning');
+  assert.equal(row([e(false), e(true), e(false)]).text, '2 to win');
+  assert.equal(row([e(true)]).text, 'Every one won');
 });

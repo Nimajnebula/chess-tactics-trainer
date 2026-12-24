@@ -34,7 +34,7 @@ async function open(viewport, more = {}) {
 }
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 const text = (page, sel) => page.textContent(sel).then((t) => t.replace(/\s+/g, ' ').trim());
-const says = (page, re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#ol-panel').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
+const says = (page, re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#view-lines').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
 const head = (page) => text(page, '#ol-say .say');
 const hash = (page) => page.evaluate(() => location.hash);
 const piece = (page, sq) => page.$eval(`#ol-board [data-sq="${sq}"]`, (e) => e.querySelector('.pc')?.classList[1] || '');

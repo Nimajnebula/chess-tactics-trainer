@@ -84,7 +84,7 @@ try {
   check(counts.length === 3 && counts.reduce((a, b) => a + b) === 45, `every mistake is in one group: ${counts}`);
   check(await page.locator('#clock .primary').count() === 1, 'one main button');
   check(await page.locator('.ck-easy li').count() === 5 && /taking back, against/.test(await text('.ck-easy')), 'slow easy moves are listed');
-  check(await page.locator('.menu a.on b').textContent() === 'Your play' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a section of Your play, under You');
+  check(await page.locator('#view-clock .you-tabs a[aria-current=page]').textContent() === 'Clock' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a tab of You');
   await d.shot('desktop');
   const at = await page.locator('.ck-dot.rushed').first().boundingBox();
   await page.mouse.move(at.x + 5, at.y + 5);
@@ -113,16 +113,16 @@ try {
   const seen = o.asked.length;
   await o.page.setViewportSize({ width: 1280, height: 400 });
   await o.page.goto(URL_ + '#profile'); await o.page.evaluate(() => scrollTo(0, 0)); await o.page.reload();
-  await o.page.waitForSelector('.pf-two');
+  await o.page.waitForSelector('.yo-two');
   await o.page.evaluate(() => scrollTo(0, 0));
   await o.page.waitForTimeout(500);
-  check(o.asked.length === seen, `nothing is looked up until you scroll to the clock (${o.asked.length - seen})`);
-  await o.page.click('.pf-jump a[href="#clock"]');
+  check(o.asked.length === seen, `nothing is looked up until you open the clock (${o.asked.length - seen})`);
+  await o.page.click('#view-profile .you-tabs a[href="#clock"]');
   await o.page.waitForFunction(() => /1 game could not/.test(document.querySelector('#ck-status').textContent));
   check(o.asked.length > seen, 'then it is');
   await o.ctx.close();
 
-  const say = async (gs, re, msg) => { const n = await open({ width: 1280, height: 860 }, stateOf(gs)); await n.page.waitForFunction((r) => new RegExp(r).test(document.querySelector('#clock').textContent), re); check(await n.page.locator('.ck-chart').count() === 0 && !n.asked.length, msg); await n.ctx.close(); };
+  const say = async (gs, re, msg) => { const n = await open({ width: 1280, height: 860 }, stateOf(gs)); await n.page.waitForFunction((r) => new RegExp(r).test(document.querySelector('#view-clock').textContent), re); check(await n.page.locator('.ck-chart').count() === 0 && !n.asked.length, msg); await n.ctx.close(); };
   const base = Object.values(games)[0];
   await say({ x: { ...base, id: 'pgn:x', url: null, tm: false } }, 'None of these games came with clock times', 'games without clock times say why');
   await say({ x: { ...base, tm: undefined, timeClass: 'daily' } }, 'daily games', 'daily games have no clock to manage');
@@ -130,8 +130,7 @@ try {
   const p = await open({ width: 360, height: 700 });
   await p.page.waitForSelector('.ck-dot');
   check(await p.fits(), 'the page fits a phone');
-  await p.page.click('nav a[data-menu=you]');
-  check(await p.page.locator('.menu a:visible').count() === 7 && await p.fits(), 'the You menu opens over it on a phone');
+  check(await p.page.$$eval('#view-clock .you-tabs a', (as) => as.length === 5 && as.every((a) => { const r = a.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })) && await p.fits(), 'the four tabs of You fit a phone');
   await p.page.keyboard.press('Escape');
   await p.shot('phone');
   await p.page.locator('.ck-dot').last().scrollIntoViewIfNeeded();

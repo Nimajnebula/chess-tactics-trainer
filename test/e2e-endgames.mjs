@@ -63,7 +63,7 @@ try {
   await page.waitForFunction(() => /thinking/.test(document.querySelector('#eg-panel').textContent) || document.querySelector('#eg-board .last'), null, { timeout: 5000 });
   await waitTurn();
   await page.waitForFunction(() => document.querySelectorAll('#eg-board .last').length === 2);
-  check(/1\.\.\. Kg8 2\. /.test(await page.textContent('#eg-panel details:last-of-type p')), 'move list numbers moves from Black');
+  check(/1\.\.\. Kg8 2\. /.test(await page.textContent('#eg-more details:last-of-type p')), 'move list numbers moves from Black');
   check(await page.isEnabled('#eg-undo'), 'take back is on after a move');
 
   // Hint
@@ -73,7 +73,7 @@ try {
   check(await page.locator('#eg-board .hint').count() === 2, 'hint marks the from and to squares');
   // Take back returns to the start
   await page.click('#eg-undo');
-  const afterUndo = await page.textContent('#eg-panel details:last-of-type p');
+  const afterUndo = await page.textContent('#eg-more details:last-of-type p');
   check(/None yet/.test(afterUndo), 'take back undoes both moves: ' + afterUndo);
   check((await page.$eval('#eg-board [data-sq="h8"]', (d) => d.innerHTML)).includes('bK'), 'king back on h8');
 
@@ -111,7 +111,7 @@ try {
 
   // A losing try: walk into a stalemate is not possible here, but a quick result screen with "Start over" works.
   await page.click('#eg-again');
-  check(/None yet/.test(await page.textContent('#eg-panel details:last-of-type p')), 'start over resets');
+  check(/None yet/.test(await page.textContent('#eg-more details:last-of-type p')), 'start over resets');
 
   // Famous checkmate patterns: a move limit, a miss, a take back, then the mate.
   await page.goto(URL_ + '#endgames');
@@ -133,9 +133,9 @@ try {
   check(/Checkmate!/.test(await page.textContent('#eg-panel .eg-win')), 'back-rank mate delivered');
   check(/^endgames 100%/.test(await bar()), 'mate fills the bar: ' + await bar());
   check(await page.locator('#eg-panel .eg-earned .eg-stars i.on').count() === 2, 'two stars after a take back');
-  await page.click('#eg-about summary');
+  await page.click('#eg-more summary');
   await page.click('#eg-again');
-  check(await page.locator('#eg-about details[open]').count() === 1, 'an open list stays open when the words change');
+  check(await page.locator('#eg-more details[open]').count() === 1, 'an open list stays open when the words change');
   await page.goto(URL_ + '#endgames/anastasia');
   await page.waitForSelector('#eg-board [data-sq]');
   check(/0 of 2 played/.test(await page.textContent('#eg-panel .eg-turn')), 'counts moves toward the limit');

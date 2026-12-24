@@ -24,10 +24,9 @@
 <script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
     try { const l = JSON.parse(localStorage.getItem('tactics-trainer.look')) || {}; for (const k of ['colors', 'board', 'pieces']) if (typeof l[k] === 'string') document.documentElement.dataset[k] = l[k]; } catch {}
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=266549be">
+<link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=4caf1395">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -38,41 +37,30 @@
     <a href="#home" data-view="home">Today</a>
     <a href="#practice" data-view="practice" data-menu="practice" role="button" aria-expanded="false" aria-controls="menu-practice">Practice</a>
     <a href="#analysis" data-view="analysis">Your games</a>
-    <a href="#profile" data-view="you" data-menu="you" role="button" aria-expanded="false" aria-controls="menu-you">You</a>
+    <a href="#profile" data-view="you">You</a>
   </nav>
-  <a class="me" id="me-link" href="#settings" data-view="settings">Settings</a>
+  <a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me" role="button" aria-expanded="false" aria-controls="menu-me">Settings</a>
 </header>
 <div class="menu-dim" aria-hidden="true"></div>
 <div class="menu" id="menu-practice" role="navigation" aria-label="Practice" hidden>
-    <p id="menu-own">From your own games</p>
-    <div role="group" aria-labelledby="menu-own">
+    <section aria-labelledby="menu-own"><p id="menu-own">Your games</p>
       <a href="#train" data-sub="train"><b>Puzzles</b> <span>Find the move you missed</span></a>
-      <a href="#library" data-sub="library"><b>Browse puzzles</b> <span>Pick one from the full list</span></a>
       <a href="#threats" data-sub="threats"><b>Spot the threat</b> <span>See what your opponent wants</span></a>
-      <a href="#finish" data-sub="finish"><b>Unfinished wins</b> <span>Win the games you let slip</span></a>
-    </div>
-    <p id="menu-all">For everyone</p>
-    <div role="group" aria-labelledby="menu-all">
-      <a href="#survival" data-sub="survival"><b>Survival</b> <span>Three mistakes end the run</span></a>
-      <a href="#endgames" data-sub="endgames"><b>Endgames</b> <span>Play them out against Stockfish</span></a>
-      <a href="#masters" data-sub="masters"><b>Master games</b> <span>Find the move the master played</span></a>
+      <a href="#finish" data-sub="finish"><b>Unfinished wins</b> <span>Win the ones you let slip</span></a></section>
+    <section aria-labelledby="menu-learn"><p id="menu-learn">Study</p>
       <a href="#lines" data-sub="lines"><b>Opening practice</b> <span>Your side, against master replies</span></a>
-      <a href="#daily" data-sub="daily" id="menu-daily"><b>Move of the day</b> <span>The best move from players' games</span></a>
-    </div>
+      <a href="#endgames" data-sub="endgames"><b>Endgames</b> <span>Play them out</span></a>
+      <a href="#masters" data-sub="masters"><b>Master games</b> <span>Find the move they played</span></a></section>
+    <section aria-labelledby="menu-all"><p id="menu-all">Challenges</p>
+      <a href="#survival" data-sub="survival"><b>Survival</b> <span>Three mistakes end the run</span></a>
+      <a href="#daily" data-sub="daily" id="menu-daily"><b>Move of the day</b> <span>The same one for everyone</span></a></section>
 </div>
-<div class="menu" id="menu-you" role="navigation" aria-label="You" hidden>
-    <p id="menu-play">How you play</p>
-    <div role="group" aria-labelledby="menu-play">
-      <a href="#profile" data-sub="profile"><b>Your play</b> <span>Strengths, weaknesses, clock</span></a>
-      <a href="#week" data-sub="week"><b>Your week</b> <span>What got better, what cost you</span></a>
-      <a href="#scorecard" data-sub="scorecard"><b>Tactics score</b> <span>Tactics you find and miss</span></a>
-      <a href="#openings" data-sub="openings"><b>Opening results</b> <span>Where you win and lose</span></a>
-    </div>
-    <p id="menu-site">The site</p>
+<div class="menu" id="menu-me" role="navigation" aria-label="Account" hidden>
+    <p class="sr" id="menu-site">Account</p>
     <div role="group" aria-labelledby="menu-site">
-      <a href="#friends" data-sub="friends"><b>Friends</b> <span>Solve each other's best moves</span></a>
-      <a href="#settings" data-sub="settings"><b>Settings</b> <span>Account, colors, training</span></a>
-      <a href="#how" data-sub="how"><b>How it works</b> <span>How your puzzles are chosen</span></a>
+      <a href="#friends" data-sub="friends"><b>Friends</b></a>
+      <a href="#settings" data-sub="settings"><b>Settings</b></a>
+      <a href="#how" data-sub="how"><b>How it works</b></a>
     </div>
 </div>
 <main>
@@ -81,15 +69,12 @@
       <div class="today-l">
         <h1 id="t-title">Winning Side</h1>
         <div class="today-on">
-          <p class="win-now" data-win="home" hidden><b></b> <span></span> <small></small></p>
           <p class="lede" id="t-sub">Puzzles from your own games.</p>
           <div id="t-path"></div>
-        </div>
-        <div class="today-go">
           <div class="acts" id="t-acts"></div>
-          <div class="nums" id="t-stats"></div>
         </div>
       </div>
+      <div class="nums" id="t-stats"></div>
       <div id="home-train"></div>
     </div>
   </section>
@@ -97,40 +82,45 @@
   <section id="view-train" class="view" hidden>
     <h1 class="sr">Puzzles</h1>
     <div class="train">
-      <aside class="panel say-col">
-        <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
-        <div id="puzzle-card"></div>
+      <aside class="panel">
+        <div class="desk-a">
+          <div class="set-line">
+            <div id="p-ticks"></div>
+            <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
+            <details class="pick" id="f-pick">
+              <summary><span class="sr">Puzzles: </span><span id="f-name">All puzzles</span></summary>
+              <div class="pick-box">
+                <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
+                  <button type="button" data-src="mine" aria-pressed="true">My games</button>
+                  <button type="button" data-src="community" aria-pressed="false">Everyone</button>
+                  <button type="button" data-src="level" aria-pressed="false">My level</button>
+                </div>
+                <label><span class="sr">Show</span>
+                  <select id="f-cat">
+                    <option value="today" hidden>Today's five</option>
+                    <option value="all">All puzzles</option>
+                    <option value="missed_win">Missed wins</option>
+                    <option value="blunder">Blunders</option>
+                    <option value="positional">Critical positional moves</option>
+                  </select>
+                </label>
+                <a href="#library">See them all</a>
+              </div>
+            </details>
+          </div>
+          <div id="p-facts"></div>
+        </div>
+        <div class="say-col">
+          <p class="win-now" data-win="train" hidden><b></b> <span></span> <small></small></p>
+          <div id="puzzle-card"></div>
+        </div>
       </aside>
       <div class="board-wrap"><div class="walnut"><div id="board" aria-label="Puzzle board"></div></div></div>
       <aside class="more">
-        <div id="p-facts"></div>
         <div id="p-more" aria-label="About this puzzle" role="group" hidden>
-          <div id="p-about"></div>
+          <div id="p-tools"></div>
           <button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details</button>
-        </div>
-        <div class="set-line">
-          <div id="p-ticks"></div>
-          <p id="f-set" class="set-note" hidden><span>Practicing: <b id="f-set-name"></b></span> <button type="button" id="f-set-clear">Back to all puzzles</button></p>
-          <details class="pick" id="f-pick">
-            <summary><span class="sr">Puzzles: </span><span id="f-name">All puzzles</span></summary>
-            <div class="pick-box">
-              <div class="seg" id="f-src" role="group" aria-label="Whose puzzles">
-                <button type="button" data-src="mine" aria-pressed="true">My games</button>
-                <button type="button" data-src="community" aria-pressed="false">Everyone</button>
-                <button type="button" data-src="level" aria-pressed="false">My level</button>
-              </div>
-              <label><span class="sr">Show</span>
-                <select id="f-cat">
-                  <option value="today" hidden>Today's five</option>
-                  <option value="all">All puzzles</option>
-                  <option value="missed_win">Missed wins</option>
-                  <option value="blunder">Blunders</option>
-                  <option value="positional">Critical positional moves</option>
-                </select>
-              </label>
-              <a href="#library">See them all</a>
-            </div>
-          </details>
+          <div id="p-about"></div>
         </div>
       </aside>
     </div>
@@ -141,10 +131,12 @@
   </section>
 
   <section id="view-practice" class="view" hidden>
-    <h1 class="sr">Practice</h1>
-    <div id="pr-body" class="quads"></div>
-    <section class="potw" id="potw" aria-label="Move of the day" hidden></section>
-    <p class="pr-more"><a href="#scorecard">Tactics score</a><a href="#weaknesses">Strengths and weaknesses</a><a href="#how">How it works</a></p>
+    <div id="pr-top" class="pr-top"></div>
+    <div class="pr-lists">
+      <section><h2>From your games</h2><div id="pr-games"></div><p class="pr-all"><a class="txt" href="#library">Browse all puzzles</a></p></section>
+      <section><h2>Study</h2><div id="pr-study"></div></section>
+      <section><h2>Challenges</h2><div id="pr-play"></div><div class="potw" id="potw" role="group" aria-label="Move of the day" hidden></div></section>
+    </div>
   </section>
 
   <section id="view-import" class="view" hidden>
@@ -268,6 +260,7 @@
         <div class="desk-a"><a href="#masters" class="back">All games</a><div id="m-about"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="masters" hidden><b></b> <span></span> <small></small></p><div id="m-say"></div></div>
       </aside>
+      <aside class="more"><div id="m-more"></div></aside>
     </div>
   </section>
 
@@ -283,6 +276,7 @@
         <div class="desk-a"><a href="#endgames" class="back">All endgames</a><div id="eg-about"></div><div id="eg-day" class="day-line"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="endgames" hidden><b></b> <span></span> <small></small></p><div id="eg-say"></div></div>
       </aside>
+      <aside class="more"><div id="eg-more"></div></aside>
     </div>
   </section>
 
@@ -300,6 +294,7 @@
         <div class="desk-a"><a href="#lines" class="back">All openings</a><div id="ol-about"></div></div>
         <div class="desk-b say-col"><p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p><div id="ol-say"></div></div>
       </aside>
+      <aside class="more"><div id="ol-more"></div></aside>
     </div>
   </section>
 
@@ -437,13 +432,14 @@
           </div>
           <p class="meta">Every puzzle card also has links that open its position on either site.</p>
         </details>
-        <p class="lib-moved">To back up your puzzles or start over, go to <a href="#settings">Settings</a>.</p>
+        <p class="lib-moved">To back up your puzzles or start over, go to <a href="#settings/data">Settings</a>.</p>
       </div>
     </div>
   </section>
   <section id="view-scorecard" class="view" hidden>
     <header class="head hero">
       <div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Tactics score</h1>
         <p class="lede"><span class="wide">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Pick a number to practice those puzzles.</span><span class="slim">Tactics you found, missed and allowed.</span></p>
         <div class="filters">
@@ -456,16 +452,16 @@
       </div>
       <div class="stats" id="sc-stats" aria-label="Your tactics at a glance"></div>
     </header>
+    <div data-you-tabs></div>
     <div id="sc-body"></div>
   </section>
   <section id="view-survival" class="view" data-sv="intro" hidden>
-    <header class="head">
-      <h1>Puzzle survival</h1>
-    </header>
     <div class="sv">
-      <div class="stats" id="sv-stats" aria-label="This run"></div>
+      <aside class="panel">
+        <div class="desk-a"><h1>Puzzle survival</h1><div class="stats" id="sv-stats" aria-label="This run"></div></div>
+        <div class="sv-say say-col"><p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p><div id="sv-panel"></div></div>
+      </aside>
       <div class="board-wrap"><div class="walnut"><div id="sv-board" aria-label="Survival board"></div></div></div>
-      <div class="sv-say say-col"><p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p><div id="sv-panel"></div></div>
       <div id="sv-missed"></div>
     </div>
   </section>
@@ -486,6 +482,7 @@
       </div>
     </header>
     <div>
+      <div data-you-tabs></div>
       <div id="op-high"></div>
       <div id="op-list"></div>
     </div>
@@ -495,33 +492,35 @@
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1 id="pf-name">Your play</h1>
-        <p class="lede" id="pf-sub"></p>
+        <p class="lede" id="pf-lede"></p>
+        <div class="acts" id="pf-acts"></div>
       </div>
-      <div class="pf-now"><div id="pf-ratings" class="nums"></div><div id="pf-chart"></div></div>
+      <div class="pr-boards" id="pf-boards"></div>
     </header>
+    <div data-you-tabs></div>
     <div id="pf-body"></div>
-    <section id="weaknesses" class="pf-part" aria-labelledby="pf-weak-h" hidden>
-      <header class="part-head">
+    <div id="yo-body"></div>
+    <div id="pf-end"></div>
+  </section>
+
+  <section id="view-weaknesses" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
+        <h1>What keeps happening</h1>
+        <p class="lede" id="ha-sub">The habits behind your results, good and bad.</p>
+      </div>
+    </header>
+    <div data-you-tabs></div>
+    <div id="ha-body"></div>
+  </section>
+
+  <section id="view-clock" class="view" hidden>
+    <header class="head hero">
         <div>
-          <h2 id="pf-weak-h">Strengths and weaknesses</h2>
-          <div class="filters">
-            <label><span class="sr">Playing as</span><select id="w-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
-            <label><span class="sr">Time control</span><select id="w-tc">
-              <option value="all">All time controls</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
-              <option value="rapid">Rapid</option><option value="classical">Classical</option><option value="daily">Daily</option>
-            </select></label>
-          </div>
-        </div>
-        <div class="stats wk-tiles" id="w-stats" aria-label="Your games at a glance"></div>
-      </header>
-      <div id="wk-body"></div>
-    </section>
-    <section id="clock" class="pf-part" aria-labelledby="pf-clock-h" hidden>
-      <header class="part-head">
-        <div>
-          <h2 id="pf-clock-h">Clock management</h2>
-          <p class="pf-say" id="ck-title"></p>
-          <p id="ck-sub"></p>
+          <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
+        <h1 id="ck-title"></h1>
+          <p class="lede" id="ck-sub"></p>
           <div class="filters">
             <label><span class="sr">Time control</span><select id="ck-tc">
               <option value="all">All time controls</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option>
@@ -531,22 +530,11 @@
         </div>
         <div class="stats" id="ck-stats" aria-label="Your clock at a glance"></div>
       </header>
+    <div data-you-tabs></div>
+    <div id="clock">
       <div id="ck-body"></div>
       <p id="ck-status" class="meta" aria-live="polite"></p>
-    </section>
-    <div id="pf-end"></div>
-  </section>
-
-  <section id="view-week" class="view" hidden>
-    <header class="head hero">
-      <div>
-        <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
-        <h1 id="wr-title">Your week</h1>
-        <p class="lede" id="wr-sub"></p>
-      </div>
-      <p class="head-r wr-nav" id="wr-nav"></p>
-    </header>
-    <div id="wr-body"></div>
+    </div>
   </section>
 
   <section id="view-friends" class="view" hidden>
@@ -586,36 +574,36 @@
   <section id="view-settings" class="view" hidden>
     <header class="head">
       <div>
-        
         <h1>Settings</h1>
       </div>
     </header>
+    <nav class="set-nav" id="set-nav" aria-label="Settings"></nav>
     <div class="settings">
-      <section aria-labelledby="set-train">
+      <section aria-labelledby="set-train" data-group="training">
         <h2 id="set-train">Training</h2>
         <div id="train-prefs"></div>
       </section>
-      <section aria-labelledby="set-look" id="set-looks">
+      <section aria-labelledby="set-look" data-group="look" id="set-looks">
         <h2 id="set-look">Appearance</h2>
-        <div><div class="srow"><div><b>Light or dark</b><p>Applies to this browser, like the rest here.</p></div><div class="seg" id="theme-seg" role="group" aria-label="Light or dark"></div></div>
+        <div><div id="look-now" aria-hidden="true"></div><div class="srow"><div><b>Light or dark</b><p>Applies to this browser, like the rest here.</p></div><div class="seg" id="theme-seg" role="group" aria-label="Light or dark"></div></div>
           <div id="look-rows"></div>
           <p class="look-credit">Pieces: Staunton and Fantasy by Maurizio Monge, Merida by Armando Hernandez Marroquin, Classic by Colin M.L. Burnett, Cartoon by RhosGFX, and <a href="https://nikoichu.itch.io/">Paper Cut by Nikolay Anzarov</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></div>
       </section>
-      <section id="set-app" aria-labelledby="set-app-h" hidden>
+      <section id="set-app" aria-labelledby="set-app-h" data-group="account" hidden>
         <h2 id="set-app-h">Put it on your phone</h2>
         <div id="app-how"></div>
       </section>
-      <section id="set-account" aria-labelledby="set-account-h">
+      <section id="set-account" aria-labelledby="set-account-h" data-group="account">
         <h2 id="set-account-h">Your account</h2>
         <div id="acct-cloud"></div>
       </section>
-      <section aria-labelledby="set-sites">
+      <section aria-labelledby="set-sites" data-group="games">
         <h2 id="set-sites">Chess accounts</h2>
         <div><div id="acct-sites" class="acct-sites"></div>
           <p class="meta">Winning Side never sees your Chess.com or Lichess password.</p>
           <div class="srow" id="set-pgn" hidden><div><b>A file of games</b><p>Add any PGN, from a club or a tournament.</p></div><a class="btn" href="#import">Add a PGN</a></div></div>
       </section>
-      <section aria-labelledby="set-import">
+      <section aria-labelledby="set-import" data-group="games">
         <h2 id="set-import">New games</h2>
         <div>
           <label class="switch"><input type="checkbox" role="switch" id="acct-auto" checked><span><b>Import new games automatically</b><small>Each time you open the site, games you played since the last visit become puzzles, up to 50 at a time.</small></span></label>
@@ -626,7 +614,7 @@
           <div id="acct-status" aria-live="polite"></div>
         </div>
       </section>
-      <section aria-labelledby="set-backup">
+      <section aria-labelledby="set-backup" data-group="data">
         <h2 id="set-backup">Back up your puzzles</h2>
         <div>
           <p>A backup is a piece of text that holds everything you have saved here. Keep it somewhere safe, or paste it into another browser to move your puzzles there.</p>
@@ -639,7 +627,7 @@
           <p id="b-msg" class="meta" aria-live="polite"></p>
         </div>
       </section>
-      <section aria-labelledby="set-clear">
+      <section aria-labelledby="set-clear" data-group="data">
         <h2 id="set-clear">Start over</h2>
         <div>
           <p>Clears every puzzle and game you imported, on your other devices too if you are signed in, and adds five basic puzzles. Your reports and puzzle rating start fresh. Your day streak, linked accounts and the Master games page stay as they are.</p>
@@ -650,7 +638,7 @@
           <p id="s-msg" class="meta" aria-live="polite"></p>
         </div>
       </section>
-      <section id="set-delete" aria-labelledby="set-delete-h" hidden>
+      <section id="set-delete" aria-labelledby="set-delete-h" data-group="account" hidden>
         <h2 id="set-delete-h">Delete account</h2>
         <div>
           <p>Erases your account, everything saved in it and the puzzles you shared with other players while signed in, for good. Your games on Chess.com and Lichess are not touched.</p>
@@ -683,18 +671,18 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=f480ea80",
+  "./js/account-view.js": "./js/account-view.js?v=8e1c9fbe",
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=53740c3e",
+  "./js/app.js": "./js/app.js?v=fafd3275",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
-  "./js/board.js": "./js/board.js?v=944144a6",
+  "./js/board.js": "./js/board.js?v=0d393bcf",
   "./js/brilliant.js": "./js/brilliant.js?v=5f9f606f",
-  "./js/carry-over-view.js": "./js/carry-over-view.js?v=0be82f77",
+  "./js/carry-over-view.js": "./js/carry-over-view.js?v=b8d31ce5",
   "./js/carry-over.js": "./js/carry-over.js?v=cb84d458",
-  "./js/clock-view.js": "./js/clock-view.js?v=92a9e2bc",
+  "./js/clock-view.js": "./js/clock-view.js?v=287f18cd",
   "./js/clock.js": "./js/clock.js?v=e31f55ed",
   "./js/cloud.js": "./js/cloud.js?v=b3c0bef3",
   "./js/coach-links.js": "./js/coach-links.js?v=93ad4f9b",
@@ -703,8 +691,8 @@
   "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
-  "./js/empty.js": "./js/empty.js?v=d0abfb87",
-  "./js/endgames-view.js": "./js/endgames-view.js?v=9e52f827",
+  "./js/empty.js": "./js/empty.js?v=7f566135",
+  "./js/endgames-view.js": "./js/endgames-view.js?v=3c06ec38",
   "./js/endgames.js": "./js/endgames.js?v=2d270888",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=181a5dc4",
@@ -712,32 +700,32 @@
   "./js/feedback.js": "./js/feedback.js?v=7de1ef6d",
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
-  "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
+  "./js/first-puzzle.js": "./js/first-puzzle.js?v=6b6a8c42",
   "./js/fresh.js": "./js/fresh.js?v=18f57176",
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
   "./js/game-view.js": "./js/game-view.js?v=3b636454",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
-  "./js/how.js": "./js/how.js?v=292b05fd",
+  "./js/how.js": "./js/how.js?v=4a80de75",
   "./js/importers.js": "./js/importers.js?v=2f4d5b26",
-  "./js/lesson-view.js": "./js/lesson-view.js?v=c42e7b1a",
+  "./js/lesson-view.js": "./js/lesson-view.js?v=3b1ae3bc",
   "./js/level.js": "./js/level.js?v=c6d74fa5",
   "./js/library.js": "./js/library.js?v=6999656a",
-  "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
+  "./js/lounge.js": "./js/lounge.js?v=45c24add",
   "./js/master-games.js": "./js/master-games.js?v=835890ca",
   "./js/master-library.js": "./js/master-library.js?v=26d55b59",
   "./js/master-moves.js": "./js/master-moves.js?v=115da18b",
   "./js/master-table.js": "./js/master-table.js?v=27d1ece4",
-  "./js/masters-view.js": "./js/masters-view.js?v=6c996395",
+  "./js/masters-view.js": "./js/masters-view.js?v=a6603e21",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
-  "./js/menu.js": "./js/menu.js?v=2208b70a",
+  "./js/menu.js": "./js/menu.js?v=a1fcc651",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
   "./js/opening-lessons.js": "./js/opening-lessons.js?v=8e88bc8c",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=1a3a7517",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=6d0f3a1b",
   "./js/opening-practice.js": "./js/opening-practice.js?v=bee4464f",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
   "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
@@ -746,22 +734,23 @@
   "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
   "./js/practice-log.js": "./js/practice-log.js?v=e7c67f89",
-  "./js/practice-view.js": "./js/practice-view.js?v=ccd8edba",
+  "./js/practice-view.js": "./js/practice-view.js?v=27f0d0d9",
   "./js/prefs.js": "./js/prefs.js?v=8a99a493",
-  "./js/profile-view.js": "./js/profile-view.js?v=fc27a061",
+  "./js/profile-view.js": "./js/profile-view.js?v=4c5c9f6d",
   "./js/profile.js": "./js/profile.js?v=9a312ff2",
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=9ee24ecb",
   "./js/rating.js": "./js/rating.js?v=4eb22f7f",
   "./js/review-view.js": "./js/review-view.js?v=b11a5d1a",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
-  "./js/scorecard-view.js": "./js/scorecard-view.js?v=c4c13729",
+  "./js/scorecard-view.js": "./js/scorecard-view.js?v=8a86cb33",
   "./js/scorecard.js": "./js/scorecard.js?v=96fd2ef8",
   "./js/session.js": "./js/session.js?v=c534521c",
   "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
+  "./js/settings-view.js": "./js/settings-view.js?v=e888de4d",
   "./js/share-link.js": "./js/share-link.js?v=da2798a4",
   "./js/shared.js": "./js/shared.js?v=b9172538",
-  "./js/sites.js": "./js/sites.js?v=369c1d89",
+  "./js/sites.js": "./js/sites.js?v=f872631c",
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
@@ -769,11 +758,11 @@
   "./js/sound.js": "./js/sound.js?v=1f228a11",
   "./js/starter.js": "./js/starter.js?v=8a428dc8",
   "./js/store.js": "./js/store.js?v=6b767335",
-  "./js/strengths.js": "./js/strengths.js?v=86e215e2",
+  "./js/strengths.js": "./js/strengths.js?v=8426e088",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=078432d3",
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
-  "./js/theme.js": "./js/theme.js?v=15a699dd",
+  "./js/theme.js": "./js/theme.js?v=7892fed0",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
   "./js/threat-view.js": "./js/threat-view.js?v=ac4fac11",
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
@@ -782,16 +771,16 @@
   "./js/today.js": "./js/today.js?v=9496a953",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
-  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=cac717aa",
-  "./js/weaknesses.js": "./js/weaknesses.js?v=32e9841c",
-  "./js/week-view.js": "./js/week-view.js?v=eec1db65",
+  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=20bc7175",
+  "./js/weaknesses.js": "./js/weaknesses.js?v=8b9c5ce8",
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
-  "./js/winbar.js": "./js/winbar.js?v=fa3e8ab5",
+  "./js/winbar.js": "./js/winbar.js?v=79dc4db7",
+  "./js/you-view.js": "./js/you-view.js?v=f71332af",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=53740c3e"></script>
+<script type="module" src="js/app.js?v=fafd3275"></script>
 </body>
 </html>

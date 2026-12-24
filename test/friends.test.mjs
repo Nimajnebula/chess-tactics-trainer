@@ -119,7 +119,7 @@ test('before it is solved nothing gives the move or the position away', () => {
 test('after it the move is named', () => {
   assert.equal(sayFor(p, { done: true, cls: 'ok' }), 'Nxe5 is brilliant');
   assert.equal(sayFor(p, { done: true, cls: 'ok', mate: true }), 'Nxe5 is brilliant', 'not "is checkmate" when the mate comes moves later');
-  assert.equal(sayFor(p, { done: true, cls: 'ok', alt: 'O-O' }), 'O-O is the move');
+  assert.equal(sayFor(p, { done: true, cls: 'ok', alt: 'O-O' }), 'O-O it is');
   assert.equal(sayFor(p, { done: true, cls: 'no' }), 'It was Nxe5');
   assert.equal(doneLine(p), 'Finn played Nxe5 in the game.');
 });
