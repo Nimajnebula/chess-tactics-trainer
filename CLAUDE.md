@@ -12,7 +12,7 @@
   node test/e2e-account.mjs     # create an account, connect Chess.com (code) and Lichess (sign-in), import, sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
-  node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
+  node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
   node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
