@@ -198,8 +198,23 @@ try {
   check(/^This is the King's Pawn Game\. White takes/.test(await page.textContent('.rv-move .opening')), 'and says which opening it makes, and its idea: ' + await page.textContent('.rv-move .opening'));
   await page.click('.rv-mv[data-ply="6"]');
   check(/^This leaves the named opening lines\./.test(await page.textContent('.rv-move .opening')), 'the move that leaves the book says so: ' + await page.textContent('.rv-move .opening'));
+  const said = async () => (await page.locator('.rv-move .opening').allTextContents()).join(' ');
+  check(/This is a well-known mistake\. It attacks the queen but leaves f7 alone, and Qxf7 is checkmate\. g6 is better\./.test(await said()), 'a well-known mistake is explained: ' + await said());
+  if (process.env.SHOT_SLIP) await page.screenshot({ path: process.env.SHOT_SLIP });
   if (process.env.SHOT_OPENING) { await page.click('.rv-mv[data-ply="5"]'); await page.screenshot({ path: process.env.SHOT_OPENING }); }
   check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
+
+  // The mistake was the opponent's and you missed the answer: explaining it would give your puzzle away.
+  await page.click('[data-act="pick"]');
+  await page.check('input[name=rv-src][value=pgn]');
+  await page.fill('#rv-pgn', '[White "Me"]\n[Black "Someone"]\n[Result "*"]\n\n1. e4 e6 2. d4 d5 3. Nd2 dxe4 4. Nxe4 Nf6 5. Nxf6+ Qxf6 6. Nf3 Nc6 7. Bd3 Bd6 8. a3 h6 9. O-O O-O *');
+  await page.fill('#rv-me', 'Me');
+  await page.click('#rv-load');
+  await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 60000 });
+  await page.waitForFunction(() => !/Double-checking/.test(document.querySelector('#view-analysis').textContent), null, { timeout: 60000 });
+  check(await page.locator('.rv-puzzles li').count() >= 1, 'missing 8. Bg5 is a puzzle');
+  await page.click('.rv-mv[data-ply="14"]');
+  check(!/well-known mistake|Bg5/.test(await page.textContent('.rv-move')), 'the move before it does not say why it was a known mistake: ' + (await page.textContent('.rv-move')).replace(/\s+/g, ' '));
 
   // A game you won opens on what worked, and each line goes to its move.
   await page.click('[data-act="pick"]');
@@ -210,6 +225,12 @@ try {
   await page.waitForSelector('.rv-say .rv-won .rv-worked li', { timeout: 60000 });
   const worked = (await page.textContent('.rv-say .rv-won')).replace(/\s+/g, ' ');
   check(/^What worked/.test(worked.trim()) && /11\. Bxe6 (won|punished)/.test(worked), 'a won game opens on what worked: ' + worked);
+  await page.click('.rv-mv[data-ply="15"]');
+  for (let i = 0; i < 14 && !await page.locator('.rv-move .opening.plan').count(); i++) await page.keyboard.press('ArrowLeft');
+  const plan = await page.locator('.rv-move .opening.plan').allTextContents();
+  check(plan.length === 1 && /^Your plan: Castle, then play for d4/.test(plan[0]), 'where the game leaves the book, the plan for your side: ' + plan);
+  if (process.env.SHOT_PLAN) await page.screenshot({ path: process.env.SHOT_PLAN });
+  await page.keyboard.press('Home');
   await page.click('.rv-say .rv-worked button:has-text("Bxe6")');
   check(/^11\. Bxe6/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('#rv-report .rv-worked'), 'its line goes to the move, and the list stays in the report');
 

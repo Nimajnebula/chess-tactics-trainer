@@ -23,6 +23,7 @@ import { coachWords, coachTarget, arrowsAt } from './coach-links.js';
 import { playSound } from './sound.js';
 import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { whatWorked, howLost, recordOf } from './what-worked.js';
+import { slipAt, slipText, openingPlan } from './opening-theory.js';
 import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
@@ -454,8 +455,22 @@ async function nameOpening(mine) {
 // away a puzzle you haven't solved.
 function openingHtml(g, pz) {
   const o = rv.openings[g.i];
-  if (!o?.text) return '';
-  return `<p class="opening">${esc([o.text, spoils(pz) ? '' : o.left].filter(Boolean).join(' '))}</p>`;
+  const m = rv.moves[g.i];
+  // A known mistake is explained with the reply that punishes it, and a plan can name the next move. So both
+  // wait for the game's puzzles to be known, and for one on this move or the next to be solved.
+  const free = !rv.running && !rv.checking && !spoils(pz) && !spoils(rv.puzzles.find((p) => p.ply === g.i + 1));
+  const slip = free && slipAt(m.before, m.lan);
+  const known = slip ? `<p class="opening slip">${esc(slipText(slip))}</p>` : '';
+  if (!o?.text) return known;
+  return `<p class="opening">${esc([o.text, spoils(pz) ? '' : o.left].filter(Boolean).join(' '))}</p>${known}${!o.book && free ? planHtml(o.name) : ''}`;
+}
+// Out of the book: what to play for from here, for your side (or both, when neither player is you).
+function planHtml(name) {
+  const plan = openingPlan(name);
+  if (!plan) return '';
+  const me = rv.game.userColor;
+  const rows = [['w', 'White'], ['b', 'Black']].filter(([c]) => (!me || c === me) && plan[c]);
+  return rows.map(([c, side]) => `<p class="opening plan"><b>${me ? 'Your plan' : `${side}'s plan`}:</b> ${esc(plan[c])}</p>`).join('');
 }
 const spoils = (pz) => pz && !rv.showPlayed && !isSolved(store.get(pz.id) || {});
 

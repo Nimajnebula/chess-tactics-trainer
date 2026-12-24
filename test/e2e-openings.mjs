@@ -86,6 +86,10 @@ try {
   check((await page.locator('details.op[open] .chart .area').count()) === 1, 'chart shades the area under the line');
   const why = await page.textContent('details.op[open] .why');
   check(/After move 15 your winning chances average \d+%/.test(why), 'why: ' + why.replace(/\s+/g, ' ').slice(0, 160));
+  const theory = (await page.textContent('details.op[open] .op-theory')).replace(/\s+/g, ' ');
+  check(/What to play for as White/.test(theory) && /Well-known mistakes ?(Avoid|Punish) /.test(theory), 'the plan for your side, and the known mistakes: ' + theory.slice(0, 200));
+  const links = await page.$$eval('details.op[open] .op-theory a', (els) => els.map((a) => a.href));
+  check(links.length > 0 && links.every((h) => /^https:\/\/lichess\.org\/study\/\w{8}$/.test(h)) && /by (GM|IM|FM|CM) \w+/.test(theory), 'it credits the studies, with links: ' + links.length);
   // The chart can sit below the fold now the list opens under the headline cards: hover scrolls to it.
   const hit = page.locator('details.op[open] .chart .hit');
   const box = await hit.boundingBox();

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describeMove, coachText, coachFor, exchangeBefore, outcome, gainText, playLine, passMove, puzzleQuestion } from '../js/coach.js';
 import { basicPuzzles } from '../js/basics.js';
+import { Chess } from '../js/vendor/chess.js';
 import { gameMoves } from '../js/review.js';
 import { nodeEngine } from './node-engine.mjs';
 
@@ -100,4 +101,28 @@ test('with Stockfish: threats made and stopped, and every basic puzzle', async (
     assert.doesNotMatch(r.best, /undefined|null/);
   }
   e.terminate();
+});
+// Plans in quiet moves, the ones strong players explain most in their Lichess studies.
+const quiet = (moves) => { const g = new Chess(); let fen, m; for (const x of moves.split(' ')) { fen = g.fen(); m = g.move(x); } return describeMove(fen, [m.lan]).does; };
+test('quiet moves: pawns that hit, back up or prepare', () => {
+  assert.match(quiet('e4 e6 d4 d5 e5 c5'), /^attacks the pawn on d4, which holds up the one on e5$/);
+  assert.match(quiet('e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 f6'), /challenges the pawn on e5/);
+  assert.match(quiet('e4 e6 d4 d5 e5 a6 c3 c5 Nf3 Nc6 Bd3 f6 O-O c4 Bc2 b5 b3'), /attacks the pawn on c4|challenges the pawn on c4/);
+  assert.match(quiet('d4 d5 c4 c6'), /backs up the pawn on d5/);
+  assert.match(quiet('e4 c6'), /gets ready to push a pawn to d5/);
+});
+test('quiet moves: bishops get a way out', () => {
+  assert.equal(quiet('e4 c5 Nf3 g6'), 'makes room for a bishop on g7');
+  assert.match(quiet('e4 c5 Nf3 g6 d4 Bg7'), /puts the bishop on the long diagonal/);
+  assert.match(quiet('e4 e6'), /opens the way for the bishop on f8/);
+});
+test('quiet moves: rooks on files, and room to castle', () => {
+  assert.match(describeMove('4k3/2p5/8/8/8/8/1P6/R3K3 w - - 0 1', ['a1c1']).does, /^puts the rook on the half-open c-file, facing the pawn on c7$/);
+  assert.match(quiet('e4 e5 Nf3 Nc6 Bb5'), /clears the way to castle|pins/);
+  assert.match(quiet('e4 e5 Nf3 Nf6 Nc3 Nc6 Be2'), /clears the way to castle/);
+});
+test('quiet moves: no plan is claimed for a piece left hanging, and nothing is said twice', () => {
+  assert.doesNotMatch(describeMove('4k3/2p5/7b/8/8/8/1P6/R5K1 w - - 0 1', ['a1c1']).does || '', /half-open/);
+  const does = quiet('e4 e5 Nf3 d6');
+  assert.equal(does.match(/e5/g).length, 1, does);
 });
