@@ -52,7 +52,7 @@ try {
   check(await page.isHidden('#m-famous'), 'the famous games make way');
   check(await libCards(page).count() === Math.min(24, first.length), `${index[0].name}: its games are shown`);
   check(asked.join() === `index.json,${index[0].id}.json`, 'only that event was downloaded: ' + asked.join());
-  check(/CC0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
+  check(/CC BY-SA 4\.0/.test(await page.textContent('#m-lib')), 'the source and its license are credited');
   check((await libCards(page).first().boundingBox()).y < 500, 'the first event game is near the top of the page');
   await page.waitForFunction(() => !document.querySelector('#m-lib-games .mwait'), null, { timeout: 8000 });
   check(await page.$$eval('#m-lib-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every library card gets its board');

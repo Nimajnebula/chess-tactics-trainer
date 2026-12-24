@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
+import { initLines, showLines, linesActive } from './opening-practice-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
@@ -51,6 +52,7 @@ const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opp
 import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
 import { THEMES, theme, setTheme } from './theme.js';
+import { yourPlay } from './your-play.js';
 import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
@@ -70,9 +72,9 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Five pages in the header; every other page belongs to one of them.
 const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings'];
-const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', import: 'analysis', account: 'settings', how: 'practice',
+const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', lines: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'lines', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -83,7 +85,7 @@ function route() {
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
   lastHash = location.hash;
-  let [name, arg] = location.hash.slice(1).split('/');
+  let [name, arg, rest] = location.hash.slice(1).split('/');
   const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
   if (fromFriend) name = 'train';
   const v = VIEWS.includes(name) ? name : 'home';
@@ -100,6 +102,7 @@ function route() {
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
+  if (v === 'lines') showLines(arg, rest);
   if (v === 'analysis') showReview(arg && decodeURIComponent(arg));
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
@@ -113,7 +116,7 @@ function route() {
   if (v === 'import') renderImport();
   if (v === 'home') { renderHome(); shareBest(); }
   if (v === 'done') renderDone();
-  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()) }); renderDaily(); }
+  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games }); renderDaily(); }
   if (v === 'account') showSetup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -121,7 +124,7 @@ function route() {
   else if (v === 'train' && !cur) nextPuzzle();
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
-  if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : v === 'lines' && linesActive() ? 'lines' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -1650,6 +1653,7 @@ store.onOtherTab(() => {
 });
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
+safely('Opening practice', initLines);
 safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity, loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));

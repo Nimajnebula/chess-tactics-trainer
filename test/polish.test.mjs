@@ -75,11 +75,11 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-test('Your puzzles, Masters, Endgames, Survival and the Scorecard are the Practice pages', () => {
+test('Your puzzles, Masters, Endgames, Openings, Survival and the Scorecard are the Practice pages', () => {
   const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Practice">(.*?)<\/div>/g)];
-  assert.equal(subs.length, 5);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'masters', 'endgames', 'survival', 'scorecard']);
-  assert.match(app, /library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice'/);
+  assert.equal(subs.length, 6);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'masters', 'endgames', 'lines', 'survival', 'scorecard']);
+  assert.match(app, /library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', lines: 'practice'/);
 });
 
 test('Move of the day lives on Practice, not beside the board', () => {
@@ -114,7 +114,7 @@ test('Train is the puzzle, the board and the evaluation: no strip of other puzzl
 
 test('no label above a title: only the tabs of the section', () => {
   assert.doesNotMatch(html, /class="eyebrow"/);
-  for (const v of ['library', 'scorecard', 'survival', 'masters', 'endgames', 'profile', 'weaknesses', 'openings']) {
+  for (const v of ['library', 'scorecard', 'survival', 'masters', 'endgames', 'lines', 'profile', 'weaknesses', 'openings']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
