@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=82a5c649">
+<link rel="stylesheet" href="css/app.css?v=2de68e5f">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -236,7 +236,7 @@
     <header class="head hero">
       <div>
         <h1>Where your games turned</h1>
-        <p class="lede">White's advantage is above the middle, Black's below. The yellow dot is the move that cost you.</p>
+        <p class="lede">White's advantage is above the middle, Black's below. The red dot is the move that cost you.</p>
       </div>
       <p class="head-r">New games arrive by themselves. <a href="#import">Add games or a PGN</a></p>
     </header>
@@ -260,8 +260,11 @@
           <button type="button" data-nav="flip" class="ghost">Flip board</button>
         </div>
       </div>
-      <aside class="panel rv-panel" id="rv-panel"></aside>
-      <div id="rv-graphbox"></div>
+      <div class="rv-side">
+        <div id="rv-graphbox"></div>
+        <aside class="panel rv-panel" id="rv-panel"></aside>
+      </div>
+      <div id="rv-report" hidden></div>
     </div>
   </section>
 
@@ -505,7 +508,7 @@
   "./js/account-view.js": "./js/account-view.js?v=6c754b55",
   "./js/accounts.js": "./js/accounts.js?v=e8f08441",
   "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
-  "./js/app.js": "./js/app.js?v=9c2494be",
+  "./js/app.js": "./js/app.js?v=b5122b46",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=e4445405",
@@ -516,9 +519,9 @@
   "./js/endgames-view.js": "./js/endgames-view.js?v=665b9474",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
-  "./js/explore.js": "./js/explore.js?v=2535fb6b",
+  "./js/explore.js": "./js/explore.js?v=0444d99d",
   "./js/export.js": "./js/export.js?v=52372d92",
-  "./js/game-graph.js": "./js/game-graph.js?v=a03d7958",
+  "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
   "./js/how.js": "./js/how.js?v=d5e689cc",
   "./js/importers.js": "./js/importers.js?v=2d15e727",
   "./js/library.js": "./js/library.js?v=6999656a",
@@ -529,15 +532,15 @@
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/openings-view.js": "./js/openings-view.js?v=a0312365",
-  "./js/openings.js": "./js/openings.js?v=93a8cba6",
+  "./js/openings.js": "./js/openings.js?v=c72e40a4",
   "./js/players.js": "./js/players.js?v=0351552c",
   "./js/practice-view.js": "./js/practice-view.js?v=704b034b",
   "./js/prefs.js": "./js/prefs.js?v=b21dfcf2",
-  "./js/profile-view.js": "./js/profile-view.js?v=d347b982",
+  "./js/profile-view.js": "./js/profile-view.js?v=451b9576",
   "./js/profile.js": "./js/profile.js?v=c8fefb23",
   "./js/rating-view.js": "./js/rating-view.js?v=f8ad9f74",
   "./js/rating.js": "./js/rating.js?v=05a601fc",
-  "./js/review-view.js": "./js/review-view.js?v=8a5db489",
+  "./js/review-view.js": "./js/review-view.js?v=09345a64",
   "./js/review.js": "./js/review.js?v=764a7c27",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=ea61bd05",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
@@ -560,11 +563,12 @@
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
   "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=a5a9ab66",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
+  "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=a92a6a50",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=9c2494be"></script>
+<script type="module" src="js/app.js?v=b5122b46"></script>
 </body>
 </html>

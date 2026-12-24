@@ -424,7 +424,7 @@ const board = new Board($('board'), { onMove: (uci) => (explorer.active ? explor
 const explorer = mountExplorer({ boardEl: $('board'), board, prefix: 'p-ex', getEngine, isShown: () => !$('view-train').hidden,
   onWin: (white, score) => cur && (white == null ? waitWin('train') : trainWin(winFor(cur.p.userColor, white), score)) });
 $('p-more').insertBefore($('p-ex-tools'), $('p-details')); // next to the board, with Details
-const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate });
+const explore = () => explorer.open(cur.p.fen, cur.chess.history({ verbose: true }).map((m) => m.lan), { orientation: cur.p.userColor, solution: cur.p.solution, mate: cur.p.mate, solved: cur.cls === 'ok' });
 let cur = null; // { p, chess, step, clean, done, msg, cls }
 let forcedId = null;
 let practicing = null; // { title, ids: Set } from the Weaknesses page
@@ -510,6 +510,7 @@ function nextPuzzle(id) {
     return;
   }
   cur = { p, chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
+  delete $('board').parentElement.dataset.won;
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove, marks: {}, locked: false });
   trainWin(puzzleWin(p));
   trainBar();
@@ -674,10 +675,11 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
   const line = done ? doneLine(p, { master, cls, alt }) : msg || (master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
-  $('puzzle-card').innerHTML = `<div class="card cat-${p.category}" data-id="${esc(p.id)}">
+  $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt }))}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>
     ${done ? `<p class="coach" aria-live="polite">${esc(coachLine(p))}</p>` : ''}
+    ${done && cur.change ? `<p class="gain">Puzzle rating <b>${ratingLabel(store.puzzleRating())}</b> <span>${diffLabel(cur.change.diff)}</span></p>` : ''}
     <div class="acts">
       ${done ? `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${onToday() && today().finished ? 'See how you did' : 'Next puzzle'}</button><button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button>`
              : '<button type="button" id="p-hint" class="txt" aria-keyshortcuts="H" title="Shortcut: H">Hint</button><button type="button" id="p-show" class="txt">Show me</button>' + (queue().length > 1 || !cur.clean ? '<button type="button" id="p-skip" class="txt">Skip</button>' : '')}
@@ -868,10 +870,10 @@ async function userMove(uci) {
   cur.clean = false;
   cur.tried = mv.san;
   const marks = { [uci.slice(0, 2)]: 'bad', [uci.slice(2, 4)]: 'bad' };
-  board.set({ marks });
+  board.set({ marks: { ...marks, [uci.slice(2, 4)]: 'bad tried' } });
   trying = { marks, timer: setTimeout(settle, TRY_MS) };
   const best = puzzleWin(p);
-  setMsg(yours != null && best - yours >= 5 ? `It takes your chances from ${best}% to ${Math.round(yours)}%. Try again.` : 'There is something stronger. Try again.', 'no');
+  setMsg(yours != null && best - yours >= 5 ? 'Your chances dropped. Try again.' : 'There is something stronger. Try again.', 'no');
   if (cur.step === 0) triedWin(yours); else wrongWin(probe.fen());
 }
 
@@ -891,6 +893,7 @@ function advance(uci) {
 function finish(correct, msg, altUci) {
   if (altUci) play(altUci, { [altUci.slice(2, 4)]: 'good' });
   cur.done = true;
+  $('board').parentElement.dataset.won = ''; // the ring around the board (css/app.css)
   // The right move brings the bar up from what the last wrong one left, or your move in the game.
   const win = puzzleWin(cur.p, { mate: cur.chess.isCheckmate() });
   const low = cur.low ?? cur.p.playedWin;

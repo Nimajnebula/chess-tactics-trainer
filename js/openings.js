@@ -51,6 +51,29 @@ export function nameFromChessComUrl(url) {
   return `${fix(words.slice(0, cut + 1).join(' '))}: ${fix(words.slice(cut + 1).join(' '))}`;
 }
 
+// The usual first moves and what they are called, for games that come without a name. The longest
+// line that a game starts with is its opening. The names are the families Chess.com uses.
+const BOOK = Object.fromEntries(`
+e4: King's Pawn Opening|e4 e5: King's Pawn Opening|e4 e5 f4: King's Gambit|e4 e5 Nc3: Vienna Game|e4 e5 Bc4: Bishop's Opening
+e4 e5 d4: Center Game|e4 e5 Nf3: King's Knight Opening|e4 e5 Nf3 d6: Philidor Defense|e4 e5 Nf3 Nf6: Petrov's Defense|e4 e5 Nf3 f5: Latvian Gambit
+e4 e5 Nf3 Nc6 Bb5: Ruy Lopez|e4 e5 Nf3 Nc6 Bc4: Italian Game|e4 e5 Nf3 Nc6 d4: Scotch Game|e4 e5 Nf3 Nc6 c3: Ponziani Opening
+e4 e5 Nf3 Nc6 Nc3: Three Knights Opening|e4 e5 Nf3 Nc6 Nc3 Nf6: Four Knights Game
+e4 c5: Sicilian Defense|e4 e6: French Defense|e4 c6: Caro-Kann Defense|e4 d5: Scandinavian Defense|e4 Nf6: Alekhine's Defense
+e4 d6: Pirc Defense|e4 g6: Modern Defense|e4 Nc6: Nimzowitsch Defense|e4 b6: Owen's Defense
+d4: Queen's Pawn Opening|d4 d5: Queen's Pawn Opening|d4 d5 c4: Queen's Gambit|d4 d5 c4 c6: Slav Defense|d4 d5 c4 dxc4: Queen's Gambit Accepted|d4 d5 c4 e6: Queen's Gambit Declined
+d4 d5 Bf4: London System|d4 d5 Nf3 Nf6 Bf4: London System|d4 Nf6 Bf4: London System|d4 Nf6 Nf3 e6 Bf4: London System|d4 Nf6 Nf3 g6 Bf4: London System|d4 Nf6 Nf3 d5 Bf4: London System
+d4 Nf6: Indian Game|d4 Nf6 Bg5: Trompowsky Attack|d4 Nf6 c4 g6: King's Indian Defense|d4 Nf6 c4 g6 Nc3 d5: Grunfeld Defense|d4 Nf6 c4 e6 Nc3 Bb4: Nimzo-Indian Defense
+d4 Nf6 c4 e6 Nf3 b6: Queen's Indian Defense|d4 Nf6 c4 e6 g3: Catalan Opening|d4 Nf6 c4 c5: Benoni Defense|d4 Nf6 c4 e5: Budapest Gambit|d4 f5: Dutch Defense|d4 g6: Modern Defense|d4 e5: Englund Gambit
+c4: English Opening|Nf3: Reti Opening|f4: Bird's Opening|b3: Nimzo-Larsen Attack|b4: Polish Opening|g3: King's Fianchetto Opening|g4: Grob Opening|Nc3: Van Geet Opening|e3: Van't Kruijs Opening|d3: Mieses Opening
+`.trim().split(/[|\n]/).map((x) => x.split(': ')));
+export function nameFromMoves(line = []) {
+  for (let n = Math.min(line.length, 6); n; n--) {
+    const name = BOOK[line.slice(0, n).join(' ')];
+    if (name) return name;
+  }
+  return '';
+}
+
 // Raw opening info from whatever the source gave us: { eco, name }.
 export function openingInfo(game) {
   if (game.opening?.name) return { eco: game.opening.eco || '', name: game.opening.name };
@@ -67,6 +90,8 @@ export function openingLabel(summary, level = 'family') {
     if (level === 'family' || !rest) return family.trim();
     return `${family.trim()}: ${rest.split(',')[0].trim()}`;
   }
+  const known = nameFromMoves(summary.line);
+  if (known) return known;
   if (eco) return `ECO ${eco}`;
   return summary.line?.length ? `Starts ${movesText(summary.line.slice(0, 2))}` : 'Unknown opening';
 }

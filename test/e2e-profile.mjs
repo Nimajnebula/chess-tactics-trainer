@@ -109,6 +109,8 @@ try {
   check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
   check(match.length >= 1 && match.length <= 3, 'at most three style matches');
   check(await page.locator('.pf-learn li').count() >= 2, 'players to learn from');
+  const go = await page.$eval('#pf-areas .btn.primary', (e) => [e.textContent, +e.closest('.split-bar')?.querySelector('b').textContent, Math.min(...[...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent))]);
+  check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
   check(tabs.join() === 'You*,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
@@ -129,6 +131,25 @@ try {
 
   // Chess.com or Lichess: the switch narrows the card to one account, and the choice holds on the other tabs.
   check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
+  // Every choice can be read without pointing at it, and the one you are on looks different.
+  await page.mouse.move(0, 0);
+  for (const v of ['profile', 'weaknesses', 'openings']) {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(URL_ + '#' + v);
+      await page.waitForTimeout(250);
+      const looks = await page.$$eval(`#view-${v} .site-seg button`, (bs) => bs.map((b) => {
+        const rgb = (c) => c.match(/[\d.]+/g).map(Number), lum = (c) => { const [r, g, bl] = rgb(c).map((x) => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * bl; };
+        const own = getComputedStyle(b).backgroundColor, bg = rgb(own)[3] === 0 ? getComputedStyle(b.parentElement).backgroundColor : own;
+        const [x, y] = [lum(getComputedStyle(b).color), lum(bg)].sort((m, n) => n - m);
+        return { on: b.getAttribute('aria-pressed') === 'true', bg, contrast: Math.round((x + .05) / (y + .05)) };
+      }));
+      const on = looks.filter((l) => l.on);
+      check(looks.length === 3 && looks.every((l) => l.contrast >= 7) && on.length === 1 && looks.every((l) => l.on || l.bg !== on[0].bg), `${v}, ${scheme}: the account switch reads without the mouse on it: ${looks.map((l) => l.contrast)}`);
+    }
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(URL_ + '#profile');
   await page.click('#view-profile .site-seg button[data-site="lichess"]');
   await page.waitForFunction(() => /last 10 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
   const li = await page.textContent('#pf-ratings');

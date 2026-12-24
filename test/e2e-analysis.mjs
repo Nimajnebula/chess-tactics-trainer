@@ -37,6 +37,16 @@ try {
   await page.goto('http://127.0.0.1:8768/#analysis');
   check(await page.isVisible('nav a[data-view="analysis"].on'), 'the menu has a Games page and it is highlighted');
   check(await page.isVisible('#rv-pick') && await page.isHidden('#rv-main'), 'the page starts with the game picker');
+  // The titled-player lists arrive a moment later: the form you are using must stay as it is.
+  const late = await browser.newPage();
+  await late.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  let answered = 0;
+  await late.route('https://api.chess.com/**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); answered++; await r.fulfill({ json: { players: ['Rival'] }, headers: { 'access-control-allow-origin': '*' } }); });
+  await late.goto('http://127.0.0.1:8768/#analysis');
+  await late.evaluate(() => { window.__btn = document.getElementById('rv-load'); });
+  await late.waitForTimeout(1800);
+  check(answered > 0 && await late.evaluate(() => window.__btn === document.getElementById('rv-load')), 'titles loading late leave the form alone, so no click is lost');
+  await late.close();
   await page.fill('#rv-user', 'TestUser');
   await page.selectOption('#rv-depth', 'quick');
   await page.click('#rv-load');
@@ -55,35 +65,59 @@ try {
   await page.waitForSelector('.rv-move .coach', { timeout: 30000 });
   const lost = await page.textContent('.rv-move .coach');
   check(/^Your a3 /.test(lost) && !/Bxf7/.test(lost), 'the coach says what 7. a3 cost, and keeps the unsolved puzzle\'s answer: ' + lost);
-  await page.click('.rv-more summary');
   check(true, 'analysis finished');
   check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
   const accs = await page.locator('.rv-acc b').allTextContents();
   check(accs.length === 2 && accs.every((a) => /^\d+(\.\d)?$/.test(a)), 'both players get an accuracy: ' + accs.join(', '));
   const shown = await page.locator('.rv-acc').allTextContents();
-  check(/71\.0/.test(shown[0]) && /Chess\.com accuracy/.test(shown[0]) && /Lichess formula \d/.test(shown[0]) && !/ACPL/.test(shown.join(' ')) && /64\.4/.test(shown[1]),
+  check(/71\.0/.test(shown[0]) && /Accuracy, from Chess\.com/.test(await page.textContent('.rv-accs')) && /Accuracy by Lichess's formula\s*\d/.test(await page.textContent('.rv-counts')) && !/ACPL/.test(shown.join(' ')) && /64\.4/.test(shown[1]),
     'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
   check(await page.locator('.rv-title abbr.ttl-gm').count() === 1 && /against GM\s*Rival/.test(await page.textContent('.rv-title')), 'the game title shows "GM Rival"');
   check(await page.locator('.rv-acc.b abbr.ttl-gm').count() === 1 && await page.locator('.rv-acc.w abbr').count() === 0, 'the accuracy tile shows the GM badge for Rival only');
   check(await page.locator('.rv-counts thead abbr.ttl-gm').count() === 1, 'the breakdown\'s player names show the title too');
   const firstRow = page.locator('.rv-counts tbody tr').first();
   const cells = await firstRow.locator('th, td').allTextContents();
-  check(cells[0] === 'Centipawn Loss' && /^\d+$/.test(cells[1]) && /^\d+$/.test(cells[2]), 'Centipawn Loss is the first row under the player names: ' + cells.join(' | '));
+  check(cells[0] === 'Centipawn loss' && /^\d+$/.test(cells[1]) && /^\d+$/.test(cells[2]), 'Centipawn Loss is the first row under the player names: ' + cells.join(' | '));
   const perfCells = await page.locator('.rv-counts tbody tr').nth(1).locator('th, td').allTextContents();
   check(perfCells.join(' | ') === 'Performance rating | 1120 | 2000', 'Performance rating comes next, Lichess\'s way (1620 - 500 for the loss, 1500 + 500 for the win): ' + perfCells.join(' | '));
   check(await page.locator('.rv-counts tbody tr').nth(2).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
   check(await page.locator('.rv-acc').count() === 2 && !/Centipawn/.test(await page.locator('.rv-accs').textContent()), 'the accuracy tiles no longer hold the centipawn loss');
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
   check(await page.locator('#rv-graph .gg-w, #rv-graph .gg-b, #rv-graph .gg-line').count() === 3 && await page.locator('#rv-graph .gg-turn').count() === 1, 'the graph of the game is drawn, with a dot at the move that cost it');
+  // Everything beside the board has room: long names stay on one line, nothing scrolls sideways.
+  const room = await page.evaluate(() => {
+    const span = document.querySelector('.rv-acc > span'), was = span.innerHTML;
+    span.textContent = 'averylongplayername1234567890';
+    const r = { line: span.offsetHeight < 32, side: [...document.querySelectorAll('.rv-card, .rv-card *, #rv-report, #rv-report *')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).length };
+    span.innerHTML = was;
+    const t = document.querySelector('.rv-puzzles li p');
+    return { ...r, text: t ? Math.round(t.getBoundingClientRect().width) : 999, page: document.documentElement.scrollWidth <= innerWidth };
+  });
+  check(room.line && room.side === 0 && room.text > 60 && room.page, 'the panel and the puzzles have room: ' + JSON.stringify(room));
+  // The graph never leaves its place, and it is on the first screen.
+  const spots = [];
+  const size = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    const at = [];
+    for (const k of ['Home', 'ArrowRight', 'End']) {
+      await page.keyboard.press(k);
+      await page.waitForTimeout(800);
+      at.push(await page.$eval('#rv-graph', (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; }));
+    }
+    spots.push(at);
+  }
+  check(spots.every((at) => at.every((s) => s[0] === at[0][0] && s[0] >= 0 && s[1] <= s[2])), 'the graph stays put while the bar moves, without scrolling: ' + JSON.stringify(spots));
+  await page.setViewportSize(size);
   await page.hover('#rv-graph', { position: { x: 6, y: 20 } });
   check(/^Start /.test(await page.textContent('#rv-graph .gg-tip')) && await page.isVisible('#rv-graph .gg-tip'), 'pointing at the graph names the move and its score: ' + await page.textContent('#rv-graph .gg-tip'));
   check(await page.locator('.rv-mv .rv-mark.g-blunder, .rv-mv .rv-mark.g-miss').count() >= 2, 'the big mistakes are marked in the move list');
 
   // Step to Black's 6...Bxd1 (ply 12): a blunder, and the arrow shows White's best reply.
-  await page.click('.rv-more summary'); // Details takes the place of the moves; close it to get them back
   await page.click('.rv-mv[data-ply="12"]');
   check(/a blunder/.test(await page.textContent('.rv-grade')), '6...Bxd1 is graded a blunder: ' + (await page.textContent('.rv-grade')).trim());
-  check(/Engine line from here: Bxf7\+/.test(await page.textContent('.rv-more')), 'the engine line from here starts with Bxf7+');
+  check(/Engine line from here: Bxf7\+/.test(await page.textContent('#rv-report')), 'the engine line from here starts with Bxf7+');
   check(await page.getAttribute('#rv-arrows line.best', 'data-uci') === 'c4f7', 'the best-move arrow points from c4 to f7');
   const fill = await page.evaluate(() => parseFloat(document.getElementById('rv-bar-fill').style.height));
   check(fill > 80, `the evaluation bar favors White (${fill}%)`);
@@ -107,7 +141,6 @@ try {
   check(await page.locator('.rv-puzzles [data-solve]').count() >= 1, 'the missed win became a puzzle');
   const id = await page.getAttribute('.rv-puzzles [data-solve]', 'data-solve');
   check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);
-  await page.click('.rv-more summary');
   await page.click('.rv-puzzles [data-solve]');
   check(/^\?%/.test((await page.textContent('[data-win=analysis]')).trim()) && await page.locator('#rv-graph').count() === 0, 'the bar and the graph give nothing away while you solve');
   check(/White to move/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
@@ -125,7 +158,7 @@ try {
   check(true, 'after solving, the evaluation bar shows the final position (1-0, mate)');
   check(await page.isVisible('.rv-play-on'), 'it says you can keep playing moves from here');
   await page.click('[data-act="unsolve"]');
-  check(/Solved/.test(await page.textContent('.rv-puzzles')), 'the list marks it solved');
+  check(/, solved/.test(await page.textContent('.rv-puzzles')) && /Solve again/.test(await page.textContent('.rv-puzzles')), 'the list marks it solved');
 
   // Solved here means solved everywhere: it shows under Solved and leaves the Train queue.
   await page.goto('http://127.0.0.1:8768/#library');
@@ -151,14 +184,25 @@ try {
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
-  const pasted = await page.textContent('.rv-acc');
-  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /By Lichess's formula/.test(pasted) && /Chess\.com-style estimate \d/.test(pasted),
+  const pasted = await page.textContent('.rv-accs') + await page.textContent('.rv-counts');
+  check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Accuracy, by Lichess's formula/.test(pasted) && /Chess\.com-style accuracy estimate\s*\d/.test(pasted),
     'a pasted game shows Lichess\'s formula and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
   check(await page.locator('.rv-mv.g-book').count() === 3, 'the moves in Chess.com\'s opening link are book moves');
-  await page.click('.rv-more summary');
   await page.click('.rv-mv[data-ply="2"]');
   check(/a book move/i.test(await page.textContent('.rv-grade')), 'a book move says so');
   check(/Blunder|Miss/.test(await page.textContent('.rv-list')) || await page.locator('.rv-mv .g-blunder').count() >= 1, '3...Nf6 is marked as a bad move');
+
+  // A game you won opens on what worked, and each line goes to its move.
+  await page.click('[data-act="pick"]');
+  await page.check('input[name=rv-src][value=pgn]');
+  await page.fill('#rv-pgn', '[White "Me"]\n[Black "Someone"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. Nc3 Qd7 7. Bg5 Ng4 8. h3 h5 9. hxg4 hxg4 10. Nh2 Qe6 11. Bxe6 1-0');
+  await page.fill('#rv-me', 'Me');
+  await page.click('#rv-load');
+  await page.waitForSelector('.rv-say .rv-won .rv-worked li', { timeout: 60000 });
+  const worked = (await page.textContent('.rv-say .rv-won')).replace(/\s+/g, ' ');
+  check(/^What worked/.test(worked.trim()) && /11\. Bxe6 (won|punished)/.test(worked), 'a won game opens on what worked: ' + worked);
+  await page.click('.rv-say .rv-worked button:has-text("Bxe6")');
+  check(/^11\. Bxe6/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('#rv-report .rv-worked'), 'its line goes to the move, and the list stays in the report');
 
   // Phone size: the page still fits.
   await page.setViewportSize({ width: 390, height: 844 });

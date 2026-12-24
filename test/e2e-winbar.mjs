@@ -54,13 +54,16 @@ try {
   // Three moves from one game: the missed win goes first.
   check(await num('home') === null && near((await bar()).h, 50), 'Today keeps the bar in the middle, without a number: it would give the next move away');
   check(await page.$$eval('#view-home :is(p, a, button, h1)', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).length) <= 9, 'Today is a headline, one line, two buttons and two numbers');
+  const yellow = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && !e.matches('.primary') && ['', '::before', '::after'].some((x) => getComputedStyle(e, x || null).backgroundColor === 'rgb(255, 214, 68)')).length);
+  check(await yellow() === 0, 'on Today only the main button is yellow');
   await page.goto(URL_ + '#train');
   await pick('missed_win', 'Missed wins');
+  check(await yellow() === 0, 'and on Train nothing on the board is');
   check(near((await bar()).h, 50) && (await bar()).w === 100 && (await bar()).color === 'white', 'while you solve the bar rests in the middle: ' + (await bar()).h);
   for (const [width, height] of [[1280, 720], [1100, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(800);
-    const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return [y('[data-win=train]').top - y('.winbar i').top, y('#puzzle-card .say').top - y('[data-win=train]').bottom].map(Math.round); });
+    const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); const label = y('[data-win=train]'), say = y('#puzzle-card .say'); return [label.top - y('.winbar i').top, Math.max(say.top - label.bottom, say.left - label.right)].map(Math.round); });
     check(g[0] >= 4 && g[1] >= 16, `${width}x${height}: the label sits under the edge, clear of the headline (${g})`);
   }
   check(await words() === '?% chance for White', 'and the edge gives nothing away: ' + await words());
@@ -75,8 +78,9 @@ try {
   await page.waitForTimeout(800);
   const low = await num();
   check(low < 60 && near((await bar()).h, low), `a wrong try swings the bar down to what it left: ${low}`);
-  check(new RegExp(`from 88% to ${low}%`).test(await page.textContent('#puzzle-card .status')), 'and the line says from what to what: ' + await page.textContent('#puzzle-card .status'));
+  check(/Your chances dropped/.test(await page.textContent('#puzzle-card .status')) && !/%/.test(await page.textContent('#puzzle-card')), 'and the line says so without giving the numbers away: ' + await page.textContent('#puzzle-card .status'));
   check(await page.locator('#board [data-sq="a3"] .pc').count() === 1, 'the piece stays where you put it meanwhile');
+  check(await page.locator('#board .sq.tried[data-sq="a3"]').count() === 1, 'with a cross on the square');
   await page.waitForFunction(() => /^\?/.test(document.querySelector('[data-win=train] b').textContent), null, { timeout: 5000 });
   await page.waitForTimeout(800);
   check(near((await bar()).h, 50) && await page.locator('#board [data-sq="b5"] .pc').count() === 1, 'then the piece goes back, and the bar to the middle');
@@ -87,6 +91,8 @@ try {
   check(await page.locator('#puzzle-card .coach').count() === 0, 'nothing is explained before the puzzle is solved');
   await move('b5', 'c7');
   await page.waitForSelector('#p-next');
+  check(await page.locator('#board .sq.good[data-sq="c7"]').count() === 1 && await page.$eval('#board .sq.good', (e) => getComputedStyle(e, '::after').backgroundImage.includes('svg')), 'solved: a check mark sits on the square');
+  check(await page.$eval('.walnut:has(#board)', (e) => 'won' in e.dataset), 'and a ring opens around the board');
   check(await about() === 'false,Details,false' && (await page.$$('#p-more .rv-nav button:visible')).length === 2, 'solved, there are two arrows and Details');
   check(await page.textContent('#puzzle-card .say') === 'Nc7+ wins', 'the big line names the move: ' + await page.textContent('#puzzle-card .say'));
   check(/23%after Kd2, the move you played/.test(await page.textContent('#p-facts')) && /Rival/.test(await page.textContent('#p-facts')), 'beside the board: what your move was worth, and which game');
@@ -96,8 +102,8 @@ try {
   if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
   await page.click('#p-details');
   check(await about() === 'true,Hide details,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
-  const ends = await page.evaluate(() => ['#board', '#puzzle-card', '#view-train .set-line'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().bottom)));
-  check(Math.max(...ends) - Math.min(...ends) <= 2, `the words, the board and Details end on one line: ${ends}`);
+  const ends = await page.evaluate(() => ['#board', '#view-train .set-line'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().bottom)));
+  check(Math.max(...ends) - Math.min(...ends) <= 2, `the board and Details end on one line: ${ends}`);
   check(await num() > 60 && near((await bar()).h, await num()), `the right move keeps the win: ${await num()}`);
   check(await page.$eval('#p-pgn', (e) => getComputedStyle(e).color === getComputedStyle(e.parentElement).color), 'Copy PGN can be read on the bar');
   // Stepping through the line on the analysis board moves it too.

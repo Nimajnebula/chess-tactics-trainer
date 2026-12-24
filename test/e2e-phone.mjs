@@ -149,9 +149,11 @@ try {
   await deskPage.waitForSelector('#puzzle-card .card');
   const desk = await deskPage.evaluate(() => { const w = getComputedStyle(document.querySelector('#view-train .walnut'));
     const r = (s) => document.querySelector(s).getBoundingClientRect();
-    return { border: w.borderTopWidth, outline: w.outlineStyle, pick: r('#f-pick summary'), board: r('#board'), btn: r('#puzzle-card') }; });
+    return { border: w.borderTopWidth, outline: w.outlineStyle, pick: r('#f-pick summary'), board: r('#board'), card: r('#puzzle-card'), say: r('#puzzle-card .say') }; });
   check(desk.border === '0px' && desk.outline === 'none', `desktop: the board has no frame (${desk.border}, ${desk.outline})`);
-  check(desk.pick.left > desk.board.right && Math.abs(desk.pick.bottom - desk.board.bottom) <= 2 && Math.abs(desk.btn.bottom - desk.board.bottom) <= 2, 'desktop: the picker and the buttons end level with the board');
+  check(desk.pick.right < desk.board.left && Math.abs(desk.pick.bottom - desk.board.bottom) <= 2, 'desktop: the picker is left of the board and ends level with it');
+  check(desk.card.left - desk.board.right > 0 && desk.card.left - desk.board.right <= 60, `desktop: whose move it is stands right beside the board (${Math.round(desk.card.left - desk.board.right)}px)`);
+  check(desk.say.top > desk.board.top + desk.board.height * .35 && desk.say.bottom < desk.board.top + desk.board.height * .75, 'desktop: at eye level, not at the bottom: ' + [desk.say.top, desk.say.bottom, desk.board.top, desk.board.height].map(Math.round));
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
