@@ -1,15 +1,15 @@
 // Does practice carry over, in a real browser: the comparison on the Tactics scorecard, its
 // filters, too few games, phones, and that solving a puzzle on Train adds to the practice log.
-// Run: node test/e2e-carry-over.mjs   (needs playwright and Chrome; starts python's http.server on :8847)
+// Run: node test/e2e-carry-over.mjs   (needs playwright and Chrome; starts python's http.server on :8851)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8847', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8851', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8847/';
+const URL_ = 'http://127.0.0.1:8851/';
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };

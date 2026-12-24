@@ -342,7 +342,7 @@ try {
   // Layout: top menu on desktop, bottom tab bar on phones; every page has the same header.
   for (const [w, h] of [[1400, 860], [390, 800]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'how', 'import', 'masters', 'endgames', 'account']) {
+    for (const v of ['home', 'train', 'library', 'scorecard', 'analysis', 'openings', 'profile', 'how', 'import', 'masters', 'endgames', 'account']) {
       await page.goto(`http://127.0.0.1:8765/#${v}`);
       await page.waitForTimeout(150);
       // On phones the How and Endgames pages leave the bottom bar.
@@ -361,7 +361,7 @@ try {
   }
   // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['weaknesses', '.subnav a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
+  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['week', '.subnav a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
     ['library', '.subnav a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
     await page.click(from === 'home' ? sel : `#view-${from} ${sel}`);
@@ -429,7 +429,7 @@ try {
   check(!(await page.textContent('#view-home')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan), 'Today does not give away an answer');
   check(await page.$eval('#potw', (e) => !!e.closest('#view-practice')), 'Move of the day sits on Practice');
   const links = await page.$$eval('nav a, .subnav a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#weaknesses', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
+  check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu and the tabs link to every report');
   await page.setViewportSize({ width: 1440, height: 900 });
   const first = await page.evaluate(() => ['.ht-board', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
   check(first.every((b) => b <= 900) && Math.abs(first[0] - first[1]) <= 8, `Today fits one screen at 1440x900, and both columns end on one line (${first.join(', ')}px)`);

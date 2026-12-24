@@ -37,7 +37,7 @@ try {
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8767/#weaknesses');
-  check(await page.getAttribute('#wk-body .empty-page .btn.primary', 'href') === '#account/link', 'empty state points to import');
+  check(await page.getAttribute('#pf-body .empty-page .btn.primary', 'href') === '#account/link' && await page.isHidden('#weaknesses') && await page.isHidden('#clock'), 'without games, Your play says how to start and has no empty sections');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await page.goto('http://127.0.0.1:8767/#weaknesses');
@@ -61,8 +61,8 @@ try {
   check(await page.locator('#wk-body table.score').count() === 0 && await page.isVisible('#wk-body .tactics-link a[href="#scorecard"]'), 'the scorecard has its own page, linked from here');
   check(/Most costly/.test(await page.textContent('#wk-body .tactics-link')), 'the link card names the most costly tactic: ' + (await page.textContent('#wk-body .tactics-link')).replace(/\s+/g, ' '));
   // Lounge layout: hero with stats, two columns, badge cards with tips, phase bars, scorecard.
-  check(/Strengths (&|and) weaknesses/.test(await page.textContent('#view-weaknesses h1')) && await page.$eval('#view-weaknesses .subnav a.on', (a) => a.dataset.sub) === 'weaknesses', 'hero title under the tabs of You');
-  check(await page.locator('#view-weaknesses header #w-stats .stat').count() === 4, 'stat cards sit in the hero');
+  check(/Strengths (&|and) weaknesses/.test(await page.textContent('#weaknesses h2')) && await page.$eval('#view-profile .subnav a.on', (a) => a.textContent) === 'Your play', 'its old address opens Your play');
+  check(await page.locator('#weaknesses header #w-stats .stat').count() === 4, 'stat cards sit beside its title');
   check(/What's working/.test(await page.textContent('.sw-col.good h2')) && /What to fix/.test(await page.textContent('.sw-col.bad h2')), 'two columns: working and to fix');
   check(await page.locator('.sw-col.good .wk.core').count() >= 1 && await page.locator('.sw-col.bad .wk.core').count() >= 1, 'core cards in each column');
   const nwk = await page.locator('.wk').count();
@@ -84,19 +84,19 @@ try {
   check(await page.locator('.phase .ph').count() === 3 && await page.locator('.phase .ph.top').count() === 1, 'three phase bars, the biggest marked');
   check(/% of your big mistakes come in the/.test(await page.textContent('.phases .tip')), 'phase tip names the worst phase');
   // Compact: one report card, slim rows, tips folded until you open a row.
-  const wkH = await page.evaluate(() => document.documentElement.scrollHeight);
-  // Taller than before: the Start here plan and the skill profile sit above the report, and the
+  const wkH = await page.$eval('#weaknesses', (e) => Math.round(e.getBoundingClientRect().height));
+  // Taller than before: the Start here plan sits above the report, and the
   // masthead puts the pages on their own row under the title.
-  check(wkH < 1600, `the page is short (${wkH}px at 1200x900)`);
+  check(wkH < 1600, `the section is short (${wkH}px at 1200x900)`);
   const rowHs = await page.$$eval('.wk.core > summary', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   check(rowHs.length > 0 && rowHs.every((h) => h <= 80), 'each finding is a slim row: ' + rowHs.join(','));
   check(await page.locator('.wk[open]').count() === 0 && !(await page.isVisible('.wk.core .tip')), 'tips stay folded at first');
   await page.click('.sw-col.good .wk.core >> nth=0 >> summary');
   check(await page.isVisible('.sw-col.good .wk.core[open] .tip'), 'clicking a row shows its tip');
   check(await page.locator('.also').count() >= 1 && await page.locator('.also[open]').count() === 0, '"also" findings are folded away');
-  check(!(await page.getAttribute('.how-calc', 'open')), 'how it is worked out starts folded');
-  await page.click('.how-calc summary');
-  check(await page.isVisible('.how-calc p'), 'and opens on click');
+  check(!(await page.getAttribute('#weaknesses .how-calc', 'open')), 'how it is worked out starts folded');
+  await page.click('#weaknesses .how-calc summary');
+  check(await page.isVisible('#weaknesses .how-calc p'), 'and opens on click');
   await page.screenshot({ path: '/tmp/weaknesses.png', fullPage: true });
 
   // Start here: the top weakness as a plan, a tactic first, with steps you can act on.
@@ -105,20 +105,20 @@ try {
   check(await page.locator('.plan .pl-steps li').count() >= 4, 'the plan has numbered steps');
   check(await page.isVisible('.plan .pl-practice button[data-set="missed:knight-fork"]') && /Practice 4/.test(await page.textContent('.plan .pl-practice')), 'step 1 practices the 4 positions');
   check(await page.isVisible('.plan .pl-drill a[href="#survival"]'), 'a tactic is drilled further in Puzzle survival');
-  check(!/learn from|model:|Mikhail Tal/i.test(await page.textContent('#view-weaknesses')), 'no comparisons with named players');
+  check(!/learn from|model:|Mikhail Tal/i.test(await page.textContent('#weaknesses')), 'no comparisons with named players');
   check(await page.locator('.pl-checks li').count() >= 2, 'a checklist to use before every move');
   // Is it getting better? The knight forks were all in the oldest games.
   check(/Improving/.test(await page.textContent('.plan h2 .trend.better')), 'the plan says the weakness is improving');
   check(await page.locator('.sw-col.bad .wk .trend').count() >= 1, 'weakness rows carry a trend');
   check(/\d+ of your last \d+ games, against \d+ of the \d+ before/.test(await page.textContent('.plan > .meta')), 'the trend is spelled out: ' + await page.textContent('.plan > .meta'));
-  // The skill profile: eight areas, rated out of 100.
-  check(await page.locator('.profile .sk').count() === 8, 'eight skill areas');
-  const ratings = await page.$$eval('.profile .sk:not(.none) summary b', (els) => els.map((e) => +e.textContent));
+  // The eight areas are the bars above, once on the page; what is behind each opens under them.
+  check(await page.locator('#pf-areas .split-bar').count() === 8 && await page.locator('#weaknesses .sk').count() === 0, 'eight skill areas, shown once');
+  const ratings = await page.$$eval('#pf-areas .split-bar b', (els) => els.map((e) => +e.textContent));
   check(ratings.length >= 4 && ratings.every((r) => r >= 0 && r <= 100), 'rated areas out of 100: ' + ratings.join(','));
-  check(await page.locator('.profile .sk.none').count() >= 1 && /Too few/.test(await page.textContent('.profile .sk.none')), 'areas without enough games say so');
-  check(/typical: \d+%/.test(await page.textContent('.profile .sk[data-area="tactics"] p')), 'an area says what is typical for your rating');
-  await page.click('.profile .sk[data-area="tactics"] summary');
-  check(await page.isVisible('.profile .sk[data-area="tactics"] p.meta'), 'an area opens to how it is measured');
+  check(/Too few/.test(await page.textContent('#pf-areas .bars')), 'areas without enough games say so');
+  check(!await page.isVisible('.pf-behind dl'), 'how each is measured stays folded');
+  await page.click('.pf-behind summary');
+  check(await page.isVisible('.pf-behind [data-area="tactics"] dd') && /typical: \d+%/.test(await page.textContent('.pf-behind [data-area="tactics"] dd')), 'an area says what is typical for your rating');
   await page.click('.plan .pl-practice button');
   await page.waitForFunction(() => location.hash === '#train');
   check(/Missing knight forks/.test(await page.textContent('#f-set')), 'the plan opens its positions in Train');

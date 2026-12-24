@@ -1,12 +1,11 @@
-// The Your clock page (js/clock.js): how much time you had at each move, which big mistakes were
+// Clock management, a section of Your play (js/clock.js): how much time you had at each move, which big mistakes were
 // rushed or came in time trouble, with those positions to practice, and slow easy moves.
 import * as store from './store.js';
 import { Chess } from './vendor/chess.js';
 import { yourPlay } from './your-play.js';
 import { fetchClocks } from './importers.js';
-import { linkedSites, playerOn } from './accounts.js';
+import { playerOn } from './accounts.js';
 import { siteKey } from './sites.js';
-import { emptyHtml, markEmpty } from './empty.js';
 import { clockRecord, clockReport, clockTitle, clockLine, mainHabit, rateText, timeText, WHY, CLOCK } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,29 +25,29 @@ function view() {
   const tc = $('ck-tc').value;
   const games = tc === 'all' ? all : all.filter((g) => g.timeClass === tc);
   const ids = new Set(games.map((g) => g.id));
-  return { all, games, r: clockReport(games, puzzles.filter((p) => ids.has(p.gameId))) };
+  return { games, r: clockReport(games, puzzles.filter((p) => ids.has(p.gameId))) };
 }
 
 export function renderClock(onPractice) {
   if (onPractice) practice = onPractice;
   draw();
-  fill();
+  if (near) fill();
+}
+
+// Older games are looked up only once you get to this part of the page, not on every visit to it.
+let near = false;
+function watch() {
+  new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near) fill(); }).observe($('clock'));
 }
 
 function draw() {
-  const { all, games, r } = view();
+  const { games, r } = view();
   report = r;
-  markEmpty('clock', !all.length);
   $('ck-stats').innerHTML = '';
-  $('ck-title').textContent = r.n ? clockTitle(r) : 'Your clock';
-  if (!all.length) {
-    $('ck-sub').textContent = 'Which mistakes were rushed, which came in time trouble, and where your time went.';
-    $('ck-body').innerHTML = emptyHtml('clock', { linked: linkedSites(store.accounts()).length > 0 });
-    return;
-  }
+  $('ck-title').textContent = r.n ? clockTitle(r) : '';
   if (!r.n) {
     $('ck-sub').textContent = !games.length ? 'You have no games at this time control.'
-      : r.missing.length ? 'Your games were added before clock times were kept, so they are looked up now.'
+      : r.missing.length ? 'Your games were added before clock times were kept, so they are looked up here.'
       : r.daily === games.length ? 'All of these are daily games. With days for every move, there is no clock to manage.'
       : 'None of these games came with clock times. Games from Chess.com and Lichess have them; a pasted PGN often doesn\'t.';
     $('ck-body').innerHTML = games.length && !r.missing.length ? '<div class="acts"><a class="btn primary" href="#import">Add games</a></div>' : '';
@@ -152,7 +151,7 @@ async function fill() {
   const games = missing.filter((g) => !failed.has(g.id));
   if (!games.length) return say(missing.length ? lost(missing.length) : '');
   filling = true;
-  const open = () => !$('view-clock').hidden;
+  const open = () => !$('view-profile').hidden;
   const hold = store.holdSaves();
   let n = 0;
   const step = () => {
@@ -184,6 +183,7 @@ async function fill() {
 const lost = (n) => `The clock times of ${plural(n, 'game')} could not be looked up. They are tried again the next time you open the site.`;
 
 export function wireClock() {
+  watch();
   $('ck-tc').addEventListener('change', () => renderClock());
   $('ck-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;

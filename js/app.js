@@ -79,10 +79,12 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
-const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'clock', 'openings', 'friends'];
+// Your play holds what used to be two pages of their own. Their addresses open it at that section.
+const PARTS = { weaknesses: 'profile', clock: 'profile' };
+const YOU_VIEWS = ['profile', 'week', 'openings', 'friends'];
 const SECTION = { done: 'home', library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', lines: 'practice', threats: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'weaknesses', 'profile', 'week', 'clock', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -91,12 +93,14 @@ function route() {
   // there is an account or a linked username to manage.
   if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
-  if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
+  const moved = location.hash !== lastHash;
+  if (lastHash !== null && moved) scrollTo(0, 0);
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
   const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
   if (fromFriend) name = 'train';
-  const v = VIEWS.includes(name) ? name : 'home';
+  const part = PARTS[name] ? name : null;
+  const v = VIEWS.includes(name) ? name : PARTS[name] || 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   const section = SECTION[v] || v;
   document.documentElement.dataset.page = v;
@@ -115,10 +119,8 @@ function route() {
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
-  if (v === 'weaknesses') renderWeaknesses(practiceSet);
-  if (v === 'profile') renderProfile();
+  if (v === 'profile') renderPlay();
   if (v === 'week') renderWeek(arg, practiceSet);
-  if (v === 'clock') renderClock(practiceSet);
   if (v === 'friends') showFriends();
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
@@ -138,8 +140,16 @@ function route() {
   else if (v === 'threats') showThreats(arg);
   else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
+  if (part && moved) $(part).scrollIntoView();
 }
 addEventListener('hashchange', route);
+
+// Your play: the numbers, then what is behind them. Without games there is only the first part.
+function renderPlay() {
+  const any = renderProfile();
+  for (const id of Object.keys(PARTS)) $(id).hidden = !any;
+  if (any) { renderWeaknesses(practiceSet); renderClock(practiceSet); }
+}
 
 // Your play: a switch between Chess.com and Lichess, shown when your games come from both, plus
 // All games when both accounts are linked. One choice for the three pages; picking one draws the page again.
@@ -1687,7 +1697,7 @@ store.fixOldClear();
 // Another tab changed the puzzles (cleared them, say): draw the open page again from what it saved.
 store.onOtherTab(() => {
   if (cur && !getPuzzle(cur.p.id)) cur = null;
-  if (['home', 'done', 'practice', 'finish', 'threats', 'library', 'scorecard', 'settings', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
+  if (['home', 'done', 'practice', 'finish', 'lines', 'threats', 'library', 'scorecard', 'settings', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
   badges();
   if (!cur && !$('view-train').hidden) nextPuzzle();
 });
