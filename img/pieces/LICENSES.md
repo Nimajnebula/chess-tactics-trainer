@@ -4,11 +4,11 @@ The drawings come from [Lichess's copy](https://github.com/lichess-org/lila/tree
 
 ## Staunton
 
-Maurizio Monge ("celtic", [chess-art](https://github.com/maurimo/chess-art)), MIT, text below. Changed here: the shading of the white pieces is a neutral gray instead of blue-green.
+Maurizio Monge ("celtic", [chess-art](https://github.com/maurimo/chess-art)), MIT, text below. Changed here: the shading of the white pieces is a neutral gray instead of blue-green, outlines are stronger, and the black pieces are darker with light lines and a thin light rim.
 
 ## Fantasy
 
-Maurizio Monge ("fantasy", [chess-art](https://github.com/maurimo/chess-art)), MIT, text below.
+Maurizio Monge ("fantasy", [chess-art](https://github.com/maurimo/chess-art)), MIT, text below. Changed here: stronger outlines, and the black pieces are darker with light lines and a thin light rim.
 
 ## Merida
 
@@ -16,7 +16,7 @@ Armando Hernandez Marroquin, GPLv2 or later.
 
 ## Paper Cut
 
-[Nikolay Anzarov](https://nikoichu.itch.io/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Unchanged.
+[Nikolay Anzarov](https://nikoichu.itch.io/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed here: the outline of the white pieces is darker.
 
 ## Cartoon
 

@@ -65,8 +65,8 @@ test('a board preview is eight real squares, light and dark in turn', () => {
   assert.equal([...one.matchAll(/class="ms( dark)?"/g)].map((m) => (m[1] ? 'd' : 'l')).join(''), 'ldlddldl');
 });
 test('no checkerboard is drawn as a gradient: its edges come out crooked at 125% and 150%', () => assert.doesNotMatch(css, /repeating-conic-gradient/));
-test('the first boards kept their colors', () => {
-  const was = { slate: '#e6e9f1 #98a4bf', walnut: '#f0d9b5 #b58863', green: '#eeeed2 #769656', blue: '#e4edf5 #6f9ac4', gray: '#e9e9e9 #929292', rosewood: '#f3e2d6 #b0705f', purple: '#ece7f5 #9b86c6' };
+test('the first boards kept their colors, except Slate, which was the same as Match', () => {
+  const was = { walnut: '#f0d9b5 #b58863', green: '#eeeed2 #769656', blue: '#e4edf5 #6f9ac4', gray: '#e9e9e9 #929292', rosewood: '#f3e2d6 #b0705f', purple: '#ece7f5 #9b86c6' };
   for (const [b, c] of Object.entries(was)) { const v = vars('board', b); assert.equal(`${v['--light-sq']} ${v['--dark-sq']}`, c, b); assert.ok(!v['--tex-l'], b); }
 });
 for (const b of names('board').slice(LOOKS.board.kinds[1][1])) test(`${b} board: both pictures exist and are small`, () => {
@@ -103,6 +103,36 @@ for (const b of names('board').filter((x) => x !== 'match')) test(`${b} board: t
   assert.ok(apart(v['--light-sq'], v['--last-l']) > 35 && apart(v['--dark-sq'], v['--last-d']) > 35);
   assert.ok(apart(v['--last-l'], v['--last-d']) > 60 && apart(v['--last-d'], v['--pick']) > 45);
 });
+
+test('no two boards are the same color: Match under every site color, and each board to pick', () => {
+  const board = (v, l, d) => [rgb(v[l]), rgb(v[d])];
+  const plain = names('board').slice(1, LOOKS.board.kinds[1][1]).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
+  const stone = names('board').slice(LOOKS.board.kinds[1][1]).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
+  const match = names('colors').map((c) => [`match, ${c}`, ...board(vars('colors', c), '--own-l', '--own-d')]);
+  const far = (a, b) => Math.hypot(...[1, 2].flatMap((k) => a[k].map((x, i) => x - b[k][i])));
+  for (const m of match) for (const b of [...plain, ...stone]) assert.ok(far(m, b) >= 28, `${m[0]} and ${b[0]}: ${far(m, b)}`);
+  plain.forEach((a, i) => plain.slice(i + 1).forEach((b) => assert.ok(far(a, b) >= 28, `${a[0]} and ${b[0]}: ${far(a, b)}`)));
+});
+for (const c of names('colors')) test(`${c}: its own board shows the squares, the last move and a picked piece apart`, () => {
+  const v = vars('colors', c);
+  assert.ok(contrast(rgb(v['--own-l']), rgb(v['--own-d'])) >= 1.9);
+  assert.ok(apart(v['--own-l'], v['--own-last-l']) > 35 && apart(v['--own-d'], v['--own-last-d']) > 35);
+  assert.ok(apart(v['--own-last-l'], v['--own-last-d']) > 60 && apart(v['--own-last-d'], v['--own-pick']) > 45);
+});
+
+for (const p of ['staunton', 'fantasy']) test(`${p}: black pieces have light lines on a dark body, a black outline and a light rim`, () => {
+  for (const x of 'KQRBNP') {
+    const svg = readFileSync(at(`img/pieces/${p}/b${x}.svg`), 'utf8');
+    const line = svg.match(/\.stroke-color\{stroke:(#[0-9a-f]{6})\}/)[1];
+    for (const [, body] of svg.matchAll(/stop-color="(#[0-9a-f]{6})"/g)) assert.ok(contrast(rgb(line), rgb(body)) >= 4.5, `${x} ${body}`);
+    assert.match(svg, /id="rim"[^>]*stroke="#fff"/);
+    assert.match(svg, /id="boundary"[^>]*stroke="#000"/);
+  }
+});
+test('papercut: white pieces have a dark outline, so they show on light squares', () => {
+  for (const x of 'KQRBNP') assert.match(readFileSync(at(`img/pieces/papercut/w${x}.svg`), 'utf8'), /stroke:#000;stroke-width:2;[^"]*stroke-opacity:\.85/, x);
+});
+test('a piece on the board has no soft shadow, which blurs its edge', () => assert.doesNotMatch(css.match(/^\.pc \{[^}]*\}/m)[0], /filter|shadow/));
 
 for (const p of names('pieces')) test(`${p} pieces: twelve scalable drawings, with nothing in them that runs or loads`, () => {
   const v = vars('pieces', p);
