@@ -159,7 +159,7 @@ export function displayName(accounts = {}, games = [], firstSeen = () => 0) {
     || firstPlayer(games, 'Chess.com', firstSeen) || firstPlayer(games, 'Lichess', firstSeen);
 }
 
-// Your own games, for the Your play pages (Profile, Strengths & weaknesses, Openings): games
+// Your own games, for the Your play pages (Your play, Your week, Openings): games
 // you import from another player (a brother's, a streamer's) still make puzzles, but they
 // don't count as your play. On each site, your games are the ones played by your linked
 // account, or with nothing linked, by whoever played the first games imported from that site.

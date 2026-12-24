@@ -51,7 +51,7 @@ export const AREAS = [
   {
     key: 'time', name: 'Clock management', min: 5,
     check: 'Play the obvious moves quickly and keep time in hand for the critical moment.',
-    drill: { href: '#clock', label: 'Your clock' },
+    drill: { href: '#clock', label: 'Clock management' },
   },
 ];
 const BY_KEY = new Map(AREAS.map((a) => [a.key, a]));

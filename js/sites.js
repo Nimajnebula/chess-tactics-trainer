@@ -1,5 +1,5 @@
 // Which account the Your play pages look at: only Chess.com, only Lichess, or all games.
-// One choice for Profile, Strengths & weaknesses and Openings, kept between visits.
+// One choice for Your play, Your week and Openings, kept between visits.
 import { linkedSites } from './accounts.js';
 
 // A new key: under the old one (tactics-trainer.site-view) All games was the default, so a

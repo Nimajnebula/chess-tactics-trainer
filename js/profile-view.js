@@ -1,5 +1,6 @@
-// The You page: the share of the points you take as the page itself, your ratings, the eight skill
-// areas and your openings as bars split between you and your opponents, then your puzzle rating.
+// The Your play page: the share of the points you take as the page itself, your ratings, the eight
+// skill areas and your openings as bars split between you and your opponents. Strengths and weaknesses
+// (js/weaknesses-view.js) and Clock management (js/clock-view.js) follow, then your puzzle rating.
 import * as store from './store.js';
 import { isBasic } from './basics.js';
 import { bySite, siteKey } from './sites.js';
@@ -7,7 +8,7 @@ import { displayName } from './accounts.js';
 import { yourPlay } from './your-play.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
-import { skillProfile, area, AREAS } from './skills.js';
+import { skillProfile, scaleText, area, AREAS } from './skills.js';
 import { loadMotifs } from './weaknesses-view.js';
 import { BEST_KEY } from './survival-view.js';
 import { ratingLabel } from './rating.js';
@@ -41,9 +42,9 @@ export function profileData() {
 // One bar: your part of it from the left, the rest is what the others take.
 const bar = (name, v, { key = '', note = '', empty = 'Too few games', go = '' } = {}) => `<div class="split-bar ${bandOf(v)}"${key ? ` data-area="${key}"` : ''}><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? empty}"${note ? ` title="${esc(note)}"` : ''}>${v == null ? `<em>${empty}</em>` : `<i style="width:${v}%"></i><b style="${v < 14 ? `left:${v}%` : `right:${100 - v}%`}" class="${v < 14 ? 'out' : ''}">${v}</b>`}</div>${go}</div>`;
 
+// Says whether there are games to look at.
 export function renderProfile() {
-  const body = $('pf-body');
-  if (!body) return;
+  const body = $('pf-body'), end = $('pf-end');
   const { site, games, mine, prof, head, ratings } = profileData();
   const mineRating = store.puzzleRating();
   // Your name: your linked Chess.com account, else Lichess (never just the last import).
@@ -59,8 +60,9 @@ export function renderProfile() {
     $('pf-sub').textContent = 'Eight areas of your play, each measured against players of your rating.';
     body.innerHTML = `<section class="empty-page areas"><div><h2>Five games are enough to start</h2><p>Each area gets a number from 0 to 100, where 50 is level with your opponents. The lowest one is where practice pays most.</p>
         <div class="acts"><a class="btn primary" href="${linkedSites(store.accounts()).length ? '#import' : '#account/link'}">Add my games</a></div></div>
-      <dl>${AREAS.map((a) => `<div><dt>${esc(plain(a.name))}</dt><dd>${esc(a.check)}</dd></div>`).join('')}</dl></section>${mineRating ? ratingSectionHtml(mineRating) : ''}`;
-    return;
+      <dl>${AREAS.map((a) => `<div><dt>${esc(plain(a.name))}</dt><dd>${esc(a.check)}</dd></div>`).join('')}</dl></section>`;
+    end.innerHTML = mineRating ? ratingSectionHtml(mineRating) : '';
+    return false;
   }
   $('pf-name').textContent = share == null ? 'Your play' : `You take ${share}% of the points`;
   const where = site === 'all' ? [...new Set(games.map((g) => SITE[siteKey(g)] || g.site))].filter(Boolean) : [SITE[site]];
@@ -78,20 +80,23 @@ export function renderProfile() {
   const ops = openingStats(games, []).filter((o) => o.name).slice(0, 8);
   body.innerHTML = `
     ${guesses.length ? `<p class="meta pf-guess">Counting ${esc(guesses.join(' and '))} as yours because they were imported first. Not you? <a href="#account/link">Link your account</a>.</p>` : ''}
+    <p class="pf-jump"><a href="#weaknesses">Strengths and weaknesses</a><a href="#clock">Clock management</a></p>
     <div class="pf-two">
       <section id="pf-areas"><h2>Against players of your rating</h2>
         <p>${low ? `50 is level. ${esc(plain(low.name))} is where you lose the most.` : 'Each area gets a number once a few more games are in.'}</p>
         <div class="bars">${bars}</div>
-        <div class="acts"><a class="txt" href="#weaknesses">Strengths and weaknesses</a></div>
+        ${prof.rated ? `<details class="how-calc pf-behind"><summary>The numbers behind these</summary><p class="meta">${esc(scaleText(prof))}</p><dl>${prof.areas.map((a) => `<div data-area="${a.key}"><dt>${esc(plain(a.name))}</dt><dd>${esc(a.line)}${a.early ? ' Few games so far, so this is an early estimate.' : ''}</dd></div>`).join('')}</dl></details>` : ''}
         ${prof.older ? `<p class="meta pf-older">${prof.older === 1 ? '1 game was' : `${prof.older} games were`} analyzed before these numbers got more precise, so ${prof.older === 1 ? 'it counts' : 'they count'} only in part. <a href="#import">Import ${prof.older === 1 ? 'it' : 'them'} again</a> for sharper ones.</p>` : ''}</section>
       <section id="pf-ops"><h2>Your score by opening</h2>
         <p>Wins count one, draws a half.</p>
         <div class="bars">${ops.map((o) => bar(`${o.name}${ops.some((x) => x !== o && x.name === o.name) ? (o.color === 'w' ? ', White' : ', Black') : ''}`, o.score, { note: `${o.n} game${o.n === 1 ? '' : 's'} as ${o.color === 'w' ? 'White' : 'Black'}` })).join('') || '<p class="meta">Your openings show up here with your games.</p>'}</div>
         <div class="acts"><a class="txt" href="#openings">All your openings</a></div></section>
-    </div>
+    </div>`;
+  end.innerHTML = `
     <dl class="pf-facts" aria-label="More numbers">
       ${[[`${head.record.win}-${head.record.loss}-${head.record.draw}`, 'won, lost, drawn'], overallOf(prof) != null && [overallOf(prof), 'the eight areas on average'], head.chances != null && [`${head.chances}%`, 'of your chances taken'], [head.solved, 'puzzles solved'], head.survival && [head.survival, 'best Survival run']].filter(Boolean).map(([n, l]) => `<div><dd>${esc(n)}</dd><dt>${l}</dt></div>`).join('')}
     </dl>
     ${ratingSectionHtml(mineRating)}`;
-  wireRatingChart(body);
+  wireRatingChart(end);
+  return true;
 }

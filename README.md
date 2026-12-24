@@ -24,7 +24,7 @@ Seven pages, in the top bar (at the bottom of the screen on phones), and Setting
 - **Survival**: puzzles that get harder until three mistakes end the run (`js/survival.js`).
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day and links to the Tactics scorecard, Strengths and weaknesses and How it works under them.
-- **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. *Your clock* (`js/clock.js`) reads the clock times in your games: which big mistakes were rushed, which came in time trouble, and where time went on easy moves. Games imported before clock times were kept are looked up once. Strengths and weaknesses, the Tactics scorecard, Openings and Friends are its other tabs. *Does practice carry over?*, on the Tactics scorecard, compares how often you found each tactic you practiced before you started and since (`js/carry-over.js`). It needs 8 chances on each side, and calls a change a change only when luck would rarely make one that big.
+- **You**: *Your play* is how many of the points you take, your ratings and the eight skill areas, then your strengths and weaknesses and how you manage your clock, all on one page. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. The *Clock management* section of Your play (`js/clock.js`) reads the clock times in your games: which big mistakes were rushed, which came in time trouble, and where time went on easy moves. Games imported before clock times were kept are looked up once. The Tactics scorecard, Openings and Friends are its other tabs. *Does practice carry over?*, on the Tactics scorecard, compares how often you found each tactic you practiced before you started and since (`js/carry-over.js`). It needs 8 chances on each side, and calls a change a change only when luck would rarely make one that big.
 - **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the site's colors, the board and the pieces (`js/theme.js`), adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
 **The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
@@ -123,7 +123,7 @@ Opening names come from Chess.com's and Lichess's own opening data. Games analyz
 
 ## Core strengths and weaknesses
 
-The **Strengths & weaknesses** page looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practice exactly those puzzles. It looks for:
+The **Strengths and weaknesses** section of Your play looks across all your analyzed games for the patterns behind your mistakes and ranks them by how many games they affect. The top three are your core weaknesses; each says how often it happened, gives one piece of advice, and has a button to practice exactly those puzzles. It looks for:
 
 - **tactics you missed or walked into**: knight forks, other forks, pins, skewers, discovered attacks and checks, checkmates, back-rank mates, free (hanging) pieces and promotions. Each puzzle's best line is checked for the tactic you missed, and the opponent's best reply for the one your move allowed (`js/motifs.js`);
 - **trouble out of the opening**: a blunder by move 15, or already worse at move 15;
@@ -294,7 +294,7 @@ node test/e2e-daily.mjs              # Move of the day, with a mocked shared dat
 node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzle it finds
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
-node test/e2e-clock.mjs              # Your clock: rushed mistakes, time trouble, older games
+node test/e2e-clock.mjs              # Clock management: rushed mistakes, time trouble, older games
 node test/e2e-threats.mjs            # Spot the threat: find the opponent's move, then your answer
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend

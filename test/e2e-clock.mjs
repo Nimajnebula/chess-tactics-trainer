@@ -66,7 +66,7 @@ async function open(viewport, saved = state, extra = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL_ + '#clock');
-  await page.waitForSelector('#view-clock:not([hidden])');
+  await page.waitForSelector('#clock:not([hidden])');
   return { ctx, page, asked,
     text: async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim(),
     fits: () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -82,9 +82,9 @@ try {
   check(await page.locator('.ck-dot').count() >= 35 && await page.locator('.ck-dot.trouble').count() > 0, 'the chart has the mistakes on it');
   const counts = await page.$$eval('#ck-mistakes .wr-cost span', (x) => x.map((e) => parseInt(e.textContent, 10)));
   check(counts.length === 3 && counts.reduce((a, b) => a + b) === 45, `every mistake is in one group: ${counts}`);
-  check(await page.locator('#view-clock .primary').count() === 1, 'one main button');
+  check(await page.locator('#clock .primary').count() === 1, 'one main button');
   check(await page.locator('.ck-easy li').count() === 5 && /taking back, against/.test(await text('.ck-easy')), 'slow easy moves are listed');
-  check(await page.locator('#view-clock .subnav a.on').textContent() === 'Your clock' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a tab of You');
+  check(await page.locator('#view-profile .subnav a.on').textContent() === 'Your play' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a section of Your play, under You');
   await d.shot('desktop');
   const at = await page.locator('.ck-dot.rushed').first().boundingBox();
   await page.mouse.move(at.x + 5, at.y + 5);
@@ -110,18 +110,27 @@ try {
   await o.page.reload();
   await o.page.waitForFunction(() => /1 game could not/.test(document.querySelector('#ck-status').textContent));
   check(!o.asked.slice(before).some((u) => /_ids/.test(u)), 'a game that has them is not asked for again');
+  const seen = o.asked.length;
+  await o.page.setViewportSize({ width: 1280, height: 400 });
+  await o.page.goto(URL_ + '#profile'); await o.page.evaluate(() => scrollTo(0, 0)); await o.page.reload();
+  await o.page.waitForSelector('.pf-two');
+  await o.page.evaluate(() => scrollTo(0, 0));
+  await o.page.waitForTimeout(500);
+  check(o.asked.length === seen, `nothing is looked up until you scroll to the clock (${o.asked.length - seen})`);
+  await o.page.click('.pf-jump a[href="#clock"]');
+  await o.page.waitForFunction(() => /1 game could not/.test(document.querySelector('#ck-status').textContent));
+  check(o.asked.length > seen, 'then it is');
   await o.ctx.close();
 
-  const say = async (gs, re, msg) => { const n = await open({ width: 1280, height: 860 }, stateOf(gs)); await n.page.waitForFunction((r) => new RegExp(r).test(document.querySelector('#view-clock').textContent), re); check(await n.page.locator('.ck-chart').count() === 0 && !n.asked.length, msg); await n.ctx.close(); };
+  const say = async (gs, re, msg) => { const n = await open({ width: 1280, height: 860 }, stateOf(gs)); await n.page.waitForFunction((r) => new RegExp(r).test(document.querySelector('#clock').textContent), re); check(await n.page.locator('.ck-chart').count() === 0 && !n.asked.length, msg); await n.ctx.close(); };
   const base = Object.values(games)[0];
   await say({ x: { ...base, id: 'pgn:x', url: null, tm: false } }, 'None of these games came with clock times', 'games without clock times say why');
   await say({ x: { ...base, tm: undefined, timeClass: 'daily' } }, 'daily games', 'daily games have no clock to manage');
-  await say({}, 'Where your time goes', 'without games it says what will be here');
 
   const p = await open({ width: 360, height: 700 });
   await p.page.waitForSelector('.ck-dot');
   check(await p.fits(), 'the page fits a phone');
-  check(await p.page.isVisible('#view-clock .submenu') && !await p.page.isVisible('#view-clock .subnav'), 'a phone has the one menu');
+  check(await p.page.isVisible('#view-profile .submenu') && !await p.page.isVisible('#view-profile .subnav'), 'a phone has the one menu');
   await p.shot('phone');
   await p.page.locator('.ck-dot').last().scrollIntoViewIfNeeded();
   const t = await p.page.locator('.ck-dot').last().boundingBox();

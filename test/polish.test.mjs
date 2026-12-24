@@ -64,7 +64,7 @@ test('American spelling in the page text', () => {
 
 test('Home is the first page and the default route', () => {
   assert.ok(html.indexOf('id="view-home"') < html.indexOf('id="view-train"'));
-  assert.match(app, /const v = VIEWS\.includes\(name\) \? name : 'home';/);
+  assert.match(app, /const v = VIEWS\.includes\(name\) \? name : PARTS\[name\] \|\| 'home';/);
   assert.match(html, /<a href="#home" data-view="home">/);
   assert.match(html, /<a class="brand" href="#home">/);
 });
@@ -130,7 +130,7 @@ test('Train is the puzzle, the board and the evaluation: no strip of other puzzl
 
 test('no label above a title: only the tabs of the section', () => {
   assert.doesNotMatch(html, /class="eyebrow"/);
-  for (const v of ['library', 'scorecard', 'masters', 'lines', 'profile', 'weaknesses', 'openings', 'friends']) {
+  for (const v of ['library', 'scorecard', 'masters', 'lines', 'profile', 'week', 'openings', 'friends']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
@@ -163,7 +163,7 @@ test('one card style: 16px corners and the softer shadow', () => {
 
 test('Today has no grid of links: every report is a word in the menu or a tab', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
-  for (const v of ['weaknesses', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  for (const v of ['week', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
   assert.match(html, /<a href="#masters" data-sub="masters"/);
   for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"`), v);
 });
@@ -195,4 +195,13 @@ test('the Masters gallery draws its first boards at once and the rest over the n
   assert.match(js, /fillThumbs\(later, \(\) => gen === galleryGen, '#m-games'\)/);
   assert.match(js, /fillThumbs\(later, \(\) => gen === lib\.gen, '#m-lib-games'\)/);
   assert.match(css, /\.mini\.mwait \{ background: color-mix\(in srgb, var\(--light-sq\), var\(--dark-sq\)\)/);
+});
+
+// Two browser tests on one port share a server when they run at once, and the first to finish stops it for both.
+test('every browser test has a port of its own', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dir = new URL('./', import.meta.url);
+  const ports = readdirSync(dir).filter((f) => /^e2e.*\.mjs$/.test(f)).map((f) => readFileSync(new URL(f, dir), 'utf8').match(/'http\.server', '(\d+)'/)?.[1]).filter(Boolean);
+  assert.ok(ports.length > 30);
+  assert.deepEqual(ports.filter((p, i) => ports.indexOf(p) !== i), []);
 });

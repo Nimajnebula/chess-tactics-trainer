@@ -1,14 +1,14 @@
 // Browser test: a saved puzzle whose answer still leaves you losing badly is not shown on
 // Train, Home, the Collection or Survival, nor counted, and stays saved for the reports.
-// Run: node test/e2e-losing.mjs   (needs playwright and Chrome; starts python's http.server on :8797)
+// Run: node test/e2e-losing.mjs   (needs playwright and Chrome; starts python's http.server on :8852)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8797', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8852', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8797/';
+const URL_ = 'http://127.0.0.1:8852/';
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
