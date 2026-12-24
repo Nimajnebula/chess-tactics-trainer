@@ -18,6 +18,7 @@ import {
   GRADES, GRADE_ORDER, DEPTHS, gameMoves, reviewGame, gradeMoves, bookPlies, sideSummary, explain, reviewPuzzles,
   userColorOf, arrowCoords, shownAccuracy, gamePerformance, lichessCps, lichessAccuracy, lichessAcpl, scoreText, whiteWin, lineSan, saveReview, findReview, loadReviews, puzzleStep,
 } from './review.js';
+import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -360,7 +361,7 @@ export async function openGame(game, saved = null, { atTurn = false } = {}) {
     game, moves, fens, headers, depth,
     evals: cached ? cached.evals : [],
     graded: [], puzzles: [], ply: 0, orient: game.userColor, showBest: true,
-    explore: null, solving: null, running: !cached, atTurn,
+    explore: null, solving: null, running: !cached, atTurn, coach: new Map(),
   };
   picking = false;
   setWin('analysis', null);
@@ -687,6 +688,47 @@ function why(g) {
   const text = explain(g, who(g.color)).replace(/^\S+ \S+ is (an? (mistake|inaccuracy|blunder)|the best move)\. ?/, '');
   return text ? `<p>${esc(text)}</p>` : '';
 }
+// The coach's words on a graded move: why the best move is best, and what a bad one allowed.
+// Asked for once the game is analyzed and you stop on a move, then kept while the game is open.
+const BAD = ['inaccuracy', 'mistake', 'blunder', 'miss'];
+function coachHtml(g, pz) {
+  if (!g.bestUci || g.grade === 'book' || g.grade === 'forced') return '';
+  const c = rv.coach.get(g.i);
+  if (!c) askCoach(g.i, () => moveQuestion(g), () => rv.ply === g.i + 1 && !rv.solving && !rv.explore);
+  if (!c?.text) return '';
+  // A move that is a puzzle you haven't solved: its answer isn't explained yet.
+  const spoils = pz && !rv.showPlayed && !isSolved(store.get(pz.id) || {});
+  const said = [spoils ? '' : c.text.best, BAD.includes(g.grade) ? c.text.played : ''].filter(Boolean).join(' ');
+  return said ? `<p class="coach">${esc(said)}</p>` : '';
+}
+function moveQuestion(g) {
+  const { moves, evals } = rv;
+  const m = moves[g.i], [best, second] = evals[g.i].lines, reply = evals[g.i + 1].lines[0];
+  const foe = who(g.color === 'w' ? 'b' : 'w');
+  const same = { fen: m.before, prior: exchangeBefore(moves, g.i), bestWin: g.bestWin };
+  // As good as Stockfish's choice: the move that was played is the one to explain.
+  if (g.grade === 'best' || g.grade === 'great' || g.grade === 'brilliant') {
+    if (m.lan !== best.pv[0]) return { ...same, best: m.lan, line: [m.lan, ...(reply?.pv || [])], mate: reply?.mate < 0 ? 1 - reply.mate : null };
+    return { ...same, best: m.lan, line: best.pv, mate: best.mate, secondWin: second?.win };
+  }
+  return { ...same, best: best.pv[0], line: best.pv, mate: best.mate, secondWin: second?.win,
+    playedUci: m.lan, playedSan: m.san, playedPrior: exchangeBefore(moves, g.i + 1), reply: { line: reply?.pv || [], mate: reply?.mate },
+    by: who(g.color), foe: foe === 'You' ? 'you' : foe };
+}
+async function askCoach(key, question, wanted) {
+  const mine = rv;
+  if (mine.running || mine.checking || mine.coach.has(key)) return;
+  mine.coach.set(key, {});
+  try {
+    // Stepping quickly through a game doesn't ask about every move on the way.
+    await new Promise((r) => setTimeout(r, 120));
+    if (rv !== mine || !wanted()) { mine.coach.delete(key); return; }
+    const text = await coachFor(question(), await getEngine());
+    mine.coach.set(key, { text });
+    // Only the words are drawn again: redrawing the board would drop a piece you just picked up.
+    if (rv === mine && wanted() && (!rv.solving || rv.solving.done)) renderPanel(current());
+  } catch (e) { console.warn(e); }
+}
 function who(color) {
   if (color === rv.game.userColor) return 'You';
   return rv.game.opponent || (color === 'w' ? rv.headers.White : rv.headers.Black) || (color === 'w' ? 'White' : 'Black');
@@ -725,10 +767,14 @@ function renderPanel(cur) {
   let focus, nextBest = '';
   if (rv.solving) {
     const s = rv.solving;
+    askCoach(s.p.id, () => puzzleQuestion(s.p, { moves: rv.moves }), () => rv.solving === s);
+    const c = rv.coach.get(s.p.id)?.text;
+    const said = c ? [c.best, c.played].filter(Boolean).join(' ') : '';
     focus = `<div class="rv-solve cat-${s.p.category}"><div class="card-top">${s.done ? `<span class="chip ${s.p.category}">${CAT[s.p.category]}</span>` : ''}<span class="meta">Move ${s.p.moveNo}</span></div>
       <h2><span class="turn ${s.p.userColor}"></span>${s.p.userColor === 'w' ? 'White' : 'Black'} to move</h2>
       <p class="meta">In the game you played ${esc(s.p.playedSan)}. ${s.p.solution.length > 1 ? `Find the line (${Math.ceil(s.p.solution.length / 2)} moves).` : ''}</p>
       <p class="status ${s.cls}" aria-live="polite">${esc(s.msg)}</p>
+      ${s.done && said ? `<p class="coach">${esc(said)}</p>` : ''}
       ${s.done ? '<p class="meta rv-play-on">Play any move on the board to keep analyzing from here.</p>' : ''}
       <div class="row">${s.done ? '<button type="button" data-act="unsolve" class="primary">Back to the game</button>'
         : '<button type="button" data-act="hint">Hint</button><button type="button" data-act="answer">Show answer</button><button type="button" data-act="unsolve" class="ghost">Back to the game</button>'}</div></div>`;
@@ -746,6 +792,7 @@ function renderPanel(cur) {
     const pz = rv.puzzles.find((p) => p.ply === g.i);
     focus = `<div class="rv-move g-${g.grade}"><p class="rv-grade" data-grade="${g.grade}"><b>${esc(`${g.moveNo}${g.color === 'b' ? '\u2026' : '.'} ${g.san}`)}, ${GRADE_WORDS[g.grade]}</b></p>
       ${why(g)}
+      ${coachHtml(g, pz)}
       ${bad && g.bestUci && (!pz || rv.showPlayed) ? `<p class="meta">Best line: ${esc(lineSan(moves[g.i].before, rv.evals[g.i]?.lines[0]?.pv, 6).join(' '))}</p>` : ''}
       ${pz ? `<div class="row"><button type="button" class="primary" data-solve="${esc(pz.id)}">${isSolved(store.get(pz.id) || {}) ? 'Solve it again' : 'Try it yourself'}</button></div>` : ''}
       ${bad && g.bestUci ? `<p class="row"><button type="button" class="link" data-act="show-played">${rv.showPlayed ? 'Hide the comparison' : 'Compare with the best move'}</button></p>` : ''}</div>`;

@@ -76,6 +76,9 @@ try {
   await page.click('#p-show');
   await page.waitForSelector('#p-next');
   check(await page.evaluate(() => document.getElementById('p-next').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top), 'Next puzzle is on the first screen');
+  await page.waitForFunction(() => (document.querySelector('#puzzle-card .coach')?.textContent || '').length > 20, null, { timeout: 30000 });
+  check(await page.evaluate(() => { const c = document.querySelector('#puzzle-card .coach').getBoundingClientRect(); return c.top >= document.getElementById('p-next').getBoundingClientRect().bottom && c.right <= innerWidth; }), 'why the move is best comes under it: ' + await page.textContent('#puzzle-card .coach'));
+  if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH, fullPage: true });
   check(await page.evaluate(() => [...document.querySelectorAll('#view-train .train button')].filter((b) => b.checkVisibility() && b.offsetWidth > 1).every((b) => b.getBoundingClientRect().height >= 44)), 'every button on Train is at least 44px tall');
 
   // Your puzzles: the search box has the plain one-pixel border, and fills the row.

@@ -52,6 +52,9 @@ try {
   await page.waitForSelector('.rv-puzzles [data-solve]', { state: 'attached', timeout: 30000 }).catch(() => {});
   // It opens at the move that cost the most, with the puzzle one click away.
   check(/^7\. a3, a missed chance/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('.rv-say [data-solve]'), 'the game opens at the move that cost the most: ' + (await page.textContent('.rv-grade')).trim());
+  await page.waitForSelector('.rv-move .coach', { timeout: 30000 });
+  const lost = await page.textContent('.rv-move .coach');
+  check(/^Your a3 /.test(lost) && !/Bxf7/.test(lost), 'the coach says what 7. a3 cost, and keeps the unsolved puzzle\'s answer: ' + lost);
   await page.click('.rv-more summary');
   check(true, 'analysis finished');
   check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
@@ -112,6 +115,9 @@ try {
   await page.waitForTimeout(900);
   await page.click('[data-sq="c3"]'); await page.click('[data-sq="d5"]');
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.rv-solve .status')?.textContent || ''));
+  await page.waitForSelector('.rv-solve .coach', { timeout: 30000 });
+  check(/^Bxf7\+ forces mate in 2/.test(await page.textContent('.rv-solve .coach')), 'solved, the coach explains the move: ' + await page.textContent('.rv-solve .coach'));
+  if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
   check(/It rests for a week now/.test(await page.textContent('.rv-solve .status')), 'solving it says when it comes back');
   const stored = await page.evaluate((pid) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[pid], id);
   check(stored?.solved === 1, 'the puzzle is saved as solved');

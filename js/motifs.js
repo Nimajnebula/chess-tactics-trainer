@@ -2,7 +2,7 @@
 // free pieces. Pure functions on FEN strings, no engine and no DOM.
 import { Chess } from './vendor/chess.js';
 
-const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const FILES = 'abcdefgh';
 const DIRS = {
   b: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
@@ -13,10 +13,10 @@ DIRS.q = [...DIRS.b, ...DIRS.r];
 const sq = (f, r) => `${FILES[f]}${r + 1}`;
 const coords = (s) => [FILES.indexOf(s[0]), +s[1] - 1];
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
-const toMove = (m) => (typeof m === 'string' && UCI.test(m) ? { from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] } : m);
+export const toMove = (m) => (typeof m === 'string' && UCI.test(m) ? { from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] } : m);
 
 // Walk from `from` in each direction of a sliding piece: the pieces met, in order, with the squares passed.
-function rays(chess, from, type) {
+export function rays(chess, from, type) {
   const out = [];
   const [f0, r0] = coords(from);
   for (const [df, dr] of DIRS[type] || []) {
@@ -33,13 +33,13 @@ function rays(chess, from, type) {
   return out;
 }
 
-const kingSquare = (chess, color) => {
+export const kingSquare = (chess, color) => {
   for (const row of chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square;
   return null;
 };
 
 // Is this enemy piece a real target: the king, something worth more than the attacker, or undefended?
-function target(chess, p, attackerType) {
+export function target(chess, p, attackerType) {
   if (p.type === 'k') return true;
   if (VAL[p.type] > VAL[attackerType]) return true;
   return VAL[p.type] >= 3 && chess.attackers(p.square, p.color).length === 0;

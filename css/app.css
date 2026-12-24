@@ -2168,6 +2168,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 #view-train .card > h2 { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
 #view-train .card > p { margin: 14px 0 0; padding: 0; background: none; font: 400 17px/1.5 var(--body-font); max-width: 26em; }
 #view-train .card > .status:empty { display: none; }
+.coach:empty { display: none; }
 #view-train .card > :is(.acts, .row) { margin-top: 12px; min-height: 56px; }
 #view-train .more { display: flex; flex-direction: column; min-height: var(--bd); gap: 20px; }
 .set-line { display: grid; justify-items: start; gap: 6px; margin-top: auto; }
@@ -2499,6 +2500,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #view-train :is(.walnut, .board-wrap) { width: 100%; margin: 0; }
   #view-train #puzzle-card { order: 4; margin-top: 18px; }
   #view-train .card > h2 { font-size: 28px; } #view-train .card > p { margin-top: 8px; } #view-train .card > :is(.acts, .row) { margin-top: 8px; }
+  /* On a phone the explanation comes under the buttons, so Next puzzle stays on the first screen. */
+  #view-train #puzzle-card .card { display: flex; flex-direction: column; } #view-train .card > .coach { order: 1; margin-top: 14px; }
   #p-facts { order: 5; margin: 18px 0 0; gap: 14px; }
   #p-more:not([hidden]) { order: 6; margin-top: 10px; max-height: none; grid-template-columns: auto 1fr; column-gap: 20px; }
   #view-train .more:has(> #p-more.open) { height: auto; }
