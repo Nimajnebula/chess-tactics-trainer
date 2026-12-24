@@ -50,17 +50,19 @@ export function levelQueue(list, target, seed = 0) {
 
 // The day's puzzles on Today for a player with none of their own: n new ones near the player's level,
 // easiest first. Before the first rated puzzle nobody knows that level, so they climb from easy to
-// average, which also finds it soonest. Returns their rows, to be saved with the day.
-export function dayRows(all, progress = {}, saved = null, n = 5, seed = 0) {
+// average, which also finds it soonest. `first`: the row a newcomer starts with (js/starter.js), as on Train. Returns their rows, to be saved with the day.
+export function dayRows(all, progress = {}, saved = null, n = 5, seed = 0, first = null) {
   const left = all.filter(([key]) => !progress[`lichess:${key}`]).map((row) => ({ row, rating: row[4] }));
   if (saved) return nearLevel(left, levelTarget(saved), seed).slice(0, n).sort((a, b) => a.rating - b.rating).map((x) => x.row);
+  const start = first && !progress[`lichess:${first[0]}`] ? [first] : [];
+  if (start.length) left.splice(0, left.length, ...left.filter((x) => x.row[0] !== first[0]));
   const out = [];
-  for (let i = 0; i < n && left.length; i++) {
+  for (let i = start.length; i < n && left.length; i++) {
     const [best] = nearLevel(left, 900 + (n > 1 ? (600 * i) / (n - 1) : 0), seed + i);
     left.splice(left.indexOf(best), 1);
     out.push(best);
   }
-  return out.sort((a, b) => a.rating - b.rating).map((x) => x.row);
+  return [...start, ...out.sort((a, b) => a.rating - b.rating).map((x) => x.row)];
 }
 
 let rows = null; // the file's rows, or the download under way

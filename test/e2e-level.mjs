@@ -1,5 +1,5 @@
 // Browser test for My level on Train: Lichess puzzles near your puzzle rating. A new player with no
-// games finds them, plays one, and the next one follows the rating; a strong player gets hard ones;
+// games picks them, plays one, and the next one follows the rating; a strong player gets hard ones;
 // nothing joins the collection, and a failed download can be tried again.
 // Run: node test/e2e-level.mjs   (needs playwright and Chrome; starts python's http.server on :8841)
 import { chromium } from 'playwright';
@@ -47,7 +47,9 @@ try {
   // 1. A new player without games.
   const page = await open();
   await page.goto(`${URL_}#train`);
-  await page.click('#puzzle-card [data-src-switch="level"]');
+  await page.waitForSelector('#puzzle-card .starter'); // what a new player gets without picking: e2e-starter.mjs
+  await choose(page);
+  await page.waitForFunction(() => /Puzzles at my level/.test(document.querySelector('#f-name').textContent));
   const first = await onBoard(page);
   check(Math.abs(byId.get(first).rating - 1400) < 100, `a new player starts a little under 1500: ${byId.get(first).rating}`);
   check(/Puzzles at my level/.test(await page.textContent('#f-name')), 'the list is named');
@@ -85,8 +87,8 @@ try {
   check(await page.getAttribute('[data-train-src="level"]', 'aria-pressed') === 'true', 'Settings shows it too');
   await page.click('[data-train-src="mine"]');
   await page.goto(`${URL_}#train`);
-  await page.waitForFunction(() => /No puzzles yet/.test(document.querySelector('#puzzle-card').textContent));
-  check(true, 'My games brings your own list back');
+  await page.waitForSelector('#puzzle-card .starter a[href="#account/link"]');
+  check(/Lichess puzzles/.test(await page.textContent('#f-name')), 'My games brings back your own list: Lichess puzzles while it is empty');
 
   // 2. A strong player gets hard ones; their saved rating is untouched by the visit.
   const rating = { r: 2150, rd: 60, vol: 0.06, n: 80, wins: 50, hist: [['2026-12-20', 2150]], mt: 5 };

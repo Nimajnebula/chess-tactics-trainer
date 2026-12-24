@@ -7,6 +7,7 @@ import { pickThreat, pickEndgame, daySession, markStep, loadSession, threatOfDay
 import { todaySet, pickToday, markToday, loadToday, doneText, todayLine } from '../js/today.js';
 import { dayRows, levelPuzzle } from '../js/level.js';
 import { ENDGAMES } from '../js/endgames.js';
+import { OPENER } from '../js/starter.js';
 
 const NOW = new Date(2026, 11, 24, 12).getTime(), DAY = 86400000;
 const box = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
@@ -159,6 +160,13 @@ test('a newcomer gets five that climb from easy to average', () => {
   const r = rows.map((x) => x[4]);
   assert.deepEqual(r, [...r].sort((a, b) => a - b));
   assert.ok(r[0] < 1100 && r[4] > 1300 && r[4] < 1700, r.join());
+});
+test('a newcomer starts with the same puzzle as on Train, once', () => {
+  const ids = (progress, saved = null) => dayRows(FILE, progress, saved, 5, 3, OPENER).map((r) => r[0]);
+  assert.equal(ids({})[0], OPENER[0]);
+  assert.equal(new Set(ids({})).size, 5);
+  assert.ok(!ids({ [`lichess:${OPENER[0]}`]: { attempts: 1 } }).includes(OPENER[0]));
+  assert.notEqual(ids({}, { r: 1900, rd: 60, vol: 0.06, n: 30, wins: 15, hist: [] })[0], OPENER[0]);
 });
 test('with a rating they are near it, and never ones already tried', () => {
   const saved = { r: 1800, rd: 60, vol: 0.06, n: 30, wins: 15, hist: [] };

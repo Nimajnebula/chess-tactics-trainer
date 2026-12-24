@@ -123,7 +123,8 @@ try {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
     await page.waitForFunction((v) => location.hash === v, view);
-    await page.waitForSelector(`nav a[data-view="${menu}"].on`, { timeout: 5000 }).catch(() => {}); // the address changes a moment before the page
+    // The address changes a moment before the page is drawn.
+    await page.waitForSelector(`nav a[data-view="${menu}"].on`, { state: 'attached', timeout: 3000 }).catch(() => {});
     check(await page.locator(`nav a[data-view="${menu}"].on`).count() === 1, `${quad} opens ${view}, with ${menu} marked in the menu`);
   }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

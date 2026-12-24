@@ -50,7 +50,8 @@ try {
   page = await open(stateOf(losing));
   await page.goto(URL_ + '#train');
   await page.waitForSelector('#puzzle-card h2');
-  check(/No puzzles yet/.test(await page.textContent('#puzzle-card')), 'with only a losing puzzle, Train says there are none yet');
+  check(/^lichess:/.test(await page.getAttribute('#puzzle-card .card', 'data-id')), 'with only a losing puzzle, Train plays a Lichess puzzle instead');
+  check(await page.isVisible('#puzzle-card .starter a[href="#account/link"]'), 'and asks for games');
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#t-acts .btn');
   check(/Lichess puzzles near your level, until your own games are in/.test(await page.textContent('#t-sub')) && await page.isVisible('#t-acts a[href="#account/link"]'), 'and Today asks for games');
