@@ -50,7 +50,7 @@ try {
   await page.waitForSelector('#p-next');
   const up = await page.textContent('#p-about .pr-diff');
   check(/^\+\d+$/.test(up.trim()) && await page.$('#p-about .pr-diff.up') != null, `a clean solve raises it (${up.trim()})`);
-  check(/This puzzle is rated \d+/.test(await line()), 'and says how hard the puzzle was');
+  check(/This puzzle is rated about \d+/.test(await line()), 'and says how hard the puzzle was');
   let r = await saved();
   check(r?.n === 1 && r.wins === 1 && r.r > 1500, `saved: ${Math.round(r?.r)} after 1 puzzle`);
   const afterFirst = Math.round(r.r);

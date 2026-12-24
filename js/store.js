@@ -383,7 +383,8 @@ export function fixOldClear() {
   let others = {};
   try { others = JSON.parse(localStorage.getItem('tactics-trainer.community')) || {}; } catch {}
   const tried = [...all().filter((p) => p.category !== 'basic'), ...Object.values(others)].filter((p) => p?.attempts > 0).length;
-  if (state.rating.n <= tried) return false;
+  // Puzzles at your level (`lib`) are never in the collection, and another device may have played them.
+  if (state.rating.n - (state.rating.lib || 0) <= tried) return false;
   resetRating();
   state.clearedAt = Date.now();
   save();
