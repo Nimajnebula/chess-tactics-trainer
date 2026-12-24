@@ -1847,13 +1847,13 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .switch small { display: block; margin-top: 2px; max-width: 60ch; font-size: 13.5px; color: var(--muted); }
 button.danger:not(.primary):not(.ghost):not(.link):not(.pill):not(.tab) { color: var(--blunder); border-color: var(--blunder); }
 button.danger:not(.primary):not(.ghost):not(.link):not(.pill):not(.tab):hover { background: #a92f23; border-color: #a92f23; color: #fff; }
-#del-dialog { width: min(480px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: 4px; background: var(--card); color: var(--ink); }
-#del-dialog::backdrop { background: rgb(20 16 12 / .55); }
-#del-dialog form { display: grid; gap: 14px; }
-#del-dialog :is(h2, p) { margin: 0; }
-#del-dialog h2 { font-size: 24px; }
-#del-dialog label { display: block; }
-#del-dialog input { display: block; width: 100%; margin-top: 6px; }
+#del-dialog, #fb-dialog { width: min(480px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: 4px; background: var(--card); color: var(--ink); }
+#del-dialog::backdrop, #fb-dialog::backdrop { background: rgb(20 16 12 / .55); }
+#del-dialog form, #fb-dialog > :not([hidden]) { display: grid; gap: 14px; }
+:is(#del-dialog, #fb-dialog) :is(h2, p) { margin: 0; }
+:is(#del-dialog, #fb-dialog) h2 { font-size: 24px; }
+:is(#del-dialog, #fb-dialog) label { display: block; }
+:is(#del-dialog, #fb-dialog) :is(input, textarea) { display: block; width: 100%; margin-top: 6px; }
 #del-error:empty { display: none; }
 .lib-moved { align-self: center; margin: 0; font-size: 14px; color: var(--muted); }
 
@@ -2732,6 +2732,25 @@ button.cm.show { white-space: nowrap; }
   #fs-play .card { gap: 6px; }
   #fs-play .po-turn { min-height: 0; }
   #fs-play .fs-back { order: 1; }
+}
+
+/* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
+.fb.txt { flex: none; color: var(--ink); font-weight: 500; }
+.fb svg, #view-train .set-line .fb { display: none; }
+:is([data-winbar], [data-page=profile], [data-page=done]) .side .fb.txt { color: #fff; mix-blend-mode: difference; }
+:root:not([data-winbar], [data-page=home], [data-page=train], [data-page=practice], [data-page=profile], [data-page=done]) .side .fb.txt { color: #fff; }
+#fb-dialog textarea { font: 400 16px/1.45 var(--body-font); resize: vertical; }
+#fb-dialog h2:focus { outline: none; }
+#fb-msg:empty { display: none; }
+@media (max-width: 1180px) {
+  .fb.txt { justify-content: center; width: 44px; min-width: 44px; }
+  .fb svg { display: block; } .fb span { display: none; }
+  .side .fb { margin-right: -24px; }
+}
+@media (max-width: 860px) {
+  .side .fb { margin: 0 -12px 0 0; }
+  #view-train .set-line .fb { display: inline-flex; order: -1; margin: 0 0 0 auto; color: inherit; } #view-train .set-line .fb + .mute, #view-train .set-line .mute { order: -2; margin-left: 0; }
+  [data-winbar] .set-line .fb.txt { color: #fff; mix-blend-mode: difference; }
 }
 
 /* ---------- Puzzle survival: laid out like Train, on the same bar ---------- */
