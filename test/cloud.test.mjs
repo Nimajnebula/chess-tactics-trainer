@@ -473,3 +473,23 @@ test('rating: a settled account does not keep saving', async () => {
   for (let i = 0; i < 3; i++) { await laptop.sync(); await phone.sync(); }
   assert.equal(puts(), n);
 });
+test('rating: it still syncs when the database refuses a game, and so does everything else', async () => {
+  const { sb, phone, laptop } = await phoneAndLaptop();
+  const big = (url, init) => (init?.method === 'POST' && /user_games/.test(url) && init.body.includes('"id":"big"')
+    ? Promise.resolve(new Response('{"code":"23514","message":"violates check constraint"}', { status: 400 })) : sb.fetch(url, init));
+  phone.cloud.fetch = big;
+  play(phone);
+  for (const id of ['g1', 'big', 'g2']) phone.store.addGame(id, [P(`${id}#1`)], { found: [], sk: {} });
+  await phone.sync(); await laptop.sync();
+  same(phone, laptop, 1);
+  assert.deepEqual(laptop.store.games().map((g) => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(Object.keys(phone.store.pending().stamps.g), ['big'], 'the refused one is tried again');
+});
+test('rating: it goes up before the games, so trouble with them can not hold it back', async () => {
+  const { sb, phone, laptop } = await phoneAndLaptop();
+  phone.cloud.fetch = (url, init) => (/user_games/.test(url) ? Promise.resolve(new Response('{}', { status: 500 })) : sb.fetch(url, init));
+  play(phone);
+  await assert.rejects(phone.sync(), /500/);
+  await laptop.sync();
+  same(phone, laptop, 1);
+});
