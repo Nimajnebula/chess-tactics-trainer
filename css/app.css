@@ -2569,6 +2569,21 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .ol-follow a { display: grid; gap: 2px; padding: 8px 0; color: inherit; font-size: 16px; line-height: 1.3; text-decoration: none; } .ol-follow a b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .ol-follow a:hover b { text-decoration-thickness: 2px; } .ol-follow a span { font-size: 14px; }
 
+/* ---------- Opening lessons ---------- */
+/* The list of lessons stands on the same two halves as the Endgames page. */
+#view-lines:has(#ol-gallery[data-lessons]:not([hidden])) > .head { display: none; }
+#ol-gallery[data-lessons] { --bd: round(down, min(100vh - 160px, 50vw), 8 * var(--px, 1px)); --mid: max(50vh, 330px); max-width: none; }
+.ll-hero { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd); align-items: start; gap: 0 56px; margin: -32px calc(-1 * var(--pad)) 0; padding: 0 var(--pad) 56px; background: linear-gradient(var(--side-b) calc(var(--mid) - var(--top, 80px)), var(--side-w) 0); }
+.ll-title { grid-area: 1 / 1; color: #fff; } .ll-title .back { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; } .ll-title .back::before { content: "\2190"; margin-right: 8px; }
+.ll-title h1 { margin: 8px 0 0; font-size: clamp(38px, 4.45vw, 64px); max-width: 8em; color: inherit; }
+.ll-hero .eh-say { color-scheme: light; }
+#ol-gallery > .ll-in { margin-bottom: 48px; padding: 8px var(--pad) 0; background: none; color: inherit; } .ll-in .es-head { grid-column: 1 / 3; } .ll-in .es-head > p { max-width: 34em; }
+.es-row b small { display: block; margin-top: 3px; font: 400 16px/1.35 var(--body-font); letter-spacing: 0; }
+.ll-forks { margin: 0; padding: 0; list-style: none; }
+.ll-forks a { display: block; padding: 6px 0; color: inherit; font-size: 16px; line-height: 1.35; text-decoration: none; }
+.ll-forks a b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } .ll-forks a:hover b { text-decoration-thickness: 2px; }
+.ll-src { font-size: 14px; line-height: 1.45; }
+
 /* ---------- Smaller laptops and tablets ---------- */
 @media (min-width: 861px) and (max-width: 1180px) {
   :root { --bd: round(down, min(100vh - 240px, 100vw - 2 * var(--pad) - 340px), 8 * var(--px, 1px)); }
@@ -3341,4 +3356,16 @@ button, a, summary, select, label { touch-action: manipulation; }
   #rv-main .board-wrap { width: calc(var(--play) - 44px); }
   .desk:not([data-session]) .desk-a > .back { left: calc(var(--play) + 12px); }
   #rv-main #rv-graphbox, #rv-main .rv-panel, #rv-main #rv-report:not([hidden]) { margin-left: 0; margin-right: 0; }
+}
+
+/* Opening lessons on tablets and phones, like the Endgames page. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  #ol-gallery[data-lessons] { --bd: round(down, min(100vh - 160px, 48vw), 8 * var(--px, 1px)); }
+  .ll-in .es-head { grid-column: 1; }
+}
+@media (max-width: 860px) {
+  .ll-hero { display: flex; flex-direction: column; align-items: stretch; margin: -16px -20px 0; padding: 0 20px 28px; background: linear-gradient(var(--side-b) 260px, var(--side-w) 0); }
+  .ll-title h1 { margin: 0 0 14px; font-size: 32px; }
+  .ll-hero .eh-board { width: min(100vw, max(200px, round(down, var(--scr, 100vh) - 420px, 8 * var(--px, 1px)))); min-width: 0; }
+  #ol-gallery > .ll-in { margin-bottom: 32px; padding: 0 20px; } .ll-in .es-head { grid-column: 1; }
 }

@@ -119,6 +119,14 @@ As you play, the page says **how many master games you are still following** and
 
 ### What the studies teach
 
+### Opening lessons
+
+**Learn the Sicilian Defense**, at the top of Opening practice, teaches the theory one move at a time (`js/opening-lessons.js` for the text and rules, `js/lesson-view.js` for the page). There are 14 lessons for Black: the first moves, seven setups, and six answers for when White avoids them. Fifteen sidelines branch off at the move where White does something else. Each step shows what the move is for, with arrows, and the master games you are following. At the end you play the lesson from memory, and then practice it against masters' replies. Another good move is never called wrong: the page says masters play it too, and that this lesson goes another way.
+
+The words are our own. Each lesson names the studies by titled players, or the Wikipedia page, that it rests on. The Classical has no such source, so it rests on the master games and Stockfish alone. `test/opening-lessons.test.mjs` replays every line: every position was reached in at least 8 master games (except the last moves of the Kan and the Grand Prix Attack, which are marked `rare`), Stockfish sees none of your moves costing more than 6 points of winning chances, and every piece the words place on a square is there.
+
+To add an opening, add it to `OPENINGS` in `js/opening-lessons.js`.
+
 The plans and mistakes in `js/opening-theory.js` come from Lichess studies by titled players (titles checked on their Lichess profiles), written in our own words with every study credited. `test/opening-theory.test.mjs` replays each mistake and has Stockfish confirm that it costs at least 10 points of winning chances. The same reading showed what strong players explain about quiet moves, such as pawn breaks, preparing a central push, room for a bishop, files for the rooks and clearing the way to castle. The coach now names those too (`planFacts` in `js/coach.js`).
 
 Opening names come from Chess.com's and Lichess's own opening data. Games analyzed before this page existed are checked once more on the next import, to fill it in.
@@ -294,6 +302,7 @@ node --test test/*.test.mjs          # all unit tests (analysis with the real en
 node test/e2e.mjs                    # full browser run (needs Playwright and Chrome)
 node test/e2e-openings.mjs           # Openings page in the browser
 node test/e2e-lines.mjs              # What masters play here, and practicing an opening against their replies
+node test/e2e-learn.mjs              # Opening lessons: the Sicilian, its sidelines, playing it from memory, phones
 node test/e2e-history.mjs            # big import in the browser (GAMES=500 to time the full 500)
 node test/e2e-weaknesses.mjs         # Weaknesses and How it works pages in the browser
 node test/e2e-daily.mjs              # Move of the day, with a mocked shared database
@@ -329,6 +338,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/openings-view.js` | The Openings screen and its chart |
 | `js/master-moves.js`, `js/master-table.js`, `js/master-games.js`, `data/openings/`, `tools/build-master-moves.mjs` | What masters play here: which games count, the moves by position, the table, the data and the script that builds it |
 | `js/opening-practice.js`, `js/opening-practice-view.js` | Opening practice: your openings against the replies masters choose |
+| `js/opening-lessons.js`, `js/lesson-view.js` | Opening lessons: the Sicilian move by move, its sidelines, and playing it from memory |
 | `js/export.js` | PGN export and Lichess / Chess.com analysis links |
 | `js/motifs.js` | Names the tactic in a move: forks, pins, skewers, discoveries, mates, free pieces |
 | `js/weaknesses.js`, `js/strengths.js`, `js/skills.js`, `js/weaknesses-view.js` | Core weaknesses and strengths, and their screen |

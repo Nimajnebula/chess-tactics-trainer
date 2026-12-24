@@ -18,6 +18,8 @@ import { loadMasters, mastersAt } from './master-moves.js';
 import { mastersHtml, creditHtml, isAsked } from './master-table.js';
 import { loadGames } from './master-games.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
+import { openings, learnHref, readLearn } from './opening-lessons.js';
+import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, lessonsHtml, previewLesson } from './lesson-view.js';
 import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +34,9 @@ let s = null; // the opening on the board, see start()
 let token = 0; // a newer position makes an older search's answer void
 
 export function initLines() {
-  board = new Board($('ol-board'), { onMove: (uci) => userMove(uci) });
+  board = new Board($('ol-board'), { onMove: (uci) => (lessonActive() ? lessonMove(uci) : userMove(uci)) });
+  initLesson(board);
+  for (const type of ['pointerover', 'focusin']) $('ol-gallery').addEventListener(type, (e) => previewLesson(e.target));
   $('ol-panel').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!s || !b) return;
@@ -61,11 +65,14 @@ function fill(onBoard, html) {
 
 // Called by the router with what follows "#lines/".
 export async function showLines(arg, rest) {
-  const want = readHref(arg, rest);
+  const learn = readLearn(arg, rest); // the lessons of an opening, or one of them
+  const want = learn?.lesson ? learn : readHref(arg, rest);
   $('ol-gallery').hidden = !!want;
   $('ol-play').hidden = !want;
   token++;
-  if (!want) s = null;
+  $('ol-gallery').toggleAttribute('data-lessons', !!learn);
+  if (!want || learn) s = null;
+  if (!learn?.lesson) { closeLesson(); const back = $('ol-panel').querySelector('.back'); back.textContent = 'All openings'; back.setAttribute('href', '#lines'); }
   const mine = token;
   if (!data) fill(want, '<p class="mm-none">Getting the master games…</p>');
   try { await getData(); } catch (e) {
@@ -74,18 +81,23 @@ export async function showLines(arg, rest) {
     return;
   }
   if (mine !== token || $('view-lines').hidden) return;
-  if (want) start(want); else renderGallery();
+  if (learn?.lesson) openLesson(learn, data.db);
+  else if (learn) $('ol-gallery').innerHTML = lessonsHtml(learn.opening);
+  else if (want) start(want); else renderGallery();
 }
 
 /* ---------- Picking an opening ---------- */
+// The lessons of an opening from your side of it, or null.
+const lessonsFor = (o) => openings.find((x) => x.color === o.color && o.name.split(':')[0] === x.name) || null;
 function cardHtml(o) {
+  const learn = lessonsFor(o);
   const { fen, lastMove } = positionAfter(o.line);
   const run = runsOf(o.color, o.line);
-  return `<article class="mcard ol-card"><a href="${lineHref(o.color, o.line)}" class="mcard-link" aria-label="Practice the ${esc(o.name)} as ${SIDE[o.color]}">
+  return `<article class="mcard ol-card"><a href="${learn ? learnHref(learn.id) : lineHref(o.color, o.line)}" class="mcard-link" aria-label="${learn ? 'Learn and practice' : 'Practice'} the ${esc(o.name)} as ${SIDE[o.color]}">
       <div class="mboard" aria-hidden="true">${miniBoardHtml(fen, o.color, lastMove)}</div>
       <div class="mcard-body"><h3>${esc(o.name)}</h3>
         <p class="meta">As ${SIDE[o.color]}${o.games ? ` · ${o.games} game${o.games === 1 ? '' : 's'}, ${o.score}% score` : ''}</p>
-        <p class="meta">${runText(run)}</p></div>
+        <p class="meta">${learn && !run ? 'Lessons and practice' : runText(run)}</p></div>
     </a></article>`;
 }
 
@@ -94,7 +106,7 @@ function renderGallery() {
   const yours = yourLines(data.book, openingStats(games, puzzles));
   const others = otherLines(yours);
   const group = (title, list) => (list.length ? `<section class="eg-group" aria-label="${title}"><div class="eg-group-head"><h2>${title}</h2></div><div class="mgrid">${list.map(cardHtml).join('')}</div></section>` : '');
-  $('ol-gallery').innerHTML = `${group('Your openings', yours)}${group(yours.length ? 'More to try' : 'Openings to start with', others)}
+  $('ol-gallery').innerHTML = `${openings.map(learnHtml).join('')}${group('Your openings', yours)}${group(yours.length ? 'More to try' : 'Openings to start with', others)}
     <p class="ol-free"><a class="txt u" href="${lineHref('w', [], true)}">Look around from the first move</a></p>${creditHtml(data.db)}`;
 }
 
@@ -308,4 +320,4 @@ function render() {
 // The coach's words name moves as buttons that step through a line. There is no line to step through here.
 const plain = (html) => html.replace(/<button[^>]*class="cm show"[^>]*>.*?<\/button>/g, '').replace(/<\/?button[^>]*>/g, '');
 
-export const linesActive = () => !!s;
+export const linesActive = () => !!s || lessonActive();

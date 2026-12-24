@@ -12,6 +12,7 @@
   node test/e2e-account.mjs     # create an account, connect Chess.com (code) and Lichess (sign-in), import, sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
+  node test/e2e-learn.mjs       # Opening lessons: the Sicilian move by move, sidelines, from memory, phones
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
   node test/e2e-iphone.mjs      # what Ben's iPhone recording showed: page tops after a game, the bar's edge between lines, long names
   node test/e2e-masters-library.mjs  # Master games page: games from top events
