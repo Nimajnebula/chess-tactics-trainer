@@ -65,7 +65,7 @@ test('they are not yours: never shared, in Survival or in your export', () => {
   assert.ok(ps.every((p) => isBasic(p) && !isOwn(p)));
   assert.ok(isOwn(own('a')));
   assert.deepEqual(toShare(ps, new Set(), 5, 0), []);
-  assert.deepEqual(survivalPool({ own: ps }), []);
+  assert.deepEqual(survivalPool(ps), []);
   assert.equal(headline([], [...ps, own('a')]).solved, 6, 'but solving them counts as solved');
   assert.equal(selectPuzzles(ps, 'mine').length, 0);
   assert.equal(selectPuzzles(ps, 'all').length, 5);

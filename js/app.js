@@ -1670,7 +1670,7 @@ safely('Masters', initMasters);
 safely('Endgames', initEndgames);
 safely('Unfinished wins', initFinish);
 safely('Spot the threat', initThreats);
-safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity, loadLevel }));
+safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
 safely('Openings', wireOpenings);
