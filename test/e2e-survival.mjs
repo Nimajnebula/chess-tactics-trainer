@@ -108,9 +108,9 @@ try {
   check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.
-  await page.click('nav a[data-view="practice"]'); await page.click('[data-quad=survival] a.u');
+  await page.click('nav a[data-view="survival"]');
   await page.waitForSelector('#sv-start');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'Survival is one of the Practice pages');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'survival', 'Survival has its own place in the menu');
   await page.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
   check(/^\d+ Lichess puzzles, rated \d+ to \d+\.$/.test(pool), 'only Lichess puzzles, with their ratings: ' + pool);
@@ -124,7 +124,7 @@ try {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(120);
       hits.push(...await page.evaluate((tag) => {
-        const els = [...document.querySelectorAll('[data-win=survival], #view-survival .subnav, #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
+        const els = [...document.querySelectorAll('[data-win=survival], #view-survival h1, #sv-stats > *, #sv-panel .card > :not(.sv-top, .sv-low), .sv-top > *, .sv-low > *, #sv-board, .sv-miss')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1 && !(e.closest('.head')?.getBoundingClientRect().width <= 1));
         const out = document.documentElement.scrollWidth > innerWidth ? [`${tag}: too wide`] : [];
         els.forEach((a, i) => els.slice(i + 1).forEach((b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) out.push(`${tag}: ${a.id || a.className} on ${b.id || b.className}`); }));
         return out;
@@ -143,7 +143,6 @@ try {
   check(still.rest && still.mine === 50 && /^\?% chance for (White|Black)$/.test(still.words), 'while you solve, the bar rests in the middle: ' + still.words);
   check(!/mate|win/i.test(await page.textContent('#sv-panel')), 'and the words do not say how good the position is');
   check(await yellow() === '', 'no yellow while you solve');
-  check(await page.isHidden('#view-survival .subnav'), 'the Practice tabs step aside during a run');
   const at = await tops();
   await clear('during a run');
   const r1 = +(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0];
@@ -202,9 +201,12 @@ try {
   const over = (await page.textContent('.sv-over')).replace(/\s+/g, ' ');
   check(/run is over/.test(over) && /3 solved/.test(over), 'three mistakes end the run: ' + over.slice(0, 100));
   check(/new best/.test(over), 'the first run is a new best');
+  // Six puzzles were played: the tactics in them count as practice (js/practice-log.js), found or not.
+  const practiced = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('tactics-trainer.v1')).practice || {}).reduce((t, x) => t + x.n, 0));
+  check(practiced >= 3, `a run counts as practice: ${practiced} tactics logged`);
   check(await page.$$eval('.sv-runlog i', (is) => is.length) === 6, 'the run log shows every puzzle');
   check(await page.$$eval('.sv-miss', (m) => m.filter((x) => x.querySelector('.mini') && /It was .*You played .*Rated \d+/s.test(x.textContent)).length) === 3, 'the three missed puzzles are there to look back at');
-  check(await yellow() === 'sv-again' && await page.isVisible('#view-survival .subnav'), 'Play again is the one yellow button, and the tabs are back');
+  check(await yellow() === 'sv-again', 'Play again is the one yellow button');
   await clear('after a run');
   const best = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.survival-best')));
   check(best?.score === 3 && best.rating >= ratings[0], 'the best score is saved');

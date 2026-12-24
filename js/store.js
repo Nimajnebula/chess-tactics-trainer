@@ -1,6 +1,7 @@
 // Puzzles and review schedule, kept in this browser's localStorage.
 import { dayKey } from './lounge.js';
 import { START, cleanRating, newerRating } from './rating.js';
+import { note, cleanLog, mergeLogs, sameLog } from './practice-log.js';
 
 const KEY = 'tactics-trainer.v1';
 const DAY = 86400000;
@@ -230,6 +231,15 @@ function resetRating() {
 }
 export function setPuzzleRating(r) { state.rating = r; touch('profile'); save(); }
 
+// How often you practiced each tactic (js/practice-log.js), or null before the first time.
+export const practiceLog = () => (state.practice ? cleanLog(state.practice) : null);
+// log: what it goes on from, which the first time is worked out from the saved puzzles.
+export function addPractice(keys, log = practiceLog(), now = Date.now()) {
+  state.practice = note(log || {}, keys, dayKey(now));
+  touch('profile');
+  save();
+}
+
 // Whether to check linked accounts for new games each time the site opens (on unless turned off).
 export const autoCheck = () => state.autoCheck !== false;
 export function setAutoCheck(on) { state.autoCheck = !!on; touch('profile'); save(); }
@@ -238,12 +248,12 @@ export function remove(id) { delete state.puzzles[id]; touch('p', id); save(); }
 
 // Clearing puzzles also clears the saved games behind them (the reports count both together, and
 // importing the same games again starts clean), and the puzzle rating earned on them. The linked
-// accounts, settings and review days stay. Automatic checks only look at games played from now on: otherwise the next
+// accounts, settings, review days and practice log stay. Automatic checks only look at games played from now on: otherwise the next
 // visit would bring back the last day's games. When signed in, the deletions are
 // uploaded too, so the puzzles leave the account (and the player's other devices) as well.
 export function clearAll() {
   const gone = { p: Object.keys(state.puzzles), g: Object.keys(state.games) };
-  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days'];
+  const keep = ['lastImport', 'accounts', 'autoCheck', 'profileMt', 'dirty', 'cloud', 'rating', 'days', 'practice'];
   state = { puzzles: {}, analysed: {}, games: {}, ...Object.fromEntries(keep.filter((k) => state[k] !== undefined).map((k) => [k, state[k]])) };
   state.clearedAt = Date.now();
   resetRating();
@@ -277,7 +287,7 @@ export function eraseBrowser() {
 export const cloud = () => state.cloud || null;
 export function setCloud(c) { state.cloud = c; save(); }
 
-export const profileData = () => ({ accounts: accounts(), autoCheck: autoCheck(), days: reviewDays(), ...(state.rating ? { rating: state.rating } : {}), mt: state.profileMt || 0 });
+export const profileData = () => ({ accounts: accounts(), autoCheck: autoCheck(), days: reviewDays(), ...(state.rating ? { rating: state.rating } : {}), ...(state.practice ? { practice: state.practice } : {}), mt: state.profileMt || 0 });
 
 // Everything not uploaded yet: rows of { id, data }; a deleted row is { id, data: { deleted: true, mt } }.
 export function pending() {
@@ -300,7 +310,7 @@ export function markAllDirty() {
   const d = dirt();
   for (const [id, p] of Object.entries(state.puzzles)) d.p[id] = d.p[id] || p.mt || p.last || p.added || 1;
   for (const [id, g] of Object.entries(state.games)) d.g[id] = d.g[id] || g.mt || state.analysed[id] || 1;
-  if (Object.keys(accounts()).length || reviewDays().length || state.autoCheck === false || state.rating) d.profile = d.profile || state.profileMt || 1;
+  if (Object.keys(accounts()).length || reviewDays().length || state.autoCheck === false || state.rating || state.practice) d.profile = d.profile || state.profileMt || 1;
   save();
 }
 
@@ -343,17 +353,22 @@ export function applyProfile(data) {
   const rating = data.rating && typeof data.rating === 'object' ? newerRating(state.rating, data.rating) : state.rating;
   const ratingChanged = rating !== state.rating;
   if (rating) state.rating = rating;
+  // The practice log: both are kept, and one the account lacks part of goes back up.
+  const practice = mergeLogs(state.practice, data.practice);
+  const practiceChanged = !sameLog(practice, state.practice);
+  const unsent = !sameLog(practice, data.practice);
+  if (Object.keys(practice).length) state.practice = practice;
   const lmt = dirt().profile || state.profileMt || 0;
   if ((+data.mt || 0) >= lmt) {
     state.accounts = data.accounts && typeof data.accounts === 'object' ? data.accounts : {};
     state.autoCheck = data.autoCheck !== false;
     state.profileMt = +data.mt || 0;
-    dirt().profile = 0;
+    dirt().profile = unsent ? stamp() : 0;
     save();
     return true;
   }
-  if (daysChanged || ratingChanged) save();
-  return daysChanged || ratingChanged;
+  if (daysChanged || ratingChanged || practiceChanged) save();
+  return daysChanged || ratingChanged || practiceChanged;
 }
 
 export function exportJson() { return JSON.stringify(state); }

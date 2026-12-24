@@ -51,12 +51,22 @@ try {
   await page.reload();
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'finish', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'clock', 'masters', 'endgames', 'finish', 'lines', 'lines/w/e4_e5_Nf3_Nc6_Bb5', 'lines/see-b/e4_c5', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
     check(w <= 360, `#${v} fits a 360px screen (page is ${w}px wide)`);
   }
+
+  // The menu's seven words all fit along the bottom, clear of each other, down to the smallest phones.
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto(URL_ + '#endgames');
+    await page.waitForTimeout(200);
+    const words = await page.$$eval('nav a', (as) => as.map((el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return [b.left, b.right]; }));
+    check(words.length === 7 && words[0][0] >= 0 && words[6][1] <= width && words.every((b, i) => !i || b[0] - words[i - 1][1] >= 6), `the menu fits a ${width}px phone: ${words.map((b) => b.map(Math.round).join('-')).join(' ')}`);
+  }
+  await page.setViewportSize({ width: 360, height: 780 });
 
   // Train: the board starts near the top, and the puzzle's prompt is on the first screen.
   await page.goto(URL_ + '#train');

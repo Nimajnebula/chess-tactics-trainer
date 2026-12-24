@@ -143,10 +143,10 @@ try {
   check(await page.isHidden('#f-set'), 'leaving the set');
   check(await page.locator('#p-about .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
-  // The Tactics scorecard page, under Puzzles.
+  // The Tactics scorecard page, under You.
   await page.goto('http://127.0.0.1:8767/#practice'); await page.click('.pr-more a[href="#scorecard"]');
   await page.waitForSelector('#sc-body table.score');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'the scorecard is one of the Practice pages');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.$eval('#view-scorecard .subnav a.on', (a) => a.dataset.sub) === 'scorecard', 'the scorecard is one of the You pages');
   check(/Knight forks/.test(await page.textContent('#sc-body table')), 'pattern table lists knight forks');
   check(/You found it/.test(await page.textContent('#sc-body table')), 'pattern table has a found column');
   const rows = await page.locator('#sc-body table.score tbody tr').count();
