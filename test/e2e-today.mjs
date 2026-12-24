@@ -73,14 +73,16 @@ try {
     await tap('a1', 'a8');
     await page.waitForSelector('#p-next');
   }
-  check(await text('#p-next') === 'See how you did', 'after the fifth the button says what comes next');
+  check(await text('#p-next') === 'Next: an endgame', 'after the fifth the button says what comes next');
   await page.click('#p-next');
+  // The session goes on to an endgame; skip it.
+  await page.click('[data-day-skip=endgame]');
 
   /* ---------- How it went ---------- */
   await page.waitForSelector('#view-done:not([hidden])');
   check(/^Four of five\./.test(await text('#done-body h1')), 'the end of the set: ' + await text('#done-body h1'));
   check(/got away\. It comes back tomorrow\./.test(await text('#done-body')), 'the missed one comes back tomorrow');
-  check(await page.locator('.done-list li').count() === 5 && await page.locator('.done-list .found').count() === 4, 'every move of the set is listed, four of them found');
+  check(await page.locator('.done-list li').count() === 6 && await page.locator('.done-list .found').count() === 4, 'every move of the set is listed, four of them found, and the skipped endgame');
   await page.goto(URL_ + '#home');
   check(/^That's today done/.test(await text('#t-title')), 'Today is done: ' + await text('#t-title'));
   await page.reload();

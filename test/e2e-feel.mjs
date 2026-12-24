@@ -148,10 +148,11 @@ try {
       await page.waitForSelector('#p-show');
       await page.click('#p-show');
       await page.waitForSelector('#p-next');
-      if (i === 2) check(await text('#p-next') === 'See how you did', 'the last one leads to how you did');
+      if (i === 2) check(await text('#p-next') === 'Next: an endgame', 'the last one leads to the endgame');
       await page.click('#p-next');
       await page.waitForTimeout(150);
     }
+    await page.click('[data-day-skip=endgame]');
     await page.waitForSelector('.done-nums');
     const nums = await text('.done-nums');
     check(/^\d{3,4}\?? [+−–-]?\d+ ?puzzle rating/.test(nums), 'the end says your rating and what the set did to it: ' + nums);

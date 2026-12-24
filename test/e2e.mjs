@@ -558,8 +558,8 @@ try {
   await page.waitForSelector('#puzzle-card h2');
   check(/All solved/.test(await page.textContent('#puzzle-card h2')) && /under Solved/.test(await page.textContent('#puzzle-card')), 'when everything is solved, Train says so and points to the Solved tab');
   await page.goto('http://127.0.0.1:8765/#home');
-  await page.waitForFunction(() => /You have found every move|That's today done/.test(document.querySelector('#view-home').textContent));
-  check(true, 'Today says there is nothing left too: ' + await page.textContent('#t-title'));
+  await page.waitForFunction(() => /You have found every move|One (threat|endgame) to|That's today done/.test(document.querySelector('#view-home').textContent));
+  check(true, 'Today has no moves left either: ' + await page.textContent('#t-title'));
   await page.evaluate((v) => localStorage.setItem('tactics-trainer.v1', v), stash);
 
   // No button or link inside another one (Chrome: "interactive element with disallowed descendants").

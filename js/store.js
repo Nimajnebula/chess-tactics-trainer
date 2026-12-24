@@ -193,14 +193,20 @@ export function record(id, correct) {
   p.box = correct ? Math.min(p.box + 1, INTERVALS.length - 1) : 0;
   p.due = Date.now() + (correct ? INTERVALS[p.box] * DAY : 10 * 60000);
   p.last = Date.now();
-  // One entry per day with a review, for the streak on the Train page.
-  const days = state.days || (state.days = []);
-  const today = dayKey(p.last);
-  if (days[days.length - 1] !== today) { days.push(today); touch('profile'); }
-  if (days.length > 400) days.splice(0, days.length - 400);
+  noteDay(p.last);
   touch('p', id);
   save();
 }
+
+// One entry per day with a review, for your days in a row.
+function noteDay(t) {
+  const days = state.days || (state.days = []);
+  const today = dayKey(t);
+  if (days[days.length - 1] !== today) { days.push(today); touch('profile'); }
+  if (days.length > 400) days.splice(0, days.length - 400);
+}
+// Something practiced that isn't a puzzle of yours: a threat, an endgame, a puzzle at your level.
+export function practicedToday() { noteDay(Date.now()); save(); }
 
 // Linked Chess.com and Lichess accounts: { chesscom: { user, linkedAt, checkedAt }, lichess: ... }.
 // New games from them are turned into puzzles when the site opens (js/accounts.js).

@@ -27,6 +27,7 @@
   node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Games, phones
   node test/e2e-import.mjs      # Import: games from the linked accounts, the switch, another player
   node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
+  node test/e2e-session.mjs     # the daily session: moves, a threat, an endgame, Skip, no games yet, phones
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, adding the site to a phone

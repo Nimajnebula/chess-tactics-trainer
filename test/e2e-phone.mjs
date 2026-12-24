@@ -141,7 +141,7 @@ try {
   check(eh.board.width > 0.7 * eh.w && eh.btn < eh.nav, `the next endgame and its button are on the first screen (board ${Math.round(eh.board.width)}px, button ends at ${Math.round(eh.btn)}px)`);
 
   // Endgames: playing one starts with the board, and Hint shows before the intro story.
-  await page.goto(URL_ + '#endgames/queen-mate');
+  await page.goto(URL_ + '#endgames/two-rooks'); // not the one today's session is at
   await page.waitForSelector('#eg-hint');
   const eg = await page.evaluate(() => ({
     board: document.getElementById('eg-board').getBoundingClientRect().top,

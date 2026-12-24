@@ -11,15 +11,16 @@ import { initEndgames, showEndgames } from './endgames-view.js';
 import { initLines, showLines, linesActive } from './opening-practice-view.js';
 import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
-import { initThreats, showThreats, threatsNow } from './threat-view.js';
+import { initThreats, showThreats, threatsNow, threatData, findOne } from './threat-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
 import { renderPractice } from './practice-view.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { missedPattern, patternText, week, setGain } from './set-end.js';
-import { FIRST } from './first-puzzle.js';
-import { todaySet, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName } from './today.js';
+import { todaySet, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName } from './today.js';
+import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace } from './session.js';
+import { ENDGAMES, endgameById, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
 import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
@@ -49,8 +50,8 @@ import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_S
 import { puzzleLink, readPuzzle, sentLine, sentDone, shareText } from './share-link.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
-import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails } from './level.js';
-import { needsStarter, starterQueue, opener } from './starter.js';
+import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails, dayRows } from './level.js';
+import { OPENER, needsStarter, starterQueue, opener } from './starter.js';
 import { ratePuzzle, counts as firstTry, ratingLabel, diffLabel } from './rating.js';
 import { initSurvival, showSurvival } from './survival-view.js';
 import { basicPuzzles, isBasic, isOwn } from './basics.js';
@@ -219,57 +220,115 @@ function badges() {
 }
 
 /* ---------- Today ---------- */
-// Today's moves: your own puzzles, a few a day (js/today.js).
-const today = () => todaySet(playable(store.all()), { n: prefs().moves });
+// Today's moves: your own puzzles, a few a day (js/today.js). With none to play there, puzzles at
+// your level take their place; only the Today page picks those (spare), once their file is in.
+const dayExtra = () => (loadToday()?.extra || []).map((row) => levelPuzzle(row, communityProgress()));
+function today({ spare = false } = {}) {
+  const kept = threatOfDay(); // the threat of the day gives its own move away
+  return todaySet([...playable(store.all()).filter((p) => p.id !== kept), ...dayExtra()], {
+    n: prefs().moves,
+    spare: spare && level.rows ? dayRows(level.rows, communityProgress(), store.puzzleRating(), prefs().moves, SHUFFLE_SEED, OPENER) : [],
+  });
+}
+// The whole session: the moves, then a threat, then an endgame (js/session.js).
+const session = (set = today()) => daySession({
+  set, threats: () => threatData().list, getThreat: (id) => { const p = store.get(id); return p?.threat?.uci ? p : null; }, endgames: ENDGAMES, resultOf,
+});
+let justDone = false; // the last step of the session was just played
+// What the pages of the later steps need to know about it.
+const daySteps = {
+  // Only the step you have come to: before that, its page is an ordinary one (playing it still counts).
+  at: (kind, id) => { const { step, started } = session(); return started && step?.kind === kind && step.id === id; },
+  mark(kind, id, res) { if (markStep(kind, id, res) && session().finished) justDone = true; },
+  next: () => { const { step } = session(); return { href: stepHref(step), label: nextWords(step) }; },
+  line(kind) {
+    const now = session();
+    const open = now.steps.some((x) => x.kind === kind && !x.over);
+    return `${pathHtml(now, { now: kind })}<p class="day-at"><span>${stepPlace(now, kind)}</span>${open ? `<button type="button" class="txt" data-day-skip="${kind}">Skip</button>` : ''}</p>`;
+  },
+};
+document.addEventListener('click', (e) => {
+  const kind = e.target.closest('[data-day-skip]')?.dataset.daySkip;
+  if (!kind) return;
+  daySteps.mark(kind, session().steps.find((x) => x.kind === kind)?.id, 's');
+  location.hash = daySteps.next().href;
+});
+// Start and Carry on play today's moves, whatever Train was set to before.
+let onDay = false;
+$('t-acts').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-day-start]')) return;
+  endPractice();
+  onDay = true;
+  picked = false;
+  if (!cur || cur.done || !today().left.includes(cur.p.id)) cur = null;
+  chooseList();
+});
 
-// The next move of today's set on its board, one button to start, and how it is going.
+// The step you are on, on its board, with one button to go on, and how it is going.
 function renderHome() {
   const all = playable(store.all());
-  const set = today();
+  const set = today({ spare: true });
+  const day = session(set);
+  const { step } = day;
+  // Nothing of your own to play: the puzzles at your level have to come in first.
+  if (!set.ids.length && !level.rows && !level.error) loadLevel().catch((e) => { console.warn(e); level.error = e; }).then(badges);
+  const waiting = !set.ids.length && !level.rows && !level.error;
   const s = stats(all, store.reviewDays(), Date.now());
-  const next = store.get(set.left[0]);
-  const btn = (href, text, cls = 'txt') => `<a class="${cls === 'txt' ? 'txt' : 'btn primary'}" href="${href}">${text}</a>`;
-  let title, line, acts;
-  if (next) {
+  const btn = (href, text, cls = 'txt', more = '') => `<a class="${cls === 'txt' ? 'txt' : 'btn primary'}" href="${href}"${more}>${text}</a>`;
+  const go = (href, text, more) => btn(href, text, 'go', more);
+  const other = btn('#practice', 'Practice something else');
+  const left = set.left.map(getPuzzle);
+  const next = step?.kind === 'moves' ? left[0] : step?.kind === 'threat' ? store.get(step.id) : null;
+  const eg = step?.kind === 'endgame' ? endgameById(step.id) : null;
+  const time = step && timeText(day.steps);
+  const start = day.started ? 'Carry on' : 'Start';
+  let title = 'Today', line = '', acts = '';
+  if (waiting) { /* a moment later the puzzles are in */ }
+  else if (step?.kind === 'moves') {
     title = todayTitle(set, me());
-    line = todayLine(set.left.map((id) => store.get(id)));
-    acts = btn('#train', set.done ? 'Carry on' : 'Start', 'go') + btn('#practice', 'Practice something else');
-  } else if (set.finished) {
-    const { head, line: more } = doneText(set, set.ids.map((id) => store.get(id)));
-    title = todayTitle(set, me());
-    line = `${head} ${more}`;
-    acts = btn('#train', 'Keep training', 'go') + btn('#done', set.ids.length === 1 ? 'See how it went' : 'See how they went');
-  } else if (all.length) {
-    title = `Nothing waiting${me() ? `, ${me()}` : ''}`;
-    line = 'You have found every move from your games. They come back a week after you solve them, and new games bring new ones.';
-    acts = btn('#import', 'Add games', 'go') + btn('#practice', 'Practice something else');
+    line = todayLine(left, Date.now(), time);
+    if (left.every((p) => p.level)) line = all.length ? `You have found every move from your games for now, so these are Lichess puzzles near your level. ${time}` : `Lichess puzzles near your level, until your own games are in. ${time}`;
+    acts = go('#train', start, ' data-day-start') + (all.length ? other : `${btn('#account/link', 'Find my moves')}${BASICS_BTN}`);
+  } else if (next) {
+    title = stepTitle(step, me());
+    line = `From ${next.opponent ? `your game against ${oppText(next)}` : 'one of your games'}. ${time}`;
+    acts = go(stepHref(step), start) + other;
+  } else if (eg) {
+    title = stepTitle(step, me());
+    line = `${eg.title}. ${goalText(eg)}. ${time}`;
+    acts = go(stepHref(step), start) + (all.length ? other : btn('#account/link', 'Find my moves'));
   } else {
-    title = 'Every game turns on one move';
-    line = 'Winning Side finds it in yours, and gives you another go. In this one, White can mate in two.';
-    acts = `${btn('#account/link', 'Find my moves', 'go')}<a class="txt" href="#account">Play this one</a>${BASICS_BTN}`;
+    const { head, line: more } = set.ids.length ? doneText(set, set.ids.map(getPuzzle)) : { head: '', line: 'A new one is here tomorrow.' };
+    title = todayTitle({ finished: true }, me());
+    line = `${head} ${more}`.trim();
+    acts = go('#train', 'Keep training') + btn('#done', set.ids.length === 1 && day.steps.length === 1 ? 'See how it went' : 'See how they went');
   }
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
+  $('t-path').innerHTML = step && !waiting && day.steps.length > 1 ? pathHtml(day, { labels: true }) : '';
   $('t-acts').innerHTML = acts;
   const rating = store.puzzleRating(), news = friendsNews();
   $('t-stats').innerHTML = `${s.streak ? `<p><b>${s.streak} day${s.streak === 1 ? '' : 's'}</b>in a row</p>` : ''}${rating ? `<p><a href="#profile"><b>${ratingLabel(rating)}</b>puzzle rating</a></p>` : ''}${news ? `<p><a href="#friends"><b>${news.n}</b>${news.text}</a></p>` : ''}`;
-  const last = store.get(set.ids.at(-1));
-  const show = next || (set.finished ? last : null);
-  $('home-train').innerHTML = next ? `<a class="ht-board" href="#train" aria-label="Start training: ${esc(titleFor(next))}">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>`
-    : !all.length ? `<a class="ht-board" href="#account" aria-label="Play this position: White can mate in two">${miniBoardHtml(FIRST.fen, 'w', FIRST.last)}</a>`
+  const show = next || (day.finished ? getPuzzle(set.ids.at(-1)) : null);
+  const openTo = (href, label, html, more = '') => `<a class="ht-board" href="${href}"${more} aria-label="${esc(label)}">${html}</a>`;
+  $('home-train').innerHTML = waiting ? `<div class="ht-board">${miniBoardHtml(new Chess().fen(), 'w', null)}</div>`
+    : next ? openTo(stepHref(step), step.kind === 'moves' ? `Start training: ${titleFor(next)}` : 'Spot the threat in this position', miniBoardHtml(next.fen, next.userColor, next.lastMove), step.kind === 'moves' ? ' data-day-start' : '')
+    : eg ? openTo(stepHref(step), `Play the endgame: ${eg.title}`, miniBoardHtml(eg.fen, sideToPlay(eg)))
     : `<div class="ht-board">${show ? miniBoardHtml(show.fen, show.userColor, show.lastMove) : miniBoardHtml(new Chess().fen(), 'w', null)}</div>`;
   // With a move still to find the bar rests in the middle: it would say who is better.
-  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor, hidden: !!next || !all.length });
+  setWin('home', show ? puzzleWin(show) : 50, { color: show?.userColor || (eg ? sideToPlay(eg) : undefined), hidden: !day.finished });
+  // No threat yet: older puzzles may hold one nobody has looked for.
+  if (!waiting && !day.finished && !day.steps.some((x) => x.kind === 'threat')) findOne(() => !$('view-home').hidden, { not: set.ids, found: badges });
 }
 
 /* ---------- Today's set, finished ---------- */
-let justDone = false; // the last move of the set was just played
 let donePattern = null;
 function renderDone() {
   const set = today();
-  if (!set.finished) { location.replace('#home'); return; }
-  const list = set.ids.map((id) => store.get(id));
-  const { head, line } = doneText(set, list);
+  const day = session(set);
+  if (!day.finished) { location.replace('#home'); return; }
+  const list = set.ids.map((id) => withDetails(getPuzzle(id)));
+  const { head, line } = list.length ? doneText(set, list) : { head: '', line: 'A new one is here tomorrow.' };
   const all = playable(store.all());
   const days = stats(all, store.reviewDays(), Date.now()).streak;
   const last7 = week([...store.reviewDays(), ...all.filter((p) => p.last).map((p) => localDay(p.last))]);
@@ -281,16 +340,23 @@ function renderDone() {
   justDone = false;
   $('done-body').classList.toggle('fresh', fresh);
   if (fresh) playSound('finished');
-  $('done-body').innerHTML = `<div class="done-l"><h1>${esc(head)}<br>That's today done.</h1><p class="lede">${esc(line)}</p>
+  $('done-body').innerHTML = `<div class="done-l"><h1>${head ? `${esc(head)}<br>` : ''}That's today done.</h1><p class="lede">${esc(line)}</p>
       <div class="nums done-nums">${rating ? `<p><b>${ratingLabel(rating)}${gain != null ? ` <span>${diffLabel(gain)}</span>` : ''}</b>puzzle rating</p>` : ''}
         ${days ? `<p><b>${days} day${days === 1 ? '' : 's'}</b>in a row</p>` : ''}
         <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p></div>
       ${pattern ? `<p class="lede done-pattern">${esc(patternText(pattern))} <button type="button" class="link" data-pattern>Practice them</button></p>` : ''}
       <div class="acts"><a class="btn primary" href="#home">Finish</a><a class="txt" href="#train">Keep training</a><a class="txt" href="#week">Your week</a></div></div>
-    <ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}</ul>`;
+    <ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul>`;
   const root = document.documentElement;
   if (fresh) { root.dataset.jump = ''; root.style.setProperty('--gone', 0.5); $('done-body').getBoundingClientRect(); getComputedStyle(root).getPropertyValue('--gone'); delete root.dataset.jump; }
   root.style.setProperty('--gone', set.ids.length ? 1 - set.found / set.ids.length : 0);
+}
+// The threat and the endgame, under the moves.
+function stepRow(x) {
+  const p = x.kind === 'threat' && store.get(x.id);
+  if (x.kind === 'threat' && !p) return ''; // deleted since
+  const [name, what, how] = p ? ['Threat', oppText(p), 'Spotted'] : ['Endgame', endgameById(x.id).title, endgameById(x.id).goal === 'draw' ? 'Held' : 'Won'];
+  return `<li class="${x.res === 1 ? 'found' : x.res === 0 ? 'gone' : 'skipped'}"><a href="${stepHref(x)}"><b>${name}</b><span>${esc(what)}</span><em>${x.res === 1 ? how : x.res === 0 ? 'Missed' : 'Skipped'}</em></a></li>`;
 }
 $('done-body').addEventListener('click', (e) => {
   if (e.target.closest('[data-pattern]') && donePattern) return practiceSet({ title: donePattern.name, ids: donePattern.ids });
@@ -451,7 +517,7 @@ function communityList() {
   }
   return communityCache.list;
 }
-const isCommunity = () => source === 'community' && !practicing;
+const isCommunity = () => source === 'community' && !practicing && !onDay;
 
 /* ---------- Puzzles at your level ---------- */
 // Lichess puzzles that ship with the site (js/level.js), nearest to your puzzle rating first.
@@ -468,7 +534,7 @@ function levelList() {
   }
   return levelCache.list;
 }
-const isLevel = () => source === 'level' && !practicing;
+const isLevel = () => source === 'level' && !practicing && !onDay;
 // Nothing from your own games yet: Train plays Lichess puzzles until there is (js/starter.js).
 const isStarter = () => source === 'mine' && !practicing && !onToday() && needsStarter(store.all());
 const starters = () => starterQueue(levelList(), { rating: store.puzzleRating(), progress: communityProgress(), seed: SHUFFLE_SEED });
@@ -482,7 +548,7 @@ function dropStarter({ over = false } = {}) {
 }
 const myTarget = () => levelTarget(store.puzzleRating());
 // A puzzle by id, from your collection, other players' or the ones at your level.
-const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || friendMoves().find((p) => p.id === id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id) || [opener(communityProgress())].find((p) => p.id === id);
+const getPuzzle = (id) => (id == null ? null : store.get(id) || (sent?.p?.id === id && sent.p) || friendMoves().find((p) => p.id === id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id) || [opener(communityProgress())].find((p) => p.id === id) || dayExtra().find((p) => p.id === id));
 
 // The words on the picker: which puzzles these are.
 function pickName() {
@@ -493,6 +559,7 @@ function pickName() {
 }
 function setSource(v, { go = true } = {}) {
   source = sourceOf(v);
+  onDay = false;
   try { localStorage.setItem(SOURCE_KEY, source); } catch {}
   document.querySelectorAll('#f-src [data-src]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === source)));
   pickName();
@@ -654,7 +721,7 @@ function endPractice() {
 const SHUFFLE_SEED = (Math.random() * 2 ** 31) | 0;
 // Today's set is what Train plays until it is finished, unless you pick something else.
 let picked = false;
-const onToday = () => !isCommunity() && !isLevel() && !practicing && $('f-cat').value === 'today';
+const onToday = () => (onDay && !practicing) || !isCommunity() && !isLevel() && !practicing && $('f-cat').value === 'today';
 function chooseList() {
   const set = today();
   const opt = $('f-cat').querySelector('[value=today]');
@@ -665,7 +732,7 @@ function chooseList() {
 }
 function queue() {
   if (practicing?.friends) return toFind(friendMoves());
-  if (onToday()) return today().left.map((id) => store.get(id));
+  if (onToday()) return today().left.map(getPuzzle);
   if (isStarter()) return starters();
   if (isLevel()) return levelQueue(levelList(), myTarget(), SHUFFLE_SEED);
   // Other players' puzzles: the ones nearest to your puzzle rating first.
@@ -680,8 +747,8 @@ function nextPuzzle(id) {
   if (!cur && !id) chooseList();
   if (onToday() && !id && today().finished) {
     // The set is over: what comes after it is every other puzzle.
-    picked = false; cur = null; chooseList();
-    if (!$('view-train').hidden) { justDone = true; location.hash = '#done'; return; }
+    picked = false; onDay = false; cur = null; chooseList();
+    if (!$('view-train').hidden) { const day = session(); if (day.finished) justDone = true; location.hash = stepHref(day.step); return; }
   }
   if (practicing?.friends && !id && !friendsLeft().length) { endPractice(); cur = null; location.hash = '#friends'; return; }
   const list = queue();
@@ -768,7 +835,7 @@ function setLine() {
   const set = cur && today();
   const at = set ? set.ids.indexOf(cur.p.id) : -1;
   const show = at >= 0 && onToday();
-  $('p-ticks').innerHTML = show ? `<div class="ticks" role="img" aria-label="${placeOf(at + 1, set.ids.length)}">${set.ids.map((id, i) => `<i class="${i === at ? 'now' : id in set.res ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  $('p-ticks').innerHTML = show ? pathHtml(session(set), { now: 'moves', marks: set.ids.map((id, i) => (i === at ? 'now' : id in set.res ? 'on' : '')) }) : '';
   if (show) $('f-name').textContent = placeOf(at + 1, set.ids.length); else if (cur?.p.sent) $('f-name').textContent = 'From a friend'; else pickName();
 }
 // The bar is behind Train only while there is a puzzle on the board.
@@ -916,7 +983,7 @@ function factsHtml(p, master) {
 }
 const speedName = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
-const nextLabel = () => (practicing?.friends && !friendsLeft().length ? 'Back to friends' : onToday() && today().finished ? 'See how you did' : 'Next puzzle');
+const nextLabel = () => (practicing?.friends && !friendsLeft().length ? 'Back to friends' : onToday() && today().finished ? nextWords(session().step) : 'Next puzzle');
 function renderCard() {
   if (playout.active) return playout.render();
   const { p, done, msg, cls, alt } = cur;
@@ -1147,6 +1214,7 @@ function ratePuzzleTry(solved) {
 function recordPuzzle(p, correct) {
   notePractice(p);
   if (!p.community) return store.record(p.id, correct);
+  store.practicedToday();
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
   const fresh = (p.level ? levelList() : p.friend ? friendMoves() : communityList()).find((x) => x.id === p.id);
   if (fresh) Object.assign(p, { attempts: fresh.attempts, solved: fresh.solved });
@@ -1295,11 +1363,12 @@ $('p-about').addEventListener('click', (e) => {
   const btn = e.target;
   copyText(puzzleToPgn(cur.p, { me: me() })).then((ok) => { btn.textContent = ok ? 'PGN copied' : 'Copy failed'; });
 });
-$('f-cat').addEventListener('change', () => { picked = true; $('f-pick').open = false; pickName(); endPractice(); nextPuzzle(); });
+$('f-cat').addEventListener('change', () => { picked = true; onDay = false; $('f-pick').open = false; pickName(); endPractice(); nextPuzzle(); });
 $('f-src').addEventListener('click', (e) => {
   const b = e.target.closest('[data-src]');
-  if (!b || b.dataset.src === source && !practicing) return;
+  if (!b || b.dataset.src === source && !practicing && !onDay) return;
   $('f-pick').open = false;
+  onDay = false;
   endPractice();
   setSource(b.dataset.src);
 });
@@ -1738,10 +1807,10 @@ store.onOtherTab(() => {
   if (!cur && !$('view-train').hidden) nextPuzzle();
 });
 safely('Masters', initMasters);
-safely('Endgames', initEndgames);
+safely('Endgames', () => initEndgames({ session: daySteps }));
 safely('Unfinished wins', initFinish);
 safely('Opening practice', initLines);
-safely('Spot the threat', initThreats);
+safely('Spot the threat', () => initThreats({ session: daySteps }));
 safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));

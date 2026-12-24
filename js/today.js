@@ -21,37 +21,44 @@ export function pickToday(list, { n = 5, now = Date.now() } = {}) {
   const pool = real.length ? real : own;
   const newest = (a, b) => (b.date || 0) - (a.date || 0) || (WEIGHT[a.category] ?? 9) - (WEIGHT[b.category] ?? 9) || String(a.id).localeCompare(String(b.id));
   const back = pool.filter((p) => missed(p) && !(p.last && dayKey(p.last) === today)).sort((a, b) => (a.last || 0) - (b.last || 0) || newest(a, b));
+  // Its threat was spotted lately, and the answer to that is this very move: after the others.
+  const known = (p) => p.spotted > now - REST_DAYS * DAY;
   const rested = pool.filter((p) => p.attempts > 0 && !missed(p) && (p.last || 0) <= now - REST_DAYS * DAY).sort((a, b) => (a.last || 0) - (b.last || 0));
   const seen = {};
-  const fresh = [], more = [];
+  const fresh = [], more = [], told = [];
   for (const p of pool.filter((x) => !x.attempts && !x.solved).sort(newest)) {
+    if (known(p)) { told.push(p); continue; }
     const g = p.gameId || p.id;
     seen[g] = (seen[g] || 0) + 1;
     (seen[g] > PER_GAME ? more : fresh).push(p);
   }
   // Missed moves take at most half the set, so there is something new every day.
   const half = Math.ceil(n / 2);
-  const order = [...back.slice(0, half), ...fresh, ...more, ...rested, ...back.slice(half)];
+  const order = [...back.slice(0, half), ...fresh, ...more, ...rested, ...told, ...back.slice(half)];
   return order.slice(0, n).map((p) => p.id);
 }
 
-/* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed }, gain: { id: rating points } } ---------- */
+/* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed }, gain: { id: rating points },
+   extra: [rows of js/level.js, for a day with nothing from your own games] } ---------- */
 export function loadToday(storage = globalThis.localStorage) {
   try {
     const s = JSON.parse(storage.getItem(KEY));
-    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {}, ...(s.gain && typeof s.gain === 'object' ? { gain: s.gain } : {}) };
+    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {}, ...(s.gain && typeof s.gain === 'object' ? { gain: s.gain } : {}), ...(Array.isArray(s.extra) && s.extra.length ? { extra: s.extra } : {}) };
   } catch {}
   return null;
 }
+const rowId = (row) => `lichess:${row[0]}`;
 const save = (s, storage) => { try { storage.setItem(KEY, JSON.stringify(s)); } catch {} };
 
 // Today's set as it stands: a new day starts a new one, deleted puzzles leave it, and until it is
 // finished new games or a bigger number of moves a day fill it up.
-export function todaySet(list, { n = 5, now = Date.now(), storage = globalThis.localStorage } = {}) {
+// spare: rows of puzzles at your level, for when nothing from your own games is left to play. Once the
+// set has them, `list` must hold them too. Your own moves take their place as soon as there are any.
+export function todaySet(list, { n = 5, spare = [], now = Date.now(), storage = globalThis.localStorage } = {}) {
   const day = dayKey(now);
   const have = new Map(list.map((p) => [p.id, p]));
   const old = loadToday(storage);
-  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res, gain: old.gain } : { day, ids: [], res: {} };
+  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res, gain: old.gain, extra: old.extra } : { day, ids: [], res: {} };
   // Played today somewhere else (Analysis, Your puzzles): that counts too.
   for (const id of s.ids) {
     const p = have.get(id);
@@ -60,11 +67,13 @@ export function todaySet(list, { n = 5, now = Date.now(), storage = globalThis.l
   const done = s.ids.filter((id) => id in s.res);
   const finished = s.ids.length > 0 && done.length === s.ids.length;
   if (!finished) {
-    const waiting = s.ids.filter((id) => !(id in s.res));
+    const waiting = s.ids.filter((id) => !(id in s.res) && !have.get(id).level);
+    const level = s.ids.filter((id) => !(id in s.res) && have.get(id).level);
     const fill = pickToday(list, { n: n + s.ids.length, now }).filter((id) => !s.ids.includes(id));
-    s.ids = [...done, ...[...waiting, ...fill].slice(0, Math.max(0, n - done.length))];
+    s.ids = [...done, ...[...waiting, ...fill, ...level].slice(0, Math.max(0, n - done.length))];
+    if (!s.ids.length && spare.length) { s.extra = spare.slice(0, n); s.ids = s.extra.map(rowId); }
   }
-  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))), ...(s.gain ? { gain: s.gain } : {}) };
+  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))), ...(s.gain ? { gain: s.gain } : {}), ...(s.extra?.some((r) => s.ids.includes(rowId(r))) ? { extra: s.extra } : {}) };
   if (JSON.stringify(s) !== JSON.stringify(old)) save(s, storage);
   const left = s.ids.filter((id) => !(id in s.res));
   return { ...s, left, done: s.ids.length - left.length, found: s.ids.filter((id) => s.res[id] === 1).length, finished: s.ids.length > 0 && !left.length };
@@ -105,12 +114,17 @@ export function todayTitle(set, name = '') {
   return set.done ? `${word(k)} left to find${who}` : `${word(k)} move${k === 1 ? '' : 's'} to find${who}`;
 }
 
+export function minutesText(minutes) {
+  const m = Math.max(1, Math.round(minutes));
+  return `About ${lower(m)} minute${m === 1 ? '' : 's'}.`;
+}
+
 // The line under it: where the moves come from and how long they take.
-export function todayLine(puzzles, now = Date.now()) {
-  const k = puzzles.length;
-  const minutes = Math.max(1, Math.round(k * 1.2));
-  const time = `About ${lower(minutes)} minute${minutes === 1 ? '' : 's'}.`;
+// time: how long the whole session takes, in words.
+export function todayLine(puzzles, now = Date.now(), time = minutesText(puzzles.length * 1.2)) {
   if (puzzles.every((p) => p.category === 'basic')) return `Basic ones, for trying out the site. ${time}`;
+  if (puzzles.every((p) => p.level)) return `Lichess puzzles near your level. ${time}`;
+  puzzles = puzzles.filter((p) => !p.level);
   const games = new Set(puzzles.map((p) => p.gameId || p.id)).size;
   const oldest = Math.min(...puzzles.map((p) => p.date || 0));
   const since = !oldest ? '' : dayKey(oldest) === dayKey(now) ? ' today' : oldest >= now - 2 * DAY ? ' since yesterday' : oldest >= now - 7 * DAY ? ' this week' : '';
@@ -126,7 +140,9 @@ export function doneText(set, puzzles) {
   const gone = puzzles.filter((p) => set.res[p.id] === 0);
   const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${set.found ? word(set.found) : 'None'} of ${lower(n)}.`;
   const names = gone.map((p) => p.bestSan).filter(Boolean);
-  const line = !gone.length ? 'Nothing got away. New ones are here tomorrow.'
+  // A puzzle at your level that got away doesn't come back by itself.
+  const line = gone.length && gone.every((p) => p.level) ? `${gone.length === 1 ? names[0] || 'One' : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]}` : word(gone.length)} got away. New ones are here tomorrow.`
+    : !gone.length ? 'Nothing got away. New ones are here tomorrow.'
     : gone.length === 1 ? `${names[0] || 'One'} got away. It comes back tomorrow.`
     : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]} got away. They come back tomorrow.`
     : `${word(gone.length)} got away. They come back tomorrow.`;
