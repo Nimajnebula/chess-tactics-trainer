@@ -119,6 +119,10 @@ export const GOALS = {
 // The goal in words for one position, with the move limit for the famous patterns.
 export const goalText = (eg) => (eg.mateIn ? `Checkmate in ${eg.mateIn === 1 ? 'one move' : `${eg.mateIn} moves`}` : GOALS[eg.goal]);
 export const LEVELS = ['', 'Starter', 'Club', 'Tricky', 'Expert'];
+// What sets an endgame apart from the others in its set, in a word or two. The basic mates all
+// have the same goal, so they say how hard they are.
+export const goalShort = (eg) => (eg.group === 'mates' ? LEVELS[eg.level] : eg.mateIn ? `Mate in ${eg.mateIn}`
+  : { mate: 'Checkmate', promote: 'Make a queen', draw: 'Hold the draw' }[eg.goal]);
 
 // How strongly the computer plays: full strength defends perfectly; relaxed makes mistakes.
 export const STRENGTHS = {
@@ -255,6 +259,14 @@ export function setStrength(v) { if (STRENGTHS[v]) { load().strength = v; save()
 export function nextUp() {
   const d = load().done;
   return [...ENDGAMES].sort((a, b) => a.level - b.level).find((e) => !d[e.id]) || null;
+}
+// The one to open the page with: the next one to finish, then any still short of three stars.
+export const featured = () => nextUp() || ENDGAMES.find((e) => resultOf(e.id).stars < 3) || ENDGAMES[0];
+// How far you are in one set, and the endgame its board shows first: the next one to finish in it,
+// but not the one already on the big board.
+export function setProgress(group) {
+  const list = ENDGAMES.filter((e) => e.group === group);
+  return { list, done: list.filter((e) => resultOf(e.id)).length, show: list.find((e) => !resultOf(e.id) && e !== featured()) || list.find((e) => e !== featured()) };
 }
 export function _reset() { state = { done: {}, strength: 'strong' }; save(); } // tests
 

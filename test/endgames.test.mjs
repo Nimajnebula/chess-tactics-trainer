@@ -434,3 +434,24 @@ test('the bar behind an endgame: the goal at first, then what the computer sees,
   assert.equal(E.endgameWin(win, new Chess('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'), 'b', 82), 0);
   assert.equal(E.endgameWin(win, new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 'w', 99), 50); // stalemate
 });
+
+test('the page opens with the next endgame, and each set shows the next one in it', () => {
+  E._reset();
+  assert.equal(E.featured().id, 'queen-mate');
+  assert.equal(E.setProgress('mates').show.id, 'two-rooks'); // the queen mate is on the big board
+  assert.deepEqual([E.setProgress('rooks').done, E.setProgress('rooks').list.length, E.setProgress('rooks').show.id], [0, 2, 'lucena']);
+  E.recordWin('lucena', { helps: 0, moves: 9 });
+  assert.deepEqual([E.setProgress('rooks').done, E.setProgress('rooks').show.id], [1, 'philidor']);
+  for (const e of E.ENDGAMES) E.recordWin(e.id, { helps: e.id === 'boden' ? 1 : 0, moves: 9 });
+  assert.equal(E.nextUp(), null);
+  assert.equal(E.featured().id, 'boden'); // still short of three stars
+  E.recordWin('boden', { helps: 0, moves: 2 });
+  assert.equal(E.featured().id, 'queen-mate');
+  for (const g of E.GROUPS) assert.ok(E.setProgress(g.id).show);
+  E._reset();
+});
+
+test('a row says what sets an endgame apart', () => {
+  const say = (id) => E.goalShort(eg(id));
+  assert.deepEqual(['queen-mate', 'bishop-knight', 'anastasia', 'lucena', 'philidor', 'queen-vs-pawn'].map(say), ['Starter', 'Expert', 'Mate in 2', 'Make a queen', 'Hold the draw', 'Checkmate']);
+});

@@ -44,7 +44,7 @@ try {
   check(logged.some((t) => /Could not start Masters/.test(t)), 'the failure is logged by name');
   await page2.click('nav a[data-view="practice"]');
   await page2.click('.menu a[href="#endgames"]');
-  await page2.waitForSelector('#view-endgames:not([hidden]) .eg-card, #view-endgames:not([hidden]) [data-eg]');
+  await page2.waitForSelector('#view-endgames:not([hidden]) .es-row, #view-endgames:not([hidden]) [data-eg]');
   check(true, 'another page still opens from the menu');
 } finally {
   await browser.close();
