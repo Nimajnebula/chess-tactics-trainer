@@ -2155,10 +2155,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 
 /* ---------- Train and going through a game: words, board, what is next ---------- */
 #view-train .train { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; align-items: start; }
-#view-train > .win-now { position: absolute; z-index: 1; left: var(--pad); top: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 330px))); transition: top .7s cubic-bezier(.2, .8, .2, 1); }
+#view-train { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 330px))); }
+#view-train > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); transition: top .7s cubic-bezier(.2, .8, .2, 1); }
 /* The words never follow the bar: it moves behind them. The chance waits under the resting edge
    while you solve, and heads the column once the puzzle is over. */
-:root:has(#puzzle-card .card.over) #view-train > .win-now { top: 104px; }
+#view-train:has(#puzzle-card .card.over) { --label: 104px; }
 #view-train .panel { position: static; display: flex; flex-direction: column; justify-content: flex-end; min-height: var(--bd); }
 #view-train :is(.board-wrap, .ex-col) { width: var(--bd); max-width: none; }
 #view-train .card { padding: 0; background: none; }
@@ -2179,6 +2180,13 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #view-train .panel:not(:has(.card.over)) { justify-content: flex-start; padding-top: calc(50vh - 84px); }
   #view-train .panel:not(:has(.card.over)) .card > .say { font-size: clamp(28px, 2.25vw, 44px); }
   #p-facts { margin-top: 56px; }
+  /* Open, Details fills this column: the chance moves to the top of it and Details starts below. */
+  #view-train:has(#p-more.open) { --label: 104px; }
+  #view-train:has(> .win-now:not([hidden])) .more:has(> #p-more.open) { padding-top: 56px; }
+}
+/* Here the chance shares its column with the words, which start below it however short the window. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-train:has(> .win-now:not([hidden])) .panel { padding-top: calc(var(--label) - 104px + 44px); }
 }
 .set-line { display: grid; justify-items: start; gap: 6px; margin-top: auto; }
 #p-facts { display: grid; gap: 22px; }
