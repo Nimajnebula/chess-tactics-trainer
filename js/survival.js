@@ -3,56 +3,19 @@
 //
 // Other players' puzzles come from the shared table (the one the puzzle of the week picks
 // from). Survival draws from every puzzle the site knows: other players' puzzles, your own,
-// and the famous combinations. Each puzzle gets a difficulty rating worked out from the
-// position and its answer, and each one you solve brings a harder one. Three mistakes and
-// the run is over.
+// the famous combinations and the Lichess puzzles behind "My level" (js/level.js). Those bring
+// their rating with them; the others get an estimate (js/difficulty.js). Each one you solve brings
+// a harder one. Three mistakes and the run is over.
 import { Chess } from './vendor/chess.js';
 import { uciToMove, themesFor, isPlayable } from './analyzer.js';
-import { fromShared, isSacrifice, hash } from './daily.js';
+import { fromShared, hash } from './daily.js';
+import { difficulty, MIN_RATING, MAX_RATING } from './difficulty.js';
 import { CLASSICS, classicPgn } from './masters.js';
 
+export { difficulty, MIN_RATING, MAX_RATING };
 export const LIVES = 3;
 export const START_RATING = 800; // the first puzzle of a run
 export const STEP = 60; // how much harder each solved puzzle makes the next one
-export const MIN_RATING = 400;
-export const MAX_RATING = 2800;
-
-const round25 = (n) => Math.round(n / 25) * 25;
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-
-// How hard a puzzle is, on a rating scale (about 400 to 2800). There are no solving
-// statistics to go by, so it comes from what makes a puzzle hard to see:
-// longer answers, quiet first moves and sacrifices are harder; a capture, a check or a
-// mate in one is easier; a quiet positional move is the hardest kind; many legal moves
-// to choose from make it harder to find the one.
-export function difficulty(p) {
-  const sol = Array.isArray(p?.solution) ? p.solution : [];
-  if (!sol.length || !p.fen) return 1200;
-  let c;
-  try { c = new Chess(p.fen); } catch { return 1200; }
-  const options = c.moves().length;
-  let mv;
-  try { mv = c.move(uciToMove(sol[0])); } catch { return 1200; }
-  let r = 1000;
-  const userMoves = Math.ceil(sol.length / 2);
-  r += 220 * (Math.min(userMoves, 6) - 1);
-  const mate = p.mate ?? (c.isCheckmate() ? 1 : null);
-  if (mate === 1) r -= 200;
-  else if (mate >= 2) r += 60 * Math.min(mate, 5);
-  const check = /[+#]/.test(mv.san);
-  const quiet = !mv.captured && !mv.promotion && !check;
-  if (isSacrifice(p.fen, sol[0])) r += 250;
-  else if (mv.captured) r -= mv.captured === 'q' ? 150 : 100;
-  if (check && mate !== 1) r -= 60;
-  if (quiet) r += 200;
-  if (mv.promotion && !quiet) r -= 50;
-  if ((p.themes || []).includes('fork')) r += 40;
-  if (p.category === 'positional') r += 250;
-  if (p.category === 'master') r += 100;
-  r += clamp(4 * (options - 25), -100, 100);
-  return clamp(round25(r), MIN_RATING, MAX_RATING);
-}
-
 // The id a shared puzzle is known by here: the same position always gets the same id.
 export const communityId = (fen) => `community:${hash(fen).toString(36)}`;
 
@@ -113,7 +76,7 @@ export function classicPuzzles(classics = CLASSICS) {
 
 // Every puzzle for a run, once each: other players', your own (not master games), and the
 // famous combinations. Each carries its rating and where it came from.
-export function survivalPool({ community = [], own = [], classics = [] } = {}) {
+export function survivalPool({ community = [], own = [], classics = [], level = [] } = {}) {
   const out = [];
   const seen = new Set();
   const add = (p, from) => {
@@ -124,6 +87,7 @@ export function survivalPool({ community = [], own = [], classics = [] } = {}) {
   own.filter((p) => p.category !== 'master' && p.category !== 'basic').forEach((p) => add(p, 'yours'));
   community.forEach((p) => add(p, 'community'));
   classics.forEach((p) => add(p, 'classic'));
+  level.forEach((p) => add(p, 'level'));
   return out;
 }
 
@@ -140,7 +104,8 @@ export function pickNext(pool, used, solved, rand = Math.random) {
   // Prefer puzzles at or a little above the target, so a run keeps getting harder.
   const dist = (p) => Math.abs(p.rating - target) + (p.rating < target - 150 ? 150 : 0);
   const sorted = left.map((p) => ({ p, d: dist(p) })).sort((a, b) => a.d - b.d);
-  const near = sorted.filter((x) => x.d <= sorted[0].d + 150).slice(0, 5);
+  // Where puzzles are plentiful, everything within 50 points is as good as the closest.
+  const near = sorted.filter((x, i) => x.d <= sorted[0].d + (i < 5 ? 150 : 50));
   return near[Math.floor(rand() * near.length) % near.length].p;
 }
 
@@ -173,5 +138,5 @@ export function better(best, run, now = Date.now()) {
 export function fromLabel(p) {
   if (p.from === 'yours') return 'From your games';
   if (p.from === 'classic') return p.white && p.black ? `${p.white} vs ${p.black}${p.year ? `, ${p.year}` : ''}` : 'Famous game';
-  return 'Shared by a player';
+  return p.from === 'level' ? 'Lichess puzzle' : 'Shared by a player';
 }

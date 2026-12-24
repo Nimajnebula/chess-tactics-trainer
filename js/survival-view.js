@@ -6,6 +6,7 @@ import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { titleFor } from './lounge.js';
+import { withDetails } from './level.js';
 import { LIVES, classicPuzzles, survivalPool, pickNext, newRun, scoreRun, topRating, better, targetRating, fromLabel } from './survival.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +14,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 export const BEST_KEY = 'tactics-trainer.survival-best';
 
 let board = null;
-let deps = null; // { ownPuzzles(), loadCommunity() -> Promise<puzzles>, shareCount() }
+let deps = null; // { ownPuzzles(), loadCommunity() -> Promise<puzzles>, loadLevel() -> Promise<puzzles> }
 let pool = null;
 let run = null;
 let cur = null; // { p, chess, step, done, ok, msg, cls }
@@ -49,9 +50,9 @@ export function showSurvival() {
 const counts = (list) => list.reduce((o, p) => ((o[p.from] = (o[p.from] || 0) + 1), o), {});
 
 async function buildPool() {
-  let community = [];
-  try { community = await deps.loadCommunity(); } catch (e) { console.warn(e); }
-  return survivalPool({ community, own: deps.ownPuzzles(), classics: classicPuzzles() });
+  const quiet = (load) => load().catch((e) => { console.warn(e); return []; });
+  const [community, level] = await Promise.all([quiet(deps.loadCommunity), quiet(deps.loadLevel)]);
+  return survivalPool({ community, own: deps.ownPuzzles(), classics: classicPuzzles(), level });
 }
 
 function renderStats() {
@@ -73,7 +74,7 @@ async function renderIntro() {
   $('sv-panel').innerHTML = `<div class="card sv-card">
     <p class="eyebrow">Puzzle survival</p>
     <h2>How far can you go?</h2>
-    <p>Puzzles from everyone who plays here, your own games and famous combinations. Each one you solve brings a harder one. Three mistakes and the run is over. No hints, no clock.</p>
+    <p>Puzzles from Lichess, everyone who plays here, your own games and famous combinations. Each one you solve brings a harder one. Three mistakes and the run is over. No hints, no clock.</p>
     <p class="meta" id="sv-pool">Counting puzzles…</p>
     ${best?.score ? `<p class="meta">Your best: <b>${best.score}</b> solved${best.rating ? `, up to a ${best.rating} puzzle` : ''}.</p>` : ''}
     <div class="row"><button type="button" id="sv-start" class="primary">Start a run</button></div>
@@ -82,7 +83,7 @@ async function renderIntro() {
   pool = await buildPool();
   if (t !== token || run || !$('sv-pool')) return;
   const c = counts(pool);
-  const parts = [[c.community, "from other players"], [c.yours, 'from your games'], [c.classic, 'famous combinations']]
+  const parts = [[c.community, "from other players"], [c.yours, 'from your games'], [c.classic, 'famous combinations'], [c.level, 'from Lichess']]
     .filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
   $('sv-pool').textContent = `${pool.length} puzzles: ${parts.join(', ')}.`;
 }
@@ -97,7 +98,7 @@ async function start() {
 function next() {
   token++;
   if (!run) return;
-  const p = pickNext(pool || [], run.used, run.solved);
+  const p = withDetails(pickNext(pool || [], run.used, run.solved));
   if (!p) { run.over = true; run.allPlayed = true; return gameOver(); }
   cur = { p, chess: new Chess(p.fen), step: 0, done: false, ok: false, msg: '', cls: '' };
   board.set({ chess: cur.chess, orientation: p.userColor, lastMove: p.lastMove || null, marks: {}, locked: false });
@@ -110,7 +111,7 @@ function renderCard() {
   const userMoves = Math.ceil(p.solution.length / 2);
   $('sv-panel').innerHTML = `<div class="card sv-card cat-${esc(p.category)}">
     <div class="card-top"><span class="chip sv-rating" title="How hard this puzzle is">Rating ${p.rating}</span><span class="meta">Puzzle ${run.history.length + (done ? 0 : 1)} · ${esc(fromLabel(p))}</span></div>
-    <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(p.from === 'classic' || p.from === 'community' ? `${p.userColor === 'w' ? 'White' : 'Black'} to play` : titleFor(p))}${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
+    <h2 class="title"><span class="turn ${p.userColor}"></span>${esc(p.from !== 'yours' ? `${p.userColor === 'w' ? 'White' : 'Black'} to play` : titleFor(p))}${p.mate > 0 ? ` and mate in ${p.mate}` : ''}</h2>
     <p class="prompt">Find the best move${userMoves > 1 ? ` (${userMoves} moves)` : ''}.</p>
     <p class="status ${cls}" aria-live="polite">${esc(msg)}</p>
     <div class="row acts">

@@ -34,10 +34,16 @@ test('taking a loose queen is one of the easiest puzzles', () => {
   assert.ok(difficulty({ fen: HANGING, solution: ['d2d5'], category: 'blunder' }) <= 1000);
 });
 
-test('longer answers are harder', () => {
+test('an answer cut short after one move is not taken for an easy puzzle', () => {
+  // The same fork, saved as one move or as the whole line: finding Nc7+ is just as hard.
   const one = difficulty({ fen: FORK, solution: ['b5c7'], category: 'missed_win' });
   const two = difficulty({ fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win' });
-  assert.ok(two > one, `${one} ${two}`);
+  assert.ok(Math.abs(two - one) <= 250, `${one} ${two}`);
+});
+
+test('a longer mate is harder', () => {
+  const two = difficulty({ fen: '3r2k1/5ppp/8/8/8/2q5/4QPPP/4R1K1 w - - 0 1', solution: ['e2e8', 'd8e8', 'e1e8'], category: 'missed_win', mate: 2 });
+  assert.ok(two > difficulty({ fen: MATE1, solution: ['a1a8'], category: 'missed_win', mate: 1 }));
 });
 
 test('a positional (quiet) puzzle is harder than the same move as a missed win', () => {

@@ -66,7 +66,7 @@ try {
   check(train.tab >= 40, `the picker is at least 40px tall (${train.tab}px)`);
   await page.click('#f-pick summary');
   const tabs = await page.$$eval('.pick-box :is(button, select, a)', (els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.height >= 40 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight));
-  check(tabs.length === 4 && tabs.every(Boolean), 'it opens on the screen, with everything at least 40px tall');
+  check(tabs.length === 5 && tabs.every(Boolean), 'it opens on the screen, with everything at least 40px tall');
   await page.keyboard.press('Escape');
   check(await page.isHidden('.pick-box'), 'Escape closes it');
   const boardW = await page.evaluate(() => document.getElementById('board').getBoundingClientRect().width);

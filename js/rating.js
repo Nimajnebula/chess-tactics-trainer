@@ -2,22 +2,23 @@
 // puzzles you play on Train. Pure functions, so they can be tested in Node.
 //
 // How it works, as on Lichess:
-//  - Each puzzle has a rating for how hard it is (difficulty() in js/survival.js, or the rating
-//    another player's puzzle was shared with).
+//  - Each puzzle has a rating for how hard it is. Lichess's puzzles bring theirs, earned from many
+//    solvers; puzzles from players' games get an estimate (js/difficulty.js), which counts for less.
 //  - Only your first try at a puzzle counts. Solving it cleanly (no wrong move, no hint, no
 //    solution) is a win against the puzzle; anything else is a loss. Replays from the review
 //    schedule, and puzzles skipped before a move, change nothing.
 //  - A new rating starts at 1500 and moves a lot at first; it settles as you play. It is
 //    marked provisional (shown with a "?") until the deviation falls to 110 or below.
 //  - One puzzle moves it at most 60 points while provisional and 30 once settled, so a single
-//    slip on a puzzle far below your level can't sink it (puzzle ratings here are estimates).
+//    slip on a puzzle far below your level can't sink it. A provisional rating may move up to 150
+//    on a puzzle with a measured rating, so a new player gets to their own level in a few puzzles.
 
 export const START = { r: 1500, rd: 350, vol: 0.06 };
 export const PUZZLE_RD = 80; // how sure we are of a puzzle's own rating
 export const PROVISIONAL_RD = 110;
 export const TAU = 0.75; // Lichess's system constant
 export const MIN_RD = 45; // the deviation never falls below this, so the rating keeps moving
-export const MAX_CHANGE = { provisional: 60, settled: 30 };
+export const MAX_CHANGE = { provisional: 60, settled: 30, measured: 150 };
 export const KEEP_HISTORY = 200; // points on the chart (one per day: the last rating that day)
 const SCALE = 173.7178;
 
@@ -72,21 +73,22 @@ export function cleanRating(x) {
   const hist = Array.isArray(x.hist) ? x.hist.filter((h) => Array.isArray(h) && typeof h[0] === 'string' && Number.isFinite(+h[1])).map((h) => [h[0], Math.round(+h[1])]) : [];
   return {
     r: num(x.r, START.r), rd: Math.min(START.rd, Math.max(MIN_RD, num(x.rd, START.rd))), vol: num(x.vol, START.vol),
-    n: Math.max(0, num(x.n, 0) | 0), wins: Math.max(0, num(x.wins, 0) | 0), hist: hist.slice(-KEEP_HISTORY), mt: num(x.mt, 0),
+    n: Math.max(0, num(x.n, 0) | 0), wins: Math.max(0, num(x.wins, 0) | 0), ...(x.lib > 0 ? { lib: x.lib | 0 } : {}), hist: hist.slice(-KEEP_HISTORY), mt: num(x.mt, 0),
   };
 }
 
 // Play one rated puzzle. `day`: YYYY-MM-DD of the try (one chart point a day).
+// rd: how sure we are of the puzzle's rating; measured: it was earned from solvers, not estimated.
 // Returns { rating (the new saved rating), before, after, diff }.
-export function ratePuzzle(saved, puzzleRating, solved, day, now = Date.now()) {
+export function ratePuzzle(saved, puzzleRating, solved, day, now = Date.now(), { rd = PUZZLE_RD, measured = false } = {}) {
   const cur = cleanRating(saved);
-  const next = glicko2(cur, num(puzzleRating, 1500), solved ? 1 : 0);
-  const cap = cur.rd > PROVISIONAL_RD ? MAX_CHANGE.provisional : MAX_CHANGE.settled;
+  const next = glicko2(cur, num(puzzleRating, 1500), solved ? 1 : 0, rd);
+  const cap = cur.rd > PROVISIONAL_RD ? (measured ? MAX_CHANGE.measured : MAX_CHANGE.provisional) : MAX_CHANGE.settled;
   next.r = Math.min(cur.r + cap, Math.max(cur.r - cap, next.r));
   const hist = cur.hist.length && cur.hist[cur.hist.length - 1][0] === day ? cur.hist.slice(0, -1) : [...cur.hist];
   if (!hist.length) hist.push(['start', START.r]);
   hist.push([day, Math.round(next.r)]);
-  const rating = { ...next, n: cur.n + 1, wins: cur.wins + (solved ? 1 : 0), hist: hist.slice(-KEEP_HISTORY), mt: now };
+  const rating = { ...next, n: cur.n + 1, wins: cur.wins + (solved ? 1 : 0), ...(cur.lib || measured ? { lib: (cur.lib || 0) + (measured ? 1 : 0) } : {}), hist: hist.slice(-KEEP_HISTORY), mt: now };
   const before = Math.round(cur.r), after = Math.round(next.r);
   return { rating, before, after, diff: after - before };
 }
