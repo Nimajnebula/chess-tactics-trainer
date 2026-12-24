@@ -21,7 +21,7 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 }
 
 const last = (name) => name.split(' ').pop();
-export function practiceCells({ puzzles = [] } = {}) {
+export function practiceCells({ puzzles = [], unfinished = 0 } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
   const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0];
@@ -33,6 +33,7 @@ export function practiceCells({ puzzles = [] } = {}) {
   return [
     { key: 'mine', dark: true, title: 'Your puzzles',
       text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : 'The moves you missed, once your games are in.',
+      ...(unfinished ? { all: ['#finish', `${unfinished} unfinished win${unfinished === 1 ? '' : 's'}`] } : {}),
       cta: puzzles.length ? 'Choose one' : 'Find my moves', href: puzzles.length ? '#library' : '#account/link',
       board: first ? miniBoardHtml(first.fen, first.userColor, first.lastMove) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
     { key: 'masters', dark: false, title: 'Masters', text: 'Stop at the turning points of famous games and find what the master played.',

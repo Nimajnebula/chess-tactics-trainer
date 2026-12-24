@@ -48,7 +48,7 @@ export const AREAS = [
     key: 'converting', name: 'Converting', min: 3,
     model: 'Magnus Carlsen', known: 'is famous for grinding small edges into wins',
     check: 'When winning: trade pieces, stop their counterplay, and check their checks first.',
-    drill: { href: '#endgames', label: 'Endgames' },
+    drill: { href: '#finish', label: 'your unfinished wins' },
   },
   {
     key: 'defense', name: 'Defense', min: 3,
@@ -196,7 +196,7 @@ export function trainingPlan(f, { solved = 0 } = {}) {
       opening: 'See which of your openings lead to these games.',
       positional: 'Play through master games and guess the quiet moves before you see them.',
       endgame: 'Play endgame positions out against the computer until the technique is automatic.',
-      converting: 'Practice winning won positions: play endgames out against the computer.',
+      converting: 'Play the winning positions you let slip against the computer until you win them.',
     }[a.key] || 'Drill it on more positions.';
     steps.push({ key: 'drill', text: why, action: { href: a.drill.href, label: a.drill.label } });
   }

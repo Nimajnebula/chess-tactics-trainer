@@ -4,6 +4,7 @@ import { Chess } from './vendor/chess.js';
 import { uciToMove, winPct } from './analyzer.js';
 import { playSound } from './sound.js';
 import { scoreText } from './review.js';
+import { puzzleWin } from './winbar.js';
 import { goalOf, goalText, outcomeOf, overText, slipText } from './playout.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,8 +12,11 @@ const SIDE = { w: 'White', b: 'Black' };
 const DEPTH = 14;
 
 // board: the Train board. card: the element the words go in. onWin(win, score): your chances.
-// onWon(p): the position was won or held. nextLabel(): the main button's words.
-export function mountPlayout({ board, card, getEngine, onWin, onWon = () => {}, nextLabel = () => 'Next puzzle' }) {
+// onWon(p, moves): the position was won or held, in that many moves. nextLabel(): the main button's
+// words, or nextHtml() for a button of the page's own. stopText(over): the way out; '' for none.
+export function mountPlayout({ board, card, getEngine, onWin, onWon = () => {}, nextLabel = () => 'Next puzzle',
+  nextHtml = () => `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${esc(nextLabel())}</button>`,
+  stopText = (over) => (over ? 'Back to the puzzle' : 'Stop') }) {
   let s = null; // { p, goal, me, start (moves that led here), chess, moves, wins, thinking, over, note, fail }
   let run = 0; // a newer game, take-back or stop makes an older search's answer void
 
@@ -39,14 +43,15 @@ export function mountPlayout({ board, card, getEngine, onWin, onWon = () => {}, 
     const again = '<button type="button" id="po-again" class="txt">Start over</button>';
     const undo = `<button type="button" id="po-undo" class="txt"${s.thinking || !s.moves ? ' disabled' : ''}>Take back</button>`;
     const acts = s.over?.state === 'won'
-      ? `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${esc(nextLabel())}</button><button type="button" id="po-again" class="txt">Play it again</button>`
+      ? `${nextHtml()}<button type="button" id="po-again" class="txt">Play it again</button>`
       : s.over ? `<button type="button" id="po-undo" class="btn primary">Take back</button>${again}`
       : s.fail ? '<button type="button" id="po-retry" class="btn primary">Try again</button>' : undo + again;
+    const stop = stopText(!!s.over);
     card.innerHTML = `<div class="card playing${s.over ? ` over ${s.over.state === 'won' ? 'ok' : 'no'}` : ''}" data-id="${esc(s.p.id)}">
       <h2 class="say">${head}</h2>
       <p class="status">${esc(line)}</p>
       <p class="po-turn" aria-live="polite">${esc([turn, s.note].filter(Boolean).join('. '))}</p>
-      <div class="acts">${acts}<button type="button" id="po-stop" class="txt">${s.over ? 'Back to the puzzle' : 'Stop'}</button></div>
+      <div class="acts">${acts}${stop ? `<button type="button" id="po-stop" class="txt">${esc(stop)}</button>` : ''}</div>
     </div>`;
   }
 
@@ -59,7 +64,7 @@ export function mountPlayout({ board, card, getEngine, onWin, onWon = () => {}, 
     const win = o.reason === 'checkmate' || o.reason === 'resigned' ? 100 : o.reason === 'checkmated' ? 0 : o.reason === 'held' ? s.wins.at(-1) : 50;
     onWin(win, null);
     draw();
-    if (o.state === 'won') { playSound('solved'); board.el.parentElement.dataset.won = ''; onWon(s.p); }
+    if (o.state === 'won') { playSound('solved'); board.el.parentElement.dataset.won = ''; onWon(s.p, s.moves); }
     render();
     return true;
   }
@@ -104,14 +109,14 @@ export function mountPlayout({ board, card, getEngine, onWin, onWon = () => {}, 
     Object.assign(s, { over: null, note: '', fail: false });
     delete board.el.parentElement.dataset.won;
     draw();
-    onWin(s.wins.at(-1) ?? null, null);
+    onWin(s.wins.at(-1) ?? puzzleWin(s.p), null);
     render();
   }
 
   card.addEventListener('click', (e) => {
     const id = s && e.target.closest('button')?.id;
     if (id === 'po-undo') takeBack();
-    else if (id === 'po-again') begin(s.p, s.start);
+    else if (id === 'po-again') { begin(s.p, s.start); onWin(puzzleWin(s.p), null); }
     else if (id === 'po-retry') reply();
   });
 
