@@ -255,11 +255,11 @@ export function resetLocal() {
 }
 
 // After deleting the account: forget everything the site saved in this browser (puzzles, games,
-// analyzed games, Masters and Endgames progress). Only light or dark stays.
+// analyzed games, Masters and Endgames progress). Only how the site looks stays (js/theme.js).
 export function eraseBrowser() {
   state = { puzzles: {}, analysed: {}, games: {}, lastImport: null };
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('tactics-trainer') && k !== 'tactics-trainer.theme') localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('tactics-trainer') && k !== 'tactics-trainer.theme' && k !== 'tactics-trainer.look') localStorage.removeItem(k);
   } catch {}
 }
 
