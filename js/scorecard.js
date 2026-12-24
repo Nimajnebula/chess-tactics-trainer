@@ -29,7 +29,19 @@ export function scorecard(patterns = [], tactics = []) {
   return { rows, totals, focus, best };
 }
 
-// "3 of 4" and "75%" for a spot rate, or a dash when the tactic never came up for you.
-export function rateText(r) {
-  return r.rate == null ? '–' : `${Math.round(r.rate * 100)}%`;
+// "Free (hanging) pieces" -> "Free pieces", "Other forks (queen, bishop, rook, pawn)" -> "Forks".
+const plain = (name) => { const s = name.replace(/ \([^)]*\)/, '').replace(/^Other /, ''); return s[0].toUpperCase() + s.slice(1); };
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+// The answer at the top of the page: the tactic that costs you most often, then how many you find.
+export function tacticsAnswer({ totals, focus, best }) {
+  const top = focus[0], chances = totals.found + totals.missed;
+  const title = !top ? 'You found every tactic' : top.missed >= top.allowed ? `You miss ${plain(top.name).toLowerCase()} more than anything else` : `${plain(top.name)} are played on you more than anything else`;
+  return { title, text: `${chances ? `You had ${chances} chance${chances === 1 ? '' : 's'} at a tactic and took ${totals.found}.` : ''}${best && best !== top ? ` You are best at ${plain(best.name).toLowerCase()}.` : ''}`.trim() };
+}
+
+// "You found 10 of 39. Played on you twice."
+export function rowText({ found, missed, allowed }) {
+  const seen = found + missed;
+  return [seen && `You found ${found} of ${seen}.`, allowed && `Played on you ${times(allowed)}.`].filter(Boolean).join(' ');
 }

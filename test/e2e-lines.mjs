@@ -75,7 +75,7 @@ try {
   await shot(page, 'pick');
 
   /* ---------- Practicing ---------- */
-  await page.click('.ol-card a[aria-label*="Ruy Lopez"]');
+  await page.click('a.ol-card[aria-label*="Ruy Lopez"]');
   await page.click('.ll-plan a[href="#lines/w/e4_e5_Nf3_Nc6_Bb5"]');
   check(true, 'an opening leads to its lessons, and from there to practicing it');
   await says(/Your move/);
@@ -168,7 +168,7 @@ try {
   await shot(page, 'openings-page');
   await page.goto(URL_ + '#lines');
   await page.waitForSelector('.ol-card');
-  check(/Your openings/.test(await page.textContent('#ol-gallery')) && /As White · 2 games/.test(await page.textContent('.ol-card')), 'your own openings come first');
+  check(/Your openings/.test(await page.textContent('#ol-gallery')) && /As White, 2 games/.test(await page.textContent('.ol-card')), 'your own openings come first');
   check(/Best run: 2 of 2/.test(await page.textContent('.ol-card')), 'with your best run');
 
   /* ---------- A game ---------- */

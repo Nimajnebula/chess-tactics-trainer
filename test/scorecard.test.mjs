@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scorecard, rateText } from '../js/scorecard.js';
+import { scorecard, tacticsAnswer, rowText } from '../js/scorecard.js';
 
 const P = (key, name, missed, allowed, extra = {}) => ({ key, name, missed, allowed, missedIds: Array.from({ length: missed }, (_, i) => `${key}m${i}`), allowedIds: Array.from({ length: allowed }, (_, i) => `${key}a${i}`), ...extra });
 const patterns = [P('pin', 'Pins', 3, 0), P('fork', 'Forks', 0, 4), P('skewer', 'Skewers', 0, 0), P('mate', 'Checkmates', 1, 1)];
@@ -43,9 +43,18 @@ test('no data gives an empty card', () => {
   const s = scorecard([], []);
   assert.deepEqual([s.rows, s.focus, s.best, s.totals.rate], [[], [], null, null]);
 });
-test('rateText', () => {
-  assert.equal(rateText({ rate: null }), '–');
-  assert.equal(rateText({ rate: 2 / 3 }), '67%');
+test('a row says what happened in words', () => {
+  assert.equal(rowText({ found: 10, missed: 29, allowed: 2 }), 'You found 10 of 39. Played on you twice.');
+  assert.equal(rowText({ found: 0, missed: 0, allowed: 1 }), 'Played on you once.');
+  assert.equal(rowText({ found: 1, missed: 0, allowed: 0 }), 'You found 1 of 1.');
+});
+test('the page opens with the answer: what you miss, or what is played on you', () => {
+  const at = (missed, allowed, found = 1) => tacticsAnswer(scorecard([P('hanging', 'Free (hanging) pieces', missed, allowed)], [{ key: 'hanging', found }]));
+  assert.deepEqual(at(3, 1), { title: 'You miss free pieces more than anything else', text: 'You had 4 chances at a tactic and took 1.' });
+  assert.equal(at(1, 3).title, 'Free pieces are played on you more than anything else');
+  assert.equal(at(0, 0).title, 'You found every tactic');
+  assert.equal(at(0, 0).text, 'You had 1 chance at a tactic and took 1.');
+  assert.match(tacticsAnswer(scorecard([P('fork', 'Other forks (queen, bishop, rook, pawn)', 3, 0)], [])).title, /^You miss forks more/);
 });
 
 test('a tactic you mostly miss is not called your best', () => {

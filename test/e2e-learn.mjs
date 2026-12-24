@@ -72,7 +72,7 @@ try {
   await page.waitForSelector('.ll-in');
   check(await page.$eval('#ol-gallery', (g) => !!(g.querySelector('.ll-in').compareDocumentPosition(g.querySelector('.ol-card')) & 4)), 'Opening practice starts with learning the Sicilian');
   check(await text(page, '.ll-in .btn') === 'Start learning' && await page.locator('.ll-in').count() === 1, 'with one button to start');
-  check(await page.locator('.ol-card a[href*="/learn/"]').count() === openings.length, 'and every opening on the page leads to its own lessons');
+  check(await page.locator('a.ol-card[href*="/learn/"]').count() === openings.length, 'and every opening on the page leads to its own lessons');
   await shot(page, 'opening-practice');
   await page.click('.ll-in .btn');
   await page.waitForSelector('.ll-plan li');

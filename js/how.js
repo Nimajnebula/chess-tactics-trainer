@@ -11,6 +11,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
   return `
 <section aria-labelledby="h-steps">
   <h2 id="h-steps">From your games to a puzzle</h2>
+  <p>Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device, and in your account when you sign in.</p>
   <ol class="steps">
     <li><b>Download.</b> Your newest games (up to ${maxGames}) come from the Chess.com or Lichess account you connected.</li>
     <li><b>Which moves are checked.</b> Only your own moves, from move ${cfg.skipMoves} on, so opening book moves are left alone.</li>

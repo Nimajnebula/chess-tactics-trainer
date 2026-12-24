@@ -26,7 +26,7 @@
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=59521fb2">
+<link rel="stylesheet" href="css/app.css?v=0a2e0523">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -440,8 +440,8 @@
     <header class="head hero">
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
-        <h1>Tactics score</h1>
-        <p class="lede"><span class="wide">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Pick a number to practice those puzzles.</span><span class="slim">Tactics you found, missed and allowed.</span></p>
+        <h1 id="sc-title">Tactics</h1>
+        <p class="lede" id="sc-sub"></p>
         <div class="filters">
           <label><span class="sr">Playing as</span><select id="sc-color"><option value="all">White and Black</option><option value="w">As White</option><option value="b">As Black</option></select></label>
           <label><span class="sr">Time control</span><select id="sc-tc">
@@ -450,7 +450,6 @@
           </select></label>
         </div>
       </div>
-      <div class="stats" id="sc-stats" aria-label="Your tactics at a glance"></div>
     </header>
     <div data-you-tabs></div>
     <div id="sc-body"></div>
@@ -469,8 +468,8 @@
     <header class="head hero">
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
-        <h1>Opening results</h1>
-        <p class="lede"><span class="wide">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</span><span class="slim">Which ones win, and which cost you.</span></p>
+        <h1 id="op-title">Openings</h1>
+        <p class="lede" id="op-sub"></p>
         <div class="filters op-filters">
           <label><span class="lb">Playing as</span> <select id="o-color"><option value="all">White and Black</option><option value="w">White</option><option value="b">Black</option></select></label>
           <label><span class="lb">List</span> <select id="o-level"><option value="family">Openings</option><option value="variation">Variations</option></select></label>
@@ -507,7 +506,7 @@
     <header class="head hero">
       <div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
-        <h1>What keeps happening</h1>
+        <h1 id="ha-title">Habits</h1>
         <p class="lede" id="ha-sub">The habits behind your results, good and bad.</p>
       </div>
     </header>
@@ -664,7 +663,6 @@
     </header>
     <div id="how-body" class="how-page"></div>
   </section>
-  <p class="foot">Analysis runs on Stockfish 19 in your browser. Puzzles are saved on this device, and in your account when you sign in.</p>
 </main>
 </div>
 
@@ -675,15 +673,15 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=fafd3275",
+  "./js/app.js": "./js/app.js?v=20daa25f",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
   "./js/brilliant.js": "./js/brilliant.js?v=5f9f606f",
   "./js/carry-over-view.js": "./js/carry-over-view.js?v=b8d31ce5",
   "./js/carry-over.js": "./js/carry-over.js?v=cb84d458",
-  "./js/clock-view.js": "./js/clock-view.js?v=287f18cd",
-  "./js/clock.js": "./js/clock.js?v=e31f55ed",
+  "./js/clock-view.js": "./js/clock-view.js?v=137ee79c",
+  "./js/clock.js": "./js/clock.js?v=a7318fe2",
   "./js/cloud.js": "./js/cloud.js?v=b3c0bef3",
   "./js/coach-links.js": "./js/coach-links.js?v=93ad4f9b",
   "./js/coach.js": "./js/coach.js?v=fa584306",
@@ -692,7 +690,7 @@
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
   "./js/empty.js": "./js/empty.js?v=7f566135",
-  "./js/endgames-view.js": "./js/endgames-view.js?v=3c06ec38",
+  "./js/endgames-view.js": "./js/endgames-view.js?v=414f8c6e",
   "./js/endgames.js": "./js/endgames.js?v=2d270888",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=181a5dc4",
@@ -705,12 +703,13 @@
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
-  "./js/game-view.js": "./js/game-view.js?v=129caa83",
+  "./js/game-view.js": "./js/game-view.js?v=9d383c65",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
-  "./js/how.js": "./js/how.js?v=4a80de75",
+  "./js/how.js": "./js/how.js?v=6c2a96ea",
   "./js/importers.js": "./js/importers.js?v=2f4d5b26",
+  "./js/last.js": "./js/last.js?v=80a4e677",
   "./js/lesson-texts.js": "./js/lesson-texts.js?v=c074a8d1",
-  "./js/lesson-view.js": "./js/lesson-view.js?v=f50ebc7a",
+  "./js/lesson-view.js": "./js/lesson-view.js?v=649992d3",
   "./js/lessons-caro-kann.js": "./js/lessons-caro-kann.js?v=69b76a15",
   "./js/lessons-english.js": "./js/lessons-english.js?v=00e027b0",
   "./js/lessons-french.js": "./js/lessons-french.js?v=a5ba0e16",
@@ -736,26 +735,27 @@
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
   "./js/opening-lessons.js": "./js/opening-lessons.js?v=813e699b",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=dcf63320",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=4d653c88",
   "./js/opening-practice.js": "./js/opening-practice.js?v=bee4464f",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
-  "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
-  "./js/openings.js": "./js/openings.js?v=c72e40a4",
+  "./js/openings-view.js": "./js/openings-view.js?v=c4da6e0c",
+  "./js/openings.js": "./js/openings.js?v=ed5bbeb9",
   "./js/players.js": "./js/players.js?v=0351552c",
   "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
   "./js/practice-log.js": "./js/practice-log.js?v=e7c67f89",
-  "./js/practice-view.js": "./js/practice-view.js?v=27f0d0d9",
+  "./js/practice-view.js": "./js/practice-view.js?v=806e026f",
   "./js/prefs.js": "./js/prefs.js?v=8a99a493",
   "./js/profile-view.js": "./js/profile-view.js?v=4c5c9f6d",
   "./js/profile.js": "./js/profile.js?v=9a312ff2",
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=9ee24ecb",
   "./js/rating.js": "./js/rating.js?v=4eb22f7f",
-  "./js/review-view.js": "./js/review-view.js?v=b11a5d1a",
+  "./js/review-view.js": "./js/review-view.js?v=e7263466",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
-  "./js/scorecard-view.js": "./js/scorecard-view.js?v=8a86cb33",
-  "./js/scorecard.js": "./js/scorecard.js?v=96fd2ef8",
+  "./js/rows.js": "./js/rows.js?v=36cbed20",
+  "./js/scorecard-view.js": "./js/scorecard-view.js?v=2338e7f6",
+  "./js/scorecard.js": "./js/scorecard.js?v=e5345c0d",
   "./js/session.js": "./js/session.js?v=c534521c",
   "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
   "./js/settings-view.js": "./js/settings-view.js?v=e888de4d",
@@ -773,6 +773,7 @@
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/survival-view.js": "./js/survival-view.js?v=078432d3",
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
+  "./js/swipe.js": "./js/swipe.js?v=8d9bacc3",
   "./js/theme.js": "./js/theme.js?v=7892fed0",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
   "./js/threat-view.js": "./js/threat-view.js?v=ac4fac11",
@@ -780,18 +781,19 @@
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/to-top.js": "./js/to-top.js?v=793510a2",
   "./js/today.js": "./js/today.js?v=9496a953",
+  "./js/top-bar.js": "./js/top-bar.js?v=64c9b791",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
   "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=20bc7175",
-  "./js/weaknesses.js": "./js/weaknesses.js?v=8b9c5ce8",
+  "./js/weaknesses.js": "./js/weaknesses.js?v=89f67dfb",
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/winbar.js": "./js/winbar.js?v=79dc4db7",
-  "./js/you-view.js": "./js/you-view.js?v=f71332af",
+  "./js/you-view.js": "./js/you-view.js?v=b42b7fa8",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=fafd3275"></script>
+<script type="module" src="js/app.js?v=20daa25f"></script>
 </body>
 </html>

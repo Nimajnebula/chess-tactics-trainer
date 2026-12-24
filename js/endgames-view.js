@@ -7,6 +7,7 @@ import { getEngine } from './engine.js';
 import { miniBoardHtml } from './lounge.js';
 import { winPct } from './analyzer.js';
 import { scoreText } from './review.js';
+import { saveLast, dropLast } from './last.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import {
   ENDGAMES, GROUPS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, endgameWin, sideToPlay, outcome,
@@ -97,6 +98,7 @@ function preview(target) {
 function start(id, ofDay = false) {
   const eg = endgameById(id);
   const token = (s?.token || 0) + 1;
+  if (!ofDay) saveLast({ kind: 'endgame', title: eg.title, text: `${goalText(eg)}.`, href: `#endgames/${eg.id}`, fen: eg.fen, color: sideToPlay(eg) });
   s = { eg, day: ofDay, chess: new Chess(eg.fen), me: sideToPlay(eg), sans: [], myMoves: 0, helps: 0, ev: null, thinking: false, token, over: null, msg: '', cls: '', warn: '', win: null };
   board.set({ chess: s.chess, orientation: s.me, lastMove: null, marks: {}, locked: false });
   delete board.el.parentElement.dataset.won;
@@ -174,6 +176,7 @@ function check() {
   if (o.state === 'won') { playSound('solved'); board.el.parentElement.dataset.won = ''; }
   if (o.state === 'won') {
     s.win = recordWin(s.eg.id, { helps: s.helps, moves: s.myMoves });
+    dropLast(`#endgames/${s.eg.id}`);
     practicedToday();
     day?.mark('endgame', s.eg.id, 1);
   }

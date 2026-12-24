@@ -302,7 +302,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       title: `Weaker with ${name[weak]}`,
       count: colorScore[weak].n,
       rate: (colorScore[strong].score - colorScore[weak].score) / 100,
-      stat: `${colorScore[weak].score}% vs ${colorScore[strong].score}% score`,
+      stat: `You score ${colorScore[weak].score}%, and ${colorScore[strong].score}% with ${name[strong]}`,
       detail: `You score ${colorScore[weak].score}% with ${name[weak]} (${colorScore[weak].n} games) and ${colorScore[strong].score}% with ${name[strong]} (${colorScore[strong].n} games).`,
       advice: ADVICE.color,
       color: weak,

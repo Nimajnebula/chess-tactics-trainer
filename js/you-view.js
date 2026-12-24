@@ -16,6 +16,8 @@ import { linkedSites } from './accounts.js';
 import { carryLine } from './carry-over-view.js';
 import { isSolved } from './library.js';
 import { miniBoardHtml } from './lounge.js';
+import { rowsHtml } from './rows.js';
+import { onSwipe } from './swipe.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -82,31 +84,38 @@ export function renderYou(arg, onPractice) {
   wireRatingChart($('pf-chart'));
 }
 
+// "Missing knight forks" -> "You keep missing knight forks". The others are a headline as they are.
+export const habitTitle = (t) => (/^(Missing|Walking|Getting|Allowing|Leaving|Letting|Losing) /.test(t) ? `You keep ${t[0].toLowerCase()}${t.slice(1)}` : t);
+
 // Habits: what keeps happening across all your games, and how you compare with players of your rating.
 export function renderHabits(onPractice) {
   if (onPractice) practice = onPractice;
   sets = new Map();
   const { games, puzzles } = yourPlay();
   markEmpty('weaknesses', !games.length);
-  if (!games.length) { $('ha-body').innerHTML = emptyHtml('weaknesses', { linked: linkedSites(store.accounts()).length > 0 }); return; }
+  if (!games.length) { $('ha-title').textContent = 'Habits'; $('ha-body').innerHTML = emptyHtml('weaknesses', { linked: linkedSites(store.accounts()).length > 0 }); return; }
   loadMotifs();
   const weak = coreWeaknesses(games, puzzles, {});
   const strong = coreStrengths(games, puzzles, {}, undefined, weak);
   saveMotifs(puzzles);
   const prof = skillProfile(games, puzzles);
   const areas = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
-  // A row: what it is, how often, and a way to practice it. It opens to say what to do about it.
+  // A row: what it is and how often. One that costs you is a button that practices it.
   const row = (f, good) => {
-    const ids = f.puzzles || [], left = ids.filter((id) => { const p = store.get(id); return p && !isSolved(p); }).length;
-    if (!good && ids.length) sets.set(f.key, { title: f.title, ids, focus: focusFor(...f.key.split(':')) });
+    const ids = (!good && f.puzzles) || [], left = ids.filter((id) => { const p = store.get(id); return p && !isSolved(p); }).length;
+    if (ids.length) sets.set(f.key, { title: f.title, ids, focus: focusFor(...f.key.split(':')) });
     const tr = good ? null : trendText(f.trend);
-    return `<li><details><summary><b>${esc(f.title)}</b><span>${esc(f.stat)}${tr && tr.dir !== 'same' && !/No clear/.test(tr.label) ? `, ${tr.label.toLowerCase()}` : ''}</span></summary><p>${esc(f.advice)}</p></details>${!good && ids.length ? `<button type="button" class="txt u" data-you="${esc(f.key)}">Practice ${left || ids.length}</button>` : ''}</li>`;
+    return { title: f.title, text: `${f.stat}${tr && tr.dir !== 'same' && !/No clear/.test(tr.label) ? `, ${tr.label.toLowerCase()}` : ''}`,
+      end: ids.length ? `Practice ${left || ids.length}` : '', data: ids.length ? { you: f.key } : null };
   };
+  const list = (found, good, none) => (found.length ? rowsHtml(found.map((f) => row(f, good))) : `<p>${none}</p>`);
+  $('ha-title').textContent = weak.core[0] ? habitTitle(weak.core[0].title) : 'Nothing keeps costing you';
   $('ha-sub').textContent = `In your last ${games.length} games.`;
   $('ha-body').innerHTML = `
     <div class="yo-two">
-      <section id="yo-habits"><h2>Costing you</h2><ul class="yo-rows">${weak.core.map((f) => row(f)).join('') || '<li>Nothing yet.</li>'}</ul>
-        <h2>Working for you</h2><ul class="yo-rows">${strong.core.map((f) => row(f, true)).join('') || '<li>Nothing clear yet.</li>'}</ul>
+      <section id="yo-habits"><h2>Costing you</h2>${list(weak.core, false, 'Nothing yet.')}
+        ${weak.core.length ? `<details class="how-calc" id="ha-advice"><summary>What to do about them</summary><dl>${weak.core.map((f) => `<dt>${esc(f.title)}</dt><dd>${esc(f.advice)}</dd>`).join('')}</dl></details>` : ''}
+        <h2>Working for you</h2>${list(strong.core, true, 'Nothing clear yet.')}
         ${carryLine(games, puzzles, {})}</section>
       <section id="yo-areas"><h2>Against players of your rating</h2><p>50 is level.</p>
         <div class="bars">${areas.map((a) => { const v = a.rating, name = plain(a.name); return `<div class="split-bar ${bandOf(v)}" data-area="${a.key}"><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? 'too few games'}">${v == null ? '<em>Too few games</em>' : `<i style="width:${v}%"></i><b style="right:${100 - v}%">${v}</b>`}</div></div>`; }).join('')}</div>
@@ -116,6 +125,8 @@ export function renderHabits(onPractice) {
 }
 
 export function wireYou() {
+  // Swipe to the next or the last of the five.
+  for (const [k, [view]] of TABS.entries()) onSwipe($(`view-${view}`), (way) => { const to = TABS[k + (way === 'next' ? 1 : -1)]; if (to) location.hash = `#${to[0]}`; });
   for (const id of ['view-profile', 'view-weaknesses']) $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-you]');
     const set = b && sets.get(b.dataset.you);

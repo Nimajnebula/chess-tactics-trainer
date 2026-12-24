@@ -30,6 +30,7 @@ import { loadBook, bookAt, bookBest, gameBook } from './opening-book.js';
 import { loadMasters, mastersAt, moveWords } from './master-moves.js';
 import { mastersHtml, isAsked } from './master-table.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor } from './winbar.js';
+import { onSwipe } from './swipe.js';
 import { toTop } from './to-top.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +73,8 @@ export function initReview({ onChange } = {}) {
     const b = e.target.closest('[data-nav]');
     if (b) nav(b.dataset.nav);
   });
+  // A swipe steps too, unless a finger is on a piece it could move.
+  onSwipe($('rv-main'), nav, () => !!rv && !picking && !rv.solving && !board.drag);
   addEventListener('keydown', (e) => {
     if ($('view-analysis').hidden || !rv || picking || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];

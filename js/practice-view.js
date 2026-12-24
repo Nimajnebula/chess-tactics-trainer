@@ -5,7 +5,7 @@ import { isBasic } from './basics.js';
 import { CLASSICS } from './masters.js';
 import { thumb } from './masters-view.js';
 import { progressOf } from './study.js';
-import { nextUp, endgameById, sideToPlay, ENDGAMES, totals } from './endgames.js';
+import { nextUp, endgameById, resultOf, sideToPlay, ENDGAMES, totals } from './endgames.js';
 import { BEST_KEY } from './survival-view.js';
 import { openingStats } from './openings.js';
 import { COMMON } from './opening-practice.js';
@@ -29,6 +29,17 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 const last = (name) => name.split(' ').pop();
 const board = (p) => miniBoardHtml(p.fen, p.userColor || p.color, p.lastMove);
 const toFind = (n) => (n ? `${n} to find` : 'Every one found');
+
+// What you were last in, when it isn't finished: the same shape as practiceTop, or null.
+export function carryOn(last, { puzzles = [], won = (id) => !!resultOf(id) } = {}) {
+  if (!last) return null;
+  if (last.kind === 'set') {
+    const left = last.ids.map((id) => puzzles.find((p) => p.id === id)).filter((p) => p && !isSolved(p));
+    return left.length ? { title: last.title, text: `You left off with ${left.length} still to find.`, cta: 'Continue', set: { title: last.title, ids: last.ids, focus: last.focus || null }, boards: left.slice(0, 3) } : null;
+  }
+  if (last.kind === 'endgame' && won(last.href.split('/')[1])) return null;
+  return { title: last.title, text: last.text || 'You left off here.', cta: 'Continue', href: last.href, boards: last.fen ? [{ fen: last.fen, userColor: last.color, lastMove: last.move || null }] : [] };
+}
 
 // One thing to work on, at the top: { title, text, cta, boards } with a set of puzzles to play or an
 // address. What cost you most this week comes first, then a kind of move that keeps getting away.
@@ -86,17 +97,22 @@ export function practiceRows({ puzzles = [], games = [], unfinished = [], threat
 
 export const rowHtml = (c) => `<a class="pr-row" data-quad="${c.key}" href="${c.href}">${c.board}<span><b>${esc(c.title)}</b><small>${esc(c.text)}</small></span></a>`;
 let topSet = null; // the puzzles the button at the top plays
+let otherSet = null; // and the one beside it
 export function renderPractice(opts) {
-  const top = practiceTop(opts), rows = practiceRows(opts);
+  const best = practiceTop(opts), last = carryOn(opts.last, opts), rows = practiceRows(opts);
+  // Going on with something, what costs you most is still one tap away.
+  const top = last || best, other = last && (best.set || best.href) ? best : null;
   topSet = top.set || null;
+  otherSet = other?.set || null;
   const label = (p) => `Play ${p.opponent ? `the position from your game against ${p.opponent}` : 'this position'}`;
   document.getElementById('pr-top').innerHTML = `<div><h1>${esc(top.title)}</h1><p>${esc(top.text)}</p>
-      <div class="acts">${top.set ? `<button type="button" class="btn primary" data-top>${esc(top.cta)}</button>` : `<a class="btn primary" href="${top.href}">${esc(top.cta)}</a>`}${top.more ? `<a class="txt" href="${top.more[0]}">${top.more[1]}</a>` : ''}</div></div>
+      <div class="acts">${top.set ? `<button type="button" class="btn primary" data-top>${esc(top.cta)}</button>` : `<a class="btn primary" href="${top.href}">${esc(top.cta)}</a>`}${other ? (other.set ? `<button type="button" class="txt" data-other>${esc(other.title)}</button>` : `<a class="txt" href="${other.href}">${esc(other.cta)}</a>`) : top.more ? `<a class="txt" href="${top.more[0]}">${top.more[1]}</a>` : ''}</div></div>
     <div class="pr-boards">${top.boards.map((p) => (top.set ? `<button type="button" class="pc-board" data-top="${esc(p.id)}" aria-label="${esc(label(p))}">${board(p)}</button>` : board(p))).join('')}</div>`;
   for (const [key, list] of Object.entries(rows)) document.getElementById(`pr-${key}`).innerHTML = list.map(rowHtml).join('');
 }
 export function wirePractice(play) {
   document.getElementById('pr-top').addEventListener('click', (e) => {
+    if (e.target.closest('[data-other]') && otherSet) return play(otherSet);
     const b = e.target.closest('[data-top]');
     if (b && topSet) play({ ...topSet, first: b.dataset.top || undefined });
   });

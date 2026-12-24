@@ -15,6 +15,7 @@ import { resultText } from './study.js';
 import * as masters from './masters-view.js'; // whole, so a fault there can't stop this page
 import { readLearn } from './opening-lessons.js';
 import { setWin, waitWin, showWinBar, winFor } from './winbar.js';
+import { onSwipe } from './swipe.js';
 import { readGameHref, readPgn, loadPgn, gameUrl, idIn, sayName, sayEvent } from './master-games.js';
 
 const $ = (id) => document.getElementById(id);
@@ -64,6 +65,7 @@ export function initGame() {
     const g = e.target.closest('#gm-graph');
     if (g) { const r = g.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * s.lans.length)); }
   });
+  onSwipe($('gm-play'), go, () => !board.drag);
   addEventListener('keydown', (e) => {
     if (!s || $('view-game').hidden || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];

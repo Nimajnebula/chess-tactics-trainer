@@ -7,7 +7,8 @@ import { fetchClocks } from './importers.js';
 import { playerOn, linkedSites } from './accounts.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { siteKey } from './sites.js';
-import { clockRecord, clockReport, clockTitle, clockLine, mainHabit, rateText, timeText, WHY, CLOCK } from './clock.js';
+import { rowsHtml } from './rows.js';
+import { clockRecord, clockReport, clockTitle, clockLine, rateText, timeText, worstMoments, WHY, CLOCK } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -59,86 +60,54 @@ function draw() {
   $('ck-sub').textContent = clockLine(r);
   const tile = (label, v) => `<div class="stat"><span>${label}</span><b>${v}</b></div>`;
   $('ck-stats').innerHTML = (r.unused != null ? tile('of your time left when you lose', `${r.unused}%`) : '') + tile('lost on time', r.flagged);
-  const main = mainHabit(r) || Object.keys(GROUPS).filter((k) => r.groups[k].ids.length).sort((a, b) => r.groups[b].n - r.groups[a].n)[0];
   const note = {
-    rushed: () => 'Played in a third of the usual pace or less, such as 5 seconds in a 10-minute game.',
-    trouble: () => 'With a tenth of your starting time left, or less.',
-    time: () => 'You had the time and used it, so these are about the position, not the clock.',
+    rushed: 'A third of the usual pace, or less.',
+    trouble: 'A tenth of your time left, or less.',
+    time: 'The clock was not the problem here.',
   };
   const row = (k) => {
     const x = r.groups[k], rate = rateText(x);
-    return `<li data-kind="${k}"><div class="wr-cost"><b><i class="ck-key ${k}" aria-hidden="true"></i>${GROUPS[k].title}</b><span>${x.n} of ${r.total}</span></div>
-      <div class="wr-bar" aria-hidden="true"><i style="width:${Math.round((100 * x.n) / r.total)}%"></i></div>
-      <p class="meta">${esc(note[k]())}${rate ? ` ${rate.replace(/ /g, '\u00a0')} of these moves went wrong.` : ''}</p>
-      ${x.ids.length ? `<button type="button" class="${k === main ? 'primary' : ''}" data-set="${k}">Practice ${x.ids.length}</button>` : ''}</li>`;
+    return { title: GROUPS[k].title, text: note[k], end: x.ids.length ? `Practice ${x.ids.length}` : '',
+      under: `<span class="item-bar" aria-hidden="true"><i style="width:${Math.round((100 * x.n) / r.total)}%"></i></span><small class="ck-n">${x.n} of ${r.total}.${rate ? ` ${rate.replace(/ /g, '\u00a0')} of these moves went wrong.` : ''}</small>`, data: x.ids.length ? { set: k } : null };
   };
   const easy = r.easy.list.slice(0, 5);
   $('ck-body').innerHTML = `${chartHtml(r)}
     <div class="wr-two">
-      <section id="ck-mistakes"><h2>When your big mistakes came</h2>${r.total ? `<ul class="wr-costs">${Object.keys(GROUPS).map(row).join('')}</ul>` : '<p>No big mistakes in these games.</p>'}</section>
+      <section id="ck-mistakes"><h2>When your big mistakes came</h2>${r.total ? rowsHtml(Object.keys(GROUPS).map(row)) : '<p>No big mistakes in these games.</p>'}</section>
       <section id="ck-easy"><h2>Time spent on easy moves</h2>${easy.length
         ? `<p>${plural(r.easy.n, 'easy move')} took you ${timeText(r.easy.spent)} in all.${easy.length > 1 ? ' These cost the biggest part of your clock.' : ''}</p>
-          <ul class="ck-easy">${easy.map((x) => `<li><a href="#analysis/${encodeURIComponent(x.gameId)}"><b>${esc(moveText(x))}</b><span>${WHY[x.why]}, against ${esc(x.opponent || 'Unknown')}</span></a><b>${timeText(x.spent)}</b></li>`).join('')}</ul>`
+          ${rowsHtml(easy.map((x) => ({ title: moveText(x), text: `${WHY[x.why][0].toUpperCase()}${WHY[x.why].slice(1)}, against ${x.opponent || 'Unknown'}`, end: timeText(x.spent), href: `#analysis/${encodeURIComponent(x.gameId)}` })), 'ck-easy')}`
         : '<p>None worth naming. You play recaptures, forced moves and won positions at a good pace.</p>'}</section>
     </div>
     ${r.daily || r.without ? `<p class="meta ck-left">Left out: ${[r.daily && plural(r.daily, 'daily game'), r.without && `${plural(r.without, 'game')} without clock times`].filter(Boolean).join(' and ')}.</p>` : ''}
     ${howHtml()}`;
-  wireChart();
 }
 
 // The rules, in the numbers js/clock.js uses.
 export const howHtml = (R = CLOCK) => `<details class="how-calc ck-how"><summary>How this is worked out</summary>
       <p class="meta">A game's usual pace is its starting time, plus ${R.moves} increments, shared out over ${R.moves} moves: ${600 / R.moves} seconds a move in a 10-minute game. A big mistake played in a third of that or less was rushed. One played with ${Math.round(100 * R.trouble)}% of your starting time left, or less, came in time trouble. An easy move is a recapture, the only legal move, or any move when you already had a ${R.won}% chance of winning or better. It is listed when it took at least ${R.slow} times the usual pace and was not a mistake. Daily games are left out.</p></details>`;
 
-/* ---------- The chart: time left by move, and the mistakes on it ---------- */
+/* ---------- The chart: time left by move, and the worst moments on it ---------- */
 const pct = (x) => `${Math.round(x * 1000) / 10}%`;
+let worst = []; // the ones marked, in order
 function chartHtml(r) {
   // As long as the average line, so one very long game doesn't squeeze the rest.
   const last = Math.max(20, r.line.length);
+  worst = worstMoments(r.dots, last);
   const x = (no) => (no - 1) / (last - 1);
-  const dots = r.dots.filter((d) => d.moveNo <= last);
   const path = r.line.map((v, j) => `${j ? 'L' : 'M'}${Math.round(x(j + 1) * 10000) / 10} ${Math.round((1 - v) * 10000) / 100}`).join('');
   const marks = Array.from({ length: Math.floor(last / 10) }, (_, k) => 10 * (k + 1));
-  const kinds = Object.keys(GROUPS).filter((k) => dots.some((d) => d.kind === k));
   return `<figure class="ck-chart">
-      <figcaption><b>Your time left, move by move</b><span class="ck-legend"><span><i class="ck-key line"></i>Your average</span>${kinds.map((k) => `<span><i class="ck-key ${k}"></i>${{ rushed: 'Rushed mistake', trouble: 'Mistake in time trouble', time: 'Other big mistake' }[k]}</span>`).join('')}</span></figcaption>
+      <figcaption><h2>Your time left, move by move</h2></figcaption>
       <div class="ck-plot" role="img" aria-label="Your average time left: ${marks.filter((m) => r.line[m - 1] != null).map((m) => `${Math.round(100 * r.line[m - 1])}% after move ${m}`).join(', ')}">
         ${[100, 50].map((v) => `<i class="ck-grid" style="top:${100 - v}%"></i><span class="ck-y" style="top:${100 - v}%">${v}%</span>`).join('')}
-        <div class="ck-low"><span>Time trouble</span></div>
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>
-        ${dots.map((d, i) => `<i class="ck-dot ${d.kind}" data-dot="${i}" style="left:${pct(x(d.moveNo))};top:${pct(1 - d.share)}"></i>`).join('')}
-        <div class="ck-tip" hidden></div>
+        ${worst.map((d, i) => `<i class="ck-dot" style="left:${pct(x(d.moveNo))};top:${pct(1 - d.share)}">${i + 1}</i>`).join('')}
       </div>
       <div class="ck-x" aria-hidden="true">${marks.map((m) => `<span style="left:${pct(x(m))}">${m === 10 ? 'Move 10' : m}</span>`).join('')}</div>
-    </figure>`;
-}
-
-// The nearest mistake to the pointer says which move it was and how long it took.
-function wireChart() {
-  const plot = document.querySelector('.ck-plot');
-  if (!plot) return;
-  const tip = plot.querySelector('.ck-tip'), dots = [...plot.querySelectorAll('.ck-dot')];
-  const shown = report.dots.filter((d) => d.moveNo <= Math.max(20, report.line.length));
-  const show = (e) => {
-    const box = plot.getBoundingClientRect();
-    const px = e.clientX - box.left, py = e.clientY - box.top;
-    let near = -1, best = 28;
-    dots.forEach((d, i) => { const l = Math.hypot(d.offsetLeft - px, d.offsetTop - py); if (l < best) { best = l; near = i; } });
-    dots.forEach((d, i) => d.classList.toggle('on', i === near));
-    tip.hidden = near < 0;
-    if (near < 0) return;
-    const d = shown[near], at = dots[near];
-    tip.innerHTML = `<b>${esc(moveText(d))}</b> against ${esc(d.opponent || 'Unknown')}<br>${timeText(d.spent)} spent, ${timeText(d.left)} on the clock`;
-    tip.style.left = `${Math.max(0, Math.min(box.width - tip.offsetWidth, at.offsetLeft - tip.offsetWidth / 2))}px`;
-    tip.style.top = `${at.offsetTop - tip.offsetHeight - 14 < 0 ? at.offsetTop + 14 : at.offsetTop - tip.offsetHeight - 14}px`;
-  };
-  plot.addEventListener('pointermove', show);
-  plot.addEventListener('pointerdown', show);
-  plot.addEventListener('pointerleave', (e) => {
-    if (e.pointerType === 'touch') return; // a tap ends right away; what it showed stays
-    tip.hidden = true;
-    dots.forEach((d) => d.classList.remove('on'));
-  });
+    </figure>
+    ${worst.length ? `<section id="ck-worst"><h2>${worst.length === 1 ? 'The moment that cost you most' : 'The moments that cost you most'}</h2>
+      ${rowsHtml(worst.map((d, i) => ({ title: `${moveText(d)} against ${d.opponent || 'Unknown'}`, text: `${timeText(d.spent)} spent, ${timeText(d.left)} on the clock`, lead: `<i class="ck-no" aria-hidden="true">${i + 1}</i>`, end: d.play ? 'Try it' : '', data: d.play ? { worst: d.id } : null })))}</section>` : ''}`;
 }
 
 /* ---------- Games imported before clock times were kept ---------- */
@@ -189,6 +158,8 @@ export function wireClock() {
   $('ck-tc').addEventListener('change', () => renderClock());
   $('ck-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;
+    const id = e.target.closest('[data-worst]')?.dataset.worst;
+    if (id) practice({ title: 'Moments that cost you most', ids: worst.filter((d) => d.play).map((d) => d.id), first: id });
     if (k && report?.groups[k].ids.length) practice({ title: GROUPS[k].set, ids: report.groups[k].ids });
   });
 }
