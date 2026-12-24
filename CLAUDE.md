@@ -26,6 +26,7 @@
   node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
+  node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.

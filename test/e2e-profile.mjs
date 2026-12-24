@@ -116,7 +116,7 @@ try {
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));
   const tabs = await page.$$eval('#view-profile .subnav a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'You*,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
+  check(tabs.join() === 'You*,Your week,Strengths and weaknesses,Openings', 'the tabs of You: ' + tabs.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({

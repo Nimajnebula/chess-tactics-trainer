@@ -259,13 +259,13 @@ try {
   await page.waitForFunction(() => !document.querySelector('#m-games .mwait'), null, { timeout: 5000 });
   check(await page.$$eval('#m-games .mboard', (bs) => bs.every((b) => b.querySelectorAll('.ms').length === 64)), 'every Masters card gets its board (drawn a few at a time)');
   for (const name of ['Tal', 'Nezhmetdinov', 'Karpov', 'Kasparov', 'Fischer']) {
-    check((await page.locator(`#m-players [data-p="${name}"]`).count()) === 1, `there is a ${name} filter`);
+    check((await page.locator(`#m-shelves option[value="by:${name}"]`).count()) === 1, `the menu has ${name}'s games`);
   }
-  await page.click('#m-players [data-p="Tal"]');
-  check((await page.locator('#m-games .mcard').count()) === 2, 'the Tal filter shows his two games');
+  await page.selectOption('#m-shelves', 'by:Tal');
+  check((await page.locator('#m-games .mcard').count()) === 2, 'picking Tal shows his two games');
   check(!/\bdue\b|review/i.test(await page.textContent('#view-masters')), 'no due dates or reviews on the Masters page');
   await page.screenshot({ path: '/tmp/e2e-masters.png', fullPage: true });
-  await page.click('#m-players [data-p="All"]');
+  await page.selectOption('#m-shelves', 'famous');
   await page.click('.mcard a[href="#masters/reti"]');
   await page.waitForSelector('#m-study:not([hidden]) .mstudy');
   check(/Find the move R\u00e9ti played \(3 moves\)/.test(await page.textContent('.mstudy .prompt')), 'study asks for Réti\'s move: ' + await page.textContent('.mstudy .prompt'));
