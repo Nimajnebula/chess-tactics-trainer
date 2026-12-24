@@ -37,6 +37,7 @@ import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
 import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
+import { puzzleLink, readPuzzle, sentLine, sentDone, shareText } from './share-link.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
 import { loadLevelRows, levelPuzzle, levelQueue, levelTarget, nearLevel, withDetails } from './level.js';
@@ -82,7 +83,9 @@ function route() {
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
   lastHash = location.hash;
-  const [name, arg] = location.hash.slice(1).split('/');
+  let [name, arg] = location.hash.slice(1).split('/');
+  const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
+  if (fromFriend) name = 'train';
   const v = VIEWS.includes(name) ? name : 'home';
   VIEWS.forEach((n) => ($(`view-${n}`).hidden = n !== v));
   const section = SECTION[v] || v;
@@ -114,7 +117,8 @@ function route() {
   if (v === 'account') showSetup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
-  if (v === 'train' && !cur) nextPuzzle();
+  if (fromFriend) openSent(arg);
+  else if (v === 'train' && !cur) nextPuzzle();
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
   if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
@@ -425,7 +429,7 @@ function levelList() {
 const isLevel = () => source === 'level' && !practicing;
 const myTarget = () => levelTarget(store.puzzleRating());
 // A puzzle by id, from your collection, other players' or the ones at your level.
-const getPuzzle = (id) => store.get(id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id);
+const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id);
 
 // The words on the picker: which puzzles these are.
 function pickName() {
@@ -486,6 +490,43 @@ async function shareBest() {
     list.forEach((p) => named.add(p.id));
     localStorage.setItem(NAMED_IDS, JSON.stringify([...named]));
   } catch (e) { console.warn(e); } finally { sharing = false; }
+}
+
+/* ---------- A puzzle from a friend ---------- */
+let sent = null; // { code, p }: the puzzle in the link that was opened (js/share-link.js)
+function openSent(code) {
+  if (sent?.code === code && cur) return;
+  const p = readPuzzle(code);
+  sent = { code, p };
+  endPractice();
+  if (!p) {
+    explorer.close();
+    playout.stop();
+    settle(false);
+    cur = null;
+    board.set({ chess: new Chess(), orientation: 'w', lastMove: null, marks: {}, locked: true });
+    aboutOff();
+    $('puzzle-card').innerHTML = `<div class="card"><h2>This link is broken</h2><p class="meta">Part of it may be missing. Ask your friend to send it again.</p>
+      <div class="acts"><a class="btn primary" href="#home">Go to Winning Side</a></div></div>`;
+    return;
+  }
+  Object.assign(p, communityProgress()[p.id] || {});
+  nextPuzzle((store.all().find((x) => x.fen === p.fen && isOwn(x)) || p).id); // your own puzzle stays yours
+}
+// Someone who came by the link and has nothing of their own here yet.
+const isGuest = () => !!cur?.p.sent && !store.all().length && !me();
+async function sharePuzzle(btn) {
+  const { p } = cur;
+  // From another friend's link the first sender's name goes along; it was their game.
+  const url = p.sent ? `${location.href.split('#')[0]}#p/${sent.code}` : puzzleLink(p, isOwn(p) ? p.user || me() : '', location.href);
+  // Phones have a share sheet with every chat on it; a computer copies the link.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { return await navigator.share({ title: 'Winning Side', text: shareText(p), url }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const ok = await copyText(url);
+  $('puzzle-card').querySelector('.share-url')?.remove();
+  btn.textContent = ok ? 'Link copied' : 'Copy this link:';
+  if (!ok) { $('puzzle-card').querySelector('.acts').insertAdjacentHTML('beforeend', `<input class="share-url" readonly aria-label="Link to this puzzle" value="${esc(url)}">`); $('puzzle-card').querySelector('.share-url').select(); }
 }
 
 /* ---------- Training ---------- */
@@ -628,6 +669,8 @@ function nextPuzzle(id) {
     return;
   }
   if (cur?.coachSeen) scrollTo(0, 0);
+  // On from a friend's puzzle: the address stops pointing to it.
+  if (sent && p !== sent.p && p.fen !== sent.p?.fen && location.hash.startsWith('#p/')) { history.replaceState(null, '', '#train'); lastHash = '#train'; }
   withDetails(p);
   cur = { p, level: puzzleDifficulty(p), chess: new Chess(p.fen), step: 0, clean: true, done: false, msg: '', cls: '', rated: isRated(p), change: null };
   delete $('board').parentElement.dataset.won;
@@ -649,7 +692,7 @@ function setLine() {
   const at = set ? set.ids.indexOf(cur.p.id) : -1;
   const show = at >= 0 && onToday();
   $('p-ticks').innerHTML = show ? `<div class="ticks" role="img" aria-label="${placeOf(at + 1, set.ids.length)}">${set.ids.map((id, i) => `<i class="${i === at ? 'now' : id in set.res ? 'on' : ''}"></i>`).join('')}</div>` : '';
-  if (show) $('f-name').textContent = placeOf(at + 1, set.ids.length); else pickName();
+  if (show) $('f-name').textContent = placeOf(at + 1, set.ids.length); else if (cur?.p.sent) $('f-name').textContent = 'From a friend'; else pickName();
 }
 // The bar is behind Train only while there is a puzzle on the board.
 const trainBar = () => { if (!$('view-train').hidden) showWinBar(cur ? 'train' : null); };
@@ -684,6 +727,7 @@ function masterText(p) {
 // move when the puzzle was shared with names, else speaks of "a player"; the move they played
 // isn't shared.
 function communityText(p) {
+  if (p.sent) return { prompt: 'Find the best move.', meta: 'Sent by a friend', lines: [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`] };
   if (p.level) {
     return {
       prompt: 'Find the best move.',
@@ -724,6 +768,7 @@ const hintFor = (p) => (p.mate > 0 ? 'checkmate' : ideaOf(p, HINTS));
 function doneLine(p, { master, cls, alt }) {
   const out = [];
   if (alt) out.push(`${p.bestSan} was the move we had, and yours is just as good.`);
+  if (p.sent) return [...out, sentDone(p)].filter(Boolean).join(' ');
   if (p.level) return out.join(' ') || (cur.clean ? lineFor(p) : 'Not on the first try.');
   if (cls === 'no') out.push('You will see this one again soon.');
   else if (!cur.clean) out.push('Not on the first try, so it comes back soon.');
@@ -829,16 +874,17 @@ function renderCard() {
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
-  const line = done ? doneLine(p, { master, cls, alt }) : msg || (master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
+  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt }))}</h2>
+    ${done ? '<button type="button" class="txt p-share up">Share</button>' : ''}
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>
     ${done ? `<p class="coach" aria-live="polite">${coachLine(p)}</p>` : ''}
     ${done && cur.change ? `<p class="gain">Puzzle rating <b>${ratingLabel(store.puzzleRating())}</b> <span>${diffLabel(cur.change.diff)}</span></p>` : ''}
     <div class="acts">
-      ${done ? `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${nextLabel()}</button><button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button>${canPlayOut(cur.chess) ? '<button type="button" id="p-out" class="txt">Play it out</button>' : ''}`
+      ${done ? `${isGuest() ? '<a class="btn primary" href="#account/link">Find my moves</a>' : `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${nextLabel()}</button>`}<button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button>${canPlayOut(cur.chess) ? '<button type="button" id="p-out" class="txt">Play it out</button>' : ''}<button type="button" class="txt p-share">Share</button>`
              : cur.why ? '<button type="button" id="p-back" class="btn primary" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
-             : (cur.wrong ? '<button type="button" id="p-why" class="txt">Why not?</button>' : '') + '<button type="button" id="p-hint" class="txt" aria-keyshortcuts="H" title="Shortcut: H">Hint</button><button type="button" id="p-show" class="txt">Show me</button>' + (queue().length > 1 || !cur.clean ? '<button type="button" id="p-skip" class="txt">Skip</button>' : '')}
+             : (cur.wrong ? '<button type="button" id="p-why" class="txt">Why not?</button>' : '') + '<button type="button" id="p-hint" class="txt" aria-keyshortcuts="H" title="Shortcut: H">Hint</button><button type="button" id="p-show" class="txt">Show me</button>' + (queue().length > 1 || (!cur.clean && !isGuest()) ? '<button type="button" id="p-skip" class="txt">Skip</button>' : '')}
     </div>
   </div>`;
   $('p-facts').innerHTML = done ? factsHtml(p, master) : '';
@@ -942,6 +988,7 @@ function ratingLine() {
   } else what = `<b>${now}</b>`;
   const rates = `This puzzle is rated ${p.level ? '' : 'about '}${cur.level}.`;
   const note = change ? rates
+    : p.sent ? 'Not rated: a friend sent it.'
     : isBasic(p) ? 'Not rated: basic puzzles are only for practice.'
     : !p.community && !store.get(p.id) ? 'Not rated: only your puzzles and other players\' puzzles count.'
     : rated ? 'Your first try counts: solve it without a hint.'
@@ -1006,7 +1053,7 @@ function lineSan(p) {
 // or an estimate, which also looks at who missed it.
 const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating
   : difficulty({ ...p, myRating: p.myRating ?? store.game(p.gameId)?.myRating }));
-const isRated = (p) => !isBasic(p) && (p.community || !!store.get(p.id)) && firstTry(p);
+const isRated = (p) => !isBasic(p) && !p.sent && (p.community || !!store.get(p.id)) && firstTry(p);
 function ratePuzzleTry(solved) {
   if (!cur?.rated) return;
   const res = ratePuzzle(store.puzzleRating(), cur.level, solved, localDay(Date.now()), Date.now(), cur.p.level ? { measured: true } : { rd: ESTIMATE_RD });
@@ -1135,6 +1182,7 @@ $('puzzle-card').addEventListener('click', (e) => {
   settle();
   if (id === 'p-why') showWhy();
   else if (id === 'p-out') startPlayout();
+  else if (e.target.closest('.p-share')) sharePuzzle(e.target);
   else if (id === 'po-stop') stopPlayout();
   else if (id === 'p-hint') {
     cur.clean = false;
