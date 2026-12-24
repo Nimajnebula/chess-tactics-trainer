@@ -160,8 +160,7 @@ button.link:hover { background: none; }
 .sq.check::before { background: radial-gradient(circle, rgb(235 25 25 / .95) 0, rgb(235 25 25 / .45) 45%, transparent 72%); }
 .sq.dot::after { content: ""; position: absolute; inset: 37%; border-radius: 50%; background: rgb(20 20 20 / .24); }
 .sq.cap::after { content: ""; position: absolute; inset: 3%; border-radius: 50%; border: 0.9cqi solid rgb(20 20 20 / .26); }
-.pc { position: absolute; inset: 4%; z-index: 1; background: center / contain no-repeat; pointer-events: none;
-  filter: drop-shadow(0 0.25cqi 0.2cqi rgb(0 0 0 / .28)); }
+.pc { position: absolute; inset: 4%; z-index: 1; background: center / contain no-repeat; pointer-events: none; }
 /* ---------- Does practice carry over? (Tactics scorecard) ---------- */
 .co { margin-top: 22px; } .co-line { margin: 0; } .co p, .co h3 { margin: 0; } .co-intro, .co-row p { max-width: 60ch; }
 .co h3 { font: 600 17px/1.35 var(--body-font); }
@@ -251,7 +250,7 @@ button.link:hover { background: none; }
 .ms { position: relative; background: var(--light-sq); aspect-ratio: 1; }
 .ms.dark { background-color: var(--dark-sq); }
 .ms.last::before { content: ""; position: absolute; inset: 0; background: rgb(232 197 71 / .5); }
-.ms .pc { inset: 2%; filter: none; }
+.ms .pc { inset: 2%; }
 
 @media (max-width: 860px) {
   .board-wrap { padding: 8px; border-radius: 20px; }
@@ -3039,20 +3038,20 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
 :root, [data-colors=mono] { --paper: #ffffff; --dim: #cccccf; --side-b: #08080b; --n-card: #14151f; --n-soft: #1f2130; --n-line: #3a3e52; --n-muted: #b9c0d0; --n-ink2: #dfe3ec; --l-soft: #eef0f4; --l-line: #d5d9e3; --l-muted: #4a5164; --l-ink2: #2f3340; --signal: #ffd644; --haze: #b4bccf; --haze-l: #c8cedc; --haze-d: #858fa8;
   --own-l: #e6e9f1; --own-d: #98a4bf; --own-last-l: #bccbf7; --own-last-d: #7c95e3; --own-pick: #4a6be0; }
 [data-colors=forest] { --paper: #f7f4e9; --dim: #cfcdbf; --side-b: #0d2119; --n-card: #112f22; --n-soft: #1a3d2e; --n-line: #33584a; --n-muted: #a9c2b4; --n-ink2: #d5e2da; --l-soft: #eae7d7; --l-line: #d2cfba; --l-muted: #4d5a50; --l-ink2: #2a3d33; --signal: #c5ec4d; --haze: #a9b8a4; --haze-l: #c3ccb8; --haze-d: #7f9284;
-  --own-l: #eeeed2; --own-d: #769656; --own-last-l: #bccff0; --own-last-d: #6f92cf; --own-pick: #4a6be0; }
+  --own-l: #e9ecdc; --own-d: #4f7f66; --own-last-l: #bccff0; --own-last-d: #6f92cf; --own-pick: #4a6be0; }
 [data-colors=ocean] { --paper: #f1f7fb; --dim: #c3ccd3; --side-b: #0b1a2d; --n-card: #0f2746; --n-soft: #183558; --n-line: #345377; --n-muted: #a8bed6; --n-ink2: #d5e2ef; --l-soft: #e0eaf2; --l-line: #c5d4e0; --l-muted: #465a70; --l-ink2: #25384f; --signal: #5ee0cc; --haze: #a5b9cb; --haze-l: #bccddb; --haze-d: #7a92aa;
-  --own-l: #e4edf5; --own-d: #6f9ac4; --own-last-l: #aee2c8; --own-last-d: #4eab8b; --own-pick: #1b8560; }
+  --own-l: #dfe9f2; --own-d: #5382b0; --own-last-l: #aee2c8; --own-last-d: #4eab8b; --own-pick: #1b8560; }
 [data-colors=rosewood] { --paper: #fcf4ee; --dim: #d3c9c3; --side-b: #241014; --n-card: #33191f; --n-soft: #43242b; --n-line: #68414a; --n-muted: #d3b3b7; --n-ink2: #ecdcdc; --l-soft: #f3e5dc; --l-line: #e0ccc1; --l-muted: #6a4f4d; --l-ink2: #4a2f30; --signal: #ffb37d; --haze: #cbb0a8; --haze-l: #dcc7bf; --haze-d: #a3857f;
-  --own-l: #f3e2d6; --own-d: #b0705f; --own-last-l: #c3cdf0; --own-last-d: #8093d6; --own-pick: #4a6be0; }
+  --own-l: #f1dcd6; --own-d: #9a5560; --own-last-l: #c3cdf0; --own-last-d: #8093d6; --own-pick: #4a6be0; }
 [data-colors=violet] { --paper: #f7f4fc; --dim: #cac6d3; --side-b: #171128; --n-card: #23183d; --n-soft: #30234f; --n-line: #524375; --n-muted: #c0b4d8; --n-ink2: #e2dbef; --l-soft: #eae4f5; --l-line: #d3cae4; --l-muted: #584d6e; --l-ink2: #392f50; --signal: #ffa0d2; --haze: #b7acd0; --haze-l: #cbc2de; --haze-d: #9086ab;
-  --own-l: #ece7f5; --own-d: #9b86c6; --own-last-l: #aee2c8; --own-last-d: #55b195; --own-pick: #1b8560; }
+  --own-l: #e6e0f3; --own-d: #8069b5; --own-last-l: #aee2c8; --own-last-d: #55b195; --own-pick: #1b8560; }
 :root[data-colors] {
   --side-w: light-dark(var(--paper), var(--dim)); --mist: var(--soft); --club: var(--side-b); --on-signal: var(--side-b);
   --bg: light-dark(var(--paper), var(--side-b)); --card: light-dark(var(--paper), var(--n-card)); --soft: light-dark(var(--l-soft), var(--n-soft));
   --line: light-dark(var(--l-line), var(--n-line)); --ink: light-dark(var(--side-b), #f5f5f7); --ink2: light-dark(var(--l-ink2), var(--n-ink2)); --muted: light-dark(var(--l-muted), var(--n-muted));
 }
 :root, [data-board=match] { --light-sq: var(--own-l); --dark-sq: var(--own-d); --last-l: var(--own-last-l); --last-d: var(--own-last-d); --pick: var(--own-pick); }
-[data-board=slate] { --light-sq: #e6e9f1; --dark-sq: #98a4bf; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; }
+[data-board=slate] { --light-sq: #dfe3ea; --dark-sq: #6f7f96; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; }
 [data-board=walnut] { --light-sq: #f0d9b5; --dark-sq: #b58863; --last-l: #c3cdea; --last-d: #8093cf; --pick: #4a6be0; }
 [data-board=green] { --light-sq: #eeeed2; --dark-sq: #769656; --last-l: #bccff0; --last-d: #6f92cf; --pick: #4a6be0; }
 [data-board=blue] { --light-sq: #e4edf5; --dark-sq: #6f9ac4; --last-l: #aee2c8; --last-d: #4eab8b; --pick: #1b8560; }
@@ -3068,7 +3067,7 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
 [data-board=wood-green] { --light-sq: #eae2c7; --dark-sq: #6c8e67; --last-l: #bccff0; --last-d: #6f92cf; --pick: #4a6be0; --tex-l: url(../img/boards/wood-green-light.webp); --tex-d: url(../img/boards/wood-green-dark.webp); --last-a: .84; }
 [data-board=wood-blue] { --light-sq: #e3e8e7; --dark-sq: #6c8dab; --last-l: #aee2c8; --last-d: #4eab8b; --pick: #1b8560; --tex-l: url(../img/boards/wood-blue-light.webp); --tex-d: url(../img/boards/wood-blue-dark.webp); --last-a: .84; }
 [data-board=marble] { --light-sq: #eaeaea; --dark-sq: #898b8f; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; --tex-l: url(../img/boards/marble-light.webp); --tex-d: url(../img/boards/marble-dark.webp); --last-a: .84; }
-[data-board=stone] { --light-sq: #e2e6ee; --dark-sq: #8b98b4; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; --tex-l: url(../img/boards/stone-light.webp); --tex-d: url(../img/boards/stone-dark.webp); --last-a: .84; }
+[data-board=stone] { --light-sq: #d9dbdd; --dark-sq: #63686f; --last-l: #bccbf7; --last-d: #7c95e3; --pick: #4a6be0; --tex-l: url(../img/boards/stone-light.webp); --tex-d: url(../img/boards/stone-dark.webp); --last-a: .84; }
 :root, [data-pieces=staunton] { --wK: url(../img/pieces/staunton/wK.svg); --wQ: url(../img/pieces/staunton/wQ.svg); --wR: url(../img/pieces/staunton/wR.svg); --wB: url(../img/pieces/staunton/wB.svg); --wN: url(../img/pieces/staunton/wN.svg); --wP: url(../img/pieces/staunton/wP.svg); --bK: url(../img/pieces/staunton/bK.svg); --bQ: url(../img/pieces/staunton/bQ.svg); --bR: url(../img/pieces/staunton/bR.svg); --bB: url(../img/pieces/staunton/bB.svg); --bN: url(../img/pieces/staunton/bN.svg); --bP: url(../img/pieces/staunton/bP.svg); }
 [data-pieces=classic] { --wK: url(../img/pieces/wK.svg); --wQ: url(../img/pieces/wQ.svg); --wR: url(../img/pieces/wR.svg); --wB: url(../img/pieces/wB.svg); --wN: url(../img/pieces/wN.svg); --wP: url(../img/pieces/wP.svg); --bK: url(../img/pieces/bK.svg); --bQ: url(../img/pieces/bQ.svg); --bR: url(../img/pieces/bR.svg); --bB: url(../img/pieces/bB.svg); --bN: url(../img/pieces/bN.svg); --bP: url(../img/pieces/bP.svg); }
 [data-pieces=merida] { --wK: url(../img/pieces/merida/wK.svg); --wQ: url(../img/pieces/merida/wQ.svg); --wR: url(../img/pieces/merida/wR.svg); --wB: url(../img/pieces/merida/wB.svg); --wN: url(../img/pieces/merida/wN.svg); --wP: url(../img/pieces/merida/wP.svg); --bK: url(../img/pieces/merida/bK.svg); --bQ: url(../img/pieces/merida/bQ.svg); --bR: url(../img/pieces/merida/bR.svg); --bB: url(../img/pieces/merida/bB.svg); --bN: url(../img/pieces/merida/bN.svg); --bP: url(../img/pieces/merida/bP.svg); }

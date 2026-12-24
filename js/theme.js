@@ -29,7 +29,7 @@ export const LOOK_KEY = 'tactics-trainer.look';
 export const LOOKS = {
   colors: { label: 'Site colors', note: 'The two sides of the page, and the main button.',
     options: [['mono', 'Black and white'], ['forest', 'Forest'], ['ocean', 'Ocean'], ['rosewood', 'Rosewood'], ['violet', 'Violet']] },
-  board: { label: 'Board', note: 'Match follows the site colors.',
+  board: { label: 'Board', note: 'Match has its own colors for each site color.',
     options: [['match', 'Match'], ['slate', 'Slate'], ['walnut', 'Walnut'], ['green', 'Green'], ['blue', 'Blue'], ['gray', 'Gray'], ['rosewood', 'Rosewood'], ['purple', 'Purple'],
       ['sand', 'Sand'], ['teal', 'Teal'], ['pink', 'Pink'], ['night', 'Night'],
       ['wood-walnut', 'Walnut wood'], ['wood-rosewood', 'Rosewood wood'], ['wood-green', 'Green wood'], ['wood-blue', 'Blue wood'], ['marble', 'Marble'], ['stone', 'Slate stone']],
