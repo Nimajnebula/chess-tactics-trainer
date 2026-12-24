@@ -24,10 +24,10 @@ export function masterNext(games = CLASSICS, progress = progressOf) {
 }
 
 const last = (name) => name.split(' ').pop();
-export function practiceCells({ puzzles = [], games = [], unfinished = 0, threats = {} } = {}) {
+export function practiceCells({ puzzles = [], games = [], unfinished = 0, threats = {}, waiting = null } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
-  const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0];
+  const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0] || waiting;
   const m = masterNext();
   const eg = nextUp();
   const t = totals();
@@ -37,7 +37,8 @@ export function practiceCells({ puzzles = [], games = [], unfinished = 0, threat
   const showEg = eg || endgameById(ENDGAMES[0].id);
   return [
     { key: 'mine', dark: true, title: 'Your puzzles',
-      text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : 'The moves you missed, once your games are in.',
+      text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : `The moves you missed, once your games are in.${waiting ? ' Until then, there is always one from Lichess.' : ''}`,
+      ...(!puzzles.length && waiting ? { all: ['#train', 'Play this one'], boardHref: '#train' } : {}),
       ...(unfinished ? { all: ['#finish', `${unfinished} unfinished win${unfinished === 1 ? '' : 's'}`] } : {}),
       cta: puzzles.length ? 'Choose one' : 'Find my moves', href: puzzles.length ? '#library' : '#account/link',
       board: first ? miniBoardHtml(first.fen, first.userColor, first.lastMove) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
@@ -62,6 +63,6 @@ export function renderPractice(opts) {
   document.getElementById('pr-body').innerHTML = practiceCells(opts).map((c) => `<section class="quad${c.dark ? ' dark' : ''}" data-quad="${c.key}">
       <div><h2>${c.title}</h2><p>${esc(c.text)}</p>
         <p class="quad-go"><a class="txt u" href="${c.href}">${esc(c.cta)}</a>${c.all ? `<a class="txt" href="${c.all[0]}">${c.all[1]}</a>` : ''}</p></div>
-      <a class="quad-b" href="${c.href}" tabindex="-1" aria-hidden="true">${c.board}</a>
+      <a class="quad-b" href="${c.boardHref || c.href}" tabindex="-1" aria-hidden="true">${c.board}</a>
     </section>`).join('');
 }
