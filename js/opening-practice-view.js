@@ -18,7 +18,7 @@ import { loadMasters, mastersAt } from './master-moves.js';
 import { mastersHtml, creditHtml, isAsked } from './master-table.js';
 import { loadGames } from './master-games.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
-import { openings, learnHref, readLearn } from './opening-lessons.js';
+import { learnHref, readLearn, loadLessons, openingOf, leadOf, allDone, setupOf, planOf } from './opening-lessons.js';
 import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, showSetups } from './lesson-view.js';
 import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
 
@@ -52,7 +52,7 @@ export function initLines() {
 
 async function getData() {
   if (!data) {
-    const [db, book] = await Promise.all([loadMasters(), loadBook()]);
+    const [db, book] = await Promise.all([loadMasters(), loadBook(), loadLessons()]);
     data = { db, book };
   }
   return data;
@@ -85,23 +85,23 @@ export async function showLines(arg, rest) {
     return;
   }
   if (mine !== token || $('view-lines').hidden) return;
+  if (learn && !learn.lesson && readLearn(arg, rest).lesson) return showLines(arg, rest); // its text has only just come in
   if (learn?.lesson) openLesson(learn, data);
   else if (learn) showSetups(learn.opening, data.db);
   else if (want) start(want); else renderGallery();
 }
 
 /* ---------- Picking an opening ---------- */
-// The lessons of an opening from your side of it, or null.
-const lessonsFor = (o) => openings.find((x) => x.color === o.color && o.name.split(':')[0] === x.name) || null;
 function cardHtml(o) {
-  const learn = lessonsFor(o);
+  const learn = openingOf(o), done = allDone();
+  const plan = learn ? planOf(learn, setupOf(learn)) : [], n = plan.filter((x) => done[x.key]).length;
   const { fen, lastMove } = positionAfter(o.line);
   const run = runsOf(o.color, o.line);
   return `<article class="mcard ol-card"><a href="${learn ? learnHref(learn.id) : lineHref(o.color, o.line)}" class="mcard-link" aria-label="${learn ? 'Learn and practice' : 'Practice'} the ${esc(o.name)} as ${SIDE[o.color]}">
       <div class="mboard" aria-hidden="true">${miniBoardHtml(fen, o.color, lastMove)}</div>
       <div class="mcard-body"><h3>${esc(o.name)}</h3>
         <p class="meta">As ${SIDE[o.color]}${o.games ? ` · ${o.games} game${o.games === 1 ? '' : 's'}, ${o.score}% score` : ''}</p>
-        <p class="meta">${learn && !run ? 'Lessons and practice' : runText(run)}</p></div>
+        <p class="meta">${n ? `${n} of ${plan.length} lessons done` : learn && !run ? 'Lessons and practice' : runText(run)}</p></div>
     </a></article>`;
 }
 
@@ -110,7 +110,7 @@ function renderGallery() {
   const yours = yourLines(data.book, openingStats(games, puzzles));
   const others = otherLines(yours);
   const group = (title, list) => (list.length ? `<section class="eg-group" aria-label="${title}"><div class="eg-group-head"><h2>${title}</h2></div><div class="mgrid">${list.map(cardHtml).join('')}</div></section>` : '');
-  $('ol-gallery').innerHTML = `${openings.map(learnHtml).join('')}${group('Your openings', yours)}${group(yours.length ? 'More to try' : 'Openings to start with', others)}
+  $('ol-gallery').innerHTML = `${learnHtml(leadOf(yours, allDone()))}${group('Your openings', yours)}${group(yours.length ? 'More to try' : 'Openings to start with', others)}
     <p class="ol-free"><a class="txt u" href="${lineHref('w', [], true)}">Look around from the first move</a></p>${creditHtml(data.db)}`;
 }
 

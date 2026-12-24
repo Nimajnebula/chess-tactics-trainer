@@ -1,5 +1,5 @@
-// The lessons in Opening practice: the page where you pick your setup, and the board where White plays
-// a lesson and you find your moves from the idea behind them, then once more from memory. The text and
+// The lessons in Opening practice: the page where you pick your setup, and the board where the other side
+// plays a lesson and you find your moves from the idea behind them, then once more from memory. The text and
 // rules: js/opening-lessons.js. It borrows the board and the panel of js/opening-practice-view.js.
 import { Chess } from './vendor/chess.js';
 import { getEngine } from './engine.js';
@@ -17,7 +17,7 @@ import { loadGames } from './master-games.js';
 import { STUDIES } from './opening-theory.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import { followHtml, lineHref, costWords } from './opening-practice.js';
-import { LESSON_STUDIES, lessonAt, learnHref, yourMoves, allDone, saveLesson, doneText, setupOf, pickSetup, planOf, nextLesson } from './opening-lessons.js';
+import { LESSON_STUDIES, lessonAt, learnHref, yourMoves, allDone, saveLesson, doneText, setupOf, pickSetup, planOf, nextLesson, foeOf } from './opening-lessons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -30,7 +30,7 @@ let board = null;
 let data = null; // { db, book }
 // The lesson on the board: { it, step, phase, chess, play, tried, follow, win }.
 // step: which of the lesson's moves you are at. phase: 'ask' (yours to find), 'said' (found), 'shown', 'told'
-// (a move of White's alone) or 'end'. play: the run from memory. tried: a move that wasn't it, still on the board.
+// (a move of theirs alone) or 'end'. play: the run from memory. tried: a move that wasn't it, still on the board.
 let t = null;
 let token = 0;
 
@@ -45,12 +45,11 @@ const pictureOf = (o, { id, look }) => { const st = lessonOf(o, id).steps[look];
 export function learnHtml(o) {
   const done = allDone(), setup = setupOf(o), plan = planOf(o, setup), n = plan.filter((x) => done[x.key]).length;
   return `<section class="es ll-in" aria-label="Learn the ${esc(o.name)}">
-    <div class="es-head"><h2>Learn the ${esc(o.name)}</h2><p>Pick a setup. White plays, you find each move from the idea behind it, and you see which master games you are following.</p>
+    <div class="es-head"><h2>Learn the ${esc(o.name)}</h2><p>Pick a setup. The other side plays, you find each move from the idea behind it, and you see which master games you are following.</p>
       <p class="acts"><a class="btn primary" href="${learnHref(o.id)}">${!n ? 'Start learning' : n < plan.length ? 'Go on learning' : 'See the lessons'}</a></p>${n ? `<p class="es-done">${n} of ${plan.length} done</p>` : ''}</div>
     <a class="es-board" href="${learnHref(o.id)}" tabindex="-1" aria-hidden="true">${pictureOf(o, setup)}</a></section>`;
 }
 
-const SHOWN = 4; // setups to choose from at first; the others are one press away
 const shareText = (share) => percent(share).replace('under', 'Under');
 function planRow({ key, share }, next, done) {
   const { lesson: l } = lessonAt(key), wide = share >= 0.15, w = (100 * share).toFixed(1);
@@ -58,26 +57,33 @@ function planRow({ key, share }, next, done) {
       <span class="ll-bar"><i style="width:${w}%">${wide ? shareText(share) : ''}</i>${wide ? '' : `<em>${shareText(share)}</em>`}</span>
       <span class="ll-did">${doneText(done[key]) || (key === next ? '<u>Start</u>' : '')}</span></a></li>`;
 }
-// The page of one opening: its setups, and the lessons for the one you picked.
-export function showSetups(o, db, { all = false } = {}) {
+// The page of one opening: its setups, and the lessons for the one you picked. The first setup is the one to
+// start with: it is bigger than the others, because a beginner can't tell them apart yet.
+export function showSetups(o, db) {
   const at = $('ol-gallery'), done = allDone(), setup = setupOf(o), plan = planOf(o, setup, db);
-  const open = all || o.setups.indexOf(setup) >= SHOWN;
   const next = plan.find((x) => !done[x.key])?.key || null, l = lessonOf(o, setup.id).lesson, nextName = next && lessonAt(next).lesson.name;
+  const practice = (cls) => `<a class="${cls}" href="${lineHref(o.color, o.line)}">Practice against masters' replies</a>`;
+  const pick = (x) => {
+    const { lesson } = lessonOf(o, x.id);
+    return `<button type="button" data-setup="${x.id}" aria-pressed="${x === setup}"><span class="ll-pic" aria-hidden="true">${pictureOf(o, x)}</span><span class="ll-name">${x === o.setups[0] ? '<em>Start here</em>' : ''}<b>${esc(lesson.name)}</b><small>${esc(lesson.line)}</small></span></button>`;
+  };
   at.innerHTML = `<header class="ll-hero"><a class="back" href="#lines">All openings</a><h1>${esc(o.name)}</h1>
-      <p class="lede">Pick the setup you like the look of. You need one, and the lessons follow from it.</p>
-      <div class="ll-setups" role="group" aria-label="Setups">${o.setups.slice(0, open ? undefined : SHOWN).map((x) => {
-        const { lesson } = lessonOf(o, x.id);
-        return `<button type="button" data-setup="${x.id}" aria-pressed="${x === setup}"><span class="ll-pic" aria-hidden="true">${pictureOf(o, x)}</span><b>${esc(lesson.name)}</b><small>${esc(lesson.line)}</small></button>`;
-      }).join('')}</div>${open ? '' : `<button type="button" class="txt" id="ll-more">More setups (${o.setups.length - SHOWN})</button>`}</header>
+      <p class="lede">You need one setup, and the lessons follow from it. If you can't choose, start with the big one.</p>
+      <div class="ll-setups" role="group" aria-label="Setups">${pick(o.setups[0])}<div class="ll-rest">${o.setups.slice(1).map(pick).join('')}</div></div></header>
     <section class="ll-plan" aria-label="Your plan"><div><h2>Your plan with the ${esc(l.name)}</h2><p>${plan.length} short lessons. The bars show how many master games go that way when you play this.</p>
-        ${next ? `<a class="btn primary" href="${learnHref(next)}">${next === plan[0].key ? 'Start with the first moves' : `Next: ${esc(nextName)}`}</a>` : `<a class="btn primary" href="${lineHref(o.color, o.line)}">Practice against masters' replies</a>`}</div>
+        ${next ? `<a class="btn primary" href="${learnHref(next)}">${next === plan[0].key ? 'Start with the first moves' : `Next: ${esc(nextName)}`}</a>${practice('txt')}` : practice('btn primary')}</div>
       <ul>${plan.map((x) => planRow(x, next, done)).join('')}</ul></section>`;
-  const again = (opts, focus) => { showSetups(o, db, opts); at.querySelector(focus)?.focus({ preventScroll: true }); };
-  at.querySelector('.ll-setups').onclick = (e) => { const b = e.target.closest('[data-setup]'); if (b) { pickSetup(o, b.dataset.setup); again({ all: open }, `[data-setup="${b.dataset.setup}"]`); } };
-  at.querySelector('#ll-more')?.addEventListener('click', () => again({ all: true }, `.ll-setups > :nth-child(${SHOWN + 1})`));
+  at.querySelector('.ll-setups').onclick = (e) => {
+    const id = e.target.closest('[data-setup]')?.dataset.setup;
+    if (!id) return;
+    pickSetup(o, id);
+    showSetups(o, db);
+    at.querySelector(`[data-setup="${id}"]`).focus({ preventScroll: true });
+  };
 }
 
 /* ---------- On the board ---------- */
+const foe = () => foeOf(t.it.opening);
 const lastStep = () => t.it.steps.length - 1;
 const stepNow = () => t.it.steps[t.step + 1]; // the first of the steps is only the start
 const yours = () => !t.tried && t.chess.turn() === t.it.color && (t.play ? !t.play.over : t.phase === 'ask');
@@ -119,7 +125,7 @@ export function openLesson({ lesson, step }, loaded) {
 const setUp = (moves) => { const c = new Chess(); moves.forEach((m) => c.move(m)); return c; };
 const lastUci = () => t.chess.history({ verbose: true }).at(-1)?.lan ?? null;
 
-// To a move of the lesson. White plays first, then it is up to you. quiet: White's move is there already.
+// To a move of the lesson. They play first, then it is up to you. quiet: their move is there already.
 // found: with your answer on the board as well.
 function go(step, { quiet = false, found = false } = {}) {
   const { it } = t;
@@ -137,7 +143,7 @@ function go(step, { quiet = false, found = false } = {}) {
   const st = stepNow(), { ask } = st;
   t.phase = !ask ? 'told' : found ? 'said' : 'ask';
   const upTo = ask && !found ? ask.ply : st.ply;
-  const whites = !quiet && !found && upTo > st.ply - st.sans.length; // a move of White's to see first
+  const whites = !quiet && !found && upTo > st.ply - st.sans.length; // a move of theirs to see first
   t.chess = setUp(it.moves.slice(0, whites ? upTo - 1 : upTo));
   if (!whites) return stand();
   draw(); render(); waitWin('lines');
@@ -228,7 +234,7 @@ async function weigh(tried) {
   const before = tried.before ?? await chanceAt(want.fen); // played before Stockfish was done
   if (t?.tried !== tried) return;
   tried.cost = costWords(before, after) || ' ';
-  if (tried.reply) { // and why: what White does about it
+  if (tried.reply) { // and why: what they do about it
     tried.answer = new Chess(t.chess.fen()).move(uciToMove(tried.reply)).san;
     draw({}, [[tried.reply.slice(0, 2), tried.reply.slice(2, 4)]]);
   }
@@ -274,7 +280,7 @@ function play() {
   delete $('ol-board').parentElement.dataset.won;
   turn();
 }
-// White's move from the lesson, if it is White's turn; then it is up to you.
+// Their move from the lesson, if it is their turn; then it is up to you.
 function turn() {
   const { it, play: p } = t;
   const ply = t.chess.history().length;
@@ -303,28 +309,29 @@ const creditHtml = ({ studies, wiki }) => {
     ...wiki.map((w) => `<a href="${w.url}" target="_blank" rel="noopener">Wikipedia on ${esc(w.about)}</a>`)];
   return all.length ? `<p class="ll-src">Learn more: ${all.join(', ')}.</p>` : '';
 };
-// Other tries for White at this move, with how often masters choose them.
+// Other tries for them at this move, with how often masters choose them.
 function forksHtml(list) {
   const done = allDone();
-  return `<div class="ll-forks"><p>White also plays:</p><ul>${list.map((f) => {
+  return `<div class="ll-forks"><p>${foe()} also plays:</p><ul>${list.map((f) => {
     const before = t.it.steps[f.step].fen, san = f.side.name.split(' ').pop();
     const m = isAsked(before) ? null : mastersAt(data.db, before)?.moves.find((x) => x.san === san);
     return `<li><a href="${learnHref(f.key)}"><b>${esc(f.side.name)}</b> <span>${esc(f.side.line)}${m ? `, ${percent(m.share)}` : ''}${done[f.key] ? '. Done' : ''}</span></a></li>`;
   }).join('')}</ul></div>`;
 }
 // The last moves in two columns, with an empty box where yours goes.
+const BOX = '<i aria-label="Your move"></i>';
 function listHtml(sans, ask) {
   const rows = [];
   for (let i = 0; i < sans.length + (ask ? 1 : 0); i += 2) rows.push([i / 2 + 1, sans[i], sans[i + 1]]);
   if (!rows.length) return '';
-  return `<ol class="ll-moves" start="${Math.max(1, rows.length - ROWS + 1)}">${rows.slice(-ROWS).map(([n, w, b], i, r) => `<li><span>${n}.</span><b>${esc(w || '')}</b>${b ? `<b>${esc(b)}</b>` : ask && i === r.length - 1 ? '<i aria-label="Your move"></i>' : ''}</li>`).join('')}</ol>`;
+  return `<ol class="ll-moves" start="${Math.max(1, rows.length - ROWS + 1)}">${rows.slice(-ROWS).map(([n, w, b], i, r) => `<li><span>${n}.</span>${w ? `<b>${esc(w)}</b>` : BOX}${b ? `<b>${esc(b)}</b>` : ask && w && i === r.length - 1 ? BOX : ''}</li>`).join('')}</ol>`;
 }
 
 // What to say about a move that wasn't it.
 function triedWords({ san, good, share, words, cost, want, answer }, task) {
   if (good) return { head: `${san} is good too`, body: p(`Masters play it in ${percent(share)} of games here. This lesson goes another way.`) + p(task && `<b>${esc(task)}</b>`) };
   const said = words && coachWords(words, want.fen, { best: false });
-  return { head: `Not ${san}`, body: p(said ? plainWords(said) : '') + p(esc(cost ? `${cost}${answer ? ` White's best answer is ${answer}.` : ''}`.trim() : 'Stockfish is checking what it costs…')) + p(task && `<b>${esc(task)}</b>`) };
+  return { head: `Not ${san}`, body: p(said ? plainWords(said) : '') + p(esc(cost ? `${cost}${answer ? ` ${foe()}'s best answer is ${answer}.` : ''}`.trim() : 'Stockfish is checking what it costs…')) + p(task && `<b>${esc(task)}</b>`) };
 }
 
 function render() {
@@ -336,7 +343,7 @@ function render() {
   const st = stepNow(), main = it.side ? `${it.opening.id}.${it.lesson.id}` : null;
   const next = main ? null : nextLesson(it.key, planOf(it.opening, setupOf(it.opening), data.db), allDone());
   const onward = main ? `<a class="txt" href="${learnHref(main, lessonAt(main).forks.find((f) => f.key === it.key).step)}">Back to the main line</a>` : next ? `<a class="txt" href="${learnHref(next)}">Next: ${esc(lessonAt(next).name)}</a>` : `<a class="txt" href="${learnHref(it.opening.id)}">All lessons</a>`;
-  const waiting = t.chess.turn() !== it.color; // White's move is on its way
+  const waiting = t.chess.turn() !== it.color; // their move is on its way
   let head, body, acts, place, forks = [];
   if (q?.over) {
     const all = q.asked.length;
@@ -350,7 +357,7 @@ function render() {
     acts = button('ll-try', 'Try again', { main: true }) + button('ll-show', 'Show me');
   } else if (q) {
     place = `From memory: move ${Math.min(q.at + 1, q.asked.length)} of ${q.asked.length}`;
-    head = waiting ? 'White\'s move…' : 'Your move';
+    head = waiting ? `${foe()}'s move…` : 'Your move';
     body = p(esc(q.say || 'Play the moves from the lesson.'), q.say && !q.shown ? 'status ok' : '');
     acts = button('ll-hint', 'Hint', { off: waiting || q.shown }) + button('ll-show', 'Show me', { off: waiting || q.shown }) + button('ll-read', 'Back to the lesson');
   } else if (phase === 'end') {
@@ -363,8 +370,8 @@ function render() {
     place = `Move ${step + 1} of ${lastStep()}`;
     forks = it.forks.filter((f) => f.step === step);
     if (phase === 'ask') {
-      head = waiting ? 'White\'s move…' : 'Your move';
-      body = p(esc([step ? '' : it.steps[0].text, st.ask.white].filter(Boolean).join(' '))) + p(`<b>${esc(st.ask.task)}</b>`);
+      head = waiting ? `${foe()}'s move…` : 'Your move';
+      body = p(esc([step ? '' : it.steps[0].text, st.ask.theirs].filter(Boolean).join(' '))) + p(`<b>${esc(st.ask.task)}</b>`);
       acts = button('ll-hint', 'Hint', { off: waiting }) + button('ll-show', 'Show me', { off: waiting }) + (step ? button('ll-prev', 'Back') : '');
     } else {
       const yoursNow = st.ask && movesText([st.ask.san], st.ask.ply);
