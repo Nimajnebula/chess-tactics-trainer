@@ -7,9 +7,9 @@ import { thumb } from './masters-view.js';
 import { progressOf } from './study.js';
 import { nextUp, endgameById, sideToPlay, ENDGAMES, totals } from './endgames.js';
 import { BEST_KEY } from './survival-view.js';
+import { OPENER } from './survival.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SURVIVAL = { fen: 'r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 w kq - 0 22' };
 const THREAT = { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4', side: 'b' };
 const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
 
@@ -44,7 +44,7 @@ export function practiceCells({ puzzles = [], unfinished = 0, threats = {} } = {
       cta: eg ? eg.title : 'Play one again', href: eg ? `#endgames/${eg.id}` : '#endgames', all: ['#endgames', 'All endgames'],
       board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
     { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
-      cta: 'Start a run', href: '#survival', board: miniBoardHtml(SURVIVAL.fen) },
+      cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
     { key: 'threats', dark: false, title: 'Spot the threat', text: `Before you move, find what your opponent is up to.${threats.left ? ` ${threats.left} from your games.` : threats.next ? ' You have spotted every one.' : ''}`,
       cta: threats.left ? 'Find the next one' : 'See the threats', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
       ...(threats.left ? { all: ['#threats', 'All threats'] } : {}),
