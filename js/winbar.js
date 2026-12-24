@@ -69,6 +69,18 @@ export function clearOf(edge, lines, most = 26) {
   return Math.abs(by) <= most ? Math.round(by) : 0;
 }
 
+// The same beside the board, where two columns stand next to each other. The words (first) matter
+// most: the edge goes through the other column only when there is no other way.
+export function clearOfBoth(edge, words, others, most = 26) {
+  const cut = (at, lines) => lines.some(([t, b]) => at > t - 1 && at < b + 1);
+  let best = 0, least = Infinity;
+  for (let by = -most; by <= most; by++) {
+    const cost = (cut(edge + by, words) ? 1000 : 0) + (cut(edge + by, others) ? 100 : 0) + Math.abs(by);
+    if (cost < least) { least = cost; best = by; }
+  }
+  return least < 1000 ? best : 0;
+}
+
 /* ---------- On the page ---------- */
 const state = {}; // page name -> { win, color, score, hidden }
 let page = null;
@@ -99,14 +111,16 @@ function draw() {
 }
 
 // On a phone the words are under the board, right where the edge of the bar comes down, so it
-// moves a few pixels to the nearest gap. On a computer they stand beside the board and it doesn't.
+// moves a few pixels to the nearest gap. On a computer they stand beside the board and it only does so
+// for a page that asks for it ([data-clear], the panel of an opening lesson).
 const NARROW = '(max-width: 860px)';
 let ruler = null;
 let due = 0;
 function nudge() {
   const root = document.documentElement;
-  const section = document.querySelector('main > .view:not([hidden])');
-  if (!page || !section || !matchMedia(NARROW).matches) { root.style.removeProperty('--nudge'); return; }
+  const view = document.querySelector('main > .view:not([hidden])');
+  const section = matchMedia(NARROW).matches ? view : view?.querySelector('[data-clear]');
+  if (!page || !section) { root.style.removeProperty('--nudge'); return; }
   if (!ruler) {
     ruler = document.createElement('div');
     ruler.style.cssText = 'position:absolute;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
@@ -114,17 +128,18 @@ function nudge() {
   }
   const { win = null, hidden = false } = state[page] || {};
   const edge = Math.max(((100 - (hidden ? 50 : win ?? 50)) / 100) * ruler.offsetHeight, 48); // like --edge in css/app.css
-  const lines = [];
-  const add = (r) => { const t = r.top + scrollY, h = r.height; if (h && r.width > 1 && t < edge + 60 && t + h > edge - 60) lines.push([t + h * 0.1, t + h * 0.9]); };
+  const lines = [], beside = [];
+  const narrow = section === view;
+  const add = (r, to = lines) => { const t = r.top + scrollY, h = r.height; if (h && r.width > 1 && t < edge + 60 && t + h > edge - 60) to.push([t + h * 0.1, t + h * 0.9]); };
   const walk = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let n; (n = walk.nextNode());) {
     if (!n.data.trim() || n.parentElement.closest('.board, .sr')) continue;
     range.selectNodeContents(n);
-    for (const r of range.getClientRects()) add(r);
+    for (const r of range.getClientRects()) add(r, narrow || n.parentElement.closest('.say-col') ? lines : beside);
   }
   for (const s of section.querySelectorAll('button svg')) add(s.getBoundingClientRect());
-  root.style.setProperty('--nudge', `${clearOf(edge, lines)}px`);
+  root.style.setProperty('--nudge', `${narrow ? clearOf(edge, lines) : clearOfBoth(edge, lines, beside)}px`);
 }
 const nudgeSoon = () => { if (!page) return; clearTimeout(due); due = setTimeout(nudge, 80); };
 if (globalThis.MutationObserver && globalThis.document?.querySelector('main')) {
