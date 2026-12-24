@@ -157,6 +157,81 @@ function reach(fen, square, color) {
   parts[1] = color; parts[3] = '-';
   try { return new Chess(parts.join(' '), { skipValidation: true }).moves({ square, verbose: true }).length; } catch { return 0; }
 }
+const HOME = { w: { c: 'c1', f: 'f1' }, b: { c: 'c8', f: 'f8' } };
+const pawnsOf = (c, color) => pieces(c).filter((p) => p.type === 'p' && p.color === color);
+const pawnGuards = (color, from, to) => Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 1 && +to[1] - +from[1] === (color === 'w' ? 1 : -1);
+// Same position, the other side to move: what the side that just moved could do next.
+function again(fen) {
+  const parts = fen.split(' ');
+  parts[1] = other(parts[1]); parts[3] = '-';
+  try { return new Chess(parts.join(' ')); } catch { return null; }
+}
+const canCastle = (c) => !!c && !c.inCheck() && c.moves().some((m) => m.startsWith('O-O'));
+const wing = (sq) => ('abc'.includes(sq[0]) ? 'queenside' : 'fgh'.includes(sq[0]) ? 'kingside' : 'center');
+
+// The plans strong players talk about most when they explain a quiet move in their Lichess studies:
+// hitting the center, getting ready for a pawn push, giving a bishop its diagonal, rooks on files,
+// clearing the way to castle. Only used when nothing more pressing is true of the move.
+function planFacts(mv, before, c) {
+  const us = mv.color, them = other(us);
+  const up = us === 'w' ? 1 : -1;
+  const sq = (file, rank) => (file >= 'a' && file <= 'h' && rank >= 1 && rank <= 8 ? `${file}${rank}` : null);
+  const beside = (s, d) => String.fromCharCode(s.charCodeAt(0) + d);
+  const moveNo = +mv.before.split(' ')[5];
+  const theirPawns = pawnsOf(c, them);
+  const out = [];
+  const loosePawn = (p) => !theirPawns.some((q) => pawnGuards(them, q.square, p.square));
+  if (mv.piece === 'p') {
+    // A pawn that hits another pawn: the break. The pawn a chain stands on matters most.
+    const hit = theirPawns.find((p) => pawnGuards(us, mv.to, p.square));
+    if (hit) {
+      const holds = theirPawns.find((q) => pawnGuards(them, hit.square, q.square));
+      out.push(holds ? `attacks the pawn on ${hit.square}, which holds up the one on ${holds.square}` : `challenges the pawn on ${hit.square}`);
+    }
+    // Backs up a center pawn, or gets the next one ready to go.
+    const front = [-1, 1].map((d) => sq(beside(mv.to, d), +mv.to[1] + up)).filter(Boolean);
+    const backed = front.find((s) => 'de'.includes(s[0]) && c.get(s)?.type === 'p' && c.get(s).color === us);
+    if (backed) out.push(`backs up the pawn on ${backed}`);
+    const push = front.find((s) => 'de'.includes(s[0]) && '45'.includes(s[1]) && !c.get(s) && [1, 2].some((n) => {
+      const from = sq(s[0], +s[1] - n * up), p = from && c.get(from);
+      return p?.type === 'p' && p.color === us && (n === 1 || from[1] === (us === 'w' ? '2' : '7') && !c.get(sq(s[0], +s[1] - up)));
+    }));
+    if (push && !backed) out.push(`gets ready to push a pawn to ${push}`);
+    // A bishop at home gets a way out.
+    if (moveNo <= 12) {
+      const long = { b: 'c', g: 'f' }[mv.from[0]];
+      const own = (s) => c.get(s)?.type === 'b' && c.get(s).color === us;
+      const doors = long ? [long] : { d: ['c'], e: ['f'] }[mv.from[0]] || [];
+      const bishop = doors.map((f) => HOME[us][f]).find(own);
+      if (bishop && reach(mv.after, bishop, us) > reach(mv.before, bishop, us)) out.push(long ? `makes room for a bishop on ${mv.from}` : `opens the way for the bishop on ${bishop}`);
+    }
+    const far = us === 'w' ? +mv.to[1] : 9 - mv.to[1];
+    if (!out.length && far >= 4 && wing(mv.to) !== 'center' && !loose(c, { type: 'p', color: us, square: mv.to })) out.push(`takes space on the ${wing(mv.to)}`);
+    return out;
+  }
+  const target1 = theirPawns.find((p) => c.attackers(p.square, us).includes(mv.to) && !before.attackers(p.square, us).includes(mv.from) && loosePawn(p));
+  if (mv.piece === 'b' && ['b2', 'g2', 'b7', 'g7'].includes(mv.to)) out.push('puts the bishop on the long diagonal');
+  if (mv.piece === 'r' && mv.from[0] !== mv.to[0]) {
+    const f = mv.to[0];
+    const mine = pawnsOf(c, us).filter((p) => p.square[0] === f), theirs = theirPawns.filter((p) => p.square[0] === f);
+    const big = pieces(c).find((p) => p.color === them && 'kq'.includes(p.type) && p.square[0] === f);
+    if (!mine.length && theirs.length) out.push(`puts the rook on the half-open ${f}-file, facing the pawn on ${theirs[0].square}`);
+    else if (!mine.length && !theirs.length) out.push(`puts the rook on the open ${f}-file`);
+    else if (big) out.push(`lines the rook up with the ${NAME[big.type]} on ${big.square}`);
+    else if ('de'.includes(f)) out.push(`puts the rook behind the ${f}-pawn, on a center file`);
+  }
+  if (target1) {
+    const n = c.attackers(target1.square, us).length;
+    out.push(`${n > 1 ? 'adds pressure on' : 'attacks'} the pawn on ${target1.square}`);
+  }
+  // In front of a pawn nobody can support from behind: it stays where it is.
+  const stopped = c.get(sq(mv.to[0], +mv.to[1] + up) || 'a1');
+  if ('nb'.includes(mv.piece) && 'cdef'.includes(mv.to[0]) && stopped?.type === 'p' && stopped.color === them && loosePawn({ square: `${mv.to[0]}${+mv.to[1] + up}` })
+    && !theirPawns.some((q) => Math.abs(q.square.charCodeAt(0) - mv.to.charCodeAt(0)) === 1)) out.push(`stands in front of the pawn on ${mv.to[0]}${+mv.to[1] + up} and holds it there`);
+  if (mv.piece !== 'k' && 'kqbn'.includes(mv.piece) && ['1', '8'].includes(mv.from[1]) && !canCastle(before) && canCastle(again(mv.after))) out.push('clears the way to castle');
+  return out;
+}
+
 // What a move without a tactic does, most important first. Each is true on the board as it stands.
 function quietFacts(mv) {
   const before = new Chess(mv.before), c = new Chess(mv.after);
@@ -202,13 +277,20 @@ function quietFacts(mv) {
   if (mv.piece === 'n' && rank >= 4 && rank <= 6 && !enemyPawnCanHit(c, mv.to, them) && c.attackers(mv.to, us).some((s) => c.get(s).type === 'p')) {
     out.push(`settles the knight on ${mv.to}, where no pawn can chase it away`);
   }
+  let plans = null;
   const endgame = pieceMaterial(mv.before) <= ENDGAME_MATERIAL / 2;
   const middle = (sq) => Math.max(Math.abs(sq.charCodeAt(0) - 100.5), Math.abs(sq[1] - 4.5));
   if (mv.piece === 'k' && endgame && middle(mv.to) < middle(mv.from)) out.push('brings the king toward the center, where it is strong in an endgame');
   if ('nb'.includes(mv.piece) && mv.from[1] === (us === 'w' ? '1' : '8') && +mv.before.split(' ')[5] <= 15) out.push(`brings the ${NAME[mv.piece]} into the game`);
   if ('nbrq'.includes(mv.piece) && !out.length && !taken) {
     const a = reach(mv.before, mv.from, us), b = reach(mv.after, mv.to, us);
-    if (b >= a + 4) out.push(`gives the ${NAME[mv.piece]} more room, from ${a} square${a === 1 ? '' : 's'} to ${b}`);
+    if (b >= a + 4 && !(plans ||= planFacts(mv, before, c)).length) out.push(`gives the ${NAME[mv.piece]} more room, from ${a} square${a === 1 ? '' : 's'} to ${b}`);
+  }
+  // A move that is simply lost to a cheaper piece has no plan worth praising.
+  // Nothing twice about one square, and no second fact after one that already runs on.
+  if (!taken) for (const x of plans || planFacts(mv, before, c)) {
+    const about = x.match(/\b[a-h][1-8]\b/g) || [];
+    if (!about.some((s) => out.some((o) => o.includes(s))) && !out.at(-1)?.includes(',')) out.push(x);
   }
   return out;
 }

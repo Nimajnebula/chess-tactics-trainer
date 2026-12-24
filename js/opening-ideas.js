@@ -29,6 +29,9 @@ const IDEAS = {
   'Sicilian Defense: Najdorf Variation': 'The move a6 keeps White\'s pieces off b5 and prepares b5. Black stays flexible about where the e-pawn goes.',
   'Sicilian Defense: Dragon Variation': 'Black\'s bishop on g7 looks down the long diagonal at White\'s queenside. White often castles that way, and both sides race to attack.',
   'Sicilian Defense: Accelerated Dragon': 'Black puts the bishop on g7 early, hoping to play d5 in one move.',
+  'Sicilian Defense: Hyperaccelerated Dragon': 'Black puts the bishop on g7 as early as possible, hoping to play d5 in one move.',
+  'Sicilian Defense: Kan Variation': 'The move a6 keeps pieces off b5 and prepares b5. Black keeps the bishops at home until it is clear where they belong.',
+  'Sicilian Defense: Moscow Variation': 'White checks on b5 to trade bishops and castle quickly, instead of opening the center at once.',
   'Sicilian Defense: Alapin Variation': 'White prepares d4 with c3, to take back with a pawn and own the center. Black should hit it at once with d5 or Nf6.',
   'Sicilian Defense: Closed': 'White keeps the center closed and builds up slowly, often with g3 and a kingside attack.',
   'Sicilian Defense: Smith-Morra Gambit': 'White gives up a pawn for fast development and open c- and d-files.',
@@ -49,12 +52,14 @@ const IDEAS = {
   "Queen's Pawn Game": 'White takes the center with a pawn the queen already guards. These games often open up more slowly than after e4.',
   "Queen's Gambit": 'White offers the c-pawn to pull Black\'s d-pawn away from the center. Black can\'t easily hold on to the extra pawn.',
   "Queen's Gambit Declined": 'Black holds d5 with e6. It is solid, and the usual task is to free the bishop on c8.',
+  "Queen's Gambit Declined: Albin Countergambit": 'Black gives up a pawn to plant one on d4, where it cramps White.',
   "Queen's Gambit Accepted": 'Black takes the pawn, gives White the center and hits back with c5. Trying to keep the pawn usually goes wrong.',
   'Slav Defense': 'Black holds d5 with the c-pawn, which keeps the way open for the bishop on c8.',
   'Semi-Slav Defense': 'Black holds d5 with both the c- and e-pawns. It is very solid, and Black breaks out later with dxc4 and b5, or with c5 or e5.',
   'Tarrasch Defense': 'Black claims the center with c5 and accepts a lone d-pawn in return for active pieces.',
   'London System': 'White brings the bishop to f4 before playing e3, and sets up the same solid way against almost anything.',
   'Colle System': 'White builds a small, solid center and prepares the push to e4.',
+  'Rapport-Jobava System': 'White puts a knight on c3 and the bishop on f4, looking at Nb5 and c7. It is sharper than the London.',
   'Torre Attack': 'White pins or bothers the knight on f6 with the bishop, and keeps a solid center.',
   'Trompowsky Attack': 'White goes after the knight on f6 at once, ready to trade the bishop for it and double Black\'s pawns.',
   'Richter-Veresov Attack': 'White develops quickly with Nc3 and Bg5 and hopes to push e4.',
@@ -86,8 +91,16 @@ const IDEAS = {
 };
 const KEYS = Object.keys(IDEAS).sort((a, b) => b.length - a.length);
 export const ideaKeys = KEYS;
-// The idea of an opening by name, or ''. "Italian Game: Evans Gambit, Main Line" finds the Evans Gambit.
-export function openingIdea(name) {
-  const k = KEYS.find((x) => name === x || (name || '').startsWith(x) && /^(:|,| Accepted| Declined)/.test(name.slice(x.length)));
-  return k ? IDEAS[k] : '';
+
+// Chess.com's names, and openings Lichess files under a wider one ("Queen's Pawn Game: London System").
+export const usualName = (name) => String(name || '').replace(/^(Queen's Pawn (Game|Opening)|Indian (Defense|Game)): (?:Accelerated )?(?=(London|Colle) System|Torre Attack)/, '')
+  .replace(/^Alekhine's Defense/, 'Alekhine Defense').replace(/^Owen's Defense/, 'Owen Defense').replace(/^Bird's Opening/, 'Bird Opening')
+  .replace(/^Grunfeld/, 'Grünfeld').replace(/^Reti/, 'Réti').replace(/^Indian Game/, 'Indian Defense').replace(/^(King|Queen)'s Pawn Opening/, "$1's Pawn Game");
+// The longest of `keys` that an opening's name starts with, or ''.
+// "Italian Game: Evans Gambit, Main Line" finds the Evans Gambit.
+export function openingKey(name, keys) {
+  const n = usualName(name);
+  return keys.filter((x) => n === x || n.startsWith(x) && /^(:|,| Accepted| Declined)/.test(n.slice(x.length))).sort((a, b) => b.length - a.length)[0] || '';
 }
+// The idea of an opening by name, or ''.
+export const openingIdea = (name) => IDEAS[openingKey(name, KEYS)] || '';
