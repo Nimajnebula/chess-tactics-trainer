@@ -135,6 +135,13 @@ try {
   check(rv.move < rv.accs, 'the note on the current move comes before the accuracy tiles');
   check(new Set(rv.nav.map(Math.round)).size === 1, 'the move buttons sit on one row');
 
+  // Endgames: the next one fills the first screen, down to its button.
+  await page.goto(URL_ + '#endgames');
+  await page.waitForSelector('#eg-hero .btn');
+  const eh = await page.evaluate(() => ({ board: document.querySelector('.eh-board .mini').getBoundingClientRect(),
+    btn: document.querySelector('#eg-hero .btn').getBoundingClientRect().bottom, nav: document.querySelector('nav').getBoundingClientRect().top, w: innerWidth }));
+  check(eh.board.width > 0.7 * eh.w && eh.btn < eh.nav, `the next endgame and its button are on the first screen (board ${Math.round(eh.board.width)}px, button ends at ${Math.round(eh.btn)}px)`);
+
   // Endgames: playing one starts with the board, and Hint shows before the intro story.
   await page.goto(URL_ + '#endgames/two-rooks'); // not the one today's session is at
   await page.waitForSelector('#eg-hint');

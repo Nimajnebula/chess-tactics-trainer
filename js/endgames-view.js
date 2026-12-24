@@ -9,8 +9,8 @@ import { winPct } from './analyzer.js';
 import { scoreText } from './review.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import {
-  ENDGAMES, GROUPS, GOALS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, endgameWin, sideToPlay, outcome,
-  recordWin, resultOf, totals, strength, setStrength, searchFor, JUDGE, nextUp, movesText, goalText, warnText, hintFor,
+  ENDGAMES, GROUPS, LEVELS, HOLD_MOVES, STRENGTHS, REASONS, endgameById, endgameWin, sideToPlay, outcome,
+  recordWin, resultOf, featured, setProgress, goalShort, totals, strength, setStrength, searchFor, JUDGE, nextUp, movesText, goalText, warnText, hintFor,
 } from './endgames.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +32,7 @@ export function initEndgames({ session = null } = {}) {
     else if (id === 'eg-undo') takeBack();
     else if (id === 'eg-again') start(s.eg.id, s.day);
   });
+  for (const type of ['pointerover', 'focusin']) $('eg-groups').addEventListener(type, (e) => preview(e.target));
   $('eg-panel').addEventListener('change', (e) => {
     if (e.target.id === 'eg-strength') { setStrength(e.target.value); render(); }
   });
@@ -42,46 +43,53 @@ export function showEndgames(arg) {
   const eg = arg && endgameById(decodeURIComponent(arg));
   $('eg-gallery').hidden = !!eg;
   $('eg-play').hidden = !eg;
-  $('eg-lede').hidden = !!eg;
   showWinBar(eg ? 'endgames' : null);
-  renderStats();
   const mine = !!eg && !!day?.at('endgame', eg.id);
   if (eg) { if (s?.eg.id !== eg.id || (mine && !s.day)) start(eg.id, mine); else render(); }
   else { if (s) s.token++; s = null; renderGallery(); }
 }
 
-function renderStats() {
-  const t = totals();
-  const card = (key, num, label) => `<div class="stat ${key}"><span>${label}</span><b>${num}</b></div>`;
-  $('eg-stats').innerHTML = card('solved', `${t.done}<small>/${t.total}</small>`, 'Endgames done') + card('streak', `${t.stars}<small>/${t.maxStars}</small>`, 'Stars');
-}
-
-/* ---------- Gallery ---------- */
+/* ---------- The page: the next endgame on a big board, then the five sets ---------- */
+const doneText = (n, of) => (n === of ? `All ${of} done` : `${n} of ${of} done`);
 function renderGallery() {
-  const up = nextUp();
-  $('eg-groups').innerHTML = (up ? `<p class="eg-next">Up next: <a href="#endgames/${up.id}">${esc(up.title)}</a></p>` : '<p class="eg-next">Every endgame done. Go back for three stars, or try them against the strong computer.</p>')
-    + GROUPS.map((g) => {
-      const list = ENDGAMES.filter((e) => e.group === g.id);
-      return `<section class="eg-group" aria-label="${esc(g.name)}">
-        <div class="eg-group-head"><h2>${esc(g.name)}</h2><p class="meta">${esc(g.blurb)}</p></div>
-        <div class="mgrid">${list.map(cardHtml).join('')}</div>
-      </section>`;
-    }).join('');
+  const t = totals();
+  const e = featured();
+  const all = t.done === t.total;
+  $('eg-hero').innerHTML = `<a class="eh-board" href="#endgames/${e.id}" tabindex="-1" aria-hidden="true">${miniBoardHtml(e.fen, sideToPlay(e))}</a>
+    <div class="eh-say">
+      <h2>${esc(e.title)}</h2>
+      <p>${esc(all ? (t.stars === t.maxStars ? 'You have every star there is. Play any of them again.' : 'Every endgame is done. This one is still short of three stars.') : e.intro)}</p>
+      <div class="acts"><a class="btn primary" href="#endgames/${e.id}">${resultOf(e.id) ? 'Play it again' : 'Play it out'}</a></div>
+      <p id="eg-stats">${doneText(t.done, t.total)}, ${t.stars} of ${t.maxStars} stars</p>
+    </div>`;
+  $('eg-groups').innerHTML = GROUPS.map(setHtml).join('');
 }
 
-function cardHtml(e) {
+// One set: what it is, a board, and a row for each endgame. The board shows the row you point at.
+function setHtml(g) {
+  const { list, done, show } = setProgress(g.id);
+  return `<section class="es${list.length > 6 ? ' long' : ''}" aria-label="${esc(g.name)}">
+    <div class="es-head"><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p class="es-done">${doneText(done, list.length)}</p></div>
+    <ul class="es-list">${list.map((e) => rowHtml(e, e === show)).join('')}</ul>
+    <a class="es-board" href="#endgames/${show.id}" tabindex="-1" aria-hidden="true">${miniBoardHtml(show.fen, sideToPlay(show))}</a>
+  </section>`;
+}
+
+function rowHtml(e, on) {
   const r = resultOf(e.id);
-  const me = sideToPlay(e);
-  return `<article class="mcard eg-card${r ? ' done' : ''}">
-    <a href="#endgames/${e.id}" class="mcard-link" aria-label="Play ${esc(e.title)}">
-      <div class="mboard" aria-hidden="true">${miniBoardHtml(e.fen, me)}</div>
-      <div class="mcard-body">
-        <h3>${esc(e.title)}</h3>
-        <p class="meta">${esc(goalText(e))}. You play ${sideName(me)}.</p>
-        <p class="mcard-foot">${starRow(r?.stars || 0)}<span class="meta">${LEVELS[e.level]}</span></p>
-      </div>
-    </a>
-  </article>`;
+  return `<li class="es-row${on ? ' on' : ''}${r ? ' is-done' : ''}"><a href="#endgames/${e.id}"><b>${esc(e.title)}</b>${r ? starRow(r.stars) : `<span>${goalShort(e)}</span>`}</a></li>`;
+}
+
+function preview(target) {
+  const row = target.closest?.('.es-row');
+  if (!row || row.classList.contains('on')) return;
+  const e = endgameById(row.firstElementChild.hash.split('/')[1]);
+  const set = row.closest('.es');
+  set.querySelector('.es-row.on')?.classList.remove('on');
+  row.classList.add('on');
+  const b = set.querySelector('.es-board');
+  b.href = `#endgames/${e.id}`;
+  b.innerHTML = miniBoardHtml(e.fen, sideToPlay(e));
 }
 
 /* ---------- Playing ---------- */
@@ -169,7 +177,6 @@ function check() {
     practicedToday();
     day?.mark('endgame', s.eg.id, 1);
   }
-  renderStats();
   render();
   return true;
 }
