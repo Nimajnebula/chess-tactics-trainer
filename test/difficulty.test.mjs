@@ -7,7 +7,7 @@ import { uciToMove } from '../js/analyzer.js';
 import { difficulty, estimate, missedBy, ESTIMATE_RD } from '../js/difficulty.js';
 import { levelPuzzle, withDetails, levelTarget, nearLevel, levelQueue, loadLevelRows, _resetLevel, EASIER, LEVEL_FILE } from '../js/level.js';
 import { ratePuzzle, cleanRating, MAX_CHANGE, PROVISIONAL_RD } from '../js/rating.js';
-import { survivalPool, pickNext, fromLabel, communityPuzzles } from '../js/survival.js';
+import { survivalPool, pickNext, communityPuzzles } from '../js/survival.js';
 import { howHtml } from '../js/how.js';
 
 const { puzzles: rows, license } = JSON.parse(readFileSync(new URL(`../${LEVEL_FILE}`, import.meta.url), 'utf8'));
@@ -161,9 +161,9 @@ test('puzzles at your level are counted apart, so the old clear-up never resets 
 
 /* ---------- Survival and the words ---------- */
 test('Survival draws on them, and two runs start differently', () => {
-  const pool = survivalPool({ level: rows.map((r) => levelPuzzle(r)) });
+  const pool = survivalPool(rows.map((r) => levelPuzzle(r)));
   assert.equal(pool.length, rows.length);
-  assert.equal(fromLabel(pool[0]), 'Lichess puzzle');
+  assert.ok(pool.every((p) => p.id.startsWith('lichess:')));
   const first = new Set();
   for (let i = 0; i < 40; i++) { const p = pickNext(pool, new Set(), 0, () => i / 40); first.add(p.id); assert.ok(Math.abs(p.rating - 800) <= 60, String(p.rating)); }
   assert.ok(first.size > 15, `${first.size} different first puzzles`);
