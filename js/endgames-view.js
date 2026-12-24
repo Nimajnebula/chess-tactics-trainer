@@ -33,7 +33,7 @@ export function initEndgames({ session = null } = {}) {
     else if (id === 'eg-again') start(s.eg.id, s.day);
   });
   for (const type of ['pointerover', 'focusin']) $('eg-groups').addEventListener(type, (e) => preview(e.target));
-  $('eg-panel').addEventListener('change', (e) => {
+  $('eg-more').addEventListener('change', (e) => {
     if (e.target.id === 'eg-strength') { setStrength(e.target.value); render(); }
   });
 }
@@ -133,17 +133,17 @@ function render() {
   $('eg-say').innerHTML = `<div class="card eg-play-card">${body}</div>`;
   $('eg-play').toggleAttribute('data-session', s.day);
   $('eg-day').innerHTML = s.day ? day.line('endgame') : '';
-  // The words on the other side stay as they are while you play, so an open list stays open.
-  const open = [...$('eg-about').querySelectorAll('details')].map((d) => d.open && $('eg-about').dataset.id === eg.id);
-  $('eg-about').dataset.id = eg.id;
+  // The words under the buttons stay as they are while you play, so an open list stays open.
+  const open = [...$('eg-more').querySelectorAll('details')].map((d) => d.open && $('eg-more').dataset.id === eg.id);
+  $('eg-more').dataset.id = eg.id;
   $('eg-about').innerHTML = `<h2>${esc(eg.title)}</h2>
       <p class="eyebrow">${esc(GROUPS.find((g) => g.id === eg.group).name)}, ${LEVELS[eg.level].toLowerCase()}. You play ${side}.</p>
       ${r ? `<p>${starRow(r.stars)}</p>` : ''}
-      <p class="story-text">${esc(eg.intro)}</p>
-      <details class="mlist"><summary>The idea</summary><p>${esc(eg.hint)}</p></details>
+      <p class="story-text">${esc(eg.intro)}</p>`;
+  $('eg-more').innerHTML = `<details class="mlist"><summary>The idea</summary><p>${esc(eg.hint)}</p></details>
       <details class="mlist"><summary>Moves so far</summary><p>${esc(movesText(eg.fen, s.sans)) || 'None yet.'}</p></details>
       <label class="eg-strength"><span>Computer</span> <select id="eg-strength">${Object.entries(STRENGTHS).map(([k, v]) => `<option value="${k}"${k === strength() ? ' selected' : ''}>${v.label}</option>`).join('')}</select></label>`;
-  open.forEach((o, i) => { $('eg-about').querySelectorAll('details')[i].open = o; });
+  open.forEach((o, i) => { $('eg-more').querySelectorAll('details')[i].open = o; });
 }
 
 // The page behind the board: your chances, from the computer's own search. The goal says from the

@@ -76,8 +76,8 @@ try {
       await shot(page, 'early');
     }
     await page.goto(`${URL_}#weaknesses`);
-    await page.waitForSelector('.tactics-link');
-    check(/Since you practiced Knight forks, you found 10 of 12. Before, 3 of 12/.test(await text(page, '.tactics-link')), `${name}: Strengths and weaknesses says it in one line`);
+    await page.waitForSelector('.co-line');
+    check(/Since you practiced Knight forks, you found 10 of 12. Before, 3 of 12/.test(await text(page, '.co-line')), `${name}: You says it in one line`);
     await ctx.close();
   }
 

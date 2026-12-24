@@ -117,8 +117,8 @@ try {
   check(await page.locator('.fs-item.done').count() === 2 && /Won in 2 moves/.test(await text('#fs-body')), 'won ones move to their own list');
 
   await page.goto(URL_ + '#practice');
-  await page.waitForSelector('[data-quad=mine]');
-  check(await page.locator('[data-quad=mine] a[href="#finish"]').textContent() === '2 unfinished wins', 'Practice says how many are left');
+  await page.waitForSelector('[data-quad=finish]');
+  check(/2 to win/.test(await page.locator('[data-quad=finish][href="#finish"]').textContent()), 'Practice says how many are left');
   await d.shot('practice-desktop');
   await page.goto(URL_ + '#finish/nothing-here');
   check(await page.isVisible('#fs-list') && !await page.isVisible('#fs-play'), 'an unknown game opens the list');

@@ -54,11 +54,18 @@ for (const key of Object.keys(LOOKS)) test(`${key}: every choice is a button dra
   const html = lookHtml(key, names(key)[1]);
   for (const v of names(key)) assert.match(html, new RegExp(`data-value="${v}" aria-pressed="${v === names(key)[1]}"><i class="look-${key}" data-${key}="${v}">`));
 });
-test('boards come in kinds, plain ones first, and every board is shown once', () => {
-  const html = lookHtml('board', 'match');
-  assert.deepEqual([...html.matchAll(/class="look-kind">([^<]+)</g)].map((m) => m[1]), ['Plain', 'Wood and stone']);
-  assert.deepEqual([...html.matchAll(/data-value="([\w-]+)"/g)].map((m) => m[1]), names('board'));
-  assert.equal(new Set(names('board')).size, 18);
+const shown = (now) => lookHtml('board', now).split('<details class="look-more">').map((h) => [...h.matchAll(/data-value="([\w-]+)"/g)].map((m) => m[1]));
+test('six boards are in sight and the other twelve are behind More boards, each shown once', () => {
+  const [first, more] = shown('match');
+  assert.deepEqual([...first, ...more], names('board'));
+  assert.deepEqual([first.length, more.length, new Set(names('board')).size], [6, 12, 18]);
+  assert.match(lookHtml('board', 'match'), /<summary>More boards<\/summary>/);
+  for (const k of ['colors', 'pieces']) assert.doesNotMatch(lookHtml(k, names(k)[0]), /look-more/, k);
+});
+for (const b of names('board')) test(`${b}: the board you picked is always one of the six in sight`, () => {
+  const [first, more] = shown(b);
+  assert.ok(first.length === 6 && first.includes(b) && first[0] === 'match');
+  assert.deepEqual([...first, ...more].sort(), names('board').sort());
 });
 test('a board preview is eight real squares, light and dark in turn', () => {
   const one = lookHtml('board', 'match').match(/<i class="look-board" data-board="slate">(.*?)<\/i><\/i>|<i class="look-board" data-board="slate">(.*?)<\/button>/)[0];
@@ -69,7 +76,7 @@ test('the first boards kept their colors, except Slate, which was the same as Ma
   const was = { walnut: '#f0d9b5 #b58863', green: '#eeeed2 #769656', blue: '#e4edf5 #6f9ac4', gray: '#e9e9e9 #929292', rosewood: '#f3e2d6 #b0705f', purple: '#ece7f5 #9b86c6' };
   for (const [b, c] of Object.entries(was)) { const v = vars('board', b); assert.equal(`${v['--light-sq']} ${v['--dark-sq']}`, c, b); assert.ok(!v['--tex-l'], b); }
 });
-for (const b of names('board').slice(LOOKS.board.kinds[1][1])) test(`${b} board: both pictures exist and are small`, () => {
+for (const b of names('board').filter((b) => /wood-|marble|stone/.test(b))) test(`${b} board: both pictures exist and are small`, () => {
   const v = vars('board', b);
   for (const k of ['--tex-l', '--tex-d']) {
     const file = v[k].match(/^url\(\.\.\/(img\/boards\/[\w-]+\.webp)\)$/)[1];
@@ -106,8 +113,9 @@ for (const b of names('board').filter((x) => x !== 'match')) test(`${b} board: t
 
 test('no two boards are the same color: Match under every site color, and each board to pick', () => {
   const board = (v, l, d) => [rgb(v[l]), rgb(v[d])];
-  const plain = names('board').slice(1, LOOKS.board.kinds[1][1]).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
-  const stone = names('board').slice(LOOKS.board.kinds[1][1]).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
+  const isStone = (b) => /wood-|marble|stone/.test(b);
+  const plain = names('board').slice(1).filter((b) => !isStone(b)).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
+  const stone = names('board').filter(isStone).map((b) => [b, ...board(vars('board', b), '--light-sq', '--dark-sq')]);
   const match = names('colors').map((c) => [`match, ${c}`, ...board(vars('colors', c), '--own-l', '--own-d')]);
   const far = (a, b) => Math.hypot(...[1, 2].flatMap((k) => a[k].map((x, i) => x - b[k][i])));
   for (const m of match) for (const b of [...plain, ...stone]) assert.ok(far(m, b) >= 28, `${m[0]} and ${b[0]}: ${far(m, b)}`);

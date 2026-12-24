@@ -76,10 +76,10 @@ test('All games saved while it was still the default does not count as a pick', 
   assert.equal(siteView(games, both), 'chesscom');
 }));
 
-test('Your play, Your week and Openings each have the switch, and all their parts read the choice', () => {
+test('the five tabs of You each have the switch, and all their parts read the choice', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.equal([...html.matchAll(/<div class="seg site-seg" role="group" aria-label="Which account" hidden><\/div>/g)].length, 3);
-  for (const f of ['weaknesses-view', 'openings-view', 'profile-view', 'week-view', 'clock-view']) {
+  assert.equal([...html.matchAll(/<div class="seg site-seg" role="group" aria-label="Which account" hidden><\/div>/g)].length, 5);
+  for (const f of ['you-view', 'openings-view', 'profile-view', 'scorecard-view', 'clock-view']) {
     const js = readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8');
     assert.match(js, /yourPlay\(\)/, `${f} reads the choice and counts only your own games`);
   }

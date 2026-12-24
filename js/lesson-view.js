@@ -381,7 +381,9 @@ function render() {
     }
   }
   const had = document.activeElement?.id;
-  $('ol-about').innerHTML = `<div class="desk-top rest"><h2>${esc(it.name)}</h2><p class="ll-place">${place}</p>${listHtml(t.chess.history(), !tried && !waiting && (phase === 'ask' || (q && !q.over)))}${forks.length ? forksHtml(forks) : ''}</div>${followText()}${(q ? q.over : phase === 'end') ? creditHtml(it) : ''}`;
+  // Above the words what this is; the moves, the other tries and the master games go under the buttons.
+  $('ol-about').innerHTML = `<div class="desk-top rest"><h2>${esc(it.name)}</h2><p class="ll-place">${place}</p></div>`;
+  $('ol-more').innerHTML = `<div class="ll-more">${listHtml(t.chess.history(), !tried && !waiting && (phase === 'ask' || (q && !q.over)))}${forks.length ? forksHtml(forks) : ''}${followText()}${(q ? q.over : phase === 'end') ? creditHtml(it) : ''}</div>`;
   $('ol-say').innerHTML = `<div class="card${q?.over ? ' over ok' : ''}" aria-live="polite"><h2 class="say">${esc(head)}</h2>${body}<div class="acts">${acts}</div></div>`;
   // Drawn over, a button would lose the keyboard: it stays with the same one, or goes to the main one.
   if (had?.startsWith('ll-')) ($(had) && !$(had).disabled ? $(had) : $('ol-say').querySelector('.btn.primary'))?.focus({ preventScroll: true });

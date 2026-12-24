@@ -1,4 +1,4 @@
-// The Tactics scorecard page (under Puzzles): every named tactic found, missed and allowed,
+// The Tactics scorecard page (a tab of You): every named tactic found, missed and allowed,
 // the ones to work on first, and buttons that practice exactly those puzzles.
 import * as store from './store.js';
 import { emptyHtml, markEmpty } from './empty.js';
@@ -22,7 +22,7 @@ const meter = (r) => `<span class="sc-meter${r.rate == null ? ' none' : r.rate >
 export function renderScorecard(onPractice) {
   if (onPractice) practice = onPractice;
   // Only your own games and their puzzles: another player's imported games don't count.
-  const { games, puzzles: all } = yourPlay('all');
+  const { games, puzzles: all } = yourPlay();
   const filters = { color: $('sc-color').value, timeClass: $('sc-tc').value };
   loadMotifs();
   const r = coreWeaknesses(games, all, filters);

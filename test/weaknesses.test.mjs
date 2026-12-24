@@ -270,13 +270,14 @@ test('with the real engine: a blunder into a knight fork is found and named', as
   }
 });
 
-test('the page is in the Your play section and has its own section', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<a href="#profile" data-view="you" data-menu="you"/);
-  const page = html.slice(html.indexOf('id="view-profile"'), html.indexOf('id="view-week"'));
-  assert.match(page, /<section id="weaknesses"[^]*id="wk-body"[^]*<section id="clock"/);
-  assert.match(html, /id="wk-body"/);
+test('strengths and weaknesses are the Habits tab of You, at the address they always had', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const html = read('index.html'), app = read('js/app.js'), you = read('js/you-view.js');
+  assert.match(html, /<a href="#profile" data-view="you">You<\/a>/);
+  assert.match(html.slice(html.indexOf('id="view-weaknesses"'), html.indexOf('id="view-clock"')), /id="ha-body"/);
   assert.match(html, /id="f-set"/);
-  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /weaknesses: 'profile'/);
+  assert.match(you, /<section id="yo-habits">/);
+  assert.match(you, /coreWeaknesses\(games, puzzles, \{\}\)/);
+  assert.match(app, /if \(v === 'weaknesses'\) renderHabits\(practiceSet\);/);
+  assert.match(you, /\['weaknesses', 'Habits'\]/);
 });

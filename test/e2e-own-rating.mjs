@@ -55,7 +55,7 @@ try {
   check(await a.page.locator('.pf-guess').count() === 0, 'linked: no note about whose games these are');
   const before = a.calls();
   await a.page.reload();
-  await a.page.waitForSelector('.pf-two');
+  await a.page.waitForSelector('.yo-two');
   await a.page.waitForTimeout(500);
   check(a.calls() === before, `the next visit asks Chess.com nothing (${before} requests the first time)`);
 

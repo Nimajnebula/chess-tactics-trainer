@@ -48,8 +48,8 @@ test('stamp adds an import map to a page that has none', () => {
 });
 test('app.js starts each page on its own, so one failure leaves the rest working', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  for (const name of ['initMasters', 'wireOpenings', 'wireWeaknesses', 'wireScorecard']) {
-    assert.match(app, new RegExp(`safely\\('\\w+', ${name}\\)`), name);
+  for (const name of ['initMasters', 'wireOpenings', 'wireYou', 'wireSettings', 'wireScorecard']) {
+    assert.match(app, new RegExp(`safely\\('[\\w ]+', ${name}\\)`), name);
   }
   assert.match(app, /safely\('Endgames', \(\) => initEndgames\(/);
   assert.match(app, /safely\('Account', \(\) => initAccount\(/);

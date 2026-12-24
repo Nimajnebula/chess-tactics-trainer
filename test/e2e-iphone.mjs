@@ -95,13 +95,13 @@ try {
   await page.waitForSelector('#p-next');
   await page.click('#p-details');
   check(await page.textContent('#p-details') === 'Hide details', 'Details is open');
-  check(await page.evaluate(() => { const a = getComputedStyle(document.querySelector('.card.over > .acts'), '::before'); return a.maskImage.includes('gradient') && a.height === '12px'; }), 'the words fade out above the buttons');
+  check(await page.evaluate(() => { const a = getComputedStyle(document.querySelector('#puzzle-card .acts'), '::before'); return a.maskImage.includes('gradient') && a.height === '16px'; }), 'the words fade out above the buttons');
   await page.click('#p-next');
   await page.waitForSelector('#p-show');
   check(await page.textContent('#p-details') === 'Details', 'the next puzzle starts with Details closed');
 
   // Nothing about a keyboard on a phone.
-  await page.goto(URL_ + '#settings');
+  await page.goto(URL_ + '#settings/training');
   check(!/M turns them/.test(await page.evaluate(() => document.getElementById('train-prefs').innerText)), 'Settings says nothing about the M key');
 
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

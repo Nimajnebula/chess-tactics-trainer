@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 import { nodeEngine } from './node-engine.mjs';
 import { threatPass, findThreat, threatLook, threatList, toSpot, nextThreat, knownThreat, isThreatToo, holds, threatWords, wrongText, gameText, foeSide, mySide, overWin } from '../js/threat.js';
-import { practiceCells } from '../js/practice-view.js';
+import { practiceRows } from '../js/practice-view.js';
 import { cfgFor } from '../js/batch.js';
 
 const P = (o) => ({ id: 'g#1', gameId: 'g', category: 'blunder', userColor: 'b', ply: 27, moveNo: 14, mate: null, date: 1, ...o });
@@ -92,12 +92,12 @@ test('the game, the sides and finished games', () => {
   assert.equal(overWin('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 50);
   assert.equal(overWin(rook.fen), null);
 });
-test('Practice has a square for it, with the next one on its board', () => {
-  const cell = (threats) => practiceCells({ threats }).find((c) => c.key === 'threats');
+test('Practice has a row for it, with the next one on its board', () => {
+  const cell = (threats) => practiceRows({ threats }).games.find((c) => c.key === 'threats');
   assert.equal(cell({}).href, '#threats');
   assert.equal(cell({ left: 3, next: known }).href, '#threats/g%231');
-  assert.match(cell({ left: 3, next: known }).text, /3 from your games/);
-  assert.match(cell({ left: 0, next: known }).text, /spotted every one/);
+  assert.match(cell({ left: 3, next: known }).text, /^3 to find$/);
+  assert.match(cell({ left: 0, next: known }).text, /Every one spotted/);
 });
 test('only the lightest imports leave the threats for the page', () => {
   assert.ok([0, 1, 2, 3].every((l) => cfgFor(l).confirmNodes >= 150000) && cfgFor(6).confirmNodes < 150000);

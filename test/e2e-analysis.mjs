@@ -169,7 +169,7 @@ try {
   const id = await page.getAttribute('.rv-puzzles [data-solve]', 'data-solve');
   check(id === 'chesscom:u1#12', 'it has the same id the import uses: ' + id);
   await page.click('.rv-puzzles [data-solve]');
-  check(/^\?%/.test((await page.textContent('[data-win=analysis]')).trim()) && await page.locator('#rv-graph').count() === 0, 'the bar and the graph give nothing away while you solve');
+  check(!/%/.test(await page.textContent('[data-win=analysis]')) && await page.locator('#rv-graph').count() === 0, 'the bar and the graph give nothing away while you solve');
   check(/White to move/.test(await page.textContent('.rv-solve')), 'the puzzle opens on the analysis board');
   await page.click('[data-sq="c4"]'); await page.click('[data-sq="f7"]');
   await page.waitForTimeout(900);

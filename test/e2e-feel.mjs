@@ -65,7 +65,7 @@ try {
     const { ctx, page, tap, text, shot } = await open(DESK, null);
     await page.waitForSelector('#fp-board [data-sq="c4"]');
     check(await text('#fp-title') === 'White can mate in two' && await page.locator('input').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length) === 0, 'a first visit opens on a position, with nothing to fill in');
-    check(/^\?%/.test(await text('.win-now[data-win="first"]')), 'and does not say how good the position is: ' + await text('.win-now[data-win="first"]'));
+    check(!/\d/.test(await text('.win-now[data-win="first"]')), 'and does not say how good the position is: ' + await text('.win-now[data-win="first"]'));
     check(await page.locator('#fp-board .bd-arrows').count() === 0, 'nor point at anything');
     await shot('first');
     await tap('e5', 'c6', '#fp-board');
@@ -138,7 +138,7 @@ try {
     check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'false', 'they stay off the next time');
     await page.keyboard.press('m');
     check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'true', 'M turns them back on');
-    await page.goto(`${URL_}#settings`);
+    await page.goto(`${URL_}#settings/training`);
     await page.waitForSelector('[data-pref="sound"]');
     check(await page.locator('[data-pref="sound"] button, button[data-pref="sound"]').count() >= 2, 'Settings has the same choice');
 
@@ -157,20 +157,23 @@ try {
     const nums = await text('.done-nums');
     check(/^\d{3,4}\?? [+−–-]?\d+ ?puzzle rating/.test(nums), 'the end says your rating and what the set did to it: ' + nums);
     check(/1 day ?in a row/.test(nums) && await page.locator('.week i').count() === 7 && await page.locator('.week i:last-child.on').count() === 1, 'your days in a row, and the week with today filled in');
-    check(/^Forks get away from you most/.test(await text('.done-pattern')), 'and the pattern you miss most: ' + await text('.done-pattern'));
+    check(await text('#done-body .btn.primary') === 'Try it once more' && await page.locator('.done-board .mini').count() === 1, 'and one of the moves that got away is on the board to try again');
     await page.waitForTimeout(1300);
-    check(Math.abs(await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue('--gone'))) - 0.6) < 0.01, 'the page has swung to your score');
-    check(await page.locator('.done-l .btn').count() === 1, 'with one main button');
+    check(await page.locator('.done-more .done-list li').count() === 6 && !await page.locator('.done-more[open]').count(), 'every move is in a list that starts closed: ' + await page.locator('.done-more .done-list li').count());
+    check(await page.locator('.done-l .btn.primary').count() === 1, 'with one main button');
     await shot('done');
-    await page.click('[data-pattern]');
+    await page.click('#done-body .btn.primary');
     await page.waitForSelector('#p-hint');
-    check(await page.evaluate(() => location.hash) === '#train', 'Practice them opens those puzzles');
+    check(await page.evaluate(() => location.hash) === '#train', 'Try it once more opens it on the board');
+    await page.click('#p-show');
+    await page.waitForSelector('#p-next');
+    check(await text('#p-next') === 'Back to today', 'and the way on is back to today');
 
     /* ---------- You ---------- */
     await page.goto(`${URL_}#profile`);
     await page.waitForSelector('#pf-chart svg');
     const box = await page.locator('#pf-chart').boundingBox();
-    check(box.y < 400 && box.x > 400, `the rating graph is in the black part at the top (${Math.round(box.x)}, ${Math.round(box.y)})`);
+    check(box.y < 800 && box.x > 400, `the rating graph is beside your week (${Math.round(box.x)}, ${Math.round(box.y)})`);
     await page.waitForTimeout(700);
     await shot('you');
     await ctx.close();
@@ -221,10 +224,14 @@ try {
     await page.waitForSelector('#puzzle-card .cm.show', { timeout: 30000 });
     await page.waitForTimeout(900);
     const at = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { coach: r('#puzzle-card .coach').bottom, next: r('#p-next'), nav: r('nav').top }; });
-    check(at.coach <= at.next.top && at.next.bottom <= at.nav, `the whole explanation shows above Next puzzle, and that above the pages (${Math.round(at.coach)}, ${Math.round(at.next.top)}, ${Math.round(at.nav)})`);
+    check(at.next.bottom <= at.nav, `Next puzzle is on the screen, above the pages (${Math.round(at.next.bottom)}, ${Math.round(at.nav)})`);
+    const end = await page.evaluate(async () => { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 200)); const r = (s) => document.querySelector(s).getBoundingClientRect(); return [r('#puzzle-card .coach').bottom, r('#p-next').top].map(Math.round); });
+    check(end[0] <= end[1], `and the whole explanation can be read above it (${end})`);
+    await page.evaluate(() => scrollTo(0, 0));
     await shot('phone-solved');
     await page.click('#puzzle-card .cm.show');
     await page.waitForSelector('#board [data-arrow]');
+    await page.waitForTimeout(600);
     check(await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return b.top >= -2 && b.bottom <= innerHeight; }), 'the arrows show on a board you can see whole');
     await page.click('#p-next');
     await page.waitForSelector('#p-hint');

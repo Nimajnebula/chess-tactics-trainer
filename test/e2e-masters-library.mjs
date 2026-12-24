@@ -100,7 +100,7 @@ try {
   check(/Moment 1 of/.test(await page.textContent('.mstudy .eyebrow')), 'moment 1 is up');
   const bar = () => page.evaluate(() => { const r = document.documentElement; return { on: r.dataset.winbar, win: document.querySelector('[data-win=masters]').textContent.trim(), rest: getComputedStyle(r).getPropertyValue('--win').trim() }; });
   const rest = await bar();
-  check(rest.on === 'masters' && /^\?%/.test(rest.win), 'the bar does not say how good the position is while you look: ' + JSON.stringify(rest));
+  check(rest.on === 'masters' && !/\d/.test(rest.win), 'the bar does not say how good the position is while you look: ' + JSON.stringify(rest));
   await page.click('#m-show');
   await page.waitForFunction(() => /Here is what happened/.test(document.querySelector('.mstudy .status')?.textContent || ''), null, { timeout: 15000 });
   check(true, 'Show me plays the moment out');

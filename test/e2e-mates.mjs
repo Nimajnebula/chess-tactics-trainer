@@ -52,7 +52,7 @@ try {
 
   // The Move of the day, solved with Kd7.
   await page.goto(URL_ + '#practice');
-  await page.click('#potw [data-solve].primary');
+  await page.click('#potw [data-solve]');
   await page.waitForSelector('#puzzle-card .card');
   await move('c6', 'd7');
   await page.waitForSelector('#p-next', { timeout: 60000 });

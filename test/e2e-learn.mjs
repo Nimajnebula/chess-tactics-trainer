@@ -35,7 +35,7 @@ async function open(viewport, more = {}) {
 }
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 const text = (page, sel) => page.textContent(sel).then((t) => t.replace(/\s+/g, ' ').trim());
-const says = (page, re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#ol-panel').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
+const says = (page, re, ms = 8000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#view-lines').textContent.replace(/\s+/g, ' ')), re.source, { timeout: ms });
 const head = (page) => text(page, '#ol-say .say');
 const hash = (page) => page.evaluate(() => location.hash);
 const piece = (page, sq) => page.$eval(`#ol-board [data-sq="${sq}"]`, (e) => e.querySelector('.pc')?.classList[1] || '');
@@ -286,7 +286,7 @@ try {
   await go(page, 'italian.quiet', 3);
   await yourTurn(page);
   await page.waitForSelector('.ll-forks li');
-  check(/Black also plays/.test(await text(page, '#ol-panel')) && !/White('s move| also plays|'s best)/.test(await text(page, '#ol-panel')), 'the other side is called Black here');
+  check(/Black also plays/.test(await text(page, '#view-lines')) && !/White('s move| also plays|'s best)/.test(await text(page, '#view-lines')), 'the other side is called Black here');
 
   /* ---------- Phones ---------- */
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });

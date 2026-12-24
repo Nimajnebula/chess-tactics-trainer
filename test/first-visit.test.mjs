@@ -167,7 +167,11 @@ test('the database function takes no arguments and only deletes its caller', () 
 });
 
 /* ---------- The page ---------- */
-test('Settings is one click away on every page, in the header', () => assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings">/));
+test('your name is in the header of every page and opens Friends, Settings and How it works', () => {
+  assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me" role="button" aria-expanded="false" aria-controls="menu-me">/);
+  const menu = html.slice(html.indexOf('id="menu-me"'), html.indexOf('</div>\n</div>', html.indexOf('id="menu-me"')));
+  assert.deepEqual([...menu.matchAll(/<a href="#(\w+)"/g)].map((m) => m[1]), ['friends', 'settings', 'how']);
+});
 test('no id is used twice', () => {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);

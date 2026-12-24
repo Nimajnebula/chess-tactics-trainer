@@ -46,7 +46,7 @@ export function initMasters() {
   board = new Board($('m-board'), { onMove: (uci) => (explorer.active ? explorer.move(uci) : userMove(uci)) });
   explorer = mountExplorer({ boardEl: $('m-board'), board, prefix: 'm-ex', getEngine, isShown: () => !$('view-masters').hidden && !$('m-study').hidden,
     onWin: (white, score) => s && (white == null ? waitWin('masters') : bar(white, score)) });
-  $('m-about').after($('m-ex-tools')); // beside the board, under the words about the game
+  $('m-more').before($('m-ex-tools')); // under the buttons
   $('m-games').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { removeAdded(del.dataset.del); renderGallery(); return; }
@@ -321,15 +321,14 @@ function render() {
       ${done && m.note ? `<div class="explain"><p>${esc(m.note)}</p>${m.sans.length > 1 ? `<p>In the game: ${esc(m.sans.join(' '))}</p>` : ''}</div>` : ''}`;
   }
   $('m-say').innerHTML = `<div class="card">${body}</div>`;
-  const open = $('m-about').dataset.id === game.id && !!$('m-about').querySelector('details')?.open;
-  $('m-about').dataset.id = game.id;
-  $('m-about').innerHTML = `<div class="desk-top${s.done ? '' : ' rest'}"><h2>${esc(game.title)}</h2>
+  const open = $('m-more').dataset.id === game.id && !!$('m-more').querySelector('details')?.open;
+  $('m-more').dataset.id = game.id;
+  $('m-about').innerHTML = `<div class="desk-top"><h2>${esc(game.title)}</h2>
       <p>${esc(game.white)} vs ${esc(game.black)}, ${esc(placeOf(game))}</p>
       <p><a href="${ownHref(game.id)}">Play through the whole game</a>${game.url && !idIn(game.url) ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it where it was played</a>` : ''}</p>
       <p><span class="found" role="img" aria-label="${pr.found} of ${pr.total} found">${(game.keys || []).map((x) => `<i class="${foundIn(game.id)[x.at] || ''}"></i>`).join('')}</span></p>
-      ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>
-      ${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}
-      <details class="mlist"${open ? ' open' : ''}><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>`;
+      ${end ? '' : `<p class="eyebrow">Moment ${k + 1} of ${study.moments.length}, move ${m.at.match(/^\d+/)[0]}</p>`}</div>`;
+  $('m-more').innerHTML = `${game.story && !s.done && s.k === 0 ? `<p class="story-text">${esc(game.story)}</p>` : ''}<details class="mlist"${open ? ' open' : ''}><summary>Moves so far</summary><p>${esc(movesText(study.moves, shownPly)) || 'None yet.'}</p></details>`;
 }
 
 function setMsg(msg, cls = '') { s.msg = msg; s.cls = cls; render(); }

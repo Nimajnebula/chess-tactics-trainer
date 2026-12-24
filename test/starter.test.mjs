@@ -91,11 +91,11 @@ for (const page of Object.keys(EMPTY).filter((k) => k !== 'library')) test(`the 
 });
 test('Practice shows it too, and still asks for your games first', async () => {
   globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-  const { practiceCells } = await import('../js/practice-view.js');
-  const [mine] = practiceCells({ puzzles: [], waiting: opener() });
-  assert.equal(mine.href, '#account/link');
-  assert.deepEqual(mine.all, ['#train', 'Play this one']);
-  assert.equal(mine.boardHref, '#train');
-  assert.match(mine.board, /class="mini/);
-  assert.equal(practiceCells({ puzzles: [own()], waiting: null })[0].boardHref, undefined);
+  const { practiceTop, practiceRows } = await import('../js/practice-view.js');
+  const top = practiceTop({ puzzles: [], waiting: opener() });
+  assert.equal(top.href, '#account/link');
+  assert.deepEqual(top.more, ['#train', 'Play this one']);
+  assert.equal(top.boards.length, 1);
+  assert.match(practiceRows({ puzzles: [], waiting: opener() }).games[0].board, /class="mini/);
+  assert.equal(practiceTop({ puzzles: [], waiting: null }).more, undefined);
 });

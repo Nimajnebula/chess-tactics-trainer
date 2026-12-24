@@ -275,5 +275,5 @@ test('iPhones are told that the app keeps its own puzzles', () => {
   assert.match(installHtml('button'), /id="app-add"/);
 });
 test('American spelling in the new files', () => {
-  for (const f of ['punish', 'playout', 'playout-view', 'week', 'week-view', 'menu', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
+  for (const f of ['punish', 'playout', 'playout-view', 'week', 'you-view', 'settings-view', 'menu', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
 });

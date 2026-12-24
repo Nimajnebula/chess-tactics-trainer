@@ -1,10 +1,11 @@
-// Clock management, a section of Your play (js/clock.js): how much time you had at each move, which big mistakes were
+// Clock management, a tab of You (js/clock.js): how much time you had at each move, which big mistakes were
 // rushed or came in time trouble, with those positions to practice, and slow easy moves.
 import * as store from './store.js';
 import { Chess } from './vendor/chess.js';
 import { yourPlay } from './your-play.js';
 import { fetchClocks } from './importers.js';
-import { playerOn } from './accounts.js';
+import { playerOn, linkedSites } from './accounts.js';
+import { emptyHtml, markEmpty } from './empty.js';
 import { siteKey } from './sites.js';
 import { clockRecord, clockReport, clockTitle, clockLine, mainHabit, rateText, timeText, WHY, CLOCK } from './clock.js';
 
@@ -31,20 +32,22 @@ function view() {
 export function renderClock(onPractice) {
   if (onPractice) practice = onPractice;
   draw();
-  if (near) fill();
-}
-
-// Older games are looked up only once you get to this part of the page, not on every visit to it.
-let near = false;
-function watch() {
-  new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near) fill(); }).observe($('clock'));
+  fill(); // older games are looked up once you open this tab, not on every visit to the site
 }
 
 function draw() {
   const { games, r } = view();
   report = r;
   $('ck-stats').innerHTML = '';
-  $('ck-title').textContent = r.n ? clockTitle(r) : '';
+  const none = !yourPlay().games.length;
+  markEmpty('clock', none);
+  if (none) {
+    $('ck-title').textContent = 'Clock';
+    $('ck-sub').textContent = 'Where your time goes, and which mistakes were rushed.';
+    $('ck-body').innerHTML = emptyHtml('clock', { linked: linkedSites(store.accounts()).length > 0 });
+    return;
+  }
+  $('ck-title').textContent = r.n ? clockTitle(r) : 'Clock';
   if (!r.n) {
     $('ck-sub').textContent = !games.length ? 'You have no games at this time control.'
       : r.missing.length ? 'Your games were added before clock times were kept, so they are looked up here.'
@@ -151,7 +154,7 @@ async function fill() {
   const games = missing.filter((g) => !failed.has(g.id));
   if (!games.length) return say(missing.length ? lost(missing.length) : '');
   filling = true;
-  const open = () => !$('view-profile').hidden;
+  const open = () => !$('view-clock').hidden;
   const hold = store.holdSaves();
   let n = 0;
   const step = () => {
@@ -183,7 +186,6 @@ async function fill() {
 const lost = (n) => `The clock times of ${plural(n, 'game')} could not be looked up. They are tried again the next time you open the site.`;
 
 export function wireClock() {
-  watch();
   $('ck-tc').addEventListener('change', () => renderClock());
   $('ck-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;

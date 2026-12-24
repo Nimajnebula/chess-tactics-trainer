@@ -70,7 +70,7 @@ try {
     await solve();
     check(await page.locator('.p-share:visible').count() === 1, 'then there is one Share button');
     await page.click('.p-share:visible');
-    await page.waitForFunction(() => /Link copied/.test(document.querySelector('#puzzle-card .acts').textContent));
+    await page.waitForFunction(() => /Link copied/.test(document.querySelector('.p-share').textContent));
     link = (await sentBy(page))[0].copied;
     check(link.startsWith(`${URL_}#p/`), 'a computer copies the link, and says so');
     await page.goto(link);

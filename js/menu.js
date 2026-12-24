@@ -1,4 +1,4 @@
-// The Practice and You menus: the two words in the menu that open a list of pages. On a computer it
+// The Practice menu, and the one under your name: two words in the header that open a list of pages. On a computer it
 // drops down under the header, on a phone it comes up over the bar at the bottom. The lists are in
 // index.html, so every page has its link there; this file opens, closes and marks them.
 const root = () => document.documentElement;

@@ -46,12 +46,12 @@ try {
   await page.waitForSelector('#t-acts .btn');
   check(await text('#t-title') === 'Five moves to find, TestUser', 'the site opens on today: ' + await text('#t-title'));
   check(/^From five games you played/.test(await text('#t-sub')), 'and says where they come from: ' + await text('#t-sub'));
-  check(await page.locator('nav a').count() === 4 && (await text('nav')).replace(/ /g, '') === 'TodayPracticeYourgamesYou', 'four words in the menu');
+  check(await page.locator('.side nav a').count() === 4 && (await text('.side nav')).replace(/ /g, '') === 'TodayPracticeYourgamesYou', 'four words in the menu');
   await page.click('#t-acts .btn');
   await page.waitForSelector('#puzzle-card .say');
 
   /* ---------- The set on Train ---------- */
-  check(await text('#puzzle-card .say') === 'White to move', 'Start opens the first one: ' + await text('#puzzle-card .say'));
+  check(await text('#puzzle-card .say') === 'Beat Kf2', 'Start opens the first one: ' + await text('#puzzle-card .say'));
   check(/First of five/.test(await text('#view-train .set-line')), 'with its place in the set: ' + await text('#view-train .set-line'));
   const seen = [await id()];
   await tap('a1', 'a8');
@@ -80,8 +80,8 @@ try {
 
   /* ---------- How it went ---------- */
   await page.waitForSelector('#view-done:not([hidden])');
-  check(/^Four of five\./.test(await text('#done-body h1')), 'the end of the set: ' + await text('#done-body h1'));
-  check(/got away\. It comes back tomorrow\./.test(await text('#done-body')), 'the missed one comes back tomorrow');
+  check(/^Four of five$/.test(await text('#done-body h1')), 'the end of the set: ' + await text('#done-body h1'));
+  check(/That's today done\. One got away, against Rival\d\./.test(await text('#done-body')) && await text('#done-body .btn.primary') === 'Try it once more', 'it says which one got away, with a way to try it again');
   check(await page.locator('.done-list li').count() === 6 && await page.locator('.done-list .found').count() === 4, 'every move of the set is listed, four of them found, and the skipped endgame');
   await page.goto(URL_ + '#home');
   check(/^That's today done/.test(await text('#t-title')), 'Today is done: ' + await text('#t-title'));
@@ -89,7 +89,7 @@ try {
   check(/^That's today done/.test(await text('#t-title')), 'and stays done after a reload');
 
   /* ---------- Settings: how you train ---------- */
-  await page.goto(URL_ + '#settings');
+  await page.goto(URL_ + '#settings/training');
   await page.click('#train-prefs [data-pref="moves"][data-value="3"]');
   await page.click('#train-prefs [data-pref="hint"][data-value="idea"]');
   await page.reload();
@@ -98,12 +98,12 @@ try {
   await page.evaluate(() => localStorage.removeItem('tactics-trainer.today'));
   await page.goto(URL_ + '#train'); await page.reload();
   await page.waitForSelector('#p-hint');
-  check(/^\?% ?chance for White$/.test(await text('[data-win=train]')), 'the chances wait until the move is found');
+  check(!/\d/.test(await text('[data-win=train]')), 'the chances wait until the move is found');
   await page.click('#p-hint');
   check(await page.locator('#board .hint').count() === 0 && (await text('#puzzle-card .status')).length > 0, 'the hint gives the idea in words, not the piece: ' + await text('#puzzle-card .status'));
   await tap('a1', 'a8');
   await page.waitForSelector('#p-next');
-  check(await page.isVisible('[data-win=train]') && /\d+%/.test(await text('[data-win=train]')), 'then the chances show: ' + await text('[data-win=train]'));
+  check(await page.isVisible('.wcs') && /Ra8 ?100% ?Kf2 ?40%/.test((await text('.wcs')).replace('#', '')), 'then the chances show, best move first: ' + await text('.wcs'));
 
   /* ---------- Games: one row a game, with where it turned ---------- */
   await page.goto(URL_ + '#analysis');
@@ -115,13 +115,13 @@ try {
   check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 
-  /* ---------- Practice: the squares ---------- */
+  /* ---------- Practice: three lists ---------- */
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
-  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,openings,threats', 'Practice is six squares');
-  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'practice'], ['survival', '#survival', 'practice'], ['openings', '#lines', 'practice']]) {
+  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,threats,finish,openings,endgames,masters,survival', 'Practice is three short lists');
+  for (const [quad, view, menu] of [['mine', '#train', 'practice'], ['threats', '#threats', 'practice'], ['finish', '#finish', 'practice'], ['masters', '#masters', 'practice'], ['endgames', '#endgames', 'practice'], ['survival', '#survival', 'practice'], ['openings', '#lines', 'practice']]) {
     await page.goto(URL_ + '#practice');
-    await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
+    await page.click(`a[data-quad="${quad}"][href="${view}"]`);
     await page.waitForFunction((v) => location.hash === v, view);
     // The address changes a moment before the page is drawn.
     await page.waitForSelector(`nav a[data-view="${menu}"].on`, { state: 'attached', timeout: 3000 }).catch(() => {});

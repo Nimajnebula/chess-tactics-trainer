@@ -165,8 +165,8 @@ try {
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true });
   await phone.page.goto(`${URL_}#game/round123/gameone1/6`);
   await ready(phone.page);
-  const fit = await phone.page.evaluate(() => ({ wide: document.documentElement.scrollWidth, next: document.querySelector('[data-go=next]').getBoundingClientRect().bottom, bar: document.querySelector('#gm-board').getBoundingClientRect().width }));
-  check(fit.wide <= 390 && fit.next < 760 && fit.bar > 380, 'on a phone the board fills the width and Next move is in reach');
+  const fit = await phone.page.evaluate(() => ({ wide: document.documentElement.scrollWidth, next: document.querySelector('[data-go=next]').getBoundingClientRect().bottom - document.querySelector('nav').getBoundingClientRect().top, bar: document.querySelector('#gm-board').getBoundingClientRect().width }));
+  check(fit.wide <= 390 && fit.next <= 0 && fit.bar > 380, `on a phone the board fills the width and Next move is above the menu: ${JSON.stringify(fit)}`);
   await phone.page.tap('[data-go=next]');
   check(await head(phone.page) === '4. Ba4' && await phone.page.evaluate(() => scrollY) === 0, 'stepping does not move the page');
   check(!phone.errors.length, `no page errors on a phone ${phone.errors.join(' | ')}`);

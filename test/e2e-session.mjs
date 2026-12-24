@@ -90,7 +90,7 @@ async function wholeWay() {
   await page.click('#eg-say .btn');
 
   await page.waitForSelector('#view-done:not([hidden]) h1');
-  check(/^All three\. ?That's today done\.$/.test(await text('#done-body h1')), 'the end: ' + await text('#done-body h1'));
+  check(/^All three$/.test(await text('#done-body h1')) && /^That's today done\./.test(await text('#done-body .lede')), 'the end: ' + await text('#done-body h1'));
   check(await page.locator('.done-list li.found').count() === 5 && /Threat ?Rival9 ?Spotted/.test(await text('.done-list')) && /Endgame ?Back-rank mate ?Won/.test(await text('.done-list')), 'with the threat and the endgame under the moves: ' + await text('.done-list'));
   check(/1 day/.test(await text('.done-nums')), 'it counts for your days in a row');
   await page.goto(URL_ + '#home');
@@ -162,7 +162,7 @@ async function noGames() {
   check(await fits() && await page.evaluate(() => { const a = document.querySelector('#eg-day').getBoundingClientRect(), b = document.querySelector('#eg-board').getBoundingClientRect(); return a.top >= 0 && a.bottom <= b.top + 1; }), 'on a phone the steps sit above the board');
   await page.click('[data-day-skip]');
   await page.waitForSelector('#view-done:not([hidden]) h1');
-  check(/^None of five\./.test(await text('#done-body h1')) && /New ones are here tomorrow/.test(await text('#done-body')) && await page.locator('.done-list li').count() === 6, 'and the end: ' + await text('#done-body .lede'));
+  check(/^None of five$/.test(await text('#done-body h1')) && /Five got away/.test(await text('#done-body')) && await page.locator('.done-list li').count() === 6, 'and the end: ' + await text('#done-body .lede'));
   check(await fits(), 'which fits the phone');
   await ctx.close();
 }

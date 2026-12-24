@@ -123,7 +123,7 @@ export function showSetup(name) {
   else if (name === 'sign-in') { step = 'sign-in'; mode = 'in'; }
   else if (name === 'forgot') { step = 'sign-in'; mode = 'forgot'; }
   else if (name === 'key' && newKey && cloud.user) step = 'key';
-  else if (name === 'key') { location.replace('#settings'); return; } // it is only shown once
+  else if (name === 'key') { location.replace('#settings/account'); return; } // it is only shown once
   else step = STEPS.includes(name) ? name : 'play';
   if (step !== 'key') newKey = null;
   if (step === 'sign-in' && (!cloud.enabled || cloud.user)) step = 'link';
@@ -244,7 +244,7 @@ const importHtml = () => {
   if (check.state === 'done' && !check.error) return `<h1>${check.puzzles ? `${check.puzzles} puzzle${check.puzzles === 1 ? '' : 's'} from your own games` : 'Your games are in'}</h1>
       <p class="lede" id="setup-now" role="status">${esc(check.puzzles && check.done ? `From ${check.done} game${check.done === 1 ? '' : 's'}. The newest are waiting on Today, and You shows how you play.` : check.text)}</p>
       <div class="row setup-next">${check.puzzles ? '<a class="btn primary" href="#train">Solve the first one</a>' : '<a class="btn primary" href="#import">Import more games</a>'}<a class="btn" href="#analysis">Look through a game</a></div>
-      <p class="meta">For older games${ownGamesOnly() ? '' : ', another player or a PGN file'}, use <a href="#import">Import games</a>. To change your chess accounts or stop automatic imports, go to <a href="#settings">Settings</a>.</p>`;
+      <p class="meta">For older games${ownGamesOnly() ? '' : ', another player or a PGN file'}, use <a href="#import">Import games</a>. To change your chess accounts or stop automatic imports, go to <a href="#settings/games">Settings</a>.</p>`;
   return `<h1>Bring in your games</h1>
     <p class="lede">Winning Side downloads your newest games from ${names}, and Stockfish looks for the wins and the mistakes in each one.</p>
     ${check.error ? `<p class="err" role="alert">${esc(check.text)}</p>` : ''}
@@ -570,7 +570,7 @@ function setCloudMsg(text, cls = '') { cloudMsg = { text, cls }; renderSetup(); 
 // Settings: a new key, for a lost one or for an account from before there were keys.
 async function onNewKey(button) {
   button.disabled = true;
-  try { newKey = { key: await cloud.makeKey(), next: '#settings' }; cloudMsg = { text: '', cls: '' }; location.hash = '#account/key'; }
+  try { newKey = { key: await cloud.makeKey(), next: '#settings/account' }; cloudMsg = { text: '', cls: '' }; location.hash = '#account/key'; }
   catch (err) { setCloudMsg(reachText(err), 'err'); }
 }
 

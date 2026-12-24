@@ -47,7 +47,7 @@ try {
   check(await page.locator('#lib-list .pcard').count() === 5, 'Your puzzles shows five boards');
   check(!/undefined|NaN|null/.test(await page.textContent('#view-library')), 'with nothing missing on their cards');
   await page.screenshot({ path: '/tmp/e2e-start-over.png', fullPage: true });
-  await page.goto(URL_ + '#settings');
+  await page.goto(URL_ + '#settings/data');
   await page.click('#b-undo');
   s = await saved();
   check(s.p.length === 3 && s.p[0].startsWith('chesscom:') && s.g === 3 && s.r === 1620, 'Undo brings the old puzzles, games and rating back, without the basics');
@@ -82,7 +82,7 @@ try {
   // The session goes on to an endgame; skip it.
   await page.click('[data-day-skip=endgame]');
   await page.waitForSelector('#view-done:not([hidden])');
-  check(/^All five\.That's today done\./.test(await page.textContent('#done-body h1')) && await page.locator('.done-list .found').count() === 5, 'then today is done, with all five found: ' + await page.textContent('#done-body h1'));
+  check(/^All five/.test(await page.textContent('#done-body h1')) && /That's today done\./.test(await page.textContent('#done-body .lede')) && await page.locator('.done-list .found').count() === 5, 'then today is done, with all five found: ' + await page.textContent('#done-body h1'));
   check((await saved()).n === 0, 'they did not change the puzzle rating');
 
   // Cleared by the first version, which left the rating counting the old puzzles.
@@ -98,7 +98,7 @@ try {
   await old.goto(URL_ + '#home');
   await old.waitForFunction(() => /You have found every move from your games/.test(document.querySelector('#t-sub').textContent));
   check(true, 'an open tab has nothing left to find in its games: ' + await old.textContent('#t-sub'));
-  await page.goto(URL_ + '#settings'); await page.reload();
+  await page.goto(URL_ + '#settings/data'); await page.reload();
   await page.click('#b-clear'); await page.click('#b-clear');
   await old.waitForFunction(() => /^Five moves to find/.test(document.querySelector('#t-title').textContent) && /Basic ones/.test(document.querySelector('#t-sub').textContent));
   check(true, 'clearing in another tab brings the five basics there too');
