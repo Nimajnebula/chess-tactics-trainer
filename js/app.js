@@ -10,6 +10,7 @@ import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
 import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
+import { initThreats, showThreats, threatsNow } from './threat-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
@@ -72,9 +73,9 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Five pages in the header; every other page belongs to one of them.
 const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings'];
-const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', import: 'analysis', account: 'settings', how: 'practice',
+const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', threats: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'threats', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -115,7 +116,7 @@ function route() {
   if (v === 'import') renderImport();
   if (v === 'home') { renderHome(); shareBest(); }
   if (v === 'done') renderDone();
-  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()), unfinished: openCount(finishList().list) }); renderDaily(); }
+  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()), unfinished: openCount(finishList().list), threats: threatsNow() }); renderDaily(); }
   if (v === 'account') showSetup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -124,6 +125,7 @@ function route() {
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // it shows its own bar once a position is open
+  else if (v === 'threats') showThreats(arg);
   else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
@@ -1647,13 +1649,14 @@ store.fixOldClear();
 // Another tab changed the puzzles (cleared them, say): draw the open page again from what it saved.
 store.onOtherTab(() => {
   if (cur && !getPuzzle(cur.p.id)) cur = null;
-  if (['home', 'done', 'practice', 'finish', 'library', 'scorecard', 'settings', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
+  if (['home', 'done', 'practice', 'finish', 'threats', 'library', 'scorecard', 'settings', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
   badges();
   if (!cur && !$('view-train').hidden) nextPuzzle();
 });
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
 safely('Unfinished wins', initFinish);
+safely('Spot the threat', initThreats);
 safely('Survival', () => initSurvival({ ownPuzzles: () => playable(store.all()), loadCommunity, loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
