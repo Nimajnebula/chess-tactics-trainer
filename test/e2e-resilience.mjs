@@ -46,6 +46,41 @@ try {
   await page2.click('.menu a[href="#endgames"]');
   await page2.waitForSelector('#view-endgames:not([hidden]) .es-row, #view-endgames:not([hidden]) [data-eg]');
   check(true, 'another page still opens from the menu');
+
+  // 3. An update while the site is open (as from a phone's home screen): it reloads by itself once
+  // back at it, but never on a page with a board in play, and only once for each update.
+  const page3 = await browser.newPage();
+  await page3.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page3.clock.install();
+  let updated = false, looks = 0, loads = 0;
+  page3.on('load', () => loads++);
+  // The update reaches only the look for it: the reload gets the old page again, the worst case.
+  await page3.route((u) => u.host === '127.0.0.1:8772' && u.pathname === '/', async (r) => {
+    if (r.request().isNavigationRequest()) return r.continue();
+    looks++;
+    const res = await r.fetch();
+    const body = await res.text();
+    return r.fulfill({ contentType: 'text/html', body: updated ? body.replace(/store\.js\?v=\w+/, 'store.js?v=00000000') : body });
+  });
+  const back = async () => { await page3.evaluate(() => dispatchEvent(new Event('visibilitychange'))); await page3.waitForTimeout(700); };
+  await page3.goto(`${URL0}#train`);
+  await page3.waitForSelector('html.ready');
+  await back();
+  check(looks === 0, 'just opened, it does not look for an update');
+  await page3.clock.fastForward(6 * 60000);
+  await back();
+  check(looks === 1 && loads === 1, 'later it looks, and with nothing new it stays as it is');
+  updated = true;
+  await page3.clock.fastForward(6 * 60000);
+  await back();
+  check(looks === 2 && loads === 1, 'an update does not reload the board in play');
+  await page3.evaluate(() => { location.hash = '#home'; });
+  await page3.waitForTimeout(1200);
+  check(loads === 2 && page3.url().endsWith('#home'), 'the way to Today does, and Today opens');
+  await page3.waitForSelector('html.ready');
+  await page3.clock.fastForward(6 * 60000);
+  await back();
+  check(looks === 3 && loads === 2, 'the same update never reloads it twice');
 } finally {
   await browser.close();
   server.kill();

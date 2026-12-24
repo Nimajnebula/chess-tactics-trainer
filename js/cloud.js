@@ -249,15 +249,28 @@ export class Cloud {
     }
   }
 
+  // Resolves with the ids the database refused (a row too big for it, say): one bad row must not
+  // keep back the others that go up with it.
   async push(table, rows) {
     const user_id = this.user?.id;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      await this.rest(`${table}?on_conflict=user_id,id`, {
-        method: 'POST',
-        prefer: 'resolution=merge-duplicates,return=minimal',
-        body: rows.slice(i, i + CHUNK).map((r) => ({ user_id, id: r.id, data: r.data })),
-      });
-    }
+    const refused = [];
+    const send = async (part) => {
+      try {
+        await this.rest(`${table}?on_conflict=user_id,id`, {
+          method: 'POST',
+          prefer: 'resolution=merge-duplicates,return=minimal',
+          body: part.map((r) => ({ user_id, id: r.id, data: r.data })),
+        });
+      } catch (err) {
+        if (err.status !== 400) throw err;
+        if (part.length === 1) { refused.push(part[0].id); console.warn(`Not saved to the account: ${part[0].id}`); return; }
+        const half = part.length >> 1;
+        await send(part.slice(0, half));
+        await send(part.slice(half));
+      }
+    };
+    for (let i = 0; i < rows.length; i += CHUNK) await send(rows.slice(i, i + CHUNK));
+    return refused;
   }
 
   async getProfile() {
@@ -296,18 +309,23 @@ export async function syncOnce(cloud, store) {
   }
   const cursor = { ...(state.cursor || {}) };
   let down = 0;
+  // The profile (your puzzle rating, streak, settings) goes both ways first: it is small, and
+  // trouble with one of hundreds of games must not hold it up.
+  if (store.applyProfile(await cloud.getProfile())) down++;
+  const mine = store.pending();
+  if (mine.profile) { await cloud.putProfile(mine.profile); store.markSynced({ profile: mine.stamps.profile }); }
+
   for (const kind of ['p', 'g']) {
     const rows = await cloud.pull(TABLES[kind], cursor[kind] || null);
     down += store.applyRemote(kind, rows);
     cursor[kind] = nextCursor(rows, cursor[kind] || null);
   }
-  if (store.applyProfile(await cloud.getProfile())) down++;
 
-  const out = store.pending();
-  if (out.p.length) await cloud.push(TABLES.p, out.p);
-  if (out.g.length) await cloud.push(TABLES.g, out.g);
-  if (out.profile) await cloud.putProfile(out.profile);
-  store.markSynced(out.stamps);
+  const { p, g, stamps } = store.pending();
+  const sent = { p: { ...stamps.p }, g: { ...stamps.g } };
+  if (p.length) for (const id of await cloud.push(TABLES.p, p)) delete sent.p[id];
+  if (g.length) for (const id of await cloud.push(TABLES.g, g)) delete sent.g[id];
+  store.markSynced(sent);
   store.setCloud({ user: user.id, cursor, syncedAt: Date.now() });
-  return { down, up: out.p.length + out.g.length + (out.profile ? 1 : 0) };
+  return { down, up: p.length + g.length + (mine.profile ? 1 : 0) };
 }

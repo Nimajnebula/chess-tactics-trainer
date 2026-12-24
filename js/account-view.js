@@ -678,19 +678,25 @@ export function cloudSync({ loud = false, throws = false } = {}) {
   if (!cloud.user) return Promise.resolve(null);
   if (syncing) { again = true; return syncing; }
   syncing = (async () => {
+    const before = store.puzzleRating();
+    const moved = () => { const now = store.puzzleRating(); return before?.r !== now?.r || before?.n !== now?.n; };
     try {
-      const before = store.puzzleRating();
       lastSync = Date.now();
       const r = await syncOnce(cloud, store);
-      const now = store.puzzleRating(), rating = before?.r !== now?.r || before?.n !== now?.n;
+      const rating = moved();
       alignAccounts(); // an older copy of the profile may name another account
       if (r.down) hooks.onPuzzles({ synced: true, rating });
-      if (loud) cloudMsg = { text: '', cls: '' };
+      if (loud || cloudMsg.quiet) cloudMsg = { text: '', cls: '' };
       return r;
     } catch (err) {
       if (err.signedOut) { cloudMsg = { text: 'Your sign-in ran out. Sign in again to keep saving to your account.', cls: 'err' }; }
       else if (loud) cloudMsg = { text: err instanceof TypeError ? 'Could not reach your account. Your changes are kept here and saved next time.' : err.message, cls: 'err' };
-      else console.warn('Sync', err);
+      else {
+        console.warn('Sync', err);
+        // Settings says so too, unless it is only a lost connection.
+        if (!(err instanceof TypeError)) cloudMsg = { text: `Your latest changes are not in your account yet: ${err.message}`, cls: 'err', quiet: true };
+      }
+      if (moved()) hooks.onPuzzles({ synced: true, rating: true }); // the rating came in before the trouble
       if (throws) throw err;
       return null;
     } finally {
@@ -736,6 +742,8 @@ async function fillNames() {
   if (changed) hooks.onNames();
 }
 
+// Looking through new games right now.
+export const isChecking = () => !!running;
 export function stopSync() { running?.abort(); }
 export const checking = () => !!running;
 
