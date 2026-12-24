@@ -69,6 +69,26 @@ try {
     return out;
   };
   const same = (t) => t.every((x) => x === t[0]);
+  // The chance never lands on other words, with Details closed or open, whatever the window.
+  const clear = async (when) => {
+    const was = page.viewportSize(), hits = [];
+    for (const open of [false, true]) {
+      if (open) await page.click('#p-details');
+      for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 560], [1100, 800], [900, 600], [768, 1024], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(200);
+        hits.push(...await page.evaluate((tag) => {
+          const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1);
+          const l = seen('[data-win=train]')[0].getBoundingClientRect();
+          return seen('#p-more, #puzzle-card .card > *, #p-facts > *, .set-line > *, #board').filter((e) => { const r = e.getBoundingClientRect(); return r.left < l.right - 1 && r.right > l.left + 1 && r.top < l.bottom - 1 && r.bottom > l.top + 1; }).map((e) => `${tag}: ${e.id || e.className}`);
+        }, `${width}x${height} ${open ? 'open' : 'closed'}`));
+      }
+    }
+    await page.click('#p-details');
+    await page.setViewportSize(was);
+    await page.waitForTimeout(800);
+    check(!hits.length, `${when}, the chance covers no other words, Details closed or open: ${hits.join('; ') || 'clear'}`);
+  };
   const homeTops = await tops('#t-title', '#t-sub', '#t-acts');
   check(same(homeTops), 'the words of Today stay put while the bar moves: ' + homeTops.join(' | '));
   // Three moves from one game: the missed win goes first.
@@ -86,6 +106,7 @@ try {
     const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); const label = y('[data-win=train]'), say = y('#puzzle-card .say'); return [label.top - y('.winbar i').top, Math.max(say.top - label.bottom, say.left - label.right)].map(Math.round); });
     check(g[0] >= 4 && g[1] >= 16, `${width}x${height}: the label sits under the edge, clear of the headline (${g})`);
   }
+  await clear('while you solve');
   check(await words() === '?% chance for White', 'and the edge gives nothing away: ' + await words());
   check(!/\d+%|missed a win|to play and win/i.test(await page.textContent('#view-train')), 'nor do the words, Details included');
   const gap = await page.evaluate(() => document.querySelector('[data-win=train]').getBoundingClientRect().top - document.querySelector('.winbar i').getBoundingClientRect().top);
@@ -132,6 +153,7 @@ try {
   await page.click('#p-details');
   const solvedTops = await tops('[data-win=train]', '#p-facts', '#puzzle-card .say');
   check(same(solvedTops) && !/,0,/.test(solvedTops[0]), 'solved, the words on Train stay put while the bar moves: ' + solvedTops.join(' | '));
+  await clear('solved');
   await page.click('#p-details');
 
   check(await page.evaluate(() => { const col = document.querySelector('#p-more').getBoundingClientRect().right; return [...document.querySelectorAll('#p-more button, #p-more p')].filter((e) => e.getBoundingClientRect().right > col + 1).map((e) => e.textContent + Math.round(e.getBoundingClientRect().right - col)).join(); }) === '', 'and stay inside their column');
