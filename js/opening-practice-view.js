@@ -53,6 +53,12 @@ async function getData() {
   return data;
 }
 
+// Words in place of the page until the master games are here.
+function fill(onBoard, html) {
+  $('ol-about').innerHTML = '';
+  $(onBoard ? 'ol-say' : 'ol-gallery').innerHTML = onBoard ? `<div class="card">${html}</div>` : html;
+}
+
 // Called by the router with what follows "#lines/".
 export async function showLines(arg, rest) {
   const want = readHref(arg, rest);
@@ -61,10 +67,10 @@ export async function showLines(arg, rest) {
   token++;
   if (!want) s = null;
   const mine = token;
-  if (!data) $(want ? 'ol-panel' : 'ol-gallery').innerHTML = '<p class="mm-none">Getting the master games…</p>';
+  if (!data) fill(want, '<p class="mm-none">Getting the master games…</p>');
   try { await getData(); } catch (e) {
     console.warn(e);
-    if (mine === token) $(want ? 'ol-panel' : 'ol-gallery').innerHTML = '<p class="status no">The master games did not load. Check your connection and open this page again.</p>';
+    if (mine === token) fill(want, '<p class="status no">The master games did not load. Check your connection and open this page again.</p>');
     return;
   }
   if (mine !== token || $('view-lines').hidden) return;
@@ -257,39 +263,47 @@ function look(on) {
   location.hash = lineHref(s.color, line, true);
 }
 
+// Which opening this is on the left of the board, what to do on the right, as on every page with a board.
 function render() {
   if (!s) return;
   const fen = s.chess.fen();
   const moves = movesText(s.chess.history(), 0);
   const name = nameNow();
   const plan = openingPlan(name)?.[s.color];
-  const top = `<div class="card-top"><a href="#lines" class="back">All openings</a><span class="meta">${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</span></div>
-      <h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}`;
-  let body;
+  const table = () => `<div class="mm-sheet">${mastersHtml(data.db, fen)}</div>`;
+  const text = (html, cls = '') => (html ? `<p${cls && ` class="${cls}"`}>${html}</p>` : '');
+  let head, body, acts, follows = 'play';
   if (s.see) {
-    body = `<h3>What masters play here</h3>${mastersHtml(data.db, fen)}
-      <div class="acts"><button type="button" id="ol-from" class="btn primary">Practice from here</button><button type="button" id="ol-back" class="txt"${s.chess.history().length ? '' : ' disabled'}>Take back</button></div>${following('see')}`;
+    head = 'What masters play here';
+    body = table();
+    acts = `<button type="button" id="ol-from" class="btn primary">Practice from here</button><button type="button" id="ol-back" class="txt"${s.chess.history().length ? '' : ' disabled'}>Take back</button>`;
+    follows = 'see';
   } else if (s.over) {
-    const [head, line] = endWords(s.run);
+    const [title, line] = endWords(s.run);
     const now = last();
     const were = now && mastersAt(data.db, now.before)?.moves.find((m) => m.uci === now.lan);
-    body = `<div class="ol-say ok"><h3>${head}</h3><p>${line}</p></div>
-      ${were ? `<p>Masters scored ${s.color === now.color ? were.points : 100 - were.points}% from here with your side.</p>` : ''}
-      ${plan ? `<p><b>What to play for:</b> ${esc(plan)}</p>` : ''}
-      <div class="acts"><button type="button" id="ol-again" class="btn primary">Play it again</button><button type="button" id="ol-look" class="txt">Look around</button></div>
-      ${s.saved ? `<p class="meta">${runText(s.saved)}. The replies change each time, the way masters vary them.</p>` : ''}${now && s.follow ? following({ until: movesText([now.san], s.follow.ply) }) : ''}`;
+    head = title;
+    body = text(line) + text(were ? `Masters scored ${s.color === now.color ? were.points : 100 - were.points}% from here with your side.` : '')
+      + text(plan ? `<b>What to play for:</b> ${esc(plan)}` : '') + text(s.saved ? `${runText(s.saved)}.` : '');
+    acts = '<button type="button" id="ol-again" class="btn primary">Play it again</button><button type="button" id="ol-look" class="txt">Look around</button>';
+    follows = now && { until: movesText([now.san], s.follow?.ply) };
   } else if (s.tried) {
     const said = s.tried.words && coachWords(s.tried.words, s.tried.fen, { best: false });
-    body = `<div class="ol-say no" aria-live="polite"><h3>${esc(s.say.text)}</h3><p>${said ? plain(said) : ''}</p><p>${esc(s.say.cost || 'Stockfish is checking what it costs…')}</p></div>
-      <div class="acts"><button type="button" id="ol-try" class="btn primary">Try again</button><button type="button" id="ol-show" class="txt">Show their moves</button></div>`;
+    head = 'Out of the book';
+    body = text(esc(s.say.text), 'status no') + text(said ? plain(said) : '') + text(esc(s.say.cost || 'Stockfish is checking what it costs…'));
+    acts = '<button type="button" id="ol-try" class="btn primary">Try again</button><button type="button" id="ol-show" class="txt">Show their moves</button>';
+    follows = null;
   } else {
     const yours = s.chess.turn() === s.color;
     const said = s.shown && s.say?.words ? coachWords(s.say.words, fen, { played: false }) : '';
-    body = `<div class="ol-say ${s.say?.cls || ''}" aria-live="polite">${s.say?.text ? `<p>${esc(s.say.text)}</p>` : ''}<h3>${yours ? 'Your move' : 'Their move…'}</h3>${!s.run.asked && !s.run.tries && yours ? '<p>Play what you would play in a game.</p>' : ''}</div>
-      ${s.shown ? `${mastersHtml(data.db, fen)}${said ? `<p class="coach">${plain(said)}</p>` : ''}` : ''}
-      <div class="acts">${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show their moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button></div>${following('play')}`;
+    head = yours ? 'Your move' : 'Their move…';
+    body = text(esc(s.say?.text), 'status ok') + text(!s.run.asked && !s.run.tries && yours ? 'Play what you would play in a game.' : '')
+      + (s.shown ? table() + text(said ? plain(said) : '', 'coach') : '');
+    acts = `${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show their moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button>`;
   }
-  $('ol-panel').innerHTML = `<div class="ol-card-in">${top}${body}</div>`;
+  $('ol-about').innerHTML = `<div class="desk-top rest"><h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}
+      <p>${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</p></div>${follows ? following(follows) : ''}`;
+  $('ol-say').innerHTML = `<div class="card${s.over ? ' over ok' : ''}" aria-live="polite"><h2 class="say">${esc(head)}</h2>${body}<div class="acts">${acts}</div></div>`;
 }
 // The coach's words name moves as buttons that step through a line. There is no line to step through here.
 const plain = (html) => html.replace(/<button[^>]*class="cm show"[^>]*>.*?<\/button>/g, '').replace(/<\/?button[^>]*>/g, '');
