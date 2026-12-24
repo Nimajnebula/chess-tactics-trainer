@@ -11,6 +11,7 @@
   node test/e2e-analysis.mjs    # Games page: grade a game, solve its puzzle
   node test/e2e-account.mjs     # create an account, connect Chess.com (code) and Lichess (sign-in), import, sync, Settings, delete account (mocked Supabase)
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
+  node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
   node test/e2e-masters-library.mjs  # Masters page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
@@ -31,7 +32,9 @@
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-threats.mjs     # Spot the threat: the opponent's move, then yours, older puzzles looked up, phones
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
+  node test/e2e-carry-over.mjs  # Does practice carry over: before and since, too few games, the practice log
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
+  node test/e2e-clock.mjs       # Your clock: rushed mistakes, time trouble, looking up older games, phones
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)

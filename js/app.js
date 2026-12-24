@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
+import { initLines, showLines, linesActive } from './opening-practice-view.js';
 import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
 import { initThreats, showThreats, threatsNow } from './threat-view.js';
@@ -22,6 +23,7 @@ import { todaySet, markToday, noteGain, todayTitle, todayLine, doneText, placeOf
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
 import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
+import { notePractice } from './carry-over-view.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
@@ -34,6 +36,7 @@ import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
 import { renderWeek, wireWeek } from './week-view.js';
+import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initFeedback } from './feedback.js';
@@ -57,6 +60,7 @@ const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opp
 import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
 import { THEMES, theme, setTheme, LOOKS, looks, setLook, lookHtml } from './theme.js';
+import { yourPlay } from './your-play.js';
 import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
@@ -74,11 +78,11 @@ const sideName = (c) => (c === 'w' ? 'White' : 'Black');
 const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} ${san}`;
 
 /* ---------- Views ---------- */
-// Five pages in the header; every other page belongs to one of them.
-const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings', 'friends'];
-const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', threats: 'practice', import: 'analysis', account: 'settings', how: 'practice',
+// Seven pages in the header; every other page belongs to one of them.
+const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'clock', 'openings', 'friends'];
+const SECTION = { done: 'home', library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', lines: 'practice', threats: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'threats', 'library', 'openings', 'weaknesses', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'weaknesses', 'profile', 'week', 'clock', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -89,7 +93,7 @@ function route() {
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   if (lastHash !== null && location.hash !== lastHash) scrollTo(0, 0);
   lastHash = location.hash;
-  let [name, arg] = location.hash.slice(1).split('/');
+  let [name, arg, rest] = location.hash.slice(1).split('/');
   const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
   if (fromFriend) name = 'train';
   const v = VIEWS.includes(name) ? name : 'home';
@@ -106,6 +110,7 @@ function route() {
   if (v === 'library') renderLibrary();
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
+  if (v === 'lines') showLines(arg, rest);
   if (v === 'analysis') showReview(arg && decodeURIComponent(arg));
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
@@ -113,6 +118,7 @@ function route() {
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'profile') renderProfile();
   if (v === 'week') renderWeek(arg, practiceSet);
+  if (v === 'clock') renderClock(practiceSet);
   if (v === 'friends') showFriends();
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
@@ -120,7 +126,7 @@ function route() {
   if (v === 'import') renderImport();
   if (v === 'home') { renderHome(); shareBest(); }
   if (v === 'done') renderDone();
-  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()), unfinished: openCount(finishList().list), threats: threatsNow() }); renderDaily(); }
+  if (v === 'practice') { renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: openCount(finishList().list), threats: threatsNow() }); renderDaily(); }
   if (v === 'account') showSetup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
@@ -130,7 +136,7 @@ function route() {
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // it shows its own bar once a position is open
   else if (v === 'threats') showThreats(arg);
-  else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -1095,6 +1101,7 @@ function ratePuzzleTry(solved) {
 }
 
 function recordPuzzle(p, correct) {
+  notePractice(p);
   if (!p.community) return store.record(p.id, correct);
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
   const fresh = (p.level ? levelList() : p.friend ? friendMoves() : communityList()).find((x) => x.id === p.id);
@@ -1687,6 +1694,7 @@ store.onOtherTab(() => {
 safely('Masters', initMasters);
 safely('Endgames', initEndgames);
 safely('Unfinished wins', initFinish);
+safely('Opening practice', initLines);
 safely('Spot the threat', initThreats);
 safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
@@ -1695,6 +1703,7 @@ safely('Openings', wireOpenings);
 safely('Weaknesses', wireWeaknesses);
 safely('Scorecard', wireScorecard);
 safely('Your week', wireWeek);
+safely('Your clock', wireClock);
 safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solveFriends, onNews: badges }));
 safely('Section menus', initSubmenus);
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));

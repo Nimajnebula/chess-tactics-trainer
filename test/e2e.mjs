@@ -349,20 +349,20 @@ try {
       const nav = await page.$$eval('nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
       const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
-      // The same five pages everywhere: in one row at the top, or along the bottom of a phone.
-      const row = nav.length === 5 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
-      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header lists the five pages in one row`);
-      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the five pages are along the bottom`);
+      // The same seven pages everywhere: in one row at the top, or along the bottom of a phone.
+      const row = nav.length === 7 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
+      if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header lists the seven pages in one row`);
+      else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the seven pages are along the bottom`);
       const settings = await page.$eval('#me-link', (a) => a.classList.contains('on'));
       check(nav.filter((n) => n.on).length === (v === 'account' ? 0 : 1) && settings === (v === 'account'), `${w}px ${v}: exactly one page marked as current`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
-  // Every other page is one click from one of the five.
+  // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['practice', '.pr-more a[href="#how"]', 'how'],
-    ['library', '.subnav a[data-sub=scorecard]', 'scorecard'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
+  for (const [from, sel, to] of [['practice', '[data-quad=mine] a.u', 'library'], ['practice', '[data-quad=survival] a.u', 'survival'], ['weaknesses', '.subnav a[data-sub=scorecard]', 'scorecard'], ['practice', '.pr-more a[href="#how"]', 'how'],
+    ['library', '.subnav a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.subnav a[data-sub=openings]', 'openings'], ['home', '#me-link', 'settings']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
     await page.click(from === 'home' ? sel : `#view-${from} ${sel}`);
     await page.waitForSelector(`#view-${to}:not([hidden])`);

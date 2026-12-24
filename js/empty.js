@@ -4,6 +4,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 export const EMPTY = {
   week: { title: 'One page a week, about your own games', text: 'It takes a few games to fill it in.',
     rows: [['What got better', 'This week next to the four weeks before.'], ['What cost you the most', 'The mistakes your lost points went to.'], ['Three puzzles to fix it', 'Positions from your own games, picked for that mistake.']] },
+  clock: { title: 'Where your time goes', text: 'Chess.com and Lichess keep the clock times of every move.',
+    rows: [['Rushed mistakes', 'The ones you played in seconds, with minutes left.'], ['Time trouble', 'The ones that came when your clock ran low.'], ['Easy moves', 'Where you spent time you could have kept.']] },
   library: { title: 'Your puzzles collect here', text: 'Each one is a moment from a game you played, waiting for a better move.',
     rows: [['Missed wins', 'You had a winning move and played something else.'], ['Blunders', 'One move gave the game away.'], ['Positional', 'A quiet move decided who came out better.']] },
   weaknesses: { title: 'What you do well, and what costs you games', text: 'It takes about five games to see the first patterns.',

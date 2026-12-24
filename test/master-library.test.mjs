@@ -182,7 +182,7 @@ test('searchGames matches players, case ignored, and rounds', () => {
 const index = readJson('index.json');
 const all = index.collections.flatMap((c) => readJson(`${c.id}.json`).games);
 
-test('the library is credited to Lichess broadcasts under CC0', () => assert.match(index.source, /Lichess broadcasts.*CC0/));
+test('the library is credited to Lichess broadcasts under CC BY-SA 4.0', () => assert.match(index.source, /Lichess broadcasts.*CC BY-SA 4\.0/));
 test('the library has at least 100 games, many more than the famous games', () => {
   assert.ok(all.length >= 100, `${all.length} games`);
   assert.ok(all.length > 5 * CLASSICS.length);

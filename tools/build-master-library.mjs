@@ -1,4 +1,4 @@
-// Builds the master game library in data/masters/ from Lichess broadcasts (CC0).
+// Builds the master game library in data/masters/ from Lichess broadcasts (CC BY-SA 4.0).
 // Downloads each event's games, keeps the decisive classical ones, and has Stockfish find the
 // moments where the winner found the one strong move. Run it from the repository root:
 //
@@ -68,7 +68,7 @@ async function build(ev, engine) {
   const byRound = (g) => parseFloat(g.round) || 0;
   games.sort((a, b) => byRound(a) - byRound(b));
   fs.mkdirSync(LIBRARY_DIR, { recursive: true });
-  fs.writeFileSync(path.join(LIBRARY_DIR, `${ev.id}.json`), `${JSON.stringify({ id: ev.id, name: ev.name, source: 'Lichess broadcasts (CC0)', games })}\n`);
+  fs.writeFileSync(path.join(LIBRARY_DIR, `${ev.id}.json`), `${JSON.stringify({ id: ev.id, name: ev.name, source: 'Lichess broadcasts (CC BY-SA 4.0)', games })}\n`);
   console.log(`${ev.id}: ${games.length} games written`);
 }
 
@@ -77,7 +77,7 @@ export function writeIndex() {
     const { games } = JSON.parse(fs.readFileSync(path.join(LIBRARY_DIR, `${ev.id}.json`), 'utf8'));
     return { id: ev.id, name: ev.name, year: ev.year, count: games.length };
   }).filter((c) => c.count);
-  fs.writeFileSync(path.join(LIBRARY_DIR, 'index.json'), `${JSON.stringify({ source: 'Lichess broadcasts, released under CC0', collections }, null, 1)}\n`);
+  fs.writeFileSync(path.join(LIBRARY_DIR, 'index.json'), `${JSON.stringify({ source: 'Lichess broadcasts, released under CC BY-SA 4.0', collections }, null, 1)}\n`);
   console.log(`index: ${collections.length} events, ${collections.reduce((n, c) => n + c.count, 0)} games`);
 }
 
