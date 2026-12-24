@@ -1,4 +1,4 @@
-// Runs supabase/setup.sql, accounts.sql, connect.sql and friends.sql on a real, throwaway PostgreSQL (with a small
+// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql and feedback.sql on a real, throwaway PostgreSQL (with a small
 // stand-in for Supabase's roles and auth.uid()) and checks who can see, claim and delete what.
 // Run: node test/database.mjs   (needs PostgreSQL 14 or newer installed; as root it runs as "postgres")
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -138,6 +138,24 @@ try {
   check(sql(as(D, `insert into public.user_puzzles (id, data) values ('p', '{}'); select count(*) from public.user_puzzles;`)) === '1', 'an account with nothing connected still reaches its saved puzzles');
   sql(as(C, 'select public.delete_my_account();'));
   check(sql('select count(*) from public.chess_connections;') === '0' && sql('select count(*) from public.chess_codes;') === '1', 'deleting the account deletes its connections and code');
+  /* ---------- feedback.sql: the Feedback button ---------- */
+  sql(file('feedback.sql'));
+  const note = (text, cols = '', vals = '') => `insert into public.feedback (message${cols}) values ('${text}'${vals});`;
+  sql(as(null, note('signed out', ', name, page, position, device', `, 'Ann', '#train', '${fen(1)}', 'phone'`)));
+  sql(as(D, note('signed in')));
+  sql(file('feedback.sql'));
+  const notes = () => sql("select string_agg(message || ':' || coalesce(user_id::text, '-'), ',' order by id) from public.feedback;");
+  check(notes() === `signed out:-,signed in:${D}`, 'anyone can send feedback, the database notes the account, and running the file again keeps it');
+  check([null, D].every((u) => ['select * from public.feedback;', "update public.feedback set message = 'x';", 'delete from public.feedback;'].every((q) => refused(as(u, q)))), 'nobody can read, change or delete feedback with the site\'s key');
+  check(refused(as(null, note('x', ', user_id', `, '${D}'`))) && refused(as(null, note('x', ', created_at', ", '2020-01-01'"))), 'or send it in another name or time');
+  check(['   ', 'x'.repeat(2001)].every((t) => /check constraint/.test(run(as(null, note(t))).stderr)), 'an empty or huge message is refused');
+  sql(as(D, 'select public.delete_my_account();'));
+  check(notes() === 'signed out:-', 'deleting an account deletes the feedback it sent');
+  sql(as(null, `insert into public.feedback (message) select 'm' from generate_series(1, 99);`));
+  check(/Too many messages/.test(run(as(null, note('one more'))).stderr), 'after 100 messages in an hour the rest are refused');
+  sql("update public.feedback set created_at = now() - interval '2 hours';");
+  check(run(as(null, note('later'))).status === 0, 'and an hour later they go through again');
+
   /* ---------- friends.sql: who sees whose brilliant moves ---------- */
   sql(`delete from auth.users;`);
   check(sql(file('friends.sql')) === 'ready' && sql(file('friends.sql')) === 'ready', 'friends.sql runs, and runs again');

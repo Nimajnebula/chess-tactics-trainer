@@ -35,6 +35,7 @@ import { mountPlayout } from './playout-view.js';
 import { renderWeek, wireWeek } from './week-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
+import { initFeedback } from './feedback.js';
 import { initSubmenus } from './submenu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -127,7 +128,7 @@ function route() {
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // it shows its own bar once a position is open
-  else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  else if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
@@ -590,7 +591,7 @@ function practiceSet({ title, ids, focus = null, first = undefined, friends = fa
 }
 // Your friends' brilliant moves, one after the other, from the one picked.
 function solveFriends(id) {
-  practiceSet({ title: 'Brilliant moves by friends', ids: friendMoves().map((p) => p.id), first: id, friends: true });
+  practiceSet({ title: 'Friends\' moves', ids: friendMoves().map((p) => p.id), first: id, friends: true });
 }
 // The ones still to find, from the one after this puzzle and round again.
 function friendsLeft() {
@@ -1647,6 +1648,10 @@ document.addEventListener('click', (e) => {
 // mixed a cached old file with a new page): log it and start the rest.
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
+safely('Feedback', () => initFeedback({
+  context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
+  token: async () => (cloud.user ? cloud.token() : null),
+}));
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
   onReady: loadFriends, // signed in and synced: what friends have been up to, for Today

@@ -1,6 +1,6 @@
 // The Friends page in a real browser: two players with accounts become friends, a brilliant move shows
 // up as a puzzle and is solved, an older game is looked through, and the page on a phone.
-// Run: node test/e2e-friends.mjs   (needs playwright and Chrome; starts python's http.server on :8841)
+// Run: node test/e2e-friends.mjs   (needs playwright and Chrome; starts python's http.server on :8849)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -9,9 +9,9 @@ import { fakeSupabase } from './fake-supabase.mjs';
 import { CLASSICS } from '../js/masters.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8841', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8849', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8841/', SHOTS = process.env.SHOTS;
+const URL_ = 'http://127.0.0.1:8849/', SHOTS = process.env.SHOTS;
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
 
@@ -126,6 +126,8 @@ try {
   await a.page.waitForSelector('#p-hint');
   check(/FinnChess found a brilliant move here\. Can you\?/.test(await a.text('#puzzle-card')), 'it opens on Train under Finn\'s name');
   check(!/Nxe5|88|1510/.test(await a.text('#view-train .train')) && await a.page.evaluate(() => 'rest' in document.documentElement.dataset), 'where the answer, the ratings and the bar stay hidden');
+  const boxes = await a.page.evaluate(() => ['#view-train > .win-now', '#p-details'].map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height]));
+  check(!boxes[0][2] || !boxes[1][2] || boxes[0][1] <= boxes[1][0], `the chance and Details don't overlap (${JSON.stringify(boxes.map((b) => b.map(Math.round)))})`);
   await a.shot('solve-desktop');
   await a.tap('f3', 'e5');
   await a.page.waitForFunction(() => document.querySelector('#board [data-sq="d1"] .bB'), null, { timeout: 15000 });

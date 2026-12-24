@@ -1314,7 +1314,7 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
   .ex-wrap.exploring { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 }
 
-/* ==============================================================
+/* =======================================================}
    Cleaner pass (v3, from the Figma mockup): a slimmer header with an
    underline for the page you are on and the utility links (Import, How it
    works, Account) grouped on the right; underline tabs for the Puzzles
@@ -1404,7 +1404,7 @@ main { padding-top: 30px; }
 /* Masters: an empty board holds each card's place until its position is drawn. */
 .mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }
 
-/* ==============================================================
+/* =======================================================}
    Phone polish: on a board page the board and the next step come first,
    filters fit without being cut off, the board runs nearly edge to edge,
    and tabs and buttons are easy to tap.
@@ -1502,16 +1502,6 @@ input[type=search]:focus { border-color: var(--accent); }
   #view-train .head .filters select { min-width: 0; }
   .seg button { flex: 1; padding: 4px 6px; font-size: 12.5px; white-space: nowrap; }
 }
-
-/* ---------- Puzzle survival ---------- */
-.sv-card h2 { margin: 6px 0; }
-.sv-rating::before { background: var(--gold, #c9a227); }
-.sv-lives { display: inline-flex; gap: 4px; vertical-align: -1px; }
-.sv-lives i { width: 18px; height: 16px; background: var(--line); clip-path: path("M9 16 L1.6 8.6 A4.2 4.2 0 0 1 9 2.6 A4.2 4.2 0 0 1 16.4 8.6 Z"); }
-.sv-lives i.on { background: light-dark(#c0392b, #ef7a6d); }
-.sv-runlog { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 14px; }
-.sv-runlog i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
-.sv-runlog i.no { background: light-dark(#c0392b, #ef7a6d); }
 
 /* =======================================================   Chess book theme (Ben's pick, Dec 2026): a newspaper masthead with the
    pages in small caps under the title, serif headlines, flat diagram
@@ -1795,7 +1785,7 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .rt-tip.end { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
 .rt-tip.start { transform: translate(-8px, calc(-100% - 12px)); }
 
-/* ==============================================================
+/* =======================================================}
    First visit (account, chess accounts, first games), Settings, and the
    Analysis page's list of your latest games.
    ============================================================== */
@@ -1862,13 +1852,13 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .switch small { display: block; margin-top: 2px; max-width: 60ch; font-size: 13.5px; color: var(--muted); }
 button.danger:not(.primary):not(.ghost):not(.link):not(.pill):not(.tab) { color: var(--blunder); border-color: var(--blunder); }
 button.danger:not(.primary):not(.ghost):not(.link):not(.pill):not(.tab):hover { background: #a92f23; border-color: #a92f23; color: #fff; }
-#del-dialog { width: min(480px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: 4px; background: var(--card); color: var(--ink); }
-#del-dialog::backdrop { background: rgb(20 16 12 / .55); }
-#del-dialog form { display: grid; gap: 14px; }
-#del-dialog :is(h2, p) { margin: 0; }
-#del-dialog h2 { font-size: 24px; }
-#del-dialog label { display: block; }
-#del-dialog input { display: block; width: 100%; margin-top: 6px; }
+#del-dialog, #fb-dialog { width: min(480px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: 4px; background: var(--card); color: var(--ink); }
+#del-dialog::backdrop, #fb-dialog::backdrop { background: rgb(20 16 12 / .55); }
+#del-dialog form, #fb-dialog > :not([hidden]) { display: grid; gap: 14px; }
+:is(#del-dialog, #fb-dialog) :is(h2, p) { margin: 0; }
+:is(#del-dialog, #fb-dialog) h2 { font-size: 24px; }
+:is(#del-dialog, #fb-dialog) label { display: block; }
+:is(#del-dialog, #fb-dialog) :is(input, textarea) { display: block; width: 100%; margin-top: 6px; }
 #del-error:empty { display: none; }
 .lib-moved { align-self: center; margin: 0; font-size: 14px; color: var(--muted); }
 
@@ -1972,7 +1962,7 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 }
 @media (max-width: 600px) { #view-analysis:has(.rv-last) .head .lede { display: none; } }
 
-/* =====================================================================
+/* ==============================================================}
    Winning Side (Ben's pick, Dec 2026): the page is an evaluation bar.
    Your color rises from the bottom of the page as high as your chance of
    winning (js/winbar.js sets --mine). Black and white fields, one yellow
@@ -2451,12 +2441,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-steps b { font: 700 15px/1 var(--body-font); }
 .setup-count span, .switch input { border-width: 2px; }
 
-/* ---------- Boards to play on: Masters, Endgames, Survival ---------- */
+/* ---------- Boards to play on: Masters, Endgames ---------- */
 :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
-:is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
-#view-survival > .train:not([hidden]) { --bd: clamp(440px, 100vh - 350px, 640px); }
-:is(#m-study, #eg-play, #fs-play, #view-survival > .train) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #fs-play, #view-survival > .train) .board-wrap { max-width: none; }
+:is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:is(#m-study, #eg-play, #fs-play) > .panel > .card { padding: 0; background: none; }
+:is(#m-study, #eg-play, #fs-play) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2681,7 +2670,7 @@ button.cm.show { white-space: nowrap; }
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]), #view-survival > .train:not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :is(#m-study, #eg-play, #fs-play):not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
   :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
@@ -2770,4 +2759,109 @@ button.cm.show { white-space: nowrap; }
 @media (max-width: 860px) {
   .fr { grid-template-columns: minmax(0, 1fr); gap: 44px; } .fr > * { display: contents; } #fr-mine { order: 1; }
   .fr-own { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .fr-form button { justify-self: stretch; }
+}
+/* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
+.fb.txt { flex: none; color: var(--ink); font-weight: 500; }
+.fb svg, #view-train .set-line .fb { display: none; }
+:is([data-winbar], [data-page=profile], [data-page=done]) .side .fb.txt { color: #fff; mix-blend-mode: difference; }
+:root:not([data-winbar], [data-page=home], [data-page=train], [data-page=practice], [data-page=profile], [data-page=done]) .side .fb.txt { color: #fff; }
+#fb-dialog textarea { font: 400 16px/1.45 var(--body-font); resize: vertical; }
+#fb-dialog h2:focus { outline: none; }
+#fb-msg:empty { display: none; }
+@media (max-width: 1180px) {
+  .fb.txt { justify-content: center; width: 44px; min-width: 44px; }
+  .fb svg { display: block; } .fb span { display: none; }
+  .side .fb { margin-right: -24px; }
+}
+@media (max-width: 860px) {
+  .side .fb { margin: 0 -12px 0 0; }
+  #view-train .set-line .fb { display: inline-flex; order: -1; margin: 0 0 0 auto; color: inherit; } #view-train .set-line .fb + .mute, #view-train .set-line .mute { order: -2; margin-left: 0; }
+  [data-winbar] .set-line .fb.txt { color: #fff; mix-blend-mode: difference; }
+}
+
+/* ---------- Puzzle survival: laid out like Train, on the same bar ---------- */
+[data-page=survival] main { padding: 24px var(--pad) 40px; }
+[data-page=survival] .foot { display: none; }
+#view-survival { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 286px))); }
+[data-winbar=survival] :is(#view-survival > .head > :is(h1, .subnav), #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
+[data-winbar=survival] :is(.subnav a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
+#view-survival > .head { display: block; margin: 0; padding: 0; background: none; }
+#view-survival > .head h1 { font-size: clamp(38px, 4.45vw, 64px); max-width: 9em; }
+#view-survival > .head .subnav { flex-wrap: wrap; gap: 0 22px; margin: 0 0 28px; }
+#view-survival > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); }
+#sv-panel .card { padding: 0; background: none; }
+#sv-panel .say { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+#sv-panel .card p { margin: 14px 0 0; font: 400 17px/1.5 var(--body-font); max-width: 27em; }
+#sv-panel .card > .acts { margin-top: 24px; }
+#sv-panel .card.over.ok > .say { animation: say .45s cubic-bezier(.2, .8, .2, 1); }
+#view-survival .sv-nums { margin-top: 32px; } .sv-nums .stat { justify-items: start; text-align: left; }
+/* The words over the resting edge, and under it what to do next: the edge never cuts through a line. */
+#view-survival[data-sv=intro] > .head { min-height: calc(50vh - 104px); }
+#view-survival .sv-low .sv-nums { margin: 0 0 24px; }
+#sv-stats:empty, #sv-missed:empty { display: none; }
+.sv-lives { display: inline-flex; align-items: center; gap: 6px; height: 36px; vertical-align: top; }
+.sv-lives i { width: 27px; height: 24px; background: currentColor; opacity: .3; clip-path: path("M13.5 24 L2.4 12.9 A6.3 6.3 0 0 1 13.5 3.9 A6.3 6.3 0 0 1 24.6 12.9 Z"); }
+.sv-lives i.on { opacity: 1; }
+.sv-runlog { flex-wrap: wrap; margin-top: 28px; } .sv-runlog i { width: 18px; height: 12px; }
+.sv-miss { display: flex; align-items: flex-end; gap: 24px; }
+.sv-miss .mini { flex: none; width: var(--miss); }
+.sv-miss p { margin: 0; line-height: 1.5; } .sv-miss b { display: block; font: 600 22px/1.2 var(--head-font); letter-spacing: -.02em; margin-bottom: 8px; } .sv-miss span { display: block; }
+@media (prefers-reduced-motion: reduce) { #sv-panel .card > .say { animation: none !important; } }
+
+/* Before a run and after it: words on the left, a large board or the missed ones on the right. */
+@media (min-width: 861px) {
+  #view-survival:not([data-sv=play]) { --bd: min(100vh - 160px, 50vw); }
+  #view-survival:not([data-sv=play]) .board-wrap { position: absolute; top: 104px; right: var(--pad); width: var(--bd); max-width: none; }
+  #view-survival:not([data-sv=play]) :is(#sv-panel, .head) { max-width: calc(100vw - 2 * var(--pad) - var(--bd) - 40px); }
+  #view-survival[data-sv=intro] > .win-now { display: none; }
+  #sv-missed { --miss: min((100vh - 208px) / 3, 24vw); position: absolute; top: 104px; right: var(--pad); display: grid; gap: 24px; width: var(--bd); }
+  .sv-low { position: absolute; top: max(calc(50vh + 24px), 350px); }
+  #view-survival[data-sv=over] .say { font-size: clamp(38px, 4.45vw, 64px); }
+}
+#view-survival[data-sv=over]:has(#sv-missed:not(:empty)) .board-wrap, #view-survival[data-sv=over] > .win-now { display: none; }
+
+/* A run: the score and lives, the board, then what to do. The words never follow the bar. */
+#view-survival[data-sv=play] > .head, #view-survival[data-sv=over] > .head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#view-survival[data-sv=play] .subnav, #view-survival[data-sv=play] .submenu { display: none; }
+@media (min-width: 861px) {
+  [data-sv=play] .sv { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; }
+  [data-sv=play] .board-wrap { width: var(--bd); max-width: none; }
+  [data-sv=play] #sv-stats { display: flex; flex-flow: column; flex-wrap: nowrap; align-items: flex-start; gap: 20px; min-height: var(--bd); }
+  [data-sv=play] #sv-stats .solved b { font-size: clamp(48px, 5vw, 76px); line-height: 1; }
+  [data-sv=play] #sv-stats .total { margin-top: auto; }
+  [data-sv=play] #sv-panel { margin-top: calc(var(--label) - 104px); }
+}
+@media (min-width: 861px) and (max-height: 700px) {
+  [data-sv=play] #sv-stats { gap: 6px; } [data-sv=play] #sv-stats .solved b { font-size: 40px; }
+  #view-survival[data-sv=over] .say { font-size: 40px; } .sv-runlog { margin-top: 14px; }
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-survival:not([data-sv=play]) { --bd: min(100vh - 160px, 48vw); }
+  [data-sv=play] .sv { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 0 36px; align-items: start; }
+  [data-sv=play] #sv-stats { grid-area: 1 / 1; flex-flow: row wrap; justify-content: space-between; min-height: 0; gap: 8px 16px; }
+  [data-sv=play] #sv-stats .solved b { font-size: 30px; line-height: 1.2; } [data-sv=play] #sv-stats .total { display: none; }
+  [data-sv=play] .board-wrap { grid-area: 1 / 2; }
+  [data-sv=play] #sv-panel { grid-area: 1 / 1; margin-top: calc(var(--label) - 104px + 52px); }
+}
+@media (max-width: 860px) {
+  [data-page=survival] main { padding: 16px 20px 96px; }
+  #view-survival:not([hidden]) { display: flex; flex-direction: column; } #view-survival .sv { display: contents; }
+  #view-survival[data-sv=intro] > .head { min-height: 0; }
+  #view-survival .subnav { display: none; } #view-survival > .head h1 { font-size: 34px; max-width: none; }
+  [data-winbar=survival] #view-survival .submenu > summary { color: #fff; mix-blend-mode: difference; }
+  #view-survival .board-wrap { align-self: center; width: min(100vw, 100vh - 420px); min-width: min(100vw, 280px); max-width: none; margin: 16px -20px 0; }
+  #view-survival .walnut { width: 100%; }
+  #sv-panel { margin-top: 18px; } #sv-panel .say { font-size: 28px; } #sv-panel .card > p { margin-top: 8px; } #sv-panel .card > .acts { margin-top: 16px; }
+  #sv-panel .acts .btn { flex: 1 0 100%; }
+  #view-survival[data-sv=intro] > .win-now { display: none; }
+  #view-survival[data-sv=over] .board-wrap { order: 3; } #view-survival[data-sv=over] .say { font-size: 34px; } #view-survival[data-sv=over] #sv-panel { margin-top: 8px; }
+  .sv-top { min-height: calc(50vh - 142px); } .sv-low { padding-top: 24px; }
+  #sv-missed { --miss: 124px; display: grid; gap: 18px; margin-top: 32px; }
+  /* A run on a phone: the board first, so the header steps aside, as on Train. */
+  :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; } :root:has(#view-survival[data-sv=play]:not([hidden])) .side > :not(nav) { display: none; }
+  [data-sv=play] #sv-stats { order: 1; align-items: center; justify-content: space-between; min-height: 44px; gap: 16px; } [data-sv=play] #sv-stats .total { display: none; }
+  [data-sv=play] #sv-stats .stat:not(.total) { display: flex; align-items: baseline; gap: 8px; } [data-sv=play] #sv-stats .streak span:not(.sv-lives) { display: none; } [data-sv=play] #sv-stats b { line-height: 1; }
+  #view-survival[data-sv=play] > .win-now { position: static; order: 2; margin: 2px 0 8px; }
+  #view-survival[data-sv=play] .board-wrap { order: 3; width: min(100vw, 100vh - 330px); margin-top: 0; }
+  [data-sv=play] #sv-panel { order: 4; }
 }
