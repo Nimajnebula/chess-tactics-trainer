@@ -83,6 +83,6 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-weak">
   <h2 id="h-weak">How your strengths and weaknesses use them</h2>
-  <p><a href="#weaknesses">What keeps happening</a>, on your You page, looks across all your games at once. For strengths, it also notes every time your opponent's move handed you a winning position and you kept it, and names the tactic you played (a knight fork, a free piece, a mate). It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
+  <p><a href="#weaknesses">Habits</a>, on your You page, looks across all your games at once. For strengths, it also notes every time your opponent's move handed you a winning position and you kept it, and names the tactic you played (a knight fork, a free piece, a mate). It names the tactic in each best line and in each move your opponent could answer with, splits mistakes into opening (moves 1 to ${AT_MOVE}), middlegame and endgame, and adds your results, so patterns such as "missing knight forks" or "blundering out of the opening" stand out.</p>
 </section>`;
 }

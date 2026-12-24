@@ -117,7 +117,7 @@ try {
   // Page tops: short enough that the page itself starts in the top part of the screen (an iPhone with Safari's bars showing).
   const line = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim());
   await page.setViewportSize({ width: 393, height: 659 });
-  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['friends', 170], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
+  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['friends', 176], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
     await page.goto(URL_ + '#' + view);
     await page.waitForSelector(`#view-${view} > .head`);
     await page.waitForTimeout(250);

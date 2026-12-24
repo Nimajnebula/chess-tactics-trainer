@@ -36,7 +36,7 @@
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, adding the site to a phone
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-threats.mjs     # Spot the threat: the opponent's move, then yours, older puzzles looked up, phones
-  node test/e2e-menu.mjs        # the Practice and You menus: mouse, keyboard, phones, every page in them
+  node test/e2e-menu.mjs        # the Practice menu and the one under your name: mouse, keyboard, phones, every page in them
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
   node test/e2e-carry-over.mjs  # Does practice carry over: before and since, too few games, the practice log
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
@@ -48,5 +48,6 @@
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.
+- Text sizes and colors are the named ones at the top of `css/app.css` (`--t-…`, `--ink`, `--signal`, …). Don't write a size or a color out anywhere else; `test/you.test.mjs` checks.
 - It is a static site (GitHub Pages): no build step, plain ES modules in `js/`.
 - After changing anything in `js/` or `css/app.css`, run `node tools/versions.mjs`. It stamps each file's version into `index.html` (an import map), so browsers never mix a cached old file with a new page. `test/versions.test.mjs` fails until you do. On a merge conflict in the import map, take either side and run it again.

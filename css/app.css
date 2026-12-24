@@ -854,9 +854,9 @@ label.check.potw-share .meta { grid-column: 2; font-size: var(--t-xs); font-weig
 .rv-game:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 
 /* ---------- How it works: sections as quiet cards ---------- */
-.how-page { column-gap: 28px; }
+.how-page { column-gap: 60px; }
 .how-page section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 4px 24px 18px; margin-bottom: 20px; box-shadow: var(--shadow); }
-.how-page section > h2:first-child { margin-top: 18px; }
+.how-page section > h2 { margin: 0 0 10px; font-size: var(--t-xl); }
 .how-page .kind { box-shadow: none; }
 
 /* Account: one gold button per step; Link is the quieter green */
@@ -1838,7 +1838,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 /* ---------- Boards to play on: Masters, Endgames, Unfinished wins, Spot the threat ---------- */
 :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head, :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
-:is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
+:is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 20px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
 :is( .lib-grid, .pgrid, .mgrid) { gap: 20px; }
 .stats .stat:is(*) b { color: inherit; }
@@ -2589,7 +2589,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   /* Browse puzzles: the kinds under the search box carry the same counts. */
   #l-stats { display: none; }
   /* Tactics score: the two choices side by side, the four numbers in one row. */
-  #view-scorecard .head .filters { display: grid; grid-template-columns: auto auto; gap: 8px; } #view-scorecard .head select:is(*, #x) { width: 100%; padding: 6px 2px 6px 6px; }
+  #view-scorecard .head .filters { display: grid; grid-template-columns: auto auto; gap: 4px; } #view-scorecard .head select:is(*, #x) { width: 100%; padding: 6px 0 6px 3px; }
   #sc-stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
   /* Opening results: each choice names itself, so its label is for screen readers only. */
   .op-filters .lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -2764,7 +2764,7 @@ button, a, summary, select, label { touch-action: manipulation; }
   .you-tabs { gap: 0; justify-content: space-between; margin: -10px 0 32px; }
   .you-tabs a { min-height: 56px; font-size: var(--t-m); }
   .yo-two { grid-template-columns: minmax(0, 1fr); gap: 44px; } .yo-two + .yo-two { margin-top: 48px; }
-  .yo-weeks { gap: 6px; } .yo-weeks i { height: 120px; } .yo-weeks span { font-size: var(--t-xs); letter-spacing: -.01em; }
+  .yo-weeks { gap: 6px; } .yo-weeks i { height: 120px; } .yo-weeks span { font-size: var(--t-s); letter-spacing: -.03em; }
   .you-tabs a { font-size: var(--t-s); }
   .settings { margin: 0; } .set-nav { float: none; width: auto; }
   #view-settings[data-group=""] .settings { display: none; } #view-settings:not([data-group=""]) .set-nav { display: none; }

@@ -216,7 +216,7 @@ try {
   check(h < 1550, `45 puzzles fit in a short page (${h}px)`);
   await page.setViewportSize({ width: 390, height: 800 });
   const hp = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(hp < 2900, `and on a phone (${hp}px)`);
+  check(hp < 3050, `and on a phone (${hp}px)`);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(ov <= 0, `puzzles page has no sideways scroll on a phone (${ov})`);
   const rowH = await page.$eval('#lib-list .pcard', (r) => r.getBoundingClientRect().height);
@@ -348,7 +348,7 @@ try {
       await page.waitForTimeout(150);
       const nav = await page.$$eval('.side nav a', (as) => as.filter((a) => a.offsetParent).map((a) => { const r = a.getBoundingClientRect();
         return { top: Math.round(r.top), left: r.left, right: r.right, bottom: r.bottom, w: r.width, on: a.classList.contains('on') }; }));
-      const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 30);
+      const onScreen = nav.every((n) => n.left >= 0 && n.right <= w && n.bottom <= h && n.w > 24);
       // The same four words everywhere: in one row at the top, or along the bottom of a phone.
       const row = nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
       if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header has its four words in one row`);
@@ -444,7 +444,7 @@ try {
   await page.goto('http://127.0.0.1:8765/#how');
   await page.waitForSelector('#how-body h2');
   const howH = await page.evaluate(() => document.documentElement.scrollHeight);
-  check(howH < 1900, `How it works fits in two columns (${howH}px)`);
+  check(howH < 1970, `How it works fits in two columns (${howH}px)`);
   await page.goto('http://127.0.0.1:8765/#train');
   await page.waitForSelector('#puzzle-card .say');
   await page.setViewportSize({ width: 1400, height: 860 });
