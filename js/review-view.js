@@ -988,7 +988,6 @@ function renderPanel(cur) {
   // Keep the current move in view in the list, without moving the page.
   const box = $('rv-panel').querySelector('.rv-list'), on = box?.querySelector('.rv-mv.on');
   if (on) box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
-  $('view-analysis').style.setProperty('--rvh', `${$('rv-head').offsetHeight}px`);
 }
 
 // The whole game under the board, from your side: click it to jump to a move.

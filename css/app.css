@@ -296,13 +296,13 @@ button.link:hover { background: none; }
 .signed-in b { font-size: 16px; overflow-wrap: anywhere; }
 #c-msg { margin-top: 10px; font-size: 14px; }
 #acct-status p { margin: 0; font-size: 14px; }
-.toast { position: fixed; z-index: 40; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
-  max-width: min(560px, calc(100vw - 24px)); padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--ink); color: var(--card);
-  font-size: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .2); }
-.toast a { color: var(--gold); font-weight: 700; }
-.toast button { min-height: 32px; padding: 2px 10px; background: none; border: 0; box-shadow: none; color: inherit; font-size: 18px; }
-.toast button:hover { background: rgb(255 255 255 / .12); }
-@media (max-width: 860px) { .toast { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+.toast { position: fixed; z-index: 40; right: var(--pad); bottom: 16px; display: flex; gap: 14px; align-items: center;
+  max-width: min(480px, calc(100vw - 24px)); padding: 8px 8px 8px 18px; background: #08080b; color: #fff; font-size: 15px; box-shadow: 0 0 0 1px #5b6377; }
+.toast a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
+.toast button { min-width: 36px; min-height: 36px; padding: 0; background: none !important; border: 0 !important; box-shadow: none; color: inherit !important; font-size: 20px; }
+/* On a small laptop or a tablet the board fills the right side, so the free corner is under the words. */
+@media (min-width: 861px) and (max-width: 1180px) { .toast { left: var(--pad); right: auto; max-width: 36vw; } }
+@media (max-width: 860px) { .toast { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); justify-content: space-between; max-width: none; } }
 .how li span, .how p { color: var(--muted); font-size: 13.5px; }
 .how p { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 #import-status, .status-box { margin-top: 20px; display: grid; gap: 10px; }
@@ -543,8 +543,6 @@ button.wk-go { grid-column: 2; grid-row: 1; margin-top: 17px; min-height: 30px; 
 .pl-steps :is(button, .btn) { min-height: 32px; padding: 5px 14px; font-size: 13px; border-radius: 99px; white-space: nowrap; }
 .pl-bar { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; max-width: 260px; }
 .pl-bar i { display: block; height: 100%; background: #1a7f4b; border-radius: 3px; }
-.pl-model { margin: 0; font-size: 13px; color: var(--muted); }
-.pl-model b { color: var(--ink); }
 .pl-checks { background: var(--soft); border-radius: 14px; padding: 10px 14px; }
 .pl-checks h3 { margin: 0 0 4px; font: 700 12px/1.3 "Zalando Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .pl-checks ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13.5px; }
@@ -1698,7 +1696,6 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 .pf-start h2 { font-size: 24px; margin: 0 0 8px; }
 .pf-drop { font: 17px/1.6 var(--serif); color: var(--ink2); }
 .pf-drop::first-letter { float: left; font: 600 60px/.8 var(--head-font); color: var(--red); margin: 6px 8px 0 0; }
-.pf-lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 32px 48px; margin-top: 34px; padding-top: 26px; border-top: 3px double var(--ink); }
 .pf-h { font: 700 11.5px/1 "Zalando Sans", sans-serif; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
 .pf-bar { display: grid; grid-template-columns: 112px minmax(0, 1fr) 34px 84px; gap: 4px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .pf-bt { position: relative; height: 8px; background: var(--soft); }
@@ -1709,15 +1706,8 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 .pf-bar em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
 .pf-bar.strong em { color: var(--good); } .pf-bar.weak em { color: var(--red); }
 .pf-bar small { grid-column: 2 / -1; font-size: 12.5px; color: var(--muted); }
-.pf-match, .pf-learn { width: 100%; border-collapse: collapse; font-size: 14px; }
-.pf-match th, .pf-learn th { text-align: left; font: 700 11px "Zalando Sans", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 10px 8px 8px; border-bottom: 1px solid var(--ink); }
-.pf-match th, .pf-learn th, .pf-match td, .pf-learn td { background: none; }
-.pf-match td, .pf-learn td { padding: 11px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.pf-match .num, .pf-learn .num { text-align: right; }
 td.nm { font: 600 17px/1.25 var(--head-font); }
 td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color: var(--muted); margin-top: 2px; }
-.pf-learn td.num { font: 600 17px var(--head-font); }
-.pf-learn tr.weakness td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 .grade { display: inline-block; min-width: 30px; text-align: center; border: 1.5px solid var(--ink); font: 700 12px "Zalando Sans", sans-serif; padding: 2px 4px; }
 @media (max-width: 960px) {
   .pf-plate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "head" "chart" "start"; }
@@ -1731,7 +1721,6 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
   .pf-head div { padding: 10px 6px 10px 0; border-left: 0; border-bottom: 1px solid var(--line); }
   .pf-head b { font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
   .pf-bar { grid-template-columns: 92px minmax(0, 1fr) 30px; } .pf-bar em { display: none; }
-  .pf-lower { grid-template-columns: minmax(0, 1fr); }
 }
 /* Controls that are not plain buttons keep their own look. */
 .seg { border-radius: 2px; border-color: var(--ink); }
@@ -2157,21 +2146,20 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .today { display: grid; grid-template-columns: minmax(0, 1fr) var(--today-bd); gap: 72px; --today-bd: min(100vh - 160px, 50vw); }
 .today-l { position: relative; display: flex; flex-direction: column; min-height: var(--today-bd); }
 #t-title { font-size: clamp(38px, 4.45vw, 64px); padding-top: 4px; max-width: 9em; }
-.today-on { position: absolute; left: 0; right: 0; top: clamp(200px, calc(var(--edge) - 90px), max(200px, calc(var(--today-bd) - 330px))); display: grid; gap: 28px; }
+.today-on { position: absolute; left: 0; right: 0; top: clamp(200px, calc(50vh - 90px), max(200px, calc(var(--today-bd) - 330px))); display: grid; gap: 28px; }
 #t-sub { margin: 0; max-width: 27em; color: inherit; }
 .today-go { display: grid; gap: 40px; margin-top: auto; }
-/* With the edge near the top there is no room above it: the headline goes under it. */
-[data-winbar][data-high=true] .today-l { padding-top: calc(var(--edge) - 90px); }
-[data-winbar][data-high=true] .today-on { display: contents; }
-[data-winbar][data-high=true] .today .win-now { order: -1; margin-bottom: 36px; }
-[data-winbar][data-high=true] #t-sub { margin-top: 24px; }
 :root:not([data-winbar]) .today-on { position: static; margin-top: 24px; }
 .ht-board, .ht-board .mini { display: block; width: 100%; padding: 0; border: 0; } .ht-board:hover { transform: none; }
 .ht-board .mini { display: grid; }
 
 /* ---------- Train and going through a game: words, board, what is next ---------- */
 #view-train .train { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; align-items: start; }
-#view-train > .win-now { position: absolute; z-index: 1; left: var(--pad); top: clamp(104px, calc(var(--edge) + 14px), max(104px, calc(100vh - 500px))); transition: top .7s cubic-bezier(.2, .8, .2, 1); }
+#view-train { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 330px))); }
+#view-train > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); transition: top .7s cubic-bezier(.2, .8, .2, 1); }
+/* The words never follow the bar: it moves behind them. The chance waits under the resting edge
+   while you solve, and heads the column once the puzzle is over. */
+#view-train:has(#puzzle-card .card.over) { --label: 104px; }
 #view-train .panel { position: static; display: flex; flex-direction: column; justify-content: flex-end; min-height: var(--bd); }
 #view-train :is(.board-wrap, .ex-col) { width: var(--bd); max-width: none; }
 #view-train .card { padding: 0; background: none; }
@@ -2191,14 +2179,22 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #view-train .more { order: 1; } #view-train .train > :is(.board-wrap, .ex-col) { order: 2; } #view-train .panel { order: 3; justify-content: center; }
   #view-train .panel:not(:has(.card.over)) { justify-content: flex-start; padding-top: calc(50vh - 84px); }
   #view-train .panel:not(:has(.card.over)) .card > .say { font-size: clamp(28px, 2.25vw, 44px); }
-  #p-facts { margin-top: clamp(56px, calc(var(--edge) - 34px), max(56px, calc(100vh - 548px))) !important; }
+  #p-facts { margin-top: 56px; }
+  /* Open, Details fills this column: the chance moves to the top of it and Details starts below. */
+  #view-train:has(#p-more.open) { --label: 104px; }
+  #view-train:has(> .win-now:not([hidden])) .more:has(> #p-more.open) { padding-top: 56px; }
+}
+/* Here the chance shares its column with the words, which start below it however short the window. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-train:has(> .win-now:not([hidden])) .panel { padding-top: calc(var(--label) - 104px + 44px); }
 }
 .set-line { display: grid; justify-items: start; gap: 6px; margin-top: auto; }
+#p-facts { display: grid; gap: 22px; }
 .ticks { display: flex; gap: 6px; }
 .ticks i { width: 28px; height: 6px; background: currentColor; opacity: .3; }
 .ticks i.on, .ticks i.now { opacity: 1; }
 .ticks i.now { height: 12px; margin-top: -3px; }
-#p-facts { display: grid; gap: 22px; margin-top: clamp(0px, calc(var(--edge) - 90px), max(0px, calc(var(--bd) - 400px))); transition: margin .7s cubic-bezier(.2, .8, .2, 1); }
+
 #p-facts:empty, :root:has(#p-more.open) #p-facts { display: none; }
 #p-facts p { margin: 0; }
 #p-facts p > b { display: block; font-weight: 600; }
@@ -2323,16 +2319,14 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 [data-reviewing] #view-analysis > .head { display: none; }
 #rv-main:not([hidden]) { --bd: min(100vh - 190px, 100vw - 2 * var(--pad) - 690px); display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) 330px; gap: 24px 48px; align-items: start; }
 #rv-main .say-side { display: flex; flex-direction: column; min-height: var(--bd); }
-/* The label sits under the edge when there is room, and always clear of the words around it. */
-/* Before you play, the words under it are short: the label can sit on the resting edge. */
-@media (min-width: 861px) { [data-rest] #view-train > .win-now { top: clamp(104px, calc(var(--edge) + 14px), max(104px, calc(100vh - 330px))); } }
-#rv-main .win-now { flex: 0 1 calc(var(--edge) - 56px - var(--rvh, 150px)); display: flex; align-items: flex-end; min-height: 52px; transition: flex-basis .7s cubic-bezier(.2, .8, .2, 1); }
-#rv-main .win-now[hidden] { display: none; }
+/* From the top down, and every part keeps its place from move to move: the bar moves behind them. */
+#rv-main .win-now { flex: none; display: flex; align-items: flex-end; min-height: 32px; margin-top: 32px; }
+#rv-main .win-now[hidden] { visibility: hidden; }
 #rv-main .win-now > * { line-height: 1.1; }
 #rv-head h1 { font-size: clamp(26px, 2.35vw, 36px); overflow-wrap: break-word; }
 #rv-head p { margin: 12px 0 0; }
 #rv-head .back { min-height: 32px; margin-bottom: 8px; font-weight: 500; text-decoration: underline; text-underline-offset: 5px; border: 0; }
-#rv-say { display: grid; flex: none; gap: 16px; margin-top: auto; padding-top: 20px; } #rv-head { flex: none; }
+#rv-say { display: grid; flex: none; gap: 16px; padding-top: 24px; } #rv-head { flex: none; }
 #view-analysis :is(.rv-move, .rv-solve) { padding: 0; border: 0; background: none; }
 #view-analysis :is(.rv-move, .rv-solve) > p { margin: 0 0 10px; font-size: 17px; }
 .rv-grade b { font: 600 clamp(24px, 2vw, 28px)/1.2 var(--head-font); letter-spacing: -.025em; }
@@ -2364,6 +2358,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .rv-worked { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.4; }
 .rv-worked li { padding-left: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a9d5c' stroke-width='3.6'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E") 0 .15em / 18px no-repeat; }
 #rv-main .rv-worked button { display: block; min-height: 24px; padding: 0; font: inherit; color: inherit; } .rv-worked button b { font-weight: 650; }
+.rv-say .rv-worked li { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E"); } /* on the bar: black or white, like the words */
 .rv-say .rv-won > h2 { margin: 0 0 14px; } #rv-say .rv-won > p { margin: 18px 0 14px; }
 #rv-report .rv-won { margin-bottom: 40px; }
 /* Under the graph, the width of the page: the puzzles, and how both sides played. */
@@ -2415,8 +2410,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .pf-now { padding-left: clamp(2vw, calc(var(--share) * 1vw - 50vw + 28px), 20vw); color: #fff; mix-blend-mode: difference; --ink: #fff; --accent: #fff; --line: #4a4a4a; --muted: #a0a0a0; --card: #000; --bg: #000; }
 #pf-chart:not(:empty) { max-width: 620px; margin-top: 28px; }
 #pf-chart .rt-tick { font-size: 13px; } #pf-chart .rt-line { stroke-width: 3; } #pf-chart .rt-table summary { min-height: 32px; } #pf-chart .rt-table[open] { max-height: 240px; overflow-y: auto; }
-.pf-two, .pf-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 80px; margin: 0; padding: 20px 0; border: 0; }
-.pf-two h2, .pf-lower h2 { margin: 0 0 8px; } .pf-two section > p:not(.meta), .pf-lower section > p { margin: 0 0 28px; }
+.pf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 80px; margin: 0; padding: 20px 0; border: 0; }
+.pf-two h2 { margin: 0 0 8px; } .pf-two section > p:not(.meta) { margin: 0 0 28px; }
 .bars { display: grid; gap: 10px; }
 .split-bar { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 20px; }
 .split-bar > span { font-weight: 500; line-height: 1.25; }
@@ -2431,8 +2426,6 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .pf-facts div { display: flex; flex-direction: column; } .pf-facts dd { margin: 0; font: 600 30px/1.25 var(--head-font); letter-spacing: -.025em; } .pf-facts dt { color: inherit; font: 400 17px/1.4 var(--body-font); }
 .pf-rating { margin: 24px 0; padding: 20px 0; border: 0; }
 .pf-h, .pf-rating .pf-h { margin: 0 0 16px; border: 0; font: 600 28px/1.15 var(--head-font); letter-spacing: -.025em; }
-.pf-people { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
-.pf-people b { display: block; font-size: 19px; font-weight: 650; } .pf-people li { max-width: 60ch; }
 
 /* ---------- Settings ---------- */
 .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 min(8vw, 112px); max-width: none; }
@@ -2459,11 +2452,11 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .setup-count span, .switch input { border-width: 2px; }
 
 /* ---------- Boards to play on: Masters, Endgames, Survival ---------- */
-:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head { display: none; }
-:is(#m-study, #eg-play, #view-survival > .train):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
+:root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]) { --bd: min(100vh - 170px, 100vw - 2 * var(--pad) - 420px, 760px); display: grid; grid-template-columns: var(--bd) minmax(0, 1fr); gap: 56px; }
 #view-survival > .train:not([hidden]) { --bd: clamp(440px, 100vh - 350px, 640px); }
-:is(#m-study, #eg-play, #view-survival > .train) > .panel > .card { padding: 0; background: none; }
-:is(#m-study, #eg-play, #view-survival > .train) .board-wrap { max-width: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train) > .panel > .card { padding: 0; background: none; }
+:is(#m-study, #eg-play, #fs-play, #view-survival > .train) .board-wrap { max-width: none; }
 :is(.form, .how, .hl, .op, .op-more, .sc-focus, .status-box, .export, .backup) { border: 0; background: var(--soft); }
 :is(.how-page > section, #view-how section) { border: 0; background: none; padding: 0 0 36px; }
 :is(.mcard, .pcard) { padding: 0; border: 0; background: none; }
@@ -2511,7 +2504,6 @@ button.cm.show { white-space: nowrap; }
 #fp-title { font-size: clamp(38px, 4.45vw, 64px); padding-top: 4px; max-width: 9em; }
 #fp-title:focus { outline: none; }
 #fp-sub { margin: 0; max-width: 27em; color: inherit; }
-[data-winbar][data-high=true] #fp-sub { margin-top: 24px; }
 .fp-board { width: 100%; }
 
 /* ---------- Pages with nothing to show yet ---------- */
@@ -2567,7 +2559,7 @@ button.cm.show { white-space: nowrap; }
 .app-steps { margin: 12px 0; padding-left: 1.3em; } .app-steps li { margin: 6px 0; padding: 0; background: none; } #app-how p { margin: 0 0 12px; }
 
 /* The speaker takes the header's own color: an older rule left it pale on a white page. */
-.side .mute.txt { color: var(--ink); } [data-winbar] .side .mute.txt { color: #fff; }
+.side .mute.txt { color: var(--ink); } :is([data-winbar], [data-page=profile], [data-page=done]) .side .mute.txt { color: #fff; }
 
 /* ---------- What masters play here ---------- */
 .mm { width: 100%; margin: 0; border: 0; border-collapse: collapse; background: none; box-shadow: none; font-size: 16px; }
@@ -2606,6 +2598,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .ol-card-in { display: grid; gap: 14px; } .ol-card-in :is(p, h2, h3) { margin: 0; }
 .ol-card-in h2 { font-size: 24px; overflow-wrap: anywhere; } .ol-card-in h3 { font: 600 20px/1.25 var(--head-font); letter-spacing: -.02em; }
 .ol-card-in .card-top { display: flex; justify-content: space-between; gap: 16px; } .ol-card-in .back { color: inherit; font-weight: 500; text-underline-offset: 5px; }
+#ol-panel .nb { white-space: nowrap; }
 .ol-moves { color: var(--ink2); font-size: 16px; }
 .ol-say { display: grid; gap: 6px; } .ol-say p:empty { display: none; }
 .ol-say.ok > p:first-child::before { content: "✓ "; color: #7fd19c; font-weight: 700; }
@@ -2618,7 +2611,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 }
 @media (min-width: 861px) and (max-width: 1180px) {
   :root { --bd: min(100vh - 240px, 100vw - 2 * var(--pad) - 340px); }
-  .side { gap: 24px; } nav { gap: 22px; }
+  .side { gap: 24px; } nav { gap: 22px; } .head .subnav { gap: 4px 16px; } .head .subnav a, .head .subnav a.on { font-size: 14.5px; }
   .today { gap: 40px; --today-bd: min(100vh - 160px, 48vw); }
   #view-train .train { grid-template-columns: minmax(0, 1fr) var(--bd); gap: 20px 36px; }
   #view-train .more { grid-column: 2; min-height: 0; }
@@ -2628,7 +2621,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   /* The words may be longer than the board: only the last, empty row grows with them. */
   #rv-main:not([hidden]) { grid-template-rows: auto auto 1fr; } #rv-main .say-side { grid-area: 1 / 1 / span 3; } #rv-main .rv-left { grid-area: 1 / 2; } #rv-report:not([hidden]) { order: 3; }
   .quad { grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; }
-  .settings, .pf-two, .pf-lower { gap: 40px; }
+  .settings, .pf-two { gap: 40px; }
   .split-bar { grid-template-columns: 130px minmax(0, 1fr); }
 }
 
@@ -2665,20 +2658,19 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .wr-two { grid-template-columns: minmax(0, 1fr); gap: 36px; } .wr-nums { margin-bottom: 32px; } #wr-fix { margin-top: 40px; }
   .wr-boards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 22px; } .wr-boards span { font-size: 14px; } #wr-fix .btn { flex: 1 0 100%; }
   .foot { margin-top: 36px; }
-  .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .nums { gap: 10px 32px; } .nums b, .stat b, .stat.total b, .stat.streak b { font-size: 24px; }
   .stats { gap: 10px 26px; } .stat .lx { display: none; } .stat .sx { display: inline; } .stat span { font-size: 14px; }
   .win-now b { font-size: 22px; }
   .acts { gap: 6px 26px; }
 
   /* Today: the headline, the board, then Start. */
-  .today, .today-l, .today-on, .today-go, [data-winbar][data-high=true] .today-on { display: contents; }
+  .today, .today-l, .today-on, .today-go { display: contents; }
   #view-home:not([hidden]) { display: flex; flex-direction: column; }
   .today { --today-bd: min(100vw, 100vh - 440px); }
   #t-title { order: 1; font-size: 34px; max-width: none; }
-  .today .win-now, [data-winbar][data-high=true] .today .win-now { order: 2; margin: 16px 0 10px; }
+  .today .win-now { order: 2; margin: 16px 0 10px; }
   #home-train .mini { padding: 0; } #home-train { order: 3; padding: 0; align-self: center; width: var(--today-bd); min-width: min(100vw, 300px); margin: 0 -20px; }
-  #t-sub, [data-winbar][data-high=true] #t-sub { order: 4; margin: 20px 0 18px; }
+  #t-sub { order: 4; margin: 20px 0 18px; }
   #t-acts { order: 5; } #t-acts .btn { flex: 1 0 100%; }
   #t-stats { order: 6; margin-top: 22px; }
   :root:not([data-winbar]) #home-train, .today:has(.win-now[hidden]) #home-train { margin-top: 16px; }
@@ -2729,18 +2721,18 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   [data-page=profile] .side, #view-profile > .head { background: var(--side-b); }
   #view-profile > .head { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; background: var(--side-b); }
   #view-profile > .head h1, #view-train ~ #view-profile #pf-name { font-size: 34px; } .pf-now { padding: 0 0 22px; } #pf-chart:not(:empty) { margin-top: 18px; } #pf-chart .rt-tick { font-size: 24px; }
-  .pf-two, .pf-lower { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 0; margin-top: 12px; }
+  .pf-two { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 0; margin-top: 12px; }
   .split-bar { grid-template-columns: 128px minmax(0, 1fr); gap: 12px; } .split-bar > div { height: 40px; } .split-bar b, .split-bar em { line-height: 40px; }
   .pf-facts { gap: 16px 32px; } .pf-facts dd { font-size: 24px; }
 
   .settings { columns: 1; } #theme-seg button { padding: 0 11px; }
   .srow { flex-wrap: wrap; }
   .setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  :is(#m-study, #eg-play, #view-survival > .train):not([hidden]), #view-survival > .train:not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :is(#m-study, #eg-play, #fs-play, #view-survival > .train):not([hidden]), #view-survival > .train:not([hidden]) { --bd: calc(100vw - 40px); grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
-  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head { display: none; }
-  :root:has(:is(#m-study, #eg-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head { display: none; }
+  :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side { min-height: 0; } :root:has(:is(#m-study, #eg-play, #fs-play):not([hidden])) .side > :not(nav) { display: none; }
 
   #ol-play:not([hidden]) { --bd: 100vw; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
   :root:has(#ol-play:not([hidden])) .side { min-height: 0; } :root:has(#ol-play:not([hidden])) .side > :not(nav) { display: none; }
@@ -2750,9 +2742,9 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .first { --today-bd: min(100vw, 100vh - 400px); }
   [data-first] #setup-body { display: flex; flex-direction: column; } [data-first] main { padding: 8px 20px 96px; }
   #fp-title { order: 1; font-size: 30px; max-width: none; }
-  .first .win-now, [data-winbar][data-high=true] .first .win-now { order: 2; margin: 10px 0 8px; }
+  .first .win-now { order: 2; margin: 10px 0 8px; }
   .fp-board { order: 3; align-self: center; width: var(--today-bd); min-width: min(100vw, 280px); margin: 0 -20px; }
-  #fp-sub, [data-winbar][data-high=true] #fp-sub { order: 4; margin: 16px 0 8px; }
+  #fp-sub { order: 4; margin: 16px 0 8px; }
   #fp-acts { order: 5; } #fp-acts .btn { flex: 1 0 100%; }
   .side .mute { margin: 0 -8px 0 auto; }
   #view-train .set-line .mute { display: inline-flex; margin: 0 -8px 0 auto; order: -1; } .set-line #p-ticks { margin-left: 0; }
@@ -2788,3 +2780,23 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 .slips .line { overflow-wrap: anywhere; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
+
+/* ---------- Unfinished wins ---------- */
+/* The words are straight on the bar, so they are drawn like the ones on Train. They stay where
+   they are while the edge moves behind them. */
+#fs-play > .panel { position: static; display: flex; flex-direction: column; gap: 24px; }
+#fs-play :is(.fs-back, #fs-about > *, .card > :is(h2, p), .acts > .txt) { color: #fff; mix-blend-mode: difference; }
+#fs-play .card, #fs-about { display: grid; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+#fs-play .card > *, #fs-about > * { margin: 0; }
+#fs-play .po-turn { font-weight: 600; min-height: 3em; }
+#fs-play .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+#fs-about h2 { font-size: 20px; }
+.fs-back { align-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.fs-back::before { content: "\2190"; margin-right: 8px; }
+.fs-none { max-width: 34em; }
+@media (max-width: 860px) {
+  #fs-play > .panel { gap: 12px; }
+  #fs-play .card { gap: 6px; }
+  #fs-play .po-turn { min-height: 0; }
+  #fs-play .fs-back { order: 1; }
+}

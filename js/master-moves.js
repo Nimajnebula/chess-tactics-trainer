@@ -118,6 +118,7 @@ export function moveWords(here, uci, { free = true } = {}) {
   const kind = rankOf(here, uci);
   if (!kind) return '';
   const m = here.moves.find((x) => x.uci === uci);
+  if (kind === 'main' && m.share >= 0.95) return 'Masters nearly always play this here.';
   if (kind === 'main') return m === here.moves[0] ? `Masters play this most often here, in ${percent(m.share)} of games.` : `Masters play this in ${percent(m.share)} of games here.`;
   const first = kind === 'played' ? `Masters rarely play this (${percent(m.share)} of games).` : 'Masters hardly ever play this.';
   return free ? `${first} They choose ${mainText(here)}.` : first;

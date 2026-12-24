@@ -126,6 +126,7 @@ test('the sentence about a move', () => {
   assert.equal(moveWords(here, 'h2h4'), 'Masters hardly ever play this. They choose e4 (60%) or d4 (30%).');
   assert.equal(moveWords(null, 'h2h4'), '');
 });
+test('a move they all play is not given as a number', () => assert.equal(moveWords(mastersAt(dbOf([[START, { e2e4: [50, 40, 9], d2d4: [1, 0, 0] }]]), START), 'e2e4'), 'Masters nearly always play this here.'));
 test('while the answer must stay hidden, the sentence names no other move', () => {
   assert.equal(moveWords(mastersAt(db, START), 'h2h4', { free: false }), 'Masters hardly ever play this.');
 });

@@ -54,6 +54,43 @@ try {
   await page.goto(URL_ + '#home');
   await page.waitForSelector('#t-acts .btn');
   await page.waitForFunction(() => document.documentElement.dataset.winbar === 'home');
+  // The bar moves behind the words, never the words with the bar.
+  const tops = async (...sels) => {
+    const out = [];
+    // A rule of its own, so the page's own value (which may be moving) is left alone.
+    await page.evaluate(() => { const e = document.createElement('style'); e.id = 'force-bar'; document.head.append(e); });
+    for (const m of [4, 50, 96]) {
+      await page.evaluate((v) => { document.querySelector('#force-bar').textContent = `:root { --mine: ${v} !important; }`; }, m);
+      await page.waitForTimeout(800);
+      out.push(await page.evaluate((l) => l.map((x) => Math.round(document.querySelector(x).getBoundingClientRect().top)).join(), sels));
+    }
+    await page.evaluate(() => document.querySelector('#force-bar').remove());
+    await page.waitForTimeout(800);
+    return out;
+  };
+  const same = (t) => t.every((x) => x === t[0]);
+  // The chance never lands on other words, with Details closed or open, whatever the window.
+  const clear = async (when) => {
+    const was = page.viewportSize(), hits = [];
+    for (const open of [false, true]) {
+      if (open) await page.click('#p-details');
+      for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 650], [1190, 560], [1100, 800], [900, 600], [768, 1024], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(200);
+        hits.push(...await page.evaluate((tag) => {
+          const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1);
+          const l = seen('[data-win=train]')[0].getBoundingClientRect();
+          return seen('#p-more, #puzzle-card .card > *, #p-facts > *, .set-line > *, #board').filter((e) => { const r = e.getBoundingClientRect(); return r.left < l.right - 1 && r.right > l.left + 1 && r.top < l.bottom - 1 && r.bottom > l.top + 1; }).map((e) => `${tag}: ${e.id || e.className}`);
+        }, `${width}x${height} ${open ? 'open' : 'closed'}`));
+      }
+    }
+    await page.click('#p-details');
+    await page.setViewportSize(was);
+    await page.waitForTimeout(800);
+    check(!hits.length, `${when}, the chance covers no other words, Details closed or open: ${hits.join('; ') || 'clear'}`);
+  };
+  const homeTops = await tops('#t-title', '#t-sub', '#t-acts');
+  check(same(homeTops), 'the words of Today stay put while the bar moves: ' + homeTops.join(' | '));
   // Three moves from one game: the missed win goes first.
   check(await num('home') === null && near((await bar()).h, 50), 'Today keeps the bar in the middle, without a number: it would give the next move away');
   check(await page.$$eval('#view-home :is(p, a, button, h1)', (els) => els.filter((e) => e.offsetWidth > 1 && e.checkVisibility()).length) <= 9, 'Today is a headline, one line, two buttons and two numbers');
@@ -69,6 +106,7 @@ try {
     const g = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); const label = y('[data-win=train]'), say = y('#puzzle-card .say'); return [label.top - y('.winbar i').top, Math.max(say.top - label.bottom, say.left - label.right)].map(Math.round); });
     check(g[0] >= 4 && g[1] >= 16, `${width}x${height}: the label sits under the edge, clear of the headline (${g})`);
   }
+  await clear('while you solve');
   check(await words() === '?% chance for White', 'and the edge gives nothing away: ' + await words());
   check(!/\d+%|missed a win|to play and win/i.test(await page.textContent('#view-train')), 'nor do the words, Details included');
   const gap = await page.evaluate(() => document.querySelector('[data-win=train]').getBoundingClientRect().top - document.querySelector('.winbar i').getBoundingClientRect().top);
@@ -112,6 +150,11 @@ try {
   // Stepping through the line on the analysis board moves it too.
   await page.waitForFunction(() => /^[+-]/.test(document.querySelector('#p-ex-bar b').textContent), null, { timeout: 60000 });
   check(near((await bar()).h, await num()), 'the analysis board drives the same bar');
+  await page.click('#p-details');
+  const solvedTops = await tops('[data-win=train]', '#p-facts', '#puzzle-card .say');
+  check(same(solvedTops) && !/,0,/.test(solvedTops[0]), 'solved, the words on Train stay put while the bar moves: ' + solvedTops.join(' | '));
+  await clear('solved');
+  await page.click('#p-details');
 
   check(await page.evaluate(() => { const col = document.querySelector('#p-more').getBoundingClientRect().right; return [...document.querySelectorAll('#p-more button, #p-more p')].filter((e) => e.getBoundingClientRect().right > col + 1).map((e) => e.textContent + Math.round(e.getBoundingClientRect().right - col)).join(); }) === '', 'and stay inside their column');
   await pick('blunder', 'Blunders');

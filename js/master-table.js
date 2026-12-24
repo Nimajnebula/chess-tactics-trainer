@@ -22,7 +22,7 @@ export function mastersHtml(db, fen, { play = true, max = 6, asked = askedPositi
     const [w, d] = [pct(m.white, m.games), pct(m.draw, m.games)];
     const b = Math.max(0, 100 - w - d);
     const name = play ? `<button type="button" class="mm-san" data-master="${m.uci}" title="Play ${esc(m.san)}">${esc(m.san)}</button>` : `<b class="mm-san">${esc(m.san)}</b>`;
-    const seg = (cls, v) => (v ? `<i class="${cls}" style="flex-grow:${v}">${v >= 14 ? `${v}%` : ''}</i>` : '');
+    const seg = (cls, v) => (v ? `<i class="${cls}" style="flex-grow:${v}">${v >= 18 ? `${v}%` : ''}</i>` : '');
     return `<tr><th scope="row">${name}</th><td>${percent(m.share)}</td><td><span class="mm-bar" role="img" aria-label="White won ${w}%, ${d}% drawn, Black won ${b}%">${seg('w', w)}${seg('d', d)}${seg('b', b)}</span></td></tr>`;
   }).join('');
   return `<table class="mm"><thead><tr><th scope="col">Move</th><th scope="col">Played</th><th scope="col">White, draw, Black</th></tr></thead><tbody>${rows}</tbody></table>

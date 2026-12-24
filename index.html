@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=8896fce9">
+<link rel="stylesheet" href="css/app.css?v=7bcf62d1">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -172,7 +172,7 @@
   <section id="view-masters" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#masters" data-sub="masters" class="on" aria-current="page">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters" class="on" aria-current="page">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
         <h1>Find the masters' moves</h1>
         <p class="lede" id="m-lede">Each game stops at its turning points. Find the move the master found.</p>
       </div>
@@ -237,7 +237,7 @@
   <section id="view-endgames" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames" class="on" aria-current="page">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames" class="on" aria-current="page">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
         <h1>Play out the endgame</h1>
         <p class="lede" id="eg-lede">Classic positions to play out against Stockfish. Win them, or hold the draw, for up to three stars.</p>
       </div>
@@ -253,7 +253,7 @@
   <section id="view-lines" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines" class="on" aria-current="page">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines" class="on" aria-current="page">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
         <h1>Practice your openings</h1>
         <p class="lede">Play your side. The replies are the ones masters choose, as often as they choose them, and the coach steps in when you leave the book.</p>
       </div>
@@ -263,6 +263,26 @@
       <p class="win-now" data-win="lines" hidden><b></b> <span></span> <small></small></p>
       <div class="board-wrap"><div class="walnut"><div id="ol-board" aria-label="Opening board"></div></div></div>
       <aside id="ol-panel" aria-label="Opening practice"></aside>
+    </div>
+  </section>
+
+  <section id="view-finish" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish" class="on" aria-current="page">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <h1>Finish what you started</h1>
+        <p class="lede" id="fs-lede"></p>
+      </div>
+    </header>
+    <div id="fs-list"><div id="fs-body"></div><p id="fs-status" class="meta" aria-live="polite"></p></div>
+    <div id="fs-play" class="train" hidden>
+      <div class="board-wrap"><div class="walnut"><div id="fs-board" aria-label="Your unfinished game"></div></div></div>
+      <aside class="panel">
+        <a href="#finish" class="fs-back">All positions</a>
+        <p class="win-now" data-win="finish" hidden><b></b> <span></span> <small></small></p>
+        <div id="fs-card"></div>
+        <div id="fs-about"></div>
+      </aside>
     </div>
   </section>
 
@@ -305,7 +325,7 @@
   <section id="view-library" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library" class="on" aria-current="page">Your puzzles</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library" class="on" aria-current="page">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
         <h1>Your puzzles</h1>
         <p class="lede">Every position you've collected. Click a board to play it.</p>
         <div class="filters">
@@ -361,7 +381,7 @@
   <section id="view-scorecard" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard" class="on" aria-current="page">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival">Survival</a><a href="#scorecard" data-sub="scorecard" class="on" aria-current="page">Scorecard</a></div>
         <h1>Tactics scorecard</h1>
         <p class="lede">Every named tactic in your games: the ones you found, the ones you missed, and the ones you let your opponent play. Click a number to practice those puzzles.</p>
         <div class="filters">
@@ -379,7 +399,7 @@
   <section id="view-survival" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival" class="on" aria-current="page">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival" class="on" aria-current="page">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
         <h1>Puzzle survival</h1>
         <p class="lede">Every puzzle on the site, from every player. Each one you solve brings a harder one, and three mistakes end the run.</p>
       </div>
@@ -558,9 +578,9 @@
  "imports": {
   "./js/account-view.js": "./js/account-view.js?v=20461eec",
   "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
-  "./js/analyzer.js": "./js/analyzer.js?v=9388e810",
+  "./js/analyzer.js": "./js/analyzer.js?v=cf7c5d96",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=667652b8",
+  "./js/app.js": "./js/app.js?v=d94d48ae",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -571,12 +591,14 @@
   "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
-  "./js/empty.js": "./js/empty.js?v=b7e117d8",
+  "./js/empty.js": "./js/empty.js?v=a9677577",
   "./js/endgames-view.js": "./js/endgames-view.js?v=f93e1551",
   "./js/endgames.js": "./js/endgames.js?v=02d0a309",
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=882d0062",
   "./js/export.js": "./js/export.js?v=52372d92",
+  "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
+  "./js/finish.js": "./js/finish.js?v=7783dd51",
   "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
@@ -586,30 +608,30 @@
   "./js/library.js": "./js/library.js?v=6999656a",
   "./js/lounge.js": "./js/lounge.js?v=d55b3ab2",
   "./js/master-library.js": "./js/master-library.js?v=26d55b59",
-  "./js/master-moves.js": "./js/master-moves.js?v=a52be936",
-  "./js/master-table.js": "./js/master-table.js?v=439c41a5",
+  "./js/master-moves.js": "./js/master-moves.js?v=6840c9c9",
+  "./js/master-table.js": "./js/master-table.js?v=27d1ece4",
   "./js/masters-view.js": "./js/masters-view.js?v=4e9f08cf",
   "./js/masters.js": "./js/masters.js?v=b3de7244",
   "./js/motifs.js": "./js/motifs.js?v=0e0e455f",
   "./js/names.js": "./js/names.js?v=aa3192b6",
   "./js/opening-book.js": "./js/opening-book.js?v=cf3f6208",
   "./js/opening-ideas.js": "./js/opening-ideas.js?v=2ef0d840",
-  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=c34c371d",
+  "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=3e272eae",
   "./js/opening-practice.js": "./js/opening-practice.js?v=8fe02899",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
   "./js/openings-view.js": "./js/openings-view.js?v=6abc7f83",
   "./js/openings.js": "./js/openings.js?v=c72e40a4",
   "./js/players.js": "./js/players.js?v=0351552c",
-  "./js/playout-view.js": "./js/playout-view.js?v=80e3918e",
+  "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
-  "./js/practice-view.js": "./js/practice-view.js?v=37681241",
+  "./js/practice-view.js": "./js/practice-view.js?v=3366b45c",
   "./js/prefs.js": "./js/prefs.js?v=1e74e4e6",
-  "./js/profile-view.js": "./js/profile-view.js?v=f536579f",
-  "./js/profile.js": "./js/profile.js?v=c8fefb23",
+  "./js/profile-view.js": "./js/profile-view.js?v=19c08a76",
+  "./js/profile.js": "./js/profile.js?v=9a312ff2",
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=af7f4843",
   "./js/rating.js": "./js/rating.js?v=4ce9a6e0",
-  "./js/review-view.js": "./js/review-view.js?v=8a882e31",
+  "./js/review-view.js": "./js/review-view.js?v=0a99821f",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=4dc38a83",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
@@ -620,9 +642,9 @@
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
-  "./js/skills.js": "./js/skills.js?v=4be32218",
+  "./js/skills.js": "./js/skills.js?v=0c7a8789",
   "./js/sound.js": "./js/sound.js?v=1f228a11",
-  "./js/store.js": "./js/store.js?v=7c87ed2c",
+  "./js/store.js": "./js/store.js?v=268deb40",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/submenu.js": "./js/submenu.js?v=58b854e3",
@@ -634,16 +656,16 @@
   "./js/today.js": "./js/today.js?v=5e7c7970",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
-  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=74839a8b",
+  "./js/weaknesses-view.js": "./js/weaknesses-view.js?v=3309286e",
   "./js/weaknesses.js": "./js/weaknesses.js?v=fabe9c5c",
   "./js/week-view.js": "./js/week-view.js?v=eec1db65",
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
-  "./js/winbar.js": "./js/winbar.js?v=a92a6a50",
+  "./js/winbar.js": "./js/winbar.js?v=9081e794",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=667652b8"></script>
+<script type="module" src="js/app.js?v=d94d48ae"></script>
 </body>
 </html>

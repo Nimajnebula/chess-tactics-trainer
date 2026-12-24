@@ -1,5 +1,5 @@
-// Your chess profile: the share of the points you take, the numbers from your games, and the
-// players to learn from. Pure, no DOM: profile-view.js draws it.
+// Your chess profile: the share of the points you take, and the numbers from your
+// games. Pure, no DOM: profile-view.js draws it.
 import { openingLabel } from './openings.js';
 
 // The overall rating: the average of the rated areas, or null before any area has enough games.
@@ -16,10 +16,6 @@ export const BANDS = [
   { key: 'weak', min: 0, label: 'under 40' },
 ];
 export const bandOf = (rating) => (rating == null ? 'none' : (BANDS.find((b) => rating >= b.min) || BANDS.at(-1)).key);
-
-// A word for the player's style, from the strongest area: "Endgame player".
-const STYLE = { tactics: 'Tactician', safety: 'Solid player', opening: 'Opening expert', positional: 'Positional player', endgame: 'Endgame player', converting: 'Closer', defense: 'Defender', time: 'Fast player' };
-export const styleOf = (prof) => (prof?.strongest && prof.strongest.rating >= 55 ? STYLE[prof.strongest.key] : null);
 
 // The share of the points you take, 0 to 100: a win is one, a draw a half. null without results.
 export function pointsShare(games = []) {
@@ -75,54 +71,4 @@ export function latestRatings(games) {
     if (!prev || (g.date || 0) > (prev.date || 0)) by.set(k, { site: g.site, timeClass: g.timeClass || '', rating: g.myRating, date: g.date || 0 });
   }
   return [...by.values()].map(({ date, ...r }) => r);
-}
-
-// The players to learn from: the model for your two strongest areas and for your weakest one.
-export function learnFrom(prof) {
-  const rated = (prof?.areas || []).filter((a) => a.rating != null);
-  if (!rated.length) return [];
-  const top = [...rated].sort((a, b) => b.rating - a.rating);
-  const picks = [...top.slice(0, 2).map((a) => ({ ...a, why: 'strength' }))];
-  const low = top.at(-1);
-  if (!picks.some((p) => p.key === low.key)) picks.push({ ...low, why: 'weakness' });
-  return picks.map((a) => ({ key: a.key, name: a.name, rating: a.rating, model: a.model, known: a.known, why: a.why }));
-}
-
-// Modern players whose style matches yours. Each stands for one trait that shows in your games:
-// a skill area rated 55 or more, or drawing often (Matthias Bluebaum, a solid player known for
-// his many draws). Drawing often is a style of its own, so it always makes the list; the areas
-// are ranked by how strongly they show. This compares styles, not strength.
-export const MODERN = [
-  { trait: 'draws', player: 'Matthias Bluebaum', short: 'Bluebaum', known: 'is a solid German grandmaster known for drawing a lot of his games' },
-  { trait: 'tactics', player: 'Alireza Firouzja', short: 'Firouzja', known: 'is known for sharp, attacking chess' },
-  { trait: 'safety', player: 'Wesley So', short: 'So', known: 'is known for solid play and very few blunders' },
-  { trait: 'opening', player: 'Fabiano Caruana', short: 'Caruana', known: 'is known for deep opening preparation' },
-  { trait: 'positional', player: 'Ding Liren', short: 'Ding', known: 'is known for deep positional understanding' },
-  { trait: 'endgame', player: 'Magnus Carlsen', short: 'Carlsen', known: 'is famous for his endgame technique' },
-  { trait: 'converting', player: 'Gukesh Dommaraju', short: 'Gukesh', known: 'is known for grinding out long games until they are won' },
-  { trait: 'defense', player: 'Sergey Karjakin', short: 'Karjakin', known: 'was nicknamed "the Minister of Defense" for saving bad positions' },
-  { trait: 'time', player: 'Hikaru Nakamura', short: 'Nakamura', known: 'is one of the best blitz players ever, known for fast, practical play' },
-];
-export const DRAWS = { min: 10, share: 0.15 }; // at least 10 games and 15% of them drawn
-
-// games: saved game records; prof: skillProfile(). Returns up to max matches, best first:
-// [{ player, known, trait, label, strength (0 to 100), why }].
-export function styleMatches(games, prof, max = 3) {
-  const out = [];
-  const done = games.filter((g) => ['win', 'loss', 'draw'].includes(g.result));
-  const draws = done.filter((g) => g.result === 'draw').length;
-  if (done.length >= DRAWS.min && draws / done.length >= DRAWS.share) {
-    const share = Math.round((100 * draws) / done.length);
-    // 15% drawn is a fair match, 40% or more a perfect one.
-    out.push({ trait: 'draws', label: 'Draws', strength: Math.min(100, Math.round(55 + ((share - 15) * 45) / 25)), why: `You drew ${share}% of your games` });
-  }
-  for (const a of prof?.areas || []) {
-    if (a.rating == null || a.rating < 55) continue;
-    out.push({ trait: a.key, label: a.name, strength: a.rating, why: `${a.name} ${a.rating}` });
-  }
-  out.sort((x, y) => (y.trait === 'draws') - (x.trait === 'draws') || y.strength - x.strength);
-  return out.slice(0, max).map((m) => {
-    const p = MODERN.find((x) => x.trait === m.trait);
-    return { ...m, player: p.player, short: p.short, known: p.known, grade: m.strength >= 80 ? 'A' : m.strength >= 70 ? 'B' : 'C' };
-  });
 }

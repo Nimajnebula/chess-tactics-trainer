@@ -29,6 +29,7 @@
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
+  node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```

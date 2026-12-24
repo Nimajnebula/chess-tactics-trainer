@@ -251,7 +251,7 @@ function render() {
   const name = nameNow();
   const plan = openingPlan(name)?.[s.color];
   const top = `<div class="card-top"><a href="#lines" class="back">All openings</a><span class="meta">${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</span></div>
-      <h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves)}</p>` : ''}`;
+      <h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}`;
   let body;
   if (s.see) {
     body = `<h3>What masters play here</h3>${mastersHtml(data.db, fen)}
