@@ -1304,7 +1304,7 @@ td.sc-rate b { font-size: 13px; font-variant-numeric: tabular-nums; }
   .ex-wrap.exploring { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 }
 
-/* ==============================================================
+/* =======================================================}
    Cleaner pass (v3, from the Figma mockup): a slimmer header with an
    underline for the page you are on and the utility links (Import, How it
    works, Account) grouped on the right; underline tabs for the Puzzles
@@ -1394,7 +1394,7 @@ main { padding-top: 30px; }
 /* Masters: an empty board holds each card's place until its position is drawn. */
 .mini.mwait { background: repeating-conic-gradient(var(--light-sq) 0 25%, var(--dark-sq) 0 50%) 0 0 / 25% 25%; box-shadow: 0 0 0 3px #5a3a25; }
 
-/* ==============================================================
+/* =======================================================}
    Phone polish: on a board page the board and the next step come first,
    filters fit without being cut off, the board runs nearly edge to edge,
    and tabs and buttons are easy to tap.
@@ -1771,7 +1771,7 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .rt-tip.end { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
 .rt-tip.start { transform: translate(-8px, calc(-100% - 12px)); }
 
-/* ==============================================================
+/* =======================================================}
    First visit (account, chess accounts, first games), Settings, and the
    Analysis page's list of your latest games.
    ============================================================== */
@@ -1948,7 +1948,7 @@ input:not([type]), input[type=text], input[type=email], input[type=password], in
 }
 @media (max-width: 600px) { #view-analysis:has(.rv-last) .head .lede { display: none; } }
 
-/* =====================================================================
+/* ==============================================================}
    Winning Side (Ben's pick, Dec 2026): the page is an evaluation bar.
    Your color rises from the bottom of the page as high as your chance of
    winning (js/winbar.js sets --mine). Black and white fields, one yellow
@@ -2717,6 +2717,27 @@ button.cm.show { white-space: nowrap; }
 /* Eight or more tabs still fit in one row beside a small window's edge. */
 @media (min-width: 861px) and (max-width: 1060px) { .head .subnav { gap: 4px 16px; } #view-survival > .head .subnav { gap: 0 14px; margin-bottom: 12px; } #view-survival > .head .subnav a { min-height: 32px; } .head .subnav a, .head .subnav a.on { font-size: 15px; } }
 
+/* ---------- Friends ---------- */
+.fr { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px 72px; align-items: start; } .fr[hidden] { display: none; }
+.fr > * { display: grid; gap: 56px; } .fr section > p, .fr-gate p { margin: 0; max-width: 36em; } #fr-asking:empty, #fr-people:empty { display: none; }
+.fr-gate { display: grid; gap: 14px; justify-items: start; }
+#fr-feed .acts { margin: 20px 0 0; } #fr-feed .mgrid { margin-top: 28px; }
+#fr-asking, #fr-people { display: grid; gap: 40px; }
+.fr-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding: 22px 24px; background: var(--soft); } .fr-ask h2 { margin: 0 0 4px; }
+.fr-ask .acts, #fr-feed .acts, .fr-gate .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.fr-ask a, .fr-list a, .fr-own a { color: inherit; text-underline-offset: 4px; }
+.fr-move .mcard-link, .fr-move .mcard-link:hover { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fr-form { display: grid; gap: 14px; margin-top: 14px; } .fr-form label { display: grid; gap: 6px; font-weight: 600; } .fr-form :is(input, select) { width: 100%; min-height: 48px; } .fr-form button { justify-self: start; }
+#fr-msg { min-height: 1.5em; margin: 10px 0 0; }
+.fr-list { list-style: none; margin: 8px 0 0; padding: 0; } .fr-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.fr-list li > div { display: grid; } .fr-list b { overflow-wrap: anywhere; } .fr-list .txt { flex: none; font-size: 16px; }
+.fr-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px; margin: 22px 0 0; padding: 0; list-style: none; } .fr-own li > :is(b, a) { display: block; margin-top: 8px; overflow-wrap: anywhere; } .fr-own li > a { margin-top: 2px; font-size: 16px; }
+#fr-own > .meta, #fr-status { margin: 14px 0 0; }
+@media (max-width: 1180px) { .fr { grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; } }
+@media (max-width: 860px) {
+  .fr { grid-template-columns: minmax(0, 1fr); gap: 44px; } .fr > * { display: contents; } #fr-mine { order: 1; }
+  .fr-own { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .fr-form button { justify-self: stretch; }
+}
 /* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
 .fb.txt { flex: none; color: var(--ink); font-weight: 500; }
 .fb svg, #view-train .set-line .fb { display: none; }

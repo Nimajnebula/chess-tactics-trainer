@@ -7,6 +7,7 @@
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { SHARE_KEY } from './shared.js';
+import { FRIEND_ERRORS } from './friends.js';
 
 export const SESSION_KEY = 'tactics-trainer.session';
 export const TABLES = { p: 'user_puzzles', g: 'user_games', profile: 'user_profiles' };
@@ -137,6 +138,20 @@ export class Cloud {
   connectChesscom(username) { return this.chess('connect_chesscom', { username }); }
   connectLichess(code, verifier) { return this.chess('connect_lichess', { code, verifier }); }
   disconnect(site) { return this.chess('disconnect_chess', { which: site }); }
+
+  // Friends (supabase/friends.sql). Each call resolves with everything the Friends page shows.
+  async friends(fn = 'my_friends', body = {}) {
+    let r;
+    try {
+      r = await this.rest(`rpc/${fn}`, { method: 'POST', body, answer: true });
+    } catch (err) {
+      if (err.status === 404) { err.code = 'off'; err.message = 'Friends are not turned on for this site yet.'; }
+      else if (err.status) err.message = `The account service answered with an error (${err.status}). Try again in a minute.`;
+      throw err;
+    }
+    if (r?.error) throw Object.assign(new Error(FRIEND_ERRORS[r.error] || 'That did not work. Try again.'), { code: r.error });
+    return r;
+  }
 
   // Deletes the account for good. The database function (supabase/accounts.sql) removes the
   // sign-in, every row the player saved and every puzzle they shared while signed in. Only then is the session forgotten.
