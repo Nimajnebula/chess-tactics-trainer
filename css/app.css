@@ -2634,18 +2634,18 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .split-bar { grid-template-columns: 130px minmax(0, 1fr); }
 }
 
-/* ---------- Phones: the five pages as words at the bottom ---------- */
+/* ---------- Phones: the seven pages as words at the bottom ---------- */
 @media (max-width: 860px) {
   :root { --pad: 20px; --bd: 100vw; --edge: max(calc((100 - var(--mine)) * 1vh), 48px); }
   h1 { font-size: 30px; } h2, .settings h2, .pf-h, .pf-rating .pf-h { font-size: 23px; }
   .side, .side:is([data-x], *) { min-height: 60px; justify-content: space-between; gap: 12px; padding: 0 20px; }
   .brand { margin: 0; } .brand span, .brand:hover span { font-size: 16px; }
   .side .me { max-width: 9em; font-size: 16px; }
-  .side nav { position: fixed; z-index: 20; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding-bottom: env(safe-area-inset-bottom); background: light-dark(var(--paper), var(--side-b)); color-scheme: light dark; border-top: 1px solid var(--line); }
+  .side nav { position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0; padding: 0 2px env(safe-area-inset-bottom); background: light-dark(var(--paper), var(--side-b)); color-scheme: light dark; border-top: 1px solid var(--line); }
   :root .side nav { color-scheme: light dark; } [data-theme=light] .side nav { color-scheme: light; } [data-theme=dark] .side nav { color-scheme: dark; }
   :root .side nav { mix-blend-mode: normal !important; }
   :root[data-page] .side nav a { color: light-dark(var(--side-b), #fff) !important; }
-  :root[data-page] .side nav a, nav a, nav a.on, nav a:hover { display: flex; flex-direction: row; justify-content: center; min-height: 64px; font-size: 15px; text-decoration: none; }
+  :root[data-page] .side nav a, nav a, nav a.on, nav a:hover { display: flex; flex-direction: row; justify-content: center; flex: 1 0 auto; min-height: 64px; padding: 0 2px; font-size: clamp(11.5px, 3.6vw, 15px); text-decoration: none; }
   :root[data-page] .side nav a.on { font-weight: 700; box-shadow: inset 0 3px 0 var(--ink); }
   [data-winbar][data-side=b] .side nav { background: var(--side-b); border-color: var(--n-line); } [data-winbar][data-side=b][data-page] .side nav a { color: #fff !important; }
   [data-winbar][data-side=b][data-page] .side nav a.on { box-shadow: inset 0 3px 0 #fff; }
@@ -2870,11 +2870,10 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 [data-page=survival] main { padding: 24px var(--pad) 40px; }
 [data-page=survival] .foot { display: none; }
 #view-survival { --label: clamp(104px, calc(50vh + 14px), max(104px, calc(100vh - 286px))); }
-[data-winbar=survival] :is(#view-survival > .head > :is(h1, .subnav), #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
-[data-winbar=survival] :is(.subnav a, .sv-about a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
+[data-winbar=survival] :is(#view-survival > .head > h1, #sv-stats > *, #sv-panel .card > :not(.acts, .sv-top, .sv-low), .sv-top > *, .sv-low > .sv-nums, #sv-panel .acts > .txt, .sv-miss > p) { color: #fff; mix-blend-mode: difference; }
+[data-winbar=survival] :is(.sv-about a, #sv-stats b, #sv-stats span, .sv-nums b, .sv-nums span) { color: inherit; }
 #view-survival > .head { display: block; margin: 0; padding: 0; background: none; }
 #view-survival > .head h1 { font-size: clamp(38px, 4.45vw, 64px); max-width: 9em; }
-#view-survival > .head .subnav { flex-wrap: wrap; gap: 0 22px; margin: 0 0 28px; }
 #view-survival > .win-now { position: absolute; z-index: 1; left: var(--pad); top: var(--label); }
 #sv-panel .card { padding: 0; background: none; }
 #sv-panel .say { margin: 0; font: 600 clamp(28px, 2.4vw, 42px)/1.08 var(--head-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -2909,7 +2908,6 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
 
 /* A run: the score and lives, the board, then what to do. The words never follow the bar. */
 #view-survival[data-sv=play] > .head, #view-survival[data-sv=over] > .head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#view-survival[data-sv=play] .subnav, #view-survival[data-sv=play] .submenu { display: none; }
 @media (min-width: 861px) {
   [data-sv=play] .sv { display: grid; grid-template-columns: minmax(0, 1fr) var(--bd) minmax(0, 1fr); gap: 0 56px; }
   [data-sv=play] .board-wrap { width: var(--bd); max-width: none; }
@@ -2935,8 +2933,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   [data-page=survival] main { padding: 16px 20px 96px; }
   #view-survival:not([hidden]) { display: flex; flex-direction: column; } #view-survival .sv { display: contents; }
   #view-survival[data-sv=intro] > .head { min-height: 0; }
-  #view-survival .subnav { display: none; } #view-survival > .head h1 { font-size: 34px; max-width: none; }
-  [data-winbar=survival] #view-survival .submenu > summary { color: #fff; mix-blend-mode: difference; }
+  #view-survival > .head h1 { font-size: 34px; max-width: none; }
   #view-survival .board-wrap { align-self: center; width: min(100vw, 100vh - 420px); min-width: min(100vw, 280px); max-width: none; margin: 16px -20px 0; }
   #view-survival .walnut { width: 100%; }
   #sv-panel { margin-top: 18px; } #sv-panel .say { font-size: 28px; } #sv-panel .card > p { margin-top: 8px; } #sv-panel .card > .acts { margin-top: 16px; }

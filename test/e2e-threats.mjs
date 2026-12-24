@@ -100,7 +100,7 @@ async function desktop() {
   check(/In the game you played 14\.\.\. Nxe5/.test(await text('#th-about')), 'then it says what you played');
   check((await saved(page, 'chesscom:g1#27')).spotted > 0, 'a threat you spotted is saved');
   await d.shot('solved-desktop');
-  const ink = await page.$eval('#th-about a', (a) => getComputedStyle(a).color);
+  const ink = await page.evaluate(() => getComputedStyle(document.querySelector('#th-about a')).color);
   check(ink === 'rgb(255, 255, 255)', `the link to the game can be read (${ink})`);
   const yellow = await page.evaluate(() => [...document.querySelectorAll('#th-play button, #th-play a')].filter((e) => e.classList.contains('primary')).length);
   check(yellow === 1, 'one main button');

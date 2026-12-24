@@ -28,8 +28,8 @@ try {
   // Gallery
   await page.goto(URL_ + '#endgames');
   await page.waitForSelector('.eg-card');
-  check(await page.locator('#view-endgames .subnav a[data-sub="endgames"].on').count() === 1, 'Endgames is one of the Practice tabs, and marked as open');
-  check(await page.locator('nav a[data-view="practice"].on').count() === 1, 'the menu marks Practice');
+  check(await page.locator('nav a.on').count() === 1 && await page.locator('nav a[data-view="endgames"].on').count() === 1, 'Endgames is in the menu, and marked as open');
+  check(await page.locator('#view-endgames .subnav, #view-endgames .submenu').count() === 0, 'it has no tabs of another page');
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
   const cards = await page.locator('.eg-card').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);

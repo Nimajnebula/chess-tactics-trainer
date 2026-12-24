@@ -242,7 +242,7 @@ test('Masters has no rows of filter buttons left', () => {
 });
 test('on phones the tabs of a section are one menu made from the same links', () => {
   assert.match(submenuHtml('Practice', '<a href="#x">X</a>', 'Masters'), /<summary><span class="sr">Practice pages: <\/span>Masters<\/summary><div role="navigation" aria-label="Practice"><a href="#x">X<\/a><\/div>/);
-  const phone = css.slice(css.lastIndexOf('Phones: the five pages as words'));
+  const phone = css.slice(css.lastIndexOf('Phones: the seven pages as words'));
   assert.match(phone, /\.subnav \{ display: none; \}\n  \.submenu \{ display: block;/);
 });
 test('the speaker button takes the color of the header', () => {
