@@ -135,12 +135,12 @@ try {
   check(await page.textContent('#sv-stats .stat.solved b') === '3', 'the score counts solved puzzles');
 
   // Three mistakes: hang the most valuable piece each time.
-  const blunder = (fen) => {
+  const blunder = ({ fen, solution }) => {
     const c = new Chess(fen);
     let worst = null;
     for (const m of c.moves({ verbose: true })) {
       const after = new Chess(c.fen()); after.move(m);
-      if (after.isCheckmate()) continue;
+      if (after.isCheckmate() || m.lan === solution[0]) continue; // hanging a piece is sometimes the answer
       const hung = after.attackers(m.to, after.turn()).length && !after.attackers(m.to, c.turn()).length ? { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 }[m.piece] : 0;
       if (!worst || hung > worst.hung) worst = { m, hung };
     }
@@ -149,7 +149,7 @@ try {
   for (let k = 0; k < 3; k++) {
     const fen = await placement('#sv-board');
     const p = known.get(fen);
-    await move('#sv-board', blunder(p.fen));
+    await move('#sv-board', blunder(p));
     await page.waitForFunction(() => /isn't it|works too|checkmate/.test(document.querySelector('#sv-panel .status')?.textContent || '') || document.querySelector('.sv-over'), null, { timeout: 30000 });
     const status = await page.$eval('#sv-panel', (e) => e.textContent);
     if (/works too/.test(status)) { check(false, 'the blunder was accepted: ' + status); break; }

@@ -95,18 +95,24 @@ try {
   check(/3 to 25/.test(await page.textContent(`${cc} .err`)), 'a username with a space is refused');
   await page.fill(`${cc} input`, 'nobody');
   await page.click(`${cc} button[type=submit]`);
-  await page.waitForFunction(() => /No Chess.com player/.test(document.querySelector('.setup form[data-site="chesscom"] .err')?.textContent || ''));
+  await page.click('#prove-go');
+  await page.waitForFunction(() => /no Chess.com player/.test(document.querySelector('.setup form[data-site="chesscom"] .err')?.textContent || ''));
   check(true, 'an unknown player is refused');
+  await page.click('[data-prove-stop]');
+  let looks = 0; // at the profile, from this browser
+  page.on('request', (r) => { if (/pub\/player\/testuser$/i.test(r.url())) looks++; });
   await page.fill(`${cc} input`, 'https://www.chess.com/member/TestUser');
   await page.click(`${cc} button[type=submit]`);
   await page.waitForSelector('#prove-code');
   const code = await page.textContent('#prove-code');
+  check(looks === 0, 'the profile is not looked at before the code is in it (Chess.com would keep that copy)');
   check(/^WS-/.test(code) && await page.locator('.setup .linked').count() === 0, 'typing a name connects nothing: it asks for a code in that profile');
   await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-code.png' });
   sb.chesscom.testuser = 'Ohio';
   await page.click('#prove-go');
-  await page.waitForFunction(() => /not in that Chess.com profile yet/.test(document.querySelector('.setup .proving .err')?.textContent || ''));
+  await page.waitForFunction(() => /does not show your code yet/.test(document.querySelector('.setup .proving .err')?.textContent || ''));
   check(sb.connections.length === 0, 'without the code, the account is not connected');
+  check(await page.isVisible('#prove-wait'), 'and the page says it keeps checking');
   await page.reload();
   await page.waitForSelector('#prove-code');
   check(await page.textContent('#prove-code') === code, 'the code is still there after a reload');
@@ -304,6 +310,40 @@ try {
   await old.page.goto(URL0 + '#home'); await old.page.reload();
   await old.page.waitForSelector('#sync-toast a[href="#account/link"]');
   check(true, 'an account with nothing connected is reminded when the site opens');
+
+  // Chess.com shows a saved code late: the page finds it by itself.
+  const late = old.page;
+  await late.click('#sync-toast a[href="#account/link"]');
+  await late.waitForSelector('.setup form[data-site="chesscom"]');
+  await late.clock.install();
+  await late.click('.setup form[data-site="chesscom"] button[type=submit]');
+  const lateCode = await late.textContent('#prove-code');
+  sb.chesscom.testuser = 'Ohio';
+  await late.click('#prove-go');
+  await late.waitForSelector('#prove-wait');
+  const before = sb.log.filter((x) => /connect_chesscom/.test(x.path)).length;
+  await late.clock.runFor(61000);
+  await late.waitForTimeout(300);
+  check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === before + 1 && await late.isVisible('#prove-code'), 'a minute later it looks again, and waits on');
+  await late.goto(URL0 + '#train');
+  sb.chesscom.testuser = lateCode;
+  await late.clock.runFor(61000);
+  await late.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.session')).chess?.length === 1);
+  check(await late.evaluate(() => !localStorage.getItem('tactics-trainer.proving')), 'when Chess.com shows the code, it connects by itself, whatever page is open');
+
+  // Or on a later visit.
+  const oldId = sb.users.get('old@example.com').id;
+  sb.connections.splice(sb.connections.findIndex((c) => c.user_id === oldId), 1);
+  await late.evaluate(() => { localStorage.setItem('tactics-trainer.proving', 'testuser'); localStorage.setItem('tactics-trainer.prove-wait', '1'); });
+  await late.reload();
+  await late.waitForFunction(() => !localStorage.getItem('tactics-trainer.proving'));
+  check(sb.connections.some((c) => c.user_id === oldId), 'or the next time the site opens');
+  sb.connections.splice(sb.connections.findIndex((c) => c.user_id === oldId), 1);
+  await late.evaluate(() => localStorage.setItem('tactics-trainer.proving', 'testuser'));
+  const n0 = sb.log.filter((x) => /connect_chesscom/.test(x.path)).length;
+  await late.reload();
+  await late.waitForSelector('#sync-toast a[href="#account/link"]');
+  check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === n0, 'but never before the player says the code is saved');
 
   check(!old.errors.length, 'no page errors for them: ' + old.errors.join(' | '));
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));

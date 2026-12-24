@@ -225,6 +225,8 @@ try {
   await page.waitForSelector('.rv-say .rv-won .rv-worked li', { timeout: 60000 });
   const worked = (await page.textContent('.rv-say .rv-won')).replace(/\s+/g, ' ');
   check(/^What worked/.test(worked.trim()) && /11\. Bxe6 (won|punished)/.test(worked), 'a won game opens on what worked: ' + worked);
+  // The plan waits until the game's puzzles are double-checked, because it could give one away.
+  await page.waitForFunction(() => !/Double-checking/.test(document.querySelector('#view-analysis').textContent), null, { timeout: 60000 });
   await page.click('.rv-mv[data-ply="15"]');
   for (let i = 0; i < 14 && !await page.locator('.rv-move .opening.plan').count(); i++) await page.keyboard.press('ArrowLeft');
   const plan = await page.locator('.rv-move .opening.plan').allTextContents();

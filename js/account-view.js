@@ -31,7 +31,7 @@ let hooks = { onPuzzles: () => {}, onNames: () => {}, isBusy: () => false };
 export { cloud };
 let changing = null; // the connected site being swapped for another account
 let proving = ''; // the Chess.com username waiting for its code to be found
-try { proving = sessionStorage.getItem('tactics-trainer.proving') || ''; } catch {}
+try { proving = localStorage.getItem('tactics-trainer.proving') || ''; } catch {}
 let cloudMsg = { text: '', cls: '' };
 let syncTimer = null;
 let syncing = null; // the cloud sync in progress (a promise)
@@ -316,16 +316,51 @@ function drawConnect(box) {
     return `<form class="acct-site proving" data-site="chesscom">
         <div class="acct-what"><span class="acct-name">Chess.com</span><b>Show that ${esc(proving)} is you</b></div>
         <ol><li>Copy your code: <code id="prove-code">${esc(cloud.code)}</code> <button type="button" data-copy-code>Copy</button></li>
-          <li>Open <a href="https://www.chess.com/settings" target="_blank" rel="noopener">your Chess.com settings</a>, paste it into <b>Location</b> and save.</li>
-          <li>Come back here and check. After that you can put your location back.</li></ol>
-        <div class="row"><button type="submit" class="primary" id="prove-go">Check my profile</button><button type="button" class="txt" data-prove-stop>Use a different name</button></div>${err(site)}</form>`;
+          <li>Open <a href="https://www.chess.com/settings/profile" target="_blank" rel="noopener">your Chess.com profile settings</a>, paste it into <b>Location</b> under Details, and save.</li>
+          <li>Once it is saved, come back here and check. After you are connected you can put your location back.</li></ol>
+        <div class="row"><button type="submit" class="primary" id="prove-go">Check my profile</button><button type="button" class="txt" data-prove-stop>Use a different name</button></div>${err(site)}
+        ${recheckAt ? `<p class="meta" id="prove-wait" role="status">Leave the code there. You can use the rest of the site: it checks every minute, and again each time you come back. Chess.com can take up to 12 hours to show a change, though it is often quicker.</p>` : ''}</form>`;
   }).join('');
   if (focus) (document.getElementById(focus) || box.querySelector(`[name="${CSS.escape(focus)}"]`))?.focus();
 }
 
+// Chess.com publishes a profile change late (its rule is within 12 hours), so after a first look the
+// site keeps looking by itself: once a minute for up to half an hour, and again on each visit.
+const WAIT_KEY = 'tactics-trainer.prove-wait'; // set once the player has said the code is saved
+const RECHECK_MS = 60000, RECHECKS = 30;
+let recheckAt = null; // the timer
+let rechecks = 0;
+function lookAgain() {
+  const name = proving;
+  return cloud.connectChesscom(name).then(() => {
+    const setup = !$('view-account').hidden;
+    setProving('');
+    connected('chesscom', setup);
+    if (setup) toast(null); else toast(`Chess.com is connected as ${name}.`);
+  }, (err) => {
+    if (['no_code', 'too_fast', 'unreachable'].includes(err.code) || err instanceof TypeError || err.status) return;
+    setProving(proving);
+    errors.chesscom = reachText(err);
+    renderAccount();
+  });
+}
+function stopRecheck() { clearInterval(recheckAt); recheckAt = null; rechecks = 0; }
+function startRecheck() {
+  stopRecheck();
+  try { localStorage.setItem(WAIT_KEY, '1'); } catch {}
+  recheckAt = setInterval(() => {
+    if (!proving || !cloud.user) { stopRecheck(); return; }
+    if (document.hidden) return;
+    if (++rechecks > RECHECKS) { stopRecheck(); renderAccount(); return; }
+    lookAgain();
+  }, RECHECK_MS);
+}
+
 function setProving(user) {
   proving = user;
-  try { if (user) sessionStorage.setItem('tactics-trainer.proving', user); else sessionStorage.removeItem('tactics-trainer.proving'); } catch {}
+  stopRecheck();
+  try { localStorage.removeItem(WAIT_KEY); } catch {}
+  try { if (user) localStorage.setItem('tactics-trainer.proving', user); else localStorage.removeItem('tactics-trainer.proving'); } catch {}
 }
 
 async function connectClick(e) {
@@ -361,9 +396,10 @@ async function onProve(form) {
     if (!proving) {
       const { user, error } = cleanUsername('chesscom', form.user.value);
       if (error) throw new Error(error);
-      const found = await lookupPlayer('chesscom', user);
+      // The profile is not looked at yet: Chess.com keeps handing out the copy it made for the last
+      // look, so looking before the code is saved would hide the code afterwards.
       if (!cloud.code) await cloud.loadConnections();
-      setProving(found.user);
+      setProving(user);
       delete errors.chesscom;
       renderAccount();
     } else {
@@ -373,6 +409,7 @@ async function onProve(form) {
     }
   } catch (err) {
     errors.chesscom = reachText(err);
+    if (proving && err.code === 'no_code') startRecheck();
     renderAccount();
   }
 }
@@ -588,7 +625,10 @@ export function cloudSync({ loud = false, throws = false } = {}) {
 export async function startAccount() {
   await finishLichess();
   if (cloud.user) { await cloudSync(); await refreshConnections(); }
-  if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
+  let waiting = false;
+  try { waiting = !!proving && !!localStorage.getItem(WAIT_KEY); } catch {}
+  if (cloud.user && waiting) { startRecheck(); await lookAgain(); }
+  else if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
   renderAccount();
   await fillNames();
   if (store.autoCheck()) await runSync();
