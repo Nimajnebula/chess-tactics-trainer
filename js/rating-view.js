@@ -36,7 +36,7 @@ export function ratingChartHtml(rating) {
 export function ratingSectionHtml(rating) {
   if (!rating || !rating.n) {
     return `<section class="pf-rating"><h3 class="pf-h">Puzzle rating</h3>
-      <p class="meta">Your puzzle rating starts at 1500 and moves with every new puzzle you try on <a href="#train">Train</a>: solve it cleanly and it goes up, by more for a harder puzzle.</p></section>`;
+      <p class="meta">Your puzzle rating starts at 1500 and moves with every new puzzle you try on <a href="#train">Train</a>: solve it cleanly and it goes up, by more for a harder puzzle. The quickest way to find your level is <b>My level</b>, in the list of puzzles on Train.</p></section>`;
   }
   const peak = Math.max(...rating.hist.map((h) => h[1]));
   const share = Math.round((100 * rating.wins) / rating.n);

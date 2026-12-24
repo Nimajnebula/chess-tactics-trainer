@@ -71,7 +71,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 
 <section aria-labelledby="h-rating">
   <h2 id="h-rating">Your puzzle rating</h2>
-  <p>Glicko-2, as on Lichess, from ${START.r}. Only your <b>first try</b> at a puzzle counts, and one puzzle moves it at most ${MAX_CHANGE.provisional} points while new ("?"), ${MAX_CHANGE.settled} once settled.</p>
+  <p>Glicko-2, from ${START.r}. Only your <b>first try</b> counts, for at most ${MAX_CHANGE.provisional} points while new ("?"), ${MAX_CHANGE.settled} once settled. <i>My level</i> on Train has 2,058 free (CC0) Lichess puzzles rated by real solvers: up to ${MAX_CHANGE.measured} points while new. Other puzzles get an estimate, off by about 300 points, and count for less.</p>
 </section>
 
 <section aria-labelledby="h-master">

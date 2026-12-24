@@ -3,6 +3,7 @@
 // out of your collection), then a survival run: solve, miss three, run over, best score kept.
 // Run: node test/e2e-survival.mjs   (needs playwright and Chrome; starts python's http.server on :8775)
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../js/vendor/chess.js';
@@ -31,7 +32,8 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 
 // Every position the survival page can show, by piece placement.
 const known = new Map();
-for (const p of [...classicPuzzles(), own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
+const lichess = JSON.parse(readFileSync(`${root}data/level-puzzles.json`, 'utf8')).puzzles.map(([, fen, , answer]) => ({ fen, solution: answer.split(' ') }));
+for (const p of [...lichess, ...classicPuzzles(), own, ...rows.map((r) => ({ fen: r.fen, solution: r.solution }))]) known.set(p.fen.split(' ')[0], p);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
@@ -67,7 +69,7 @@ try {
     }
     return rowsOut.join('/');
   });
-  const move = async (board, uci) => { await page.click(`${board} [data-sq="${uci.slice(0, 2)}"]`); await page.click(`${board} [data-sq="${uci.slice(2, 4)}"]`); };
+  const move = async (board, uci) => { await page.click(`${board} [data-sq="${uci.slice(0, 2)}"]`); await page.click(`${board} [data-sq="${uci.slice(2, 4)}"]`); if (uci[4]) await page.click(`${board} .promo [data-promo="${uci[4]}"]`); };
 
   // 1. Train: My games by default, then Everyone.
   await page.goto(URL0 + '#train');
@@ -112,7 +114,7 @@ try {
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'Survival is one of the Practice pages');
   await page.waitForFunction(() => /\d+ puzzles:/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
-  check(/2 from other players/.test(pool) && /1 from your games/.test(pool) && /famous combinations/.test(pool), 'the pool counts every source: ' + pool);
+  check(/2 from other players/.test(pool) && /1 from your games/.test(pool) && /famous combinations/.test(pool) && /from Lichess/.test(pool), 'the pool counts every source: ' + pool);
   await page.click('#sv-start');
   await page.waitForSelector('#sv-panel .sv-rating');
   const r1 = +(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0];
@@ -123,7 +125,7 @@ try {
     const fen = await placement('#sv-board');
     const p = known.get(fen);
     if (!p) { check(false, 'unknown survival position ' + fen); break; }
-    for (let i = 0; i < p.solution.length; i += 2) { await move('#sv-board', p.solution[i]); await page.waitForTimeout(550); }
+    for (let i = 0; i < p.solution.length; i += 2) { await move('#sv-board', p.solution[i]); await page.waitForTimeout(800); }
     await page.waitForFunction((n) => document.querySelector('#sv-stats .stat.solved b')?.textContent === String(n), k + 1);
     await page.waitForFunction((prev) => document.querySelector('#sv-panel .sv-rating') && !/Solved/.test(document.querySelector('#sv-panel .status')?.textContent || '') && document.querySelector('#sv-panel .card-top .meta')?.textContent.includes(`Puzzle ${prev + 1}`), k + 1);
     ratings.push(+(await page.textContent('#sv-panel .sv-rating')).match(/\d+/)[0]);

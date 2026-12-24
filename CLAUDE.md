@@ -18,6 +18,7 @@
   node test/e2e-profile.mjs     # You page, the Chess.com / Lichess switch
   node test/e2e-board.mjs       # board: promotion choice, dragging, Train keyboard shortcuts
   node test/e2e-rating.mjs      # your puzzle rating: Train, Today and the chart on You
+  node test/e2e-level.mjs       # My level on Train: Lichess puzzles near your rating
   node test/e2e-own-rating.mjs  # rating on You: another player's old games never count as yours
   node test/e2e-mates.mjs       # solved with another good move: each mate count names its move
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
