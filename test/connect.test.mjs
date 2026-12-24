@@ -10,8 +10,7 @@ import { fakeSupabase } from './fake-supabase.mjs';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 globalThis.localStorage = memory();
-const { lichessTrip, lichessReturn, newAddress, TRIP_KEY, CLIENT_ID } = await import('../js/connect.js');
-const { HOME, OLD_HOMES } = await import('../js/address.js');
+const { lichessTrip, lichessReturn, TRIP_KEY, CLIENT_ID } = await import('../js/connect.js');
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const sql = read('supabase/connect.sql');
 
@@ -47,13 +46,6 @@ test('the challenge is the SHA-256 of the kept verifier', async () => {
   assert.match(verifier, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(q.get('code_challenge'), createHash('sha256').update(verifier).digest('base64url'));
 });
-test('Lichess at the first address: the database is not told which one', () => { assert.equal(newAddress(`${HERE}?x=1#account/link`), ''); });
-test('at a new address it is, and that is the address Lichess returns to', async () => {
-  const { q } = await trip('https://new.example/?a=1#account/link');
-  assert.equal(q.get('redirect_uri'), 'https://new.example/');
-  assert.equal(newAddress('https://new.example/#account/link'), 'https://new.example/');
-});
-test('every address of the site is in the database script', () => { for (const a of [HOME, ...OLD_HOMES].filter(Boolean)) assert.ok(sql.includes(`'${a}'`), a); });
 for (const h of [HERE, `${HERE}index.html`, `${HERE}?x=1#settings`]) test(`from ${h} it comes back to the address in the database script`, async () => {
   const { q } = await trip(h);
   assert.equal(q.get('redirect_uri'), HERE);

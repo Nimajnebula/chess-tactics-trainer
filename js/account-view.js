@@ -15,7 +15,7 @@ import { gameRecord } from './openings-view.js';
 import { refreshTitled } from './titles.js';
 import { findNames } from './names.js';
 import { syncOnce, checkCredentials } from './cloud.js';
-import { cloud, ownGamesOnly, importAccounts, alignAccounts, lichessTrip, lichessReturn, newAddress } from './connect.js';
+import { cloud, ownGamesOnly, importAccounts, alignAccounts, lichessTrip, lichessReturn } from './connect.js';
 import { miniBoardHtml } from './lounge.js';
 import { FIRST, mountFirst } from './first-puzzle.js';
 
@@ -437,7 +437,7 @@ async function finishLichess() {
   if (!r) return;
   try {
     if (r.error) throw new Error(r.error);
-    await cloud.connectLichess(r.code, r.verifier, newAddress(location.href));
+    await cloud.connectLichess(r.code, r.verifier);
     connected('lichess', true);
   } catch (err) { errors.lichess = reachText(err); renderAccount(); }
 }

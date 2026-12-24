@@ -54,12 +54,6 @@ import { THEMES, theme, setTheme } from './theme.js';
 import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
-import { moving } from './move.js';
-
-// The site has its own address now (js/address.js) and this is the old one, or this browser's things
-// are just arriving at the new one: the page is about to go elsewhere, so nothing below starts.
-if (await moving()) await new Promise(() => {});
-
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critical positional move', master: 'Master game', basic: 'Basic puzzle', level: 'Lichess puzzle' };

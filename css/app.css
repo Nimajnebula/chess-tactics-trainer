@@ -2729,8 +2729,3 @@ button.cm.show { white-space: nowrap; }
 .slips .line { overflow-wrap: anywhere; }
 .slip-who { font-weight: 650; color: var(--muted); }
 .rv-move .opening.plan, .rv-move .opening.slip { margin-top: 8px; }
-
-/* The old web address, once the site has its own (js/move.js). */
-.moving { display: grid; gap: 20px; max-width: 620px; padding: 48px 0; }
-.moving > * { margin: 0; } .moving h1:focus { outline: none; }
-.moving textarea { width: 100%; }

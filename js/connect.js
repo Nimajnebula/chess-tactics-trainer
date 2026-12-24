@@ -7,7 +7,6 @@
 import * as store from './store.js';
 import { Cloud } from './cloud.js';
 import { provenAccounts } from './accounts.js';
-import { OLD_HOMES } from './address.js';
 
 export const cloud = new Cloud();
 export const ownGamesOnly = () => cloud.enabled;
@@ -29,17 +28,13 @@ export const TRIP_KEY = 'tactics-trainer.lichess-trip';
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 
-// Where Lichess sends the player back to: the site's address, without a page or a query.
-export const returnAddress = (here) => new URL('.', here).href.replace(/[?#].*$/, '');
-export const newAddress = (here) => (returnAddress(here) === OLD_HOMES[0] ? '' : returnAddress(here));
-
 // The lichess.org address to send the player to. What is needed on the way back waits in `storage`.
 export async function lichessTrip(here, { userId, storage = sessionStorage } = {}) {
   const verifier = random(), state = random();
   storage.setItem(TRIP_KEY, JSON.stringify({ verifier, state, userId }));
   const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   return `https://lichess.org/oauth?${new URLSearchParams({ response_type: 'code', client_id: CLIENT_ID,
-    redirect_uri: returnAddress(here), code_challenge_method: 'S256', code_challenge: challenge, state })}`;
+    redirect_uri: new URL('.', here).href.replace(/[?#].*$/, ''), code_challenge_method: 'S256', code_challenge: challenge, state })}`;
 }
 
 // Back from Lichess: null when this visit is not that, { code, verifier }, or { error }.

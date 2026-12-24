@@ -35,12 +35,10 @@ revoke all on public.chess_connections, public.chess_codes from public, anon, au
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
--- Where the site lives: the same addresses as in js/address.js. Lichess only accepts a sign-in
--- that came back to the exact address it started from. If the site gets a new address, add it at the
--- end of this list and run the script again. The first one stays first.
-create or replace function private.site_addresses() returns text[] language sql immutable set search_path = '' as
-$$ select array['https://nimajnebula.github.io/chess-tactics-trainer/'] $$;
-drop function if exists private.site_address();
+-- Where the site lives. Lichess only accepts a sign-in that came back to this exact address:
+-- change it here if the site moves.
+create or replace function private.site_address() returns text language sql immutable set search_path = '' as
+$$ select 'https://nimajnebula.github.io/chess-tactics-trainer/'::text $$;
 
 -- One request to Chess.com or Lichess: { status, body }, with status 0 when it can't be reached.
 -- Chess.com asks apps to name a contact in the User-Agent: add an email or username here if you like.
@@ -125,26 +123,22 @@ $$;
 
 -- Trades in the one-time code Lichess sent the player back with, asks whose it is, and throws
 -- the key away again.
--- came_from: the site address the player came back to, if it is not the first one.
-drop function if exists public.connect_lichess(text, text);
-create or replace function public.connect_lichess(code text, verifier text, came_from text default null) returns jsonb
+create or replace function public.connect_lichess(code text, verifier text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
-  home text := coalesce(came_from, (private.site_addresses())[1]);
   res jsonb;
   token text;
 begin
   if me is null then raise exception 'Not signed in'; end if;
-  if code is null or code !~ '^[A-Za-z0-9_]+$' or char_length(code) > 1000 or verifier is null or verifier !~ '^[A-Za-z0-9_-]{43,128}$'
-     or home <> all (private.site_addresses()) then
+  if code is null or code !~ '^[A-Za-z0-9_]+$' or char_length(code) > 1000 or verifier is null or verifier !~ '^[A-Za-z0-9_-]{43,128}$' then
     return '{"error": "refused"}';
   end if;
   perform public.my_chess_accounts();
   if not private.may_try(me) then return '{"error": "too_fast"}'; end if;
   res := private.ask('POST', 'https://lichess.org/api/token', null,
     'grant_type=authorization_code&client_id=winning-side&code=' || code || '&code_verifier=' || verifier
-    || '&redirect_uri=' || extensions.urlencode(home::varchar));
+    || '&redirect_uri=' || extensions.urlencode(private.site_address()::varchar));
   if (res->>'status')::int between 400 and 499 then return '{"error": "refused"}'; end if;
   token := res->'body'->>'access_token';
   if token is null then return '{"error": "unreachable"}'; end if;
@@ -174,11 +168,11 @@ create or replace function public.has_chess_account() returns boolean
 language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.chess_connections where user_id = auth.uid()) $$;
 
-revoke all on function private.site_addresses(), private.ask(text, text, text, text), private.chess_accounts_of(uuid),
+revoke all on function private.site_address(), private.ask(text, text, text, text), private.chess_accounts_of(uuid),
   private.may_try(uuid) from public, anon, authenticated;
-revoke all on function public.my_chess_accounts(), public.connect_chesscom(text), public.connect_lichess(text, text, text),
+revoke all on function public.my_chess_accounts(), public.connect_chesscom(text), public.connect_lichess(text, text),
   public.disconnect_chess(text), public.has_chess_account() from public, anon;
-grant execute on function public.my_chess_accounts(), public.connect_chesscom(text), public.connect_lichess(text, text, text),
+grant execute on function public.my_chess_accounts(), public.connect_chesscom(text), public.connect_lichess(text, text),
   public.disconnect_chess(text), public.has_chess_account() to authenticated;
 
 -- Puzzles for everyone (Move of the day, Other players, Survival) now come only from signed-in

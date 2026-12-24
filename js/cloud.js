@@ -145,9 +145,7 @@ export class Cloud {
   }
   loadConnections() { return this.chess('my_chess_accounts'); }
   connectChesscom(username) { return this.chess('connect_chesscom', { username }); }
-  // from: the address the player left from and came back to, when it is not the first one the site had
-  // (a database that has not heard of a second address yet does not know this field).
-  connectLichess(code, verifier, from = '') { return this.chess('connect_lichess', { code, verifier, ...(from ? { came_from: from } : {}) }); }
+  connectLichess(code, verifier) { return this.chess('connect_lichess', { code, verifier }); }
   disconnect(site) { return this.chess('disconnect_chess', { which: site }); }
 
   // Deletes the account for good. The database function (supabase/accounts.sql) removes the
