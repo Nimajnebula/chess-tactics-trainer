@@ -1785,6 +1785,8 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .setup-main > * { margin: 0; }
 .setup-main .signin-form { gap: 16px; }
 .c-forgot { justify-self: start; font-size: 14px; }
+.key code { display: inline-block; padding: 14px 18px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: clamp(16px, 4.6vw, 22px); font-weight: 700; letter-spacing: .04em; user-select: all; }
+.key-row { margin-top: 20px; }
 .setup-main .signin-form button { justify-self: start; min-width: 180px; min-height: 46px; }
 .setup-mode { justify-self: start; }
 .setup-skip { display: grid; gap: 2px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14.5px; }

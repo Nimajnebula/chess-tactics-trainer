@@ -9,8 +9,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
   const shared = []; // shared_puzzles, each with the owner the database notes privately
   const log = [];
-  const mails = []; // { email, link } for each forgotten-password email; the link holds what follows #
-  const jwt = (email) => `h.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.s`;
+  const keys = new Map(); // user id -> their recovery key
   const connections = []; // { user_id, site, user }, as supabase/connect.sql keeps them
   const codeOf = (uid) => `WS-0000000${uid.slice(-1)}`;
   const mine = (uid) => ({ connections: connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user })), code: codeOf(uid) });
@@ -93,33 +92,25 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
         return reply(200, session([...users.values()].find((x) => x.id === id)));
       }
     }
-    if (u.pathname === '/auth/v1/recover') {
-      if (api.noMail) return reply(400, { code: 400, error_code: 'email_address_not_authorized', msg: 'Email address not authorized' });
-      if (api.mailLimit) return reply(429, { code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' });
-      const user = users.get(body.email);
-      if (user) {
-        const access = `${jwt(user.email)}${++n}`;
-        tokens.set(access, user.id);
-        mails.push({ email: user.email, link: `#access_token=${access}&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery` });
-      }
-      return reply(200, {});
-    }
-    if (u.pathname === '/auth/v1/user' && method === 'PUT') {
-      const user = [...users.values()].find((x) => x.id === tokens.get(String(headers.authorization || '').replace('Bearer ', '')));
-      if (!user) return reply(403, { code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' });
-      if (String(body.password).length < 6) return reply(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
-      if (body.password === user.password) return reply(422, { code: 422, error_code: 'same_password', msg: 'New password should be different from the old password.' });
-      user.password = body.password;
-      return reply(200, { id: user.id, email: user.email });
-    }
-    if (u.pathname === '/auth/v1/logout' && u.searchParams.get('scope') === 'global') {
-      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
-      for (const map of [tokens, refresh]) for (const [k, id] of map) if (id === uid) map.delete(k);
-      return reply(204);
-    }
     if (u.pathname === '/auth/v1/logout') {
       tokens.delete(String(headers.authorization || '').replace('Bearer ', ''));
       return reply(204);
+    }
+
+    // supabase/recovery.sql: one key per player, used up when it resets a password.
+    if (u.pathname === '/rest/v1/rpc/make_recovery_key' || u.pathname === '/rest/v1/rpc/reset_password') {
+      if (api.noKeys) return reply(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      const makeKey = (uid) => { const key = `WMWMWMWMWMWMWMW${String(++n).padStart(5, '2')}`.replace(/(.{4})(?=.)/g, '$1-'); keys.set(uid, key.replace(/-/g, '')); return key; };
+      if (u.pathname.endsWith('make_recovery_key')) {
+        const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+        return uid ? reply(200, { key: makeKey(uid) }) : reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      }
+      const user = [...users.values()].find((x) => x.email.toLowerCase() === body.address.trim().toLowerCase());
+      if (body.new_password.length < 6) return reply(200, { error: 'short' });
+      if (!user || !keys.has(user.id) || keys.get(user.id) !== body.recovery_key.toUpperCase().replace(/[^A-Z0-9]/g, '')) return reply(200, { error: 'wrong' });
+      user.password = body.new_password;
+      for (const map of [tokens, refresh]) for (const [k, id] of map) if (id === user.id) map.delete(k);
+      return reply(200, { key: makeKey(user.id) });
     }
 
     // The delete_my_account() function: the player who calls it, and all their rows (the cascade).
@@ -208,7 +199,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false, noConnect: false, noMail: false, mailLimit: false, mails, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
+    noDelete: false, noConnect: false, noKeys: false, keys, noFriends: false, friendships, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.

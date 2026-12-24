@@ -31,10 +31,6 @@ export function authMessage(status, body = {}) {
   if (code === 'weak_password' || /password should be/i.test(msg)) return 'Choose a longer password (at least 6 characters).';
   if (code === 'validation_failed' || /invalid format|unable to validate email/i.test(msg)) return 'That does not look like an email address.';
   if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return 'New accounts are turned off on this site.';
-  // The site's own email service (Supabase, Authentication > Emails > SMTP Settings).
-  if (code === 'over_email_send_rate_limit') return 'Too many emails were asked for just now. Wait a few minutes and try again.';
-  if (code === 'email_address_not_authorized') return 'This site cannot send email yet, so the password cannot be reset.';
-  if (/error sending/i.test(msg)) return 'The email could not be sent. Try again in a few minutes.';
   if (code === 'over_request_rate_limit' || status === 429) return 'Too many tries. Wait a minute and try again.';
   return msg || `Sign-in failed (${status}).`;
 }
@@ -49,28 +45,18 @@ export const CONNECT_ERRORS = {
   last_one: 'Your account needs at least one connected chess account. Connect another one first.',
 };
 
+// What the database answers when a password can't be reset (supabase/recovery.sql), in plain words.
+export const RESET_ERRORS = {
+  wrong: 'That email and recovery key do not go together. Check both and try again.',
+  short: 'Choose a longer password (at least 6 characters).',
+  long: 'That password is too long. Choose one of at most 72 characters.',
+};
+const NO_KEYS = 'Recovery keys are not turned on for this site yet.';
+
 export function checkCredentials(email, password) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return 'Type your email address.';
   if (String(password || '').length < 6) return 'Passwords are at least 6 characters.';
   return null;
-}
-
-export const OLD_LINK = 'That link is too old or was already used. Send yourself a new one here.';
-
-// What the link in an email came back with, read from the part after #: null when this visit is not
-// that, { recovery: { token, email } } to choose a new password, { confirmed: true }, or { error }.
-export function mailReturn(hash) {
-  const q = new URLSearchParams(String(hash || '').replace(/^#/, ''));
-  if (q.get('error_description')) return { error: q.get('error_code') === 'otp_expired' ? OLD_LINK : `${q.get('error_description')}.` };
-  const token = q.get('access_token');
-  if (!token) return null;
-  if (q.get('type') !== 'recovery') return { confirmed: true };
-  try {
-    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { email } = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0))));
-    if (email) return { recovery: { token, email } };
-  } catch {}
-  return { error: OLD_LINK };
 }
 
 export class Cloud {
@@ -100,9 +86,9 @@ export class Cloud {
     return { apikey: this.cfg.key, Authorization: `Bearer ${token || this.cfg.key}`, ...extra };
   }
 
-  async auth(path, body, token, method = 'POST') {
+  async auth(path, body, token) {
     const res = await this.fetch(`${this.cfg.url}/auth/v1/${path}`, {
-      method,
+      method: 'POST',
       headers: this.headers(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body ?? {}),
     });
@@ -110,7 +96,6 @@ export class Cloud {
     if (!res.ok) {
       const err = new Error(authMessage(res.status, data));
       err.status = res.status;
-      err.code = data.error_code || '';
       throw err;
     }
     return data;
@@ -143,20 +128,30 @@ export class Cloud {
     if (s?.access_token) await this.auth('logout', {}, s.access_token).catch(() => {});
   }
 
-  // A forgotten password: Supabase emails a link that comes back to the site (the project's Site
-  // URL). It answers the same whether or not the address has an account, so nobody can find out.
-  async forgot(email) { await this.auth('recover', { email: email.trim() }); }
-
-  // Saves the new password with the token from that link, signs every device out, and signs in here.
-  async newPassword({ token, email }, password) {
+  // A new recovery key for the signed-in player (supabase/recovery.sql). It is told once and never
+  // saved here; the key before it stops working.
+  async makeKey() {
     try {
-      await this.auth('user', { password }, token, 'PUT');
+      return (await this.rest('rpc/make_recovery_key', { method: 'POST', body: {}, answer: true })).key;
     } catch (err) {
-      if (err.status === 401 || err.status === 403) throw Object.assign(new Error(OLD_LINK), { code: 'old_link' });
-      if (err.code !== 'same_password') throw err; // remembered after all: just sign in with it
+      if (err.status === 404) err.message = NO_KEYS;
+      else if (err.status) err.message = `No new key was made: the account service answered with an error (${err.status}). Try again in a minute.`;
+      throw err;
     }
-    await this.auth('logout?scope=global', {}, token).catch(() => {});
-    return this.signIn(email, password);
+  }
+
+  // Signed out with the password forgotten: the key gives a new one. Resolves with the next key.
+  async resetPassword(email, key, password) {
+    const res = await this.fetch(`${this.cfg.url}/rest/v1/rpc/reset_password`, {
+      method: 'POST',
+      headers: this.headers(null, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ address: email.trim(), recovery_key: key, new_password: password }),
+    });
+    const r = await res.json().catch(() => ({}));
+    if (res.status === 404) throw new Error(NO_KEYS);
+    if (!res.ok) throw new Error(`The password was not changed: the account service answered with an error (${res.status}). Try again in a minute.`);
+    if (!r.key) throw new Error(RESET_ERRORS[r.error] || 'That did not work. Try again.');
+    return r.key;
   }
 
   // Connected chess accounts (supabase/connect.sql). Each call resolves with the list as it is now.

@@ -1,10 +1,10 @@
-// A forgotten password, in a real browser against a pretend Supabase (test/fake-supabase.mjs):
-// asking for the email, the link in it, the new password, old links, and a browser where someone
-// else is signed in.
+// Recovery keys, in a real browser against a pretend Supabase (test/fake-supabase.mjs): the key a new
+// account gets, a new password with it, and a new key from Settings.
 // Run: node test/e2e-password.mjs   (needs playwright and Chrome; starts python's http.server on :8843)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fakeSupabase } from './fake-supabase.mjs';
 
@@ -18,7 +18,6 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 const errors = [];
 const sb = fakeSupabase();
-const signUp = async (email, password) => (await sb.fetch('https://demo.supabase.co/auth/v1/signup', { method: 'POST', headers: { apikey: 'k' }, body: JSON.stringify({ email, password }) })).json();
 
 async function open(viewport = { width: 1280, height: 860 }) {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' });
@@ -34,87 +33,113 @@ async function open(viewport = { width: 1280, height: 860 }) {
   return { ctx, page, go, said, shot };
 }
 
+const KEY = /^([A-Z0-9]{4}-){4}[A-Z0-9]{4}$/;
+const fill = async (p, email, key, password) => { await p.fill('#c-email-in', email); await p.fill('#c-key', key); await p.fill('#c-pass', password); await p.click('#c-reset'); };
+const saved = (p) => p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+
 try {
-  await signUp('ben@example.com', 'secret1');
-  const other = await signUp('other@example.com', 'secret2');
-
-  const { ctx, page, go, said, shot } = await open();
-  await go('#account/sign-in');
+  /* ---------- A new account gets its key ---------- */
+  const { ctx, page, go, shot } = await open();
+  await go('#account/create');
   await page.fill('#c-email-in', 'ben@example.com');
-  await shot('sign-in');
-  await page.click('#c-forgot');
-  await page.waitForSelector('#c-send');
-  check(await page.inputValue('#c-email-in') === 'ben@example.com' && await page.locator('#c-pass').count() === 0, 'Forgot your password? asks only for the email, with the one already typed');
-  await page.fill('#c-email-in', 'ben');
-  await page.click('#c-send');
-  await said(/Type your email address/);
-  check(sb.mails.length === 0, 'something that is not an address sends nothing');
-  sb.noMail = true;
-  await page.fill('#c-email-in', 'ben@example.com');
-  await page.click('#c-send');
-  await said(/cannot send email yet/);
-  check(true, 'before the email service is set up, it says so');
-  sb.noMail = false;
-  await page.click('#c-send');
-  await said(/If ben@example\.com has an account/);
-  check(sb.mails.length === 1, 'the email is sent');
-  await shot('forgot');
+  await page.fill('#c-pass', 'secret1');
+  await page.click('#c-up');
+  await page.waitForSelector('#key-text');
+  const key = await page.textContent('#key-text');
+  check(KEY.test(key), 'creating an account shows its recovery key');
+  await shot('key');
+  check(!(await saved(page)).includes(key), 'the key is not saved in the browser');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('#key-copy');
+  await page.waitForFunction(() => document.getElementById('key-said').textContent === 'Copied.');
+  check(await page.evaluate(() => navigator.clipboard.readText()) === key, 'Copy copies it');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#key-save')]);
+  check(readFileSync(await file.path(), 'utf8').includes(key), 'Download saves it in a file');
+  await page.click('#key-done');
+  await page.waitForSelector('.setup form[data-site="chesscom"]');
+  check(true, 'then setting up goes on with a chess account');
+  await page.goBack();
+  await page.waitForSelector('#c-newkey');
+  check(await page.locator('#key-text').count() === 0, 'the key is shown once: going back leads to Settings');
 
-  await go(sb.mails[0].link);
-  await page.waitForSelector('#c-new');
-  check(!page.url().includes('access_token') && /ben@example\.com/.test(await page.textContent('.setup .lede')), 'its link leads to choosing a new password, names the account, and leaves the address bar');
-  check(!(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).includes('ben@example'), 'and the key in the link is not saved');
-  await shot('new-password');
-  await page.fill('#c-pass', '123');
-  await page.click('#c-new');
-  await said(/at least 6 characters/);
-  check(sb.users.get('ben@example.com').password === 'secret1', 'too short a password is refused');
-  await page.fill('#c-pass', 'better22');
-  await page.click('#c-new');
-  await page.waitForFunction(() => location.hash === '#account/link');
-  check(sb.users.get('ben@example.com').password === 'better22' && await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.session')).user.email) === 'ben@example.com', 'the new password is saved, and you are signed in');
-  await page.reload();
-  await page.goto(`${URL_}#settings`);
-  await page.waitForSelector('#c-email');
-  check(await page.textContent('#c-email') === 'ben@example.com', 'and still are after a reload');
-  await ctx.close();
-
+  /* ---------- Forgot your password? on another device ---------- */
   {
-    const { ctx: c2, page: p, go: g, said: s } = await open({ width: 375, height: 700 });
-    await g('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
-    await s(/too old or was already used/);
-    check(await p.isVisible('#c-send') && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'an old link leads to sending a new one, also on a phone');
-    await g(sb.mails[0].link);
-    await p.fill('#c-pass', 'third333');
-    await p.click('#c-new');
-    await s(/too old or was already used/);
-    check(await p.inputValue('#c-email-in') === 'ben@example.com' && sb.users.get('ben@example.com').password === 'better22', 'a link that was used already changes nothing');
-    await g('#account/new-password');
-    await p.waitForSelector('#c-send');
-    check(true, 'without a link there is no new password to choose');
+    const { ctx: c2, page: p, go: g, said: s, shot: pic } = await open({ width: 375, height: 700 });
+    await g('#account/sign-in');
+    await p.fill('#c-email-in', 'ben@example.com');
+    await pic('sign-in');
+    await p.click('#c-forgot');
+    await p.waitForSelector('#c-reset');
+    check(await p.inputValue('#c-email-in') === 'ben@example.com', 'Forgot your password? keeps the email already typed');
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and fits a phone');
+    await pic('forgot');
+    await fill(p, 'ben@example.com', '', 'better22');
+    await s(/Type your recovery key/);
+    await fill(p, 'ben@example.com', key, '123');
+    await s(/at least 6 characters/);
+    await fill(p, 'ben@example.com', 'AAAA-BBBB', 'better22');
+    await s(/do not go together/);
+    check(sb.users.get('ben@example.com').password === 'secret1' && await p.inputValue('#c-email-in') === 'ben@example.com', 'without the right key nothing changes, and the email stays typed');
+    sb.noKeys = true;
+    await fill(p, 'ben@example.com', key, 'better22');
+    await s(/not turned on/);
+    sb.noKeys = false;
+    await fill(p, 'ben@example.com', key.toLowerCase(), 'better22');
+    await p.waitForSelector('#key-text');
+    const next = await p.textContent('#key-text');
+    check(sb.users.get('ben@example.com').password === 'better22' && KEY.test(next) && next !== key, 'the right key sets the new password and shows the next key');
+    check(await p.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.session')).user.email) === 'ben@example.com', 'and signs you in');
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the key fits a phone');
+    await pic('next-key');
+
+    /* ---------- Settings: a new key, for accounts from before too ---------- */
+    await g('#settings');
+    await p.waitForSelector('#c-newkey');
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Settings fits a phone');
+    sb.noKeys = true;
+    await p.click('#c-newkey');
+    await p.waitForFunction(() => /not turned on/.test(document.getElementById('acct-msg')?.textContent || ''));
+    await pic('settings');
+    sb.noKeys = false;
+    await p.click('#c-newkey');
+    await p.waitForSelector('#key-text');
+    check(await p.textContent('#key-text') !== next && !(await p.textContent('.setup')).includes('Step '), 'Settings makes a new key');
+    await p.click('#key-done');
+    await p.waitForSelector('#c-newkey');
+    check(true, 'and goes back to Settings');
     await c2.close();
   }
+
+  /* ---------- Signing in fails right after the change ---------- */
   {
-    // Someone else is signed in on this computer, with a puzzle of theirs.
-    const { ctx: c3, page: p, go: g } = await open();
-    const puzzle = { id: 'theirs', gameId: 'x', site: 'Chess.com', user: 'Other', opponent: 'R', userColor: 'w', ply: 12, moveNo: 18, fen: 'q3k3/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', solution: ['d5c7'], bestSan: 'Nc7+', category: 'blunder', themes: [], playedWin: 30, bestWin: 98, box: 0, due: 0, attempts: 0, solved: 0, added: 1, mt: 1 };
-    await p.addInitScript(([s, z]) => {
-      if (!location.href.startsWith('http') || localStorage.getItem('tactics-trainer.v1')) return;
-      localStorage.setItem('tactics-trainer.session', JSON.stringify(s));
-      localStorage.setItem('tactics-trainer.v1', JSON.stringify({ puzzles: { theirs: z }, games: {}, analysed: {}, autoCheck: false, cloud: { user: s.user.id, cursor: {} }, dirty: { p: { theirs: 1 }, g: {}, profile: 0 } }));
-    }, [{ ...other, expires_at: Date.now() + 3600000 }, puzzle]);
-    await sb.fetch('https://demo.supabase.co/auth/v1/recover', { method: 'POST', headers: { apikey: 'k' }, body: JSON.stringify({ email: 'ben@example.com' }) });
-    await g(sb.mails.at(-1).link);
-    await p.waitForSelector('#c-new');
-    await p.fill('#c-pass', 'fourth44');
-    await p.click('#c-new');
-    await p.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.session') || '{}').user?.email === 'ben@example.com');
-    await p.waitForFunction(() => location.hash === '#account/link');
-    const ben = sb.users.get('ben@example.com').id;
-    const rows = sb.tables.user_puzzles;
-    check(rows.some((r) => r.id === 'theirs' && r.user_id === other.user.id) && !rows.some((r) => r.id === 'theirs' && r.user_id === ben), "someone else signed in here: their puzzles are saved to their account and do not end up in yours");
+    const { ctx: c3, page: p, go: g, said: s } = await open();
+    const now = [...sb.keys.values()][0];
+    let down = true;
+    await p.route('**/auth/v1/token?grant_type=password', (r) => (down ? r.fulfill({ status: 500, body: '{}' }) : r.fallback()));
+    await g('#account/forgot');
+    await fill(p, 'ben@example.com', now, 'third333');
+    await s(/Your password is changed/);
+    down = false;
+    await p.fill('#c-pass', 'third333');
+    await p.click('#c-in');
+    await p.waitForSelector('#key-text');
+    check(await p.textContent('#key-text').then((k) => k.replace(/-/g, '')) === [...sb.keys.values()][0], 'if signing in fails after the change, the form asks again, and the next key is still shown');
     await c3.close();
   }
+
+  /* ---------- Before supabase/recovery.sql is run ---------- */
+  {
+    const { ctx: c4, page: p, go: g } = await open();
+    sb.noKeys = true;
+    await g('#account/create');
+    await p.fill('#c-email-in', 'early@example.com');
+    await p.fill('#c-pass', 'secret1');
+    await p.click('#c-up');
+    await p.waitForSelector('.setup form[data-site="chesscom"]');
+    check(true, 'without the script, creating an account still works');
+    await c4.close();
+  }
+  await ctx.close();
   check(errors.length === 0, `no errors on any page ${errors.join(' | ')}`);
 } catch (e) { check(false, e.stack); } finally {
   await browser.close();
