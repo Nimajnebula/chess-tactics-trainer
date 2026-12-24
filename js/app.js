@@ -13,7 +13,6 @@ import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
 import { initThreats, showThreats, threatsNow, threatData, findOne } from './threat-view.js';
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
-import { renderWeaknesses, wireWeaknesses } from './weaknesses-view.js';
 import { renderProfile } from './profile-view.js';
 import { renderPractice } from './practice-view.js';
 import { emptyHtml, markEmpty } from './empty.js';
@@ -84,12 +83,19 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
-// Your play holds what used to be two pages of their own. Their addresses open it at that section.
+// Pages that are a part of another one now: their old addresses open it at that part.
 const PARTS = { weaknesses: 'profile', daily: 'practice' };
-const YOU_VIEWS = ['profile', 'week', 'openings', 'clock'];
-const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', scorecard: 'you', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
+const PART_AT = { weaknesses: 'yo-habits', daily: 'potw' };
+const YOU_VIEWS = ['profile', 'scorecard', 'openings', 'clock'];
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'clock', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
+// What the browser's tab and history say, so two open pages can be told apart.
+const PAGE_NAMES = {
+  home: 'Today', train: 'Puzzles', done: 'Your session', practice: 'Practice', survival: 'Survival', import: 'Add games', analysis: 'Your games',
+  masters: 'Master games', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Opening practice', threats: 'Spot the threat', library: 'Browse puzzles',
+  profile: 'You', scorecard: 'Tactics', openings: 'Openings', clock: 'Clock', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
+};
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -102,6 +108,7 @@ function route() {
   if (lastHash !== null && moved) toTop();
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
+  if (name === 'week') { location.replace(`#profile${arg ? `/${arg}` : ''}`); return; } // Your week is the top of You now
   const fromFriend = name === 'p'; // #p/… is a puzzle a friend sent, played on Train
   if (fromFriend) name = 'train';
   const part = PARTS[name] ? name : null;
@@ -111,6 +118,7 @@ function route() {
   const inDay = (v === 'train' && onDay) || (['threats', 'endgames'].includes(v) && arg && daySteps.at(v === 'threats' ? 'threat' : 'endgame', decodeURIComponent(arg)));
   const section = inDay ? 'home' : SECTION[v] || v;
   document.documentElement.dataset.page = v;
+  document.title = `${part === 'daily' ? 'Move of the day' : PAGE_NAMES[v]} | Winning Side`;
   if (v !== 'analysis') document.documentElement.removeAttribute('data-reviewing'); // a game left open there must not hide the top of this page
   document.querySelectorAll('.side a[data-view]').forEach((a) => {
     a.classList.toggle('on', a.dataset.view === section);
@@ -132,7 +140,6 @@ function route() {
   if (v === 'profile') renderPlay(arg);
   if (v === 'clock') renderClock(practiceSet);
   youTabs(v);
-  if (v === 'week') { location.replace(`#profile${arg ? `/${arg}` : ''}`); return; }
   if (v === 'friends') showFriends();
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
@@ -154,7 +161,7 @@ function route() {
   else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
   if (part && moved) stayHere();
-  if (part && moved) $(part === 'daily' ? 'potw' : part).scrollIntoView();
+  if (part && moved) $(PART_AT[part])?.scrollIntoView();
 }
 addEventListener('hashchange', route);
 const drawPractice = () => renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: openCount(finishList().list), threats: threatsNow(), waiting: waitingPuzzle() });
@@ -164,16 +171,12 @@ function whenWaiting(view, draw) {
   loadLevel().then(() => { if (!$(`view-${view}`).hidden) draw(); }).catch((e) => console.warn(e));
 }
 
-// Your play: the numbers, then what is behind them. Without games there is only the first part.
+// You: the headline, then the overview. Without games there is only what the page will show.
 function renderPlay(back) {
-  const any = renderProfile();
-  $('weaknesses').hidden = true;
-  $('pf-body').hidden = any; $('pf-end').hidden = true;
-  $('yo-body').hidden = !any;
-  if (any) renderYou(back, practiceSet);
+  if (renderProfile()) renderYou(back, practiceSet);
 }
-// Your play: a switch between Chess.com and Lichess, shown when your games come from both, plus
-// All games when both accounts are linked. One choice for the three pages; picking one draws the page again.
+// You: a switch between Chess.com and Lichess, shown when your games come from both, plus
+// All games when both accounts are linked. One choice for its four tabs; picking one draws the page again.
 function siteSwitches() {
   const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), store.accounts());
   document.querySelectorAll('.site-seg:not(#rv-site)').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
@@ -1663,7 +1666,7 @@ function renderLibrary() {
         <button type="button" class="pc-del" data-del="${esc(p.id)}" aria-label="Delete puzzle" title="Delete">✕</button></div>
       <div class="pc-top"><span class="chip ${p.category}">${chipLabel(p).replace('Critical positional move', 'Positional')}</span><span class="when${p.attempts ? '' : ' new'}">${playLabel(p)}</span></div>
       <b class="pz-game" title="${when(p)}">${who(p)}</b>
-      <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
+      <div class="pc-foot"><span class="pc-move">${move(p)}</span><span class="mastery" role="img" title="Learned ${p.box || 0} of 5" aria-label="Learned ${p.box || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i${i <= (p.box || 0) ? ' class="on"' : ''}></i>`).join('')}</span></div>
     </li>`).join('')}</ul>`;
 }
 $('lib-summary').addEventListener('click', (e) => {
@@ -1830,7 +1833,6 @@ safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.
 safely('Analysis', () => initReview({ onChange: () => { badges(); if (cur && isSolved(store.get(cur.p.id) || {})) cur = null; } }));
 safely('Openings', wireOpenings);
-safely('Weaknesses', wireWeaknesses);
 safely('Scorecard', wireScorecard);
 safely('Your play', wireYou);
 safely('Settings', wireSettings);

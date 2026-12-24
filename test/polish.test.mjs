@@ -41,7 +41,7 @@ test('four words and your own link are the whole menu, the same on a phone', () 
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)"[^>]*>([\w ]+)</g)].map((m) => [m[1], m[2]]),
     [['home', 'Today'], ['practice', 'Practice'], ['analysis', 'Your games'], ['you', 'You']]);
-  assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings">/);
+  assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me"/);
   assert.doesNotMatch(html + app, /more-sheet|nav-more/);
 });
 
@@ -77,21 +77,21 @@ test('the site is called Winning Side', () => {
 
 const menu = (name) => {
   const part = html.slice(html.indexOf(`<div class="menu" id="menu-${name}"`));
-  return [...part.slice(0, part.indexOf('\n</div>')).matchAll(/<a href="#(\w+)" data-sub="(\w+)"[^>]*><b>([^<]+)<\/b> <span>([^<]+)<\/span><\/a>/g)].map((m) => m.slice(1));
+  return [...part.slice(0, part.indexOf('\n</div>')).matchAll(/<a href="#(\w+)" data-sub="(\w+)"[^>]*><b>([^<]+)<\/b>(?: <span>([^<]+)<\/span>)?<\/a>/g)].map((m) => m.slice(1));
 };
-test('Practice and You open a menu with every page that has no word of its own', () => {
-  assert.deepEqual(menu('practice').map((m) => m[2]), ['Puzzles', 'Browse puzzles', 'Spot the threat', 'Unfinished wins', 'Survival', 'Endgames', 'Master games', 'Opening practice', 'Move of the day']);
-  assert.deepEqual(menu('you').map((m) => m[2]), ['Your play', 'Your week', 'Tactics score', 'Opening results', 'Friends', 'Settings', 'How it works']);
-  assert.ok(html.indexOf('data-sub="friends"') > html.indexOf('id="menu-site"'), 'Friends is under The site');
-  for (const name of ['practice', 'you']) {
+test('Practice opens a menu in three short lists, and your name one with the rest', () => {
+  assert.deepEqual(menu('practice').map((m) => m[2]), ['Puzzles', 'Spot the threat', 'Unfinished wins', 'Opening practice', 'Endgames', 'Master games', 'Survival', 'Move of the day']);
+  assert.deepEqual([...html.matchAll(/<section aria-labelledby="menu-\w+"><p id="menu-\w+">([^<]+)<\/p>/g)].map((m) => m[1]), ['Your games', 'Study', 'Challenges']);
+  assert.deepEqual(menu('me').map((m) => m[2]), ['Friends', 'Settings', 'How it works']);
+  for (const name of ['practice', 'me']) {
     assert.match(html, new RegExp(`data-menu="${name}" role="button" aria-expanded="false" aria-controls="menu-${name}"`));
     for (const [href, sub] of menu(name)) assert.equal(href, sub);
   }
 });
 
 test('no two pages have the same name, and each says in a few words what it is', () => {
-  const all = [...menu('practice'), ...menu('you')];
-  const names = [...all.map((m) => m[2]), 'Today', 'Practice', 'Your games', 'You'];
+  const all = menu('practice');
+  const names = [...all, ...menu('me')].map((m) => m[2]).concat(['Today', 'Practice', 'Your games', 'You']);
   assert.equal(new Set(names).size, names.length);
   assert.ok(!names.includes('Train') && !names.includes('Openings'));
   assert.equal(new Set(all.map((m) => m[3])).size, all.length);
@@ -101,13 +101,12 @@ test('no two pages have the same name, and each says in a few words what it is',
 test('every page in a menu exists, and is marked under the word that opens it', () => {
   const views = app.match(/const VIEWS = \[(.*?)\]/)[1];
   const section = app.slice(app.indexOf('const SECTION'), app.indexOf('const VIEWS'));
-  const you = app.match(/const YOU_VIEWS = \[(.*?)\]/)[1];
   for (const [v] of menu('practice')) {
     if (v === 'daily') continue; // a part of the Practice page
     assert.ok(views.includes(`'${v}'`), v);
     assert.match(section, new RegExp(`\\b${v}: 'practice'`), v);
   }
-  for (const [v] of menu('you')) if (v !== 'settings') assert.ok(you.includes(`'${v}'`) || new RegExp(`\\b${v}: 'you'`).test(section), v);
+  for (const v of ['friends', 'how']) assert.match(section, new RegExp(`\\b${v}: 'settings'`), v);
   assert.match(app, /daily: 'practice'/);
 });
 
@@ -121,10 +120,11 @@ test('Move of the day lives on Practice, not beside the board', () => {
   assert.equal(html.match(/id="potw"/g).length, 1);
 });
 
-test('Strengths & weaknesses links to the scorecard instead of holding it', () => {
-  const js = readFileSync(new URL('../js/weaknesses-view.js', import.meta.url), 'utf8');
-  assert.match(js, /href="#scorecard"/);
-  assert.doesNotMatch(js, /<table class="stack score">/);
+test('You opens on an overview that says one thing to work on, with one main button', () => {
+  const js = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
+  assert.equal(js.match(/btn primary/g).length, 1);
+  assert.match(js, /Work on: /);
+  assert.doesNotMatch(js, /<table/);
 });
 
 // Cleaner pass (v3), from the Figma mockup.
@@ -174,9 +174,11 @@ test('one card style: 16px corners and the softer shadow', () => {
   assert.match(last, /\.home-train, \.home \.potw-card, \.potw-card, \.sc-focus, \.how, \.form \{ border-radius: var\(--r\); \}/);
 });
 
-test('Today has no grid of links: every report is in the menu', () => {
+test('Today has no grid of links: every report is a tab of You', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
-  for (const v of ['week', 'scorecard', 'openings', 'endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  const you = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
+  for (const v of ['profile', 'scorecard', 'openings', 'clock']) assert.match(you, new RegExp(`\\['${v}', '\\w+'\\]`), v);
   assert.match(html, /<a href="#masters" data-sub="masters"/);
 });
 

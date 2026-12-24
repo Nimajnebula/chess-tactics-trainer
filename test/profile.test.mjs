@@ -92,24 +92,28 @@ test('latest rating on each site comes from the newest game', () => {
 
 /* ---------- Your numbers, not other people's ---------- */
 test('no page about you compares you with a named player', () => {
-  const src = ['js/profile.js', 'js/profile-view.js', 'js/skills.js', 'js/weaknesses-view.js', 'js/week-view.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  const src = ['js/profile.js', 'js/profile-view.js', 'js/skills.js', 'js/weaknesses-view.js', 'js/you-view.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
   for (const name of ['Tal', 'Petrosian', 'Kasparov', 'Karpov', 'Capablanca', 'Carlsen', 'Lasker', 'Nakamura', 'Bluebaum', 'Firouzja', 'Caruana', 'Gukesh', 'Karjakin']) assert.doesNotMatch(src, new RegExp(`\\b${name}\\b`), name);
   assert.doesNotMatch(src, /play like|style like|learn from/i);
   for (const a of AREAS) assert.ok(!a.model && !a.known, a.key);
 });
 
 /* ---------- Page wiring ---------- */
-test('the Profile page has its own view, first of the You pages', () => {
+test('You is one page with four tabs, and the old addresses still lead there', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(html, /<section id="view-profile" class="view" hidden>/);
-  assert.match(html, /id="pf-body"/);
-  assert.match(html, /<a href="#profile" data-view="you" data-menu="you"/);
-  assert.match(html, /<div class="menu" id="menu-you"[^>]*>\s*<p id="menu-play">How you play<\/p>\s*<div[^>]*>\s*<a href="#profile"/, 'Your play comes first in the You menu');
-  assert.match(app, /const YOU_VIEWS = \['profile', 'week', 'openings', 'friends'\];/);
-  assert.match(app, /if \(v === 'profile'\) renderPlay\(\);/);
-  assert.match(app, /const PARTS = \{ weaknesses: 'profile', clock: 'profile', daily: 'practice' \};/);
-  for (const id of ['weaknesses', 'clock']) assert.match(html, new RegExp(`<section id="${id}" class="pf-part"`), id);
+  assert.match(html, /<a href="#profile" data-view="you">You<\/a>/);
+  assert.doesNotMatch(html, /id="menu-you"|id="view-week"/);
+  assert.match(app, /const YOU_VIEWS = \['profile', 'scorecard', 'openings', 'clock'\];/);
+  assert.equal(html.match(/<div data-you-tabs><\/div>/g).length, 4);
+  for (const v of ['profile', 'scorecard', 'openings', 'clock']) {
+    const view = html.slice(html.indexOf(`id="view-${v}"`), html.indexOf('\n  <section', html.indexOf(`id="view-${v}"`)));
+    assert.match(view, /data-you-tabs/, v);
+  }
+  assert.match(app, /if \(v === 'profile'\) renderPlay\(arg\);/);
+  assert.match(app, /const PARTS = \{ weaknesses: 'profile', daily: 'practice' \};/);
+  assert.match(app, /if \(name === 'week'\) \{ location\.replace\(`#profile/);
 });
 
 test('the profile page text uses American spelling', () => {

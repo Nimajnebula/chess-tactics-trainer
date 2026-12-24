@@ -2,15 +2,16 @@
 // with players of your rating. Tactics, Openings and Clock are its other tabs.
 import * as store from './store.js';
 import { yourPlay } from './your-play.js';
-import { loadMotifs, focusFor } from './weaknesses-view.js';
+import { loadMotifs, saveMotifs, focusFor } from './weaknesses-view.js';
 import { weekReport, weekRange, rangeText, pointsText } from './week.js';
-import { pointsShare } from './profile.js';
+import { bandOf, pointsShare } from './profile.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
-import { trendText, skillProfile } from './skills.js';
-import { bandOf } from './profile.js';
+import { trendText, skillProfile, scaleText } from './skills.js';
+import { plain } from './profile-view.js';
+import { carryLine } from './carry-over-view.js';
 import { isSolved } from './library.js';
-import { miniBoardHtml, dayText } from './lounge.js';
+import { miniBoardHtml } from './lounge.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -43,7 +44,9 @@ export function renderYou(arg, onPractice) {
   const r = weekReport({ games, puzzles, rating: store.puzzleRating(), back });
   const weak = coreWeaknesses(games, puzzles, {});
   const strong = coreStrengths(games, puzzles, {}, undefined, weak);
-  const areas = [...skillProfile(games, puzzles).areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+  saveMotifs(puzzles);
+  const prof = skillProfile(games, puzzles);
+  const areas = [...prof.areas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
 
   const shares = weeklyShares(games);
   const chart = `<ol class="yo-weeks" aria-label="Share of the points, week by week">${shares.map((w) => `<li${w.back === back ? ' class="on"' : ''}><a href="#profile${w.back ? `/${w.back}` : ''}" aria-label="${esc(rangeText(w.range))}: ${w.share == null ? 'no games' : `${w.share}% from ${w.n} games`}"${w.back === back ? ' aria-current="true"' : ''}>
@@ -59,12 +62,12 @@ export function renderYou(arg, onPractice) {
       <div class="wr-boards">${r.fix.map((p) => `<button type="button" class="pc-board" data-you="week" data-first="${esc(p.id)}" aria-label="Play the position from your game against ${esc(p.opponent || 'your opponent')}">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span>${esc(p.opponent || 'Your game')}</span></button>`).join('')}</div>
       <div class="acts"><button type="button" class="btn primary" data-you="week">${r.fix.length === 1 ? 'Solve it' : `Solve these ${['', '', 'two', 'three'][r.fix.length]}`}</button></div>`;
 
-  // A plain row: what it is, how often, and a way to practice it.
+  // A row: what it is, how often, and a way to practice it. It opens to say what to do about it.
   const row = (f, good) => {
     const ids = f.puzzles || [], left = ids.filter((id) => { const p = store.get(id); return p && !isSolved(p); }).length;
     if (!good && ids.length) sets.set(f.key, { title: f.title, ids, focus: focusFor(...f.key.split(':')) });
     const tr = good ? null : trendText(f.trend);
-    return `<li><div><b>${esc(f.title)}</b><span>${esc(f.stat)}${tr && tr.dir !== 'same' && !/No clear/.test(tr.label) ? `, ${tr.label.toLowerCase()}` : ''}</span></div>${!good && ids.length ? `<button type="button" class="txt u" data-you="${esc(f.key)}">Practice ${left || ids.length}</button>` : ''}</li>`;
+    return `<li><details><summary><b>${esc(f.title)}</b><span>${esc(f.stat)}${tr && tr.dir !== 'same' && !/No clear/.test(tr.label) ? `, ${tr.label.toLowerCase()}` : ''}</span></summary><p>${esc(f.advice)}</p></details>${!good && ids.length ? `<button type="button" class="txt u" data-you="${esc(f.key)}">Practice ${left || ids.length}</button>` : ''}</li>`;
   };
   $('yo-body').innerHTML = `
     <div class="yo-two yo-top">
@@ -73,10 +76,13 @@ export function renderYou(arg, onPractice) {
     </div>
     <div class="yo-two">
       <section id="yo-areas"><h2>Against players of your rating</h2><p>50 is level.</p>
-        <div class="bars">${areas.map((a) => { const v = a.rating, name = a.name.replace(/\s*\(.*\)$/, ''); return `<div class="split-bar ${bandOf(v)}"><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? 'too few games'}">${v == null ? '<em>Too few games</em>' : `<i style="width:${v}%"></i><b style="right:${100 - v}%">${v}</b>`}</div></div>`; }).join('')}</div></section>
+        <div class="bars">${areas.map((a) => { const v = a.rating, name = plain(a.name); return `<div class="split-bar ${bandOf(v)}" data-area="${a.key}"><span>${esc(name)}</span><div role="img" aria-label="${esc(name)}: ${v ?? 'too few games'}">${v == null ? '<em>Too few games</em>' : `<i style="width:${v}%"></i><b style="right:${100 - v}%">${v}</b>`}</div></div>`; }).join('')}</div>
+        ${prof.rated ? `<details class="how-calc pf-behind"><summary>The numbers behind these</summary><p class="meta">${esc(scaleText(prof))}</p><dl>${prof.areas.map((a) => `<div data-area="${a.key}"><dt>${esc(plain(a.name))}</dt><dd>${esc(a.line)}${a.early ? ' Few games so far, so this is an early estimate.' : ''}</dd></div>`).join('')}</dl></details>` : ''}
+        ${prof.older ? `<p class="meta pf-older">${prof.older === 1 ? '1 game was' : `${prof.older} games were`} analyzed before these numbers got more precise. <a href="#import">Import ${prof.older === 1 ? 'it' : 'them'} again</a> for sharper ones.</p>` : ''}</section>
       <section id="yo-habits"><h2>What keeps happening</h2><p>In your last ${games.length} games.</p>
         <h3>Costing you</h3><ul class="yo-rows">${weak.core.map((f) => row(f)).join('') || '<li>Nothing yet.</li>'}</ul>
-        <h3>Working for you</h3><ul class="yo-rows">${strong.core.map((f) => row(f, true)).join('') || '<li>Nothing clear yet.</li>'}</ul></section>
+        <h3>Working for you</h3><ul class="yo-rows">${strong.core.map((f) => row(f, true)).join('') || '<li>Nothing clear yet.</li>'}</ul>
+        ${carryLine(games, puzzles, {})}</section>
     </div>`;
 }
 

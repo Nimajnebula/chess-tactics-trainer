@@ -3348,6 +3348,11 @@ button, a, summary, select, label { touch-action: manipulation; }
 #view-profile .you-tabs { margin-top: -32px; }
 .you-tabs a { display: inline-flex; align-items: center; min-height: 60px; color: var(--ink); font-weight: 500; text-decoration: none; } .you-tabs a.on { font-weight: 700; } .you-tabs a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .you-tabs a.on { box-shadow: inset 0 -3px 0 var(--ink); }
+/* The tabs stay where they are from one page of You to the next. */
+@media (min-width: 861px) {
+  #view-profile > .head { min-height: 385px; } :is(#view-scorecard, #view-openings, #view-clock) > .head { min-height: 361px; align-items: end; }
+  #view-profile:has(.empty-page) > .head { min-height: 271px; } :is(#view-scorecard, #view-openings, #view-clock)[data-empty] > .head { min-height: 247px; }
+}
 .yo-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px 80px; }
 .yo-two + .yo-two { margin-top: 72px; }
 .yo-two section > p { margin: 0 0 24px; }
@@ -3365,8 +3370,13 @@ button, a, summary, select, label { touch-action: manipulation; }
 #yo-body .pc-board, #yo-body .pc-board:hover { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: 400 16px/1.4 var(--body-font); text-align: left; }
 .yo-rows { margin: 0 0 32px; padding: 0; list-style: none; }
 .yo-rows li { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.yo-rows :is(b, span) { display: block; } .yo-rows b { font-size: 18px; font-weight: 600; line-height: 1.3; } .yo-rows span { color: var(--muted); font-size: 16px; } .yo-rows .txt { flex: none; }
+.yo-rows :is(b, span) { display: block; } .yo-rows b { font-size: 18px; font-weight: 600; line-height: 1.3; } .yo-rows span { color: var(--muted); font-size: 16px; } .yo-rows .txt { flex: none; min-width: 104px; text-align: right; }
 .yo-weeks u { text-decoration: none; }
+/* A row opens to say what to do about it. */
+.yo-rows details { flex: 1; min-width: 0; } .yo-rows summary { position: relative; padding: 6px 28px 6px 0; cursor: pointer; list-style: none; } .yo-rows summary::-webkit-details-marker { display: none; }
+.yo-rows summary::after { content: ""; position: absolute; top: 50%; right: 8px; width: 8px; height: 8px; margin-top: -7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.yo-rows details[open] summary::after { margin-top: -2px; transform: rotate(-135deg); } .yo-rows summary:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.yo-rows details p { margin: 0 0 10px; max-width: 46ch; }
 [data-page=settings] .foot { clear: both; }
 /* ---------- Settings: five groups ---------- */
 #view-settings { --set-nav: 300px; }
@@ -3384,7 +3394,7 @@ button, a, summary, select, label { touch-action: manipulation; }
 #menu-me { left: auto; right: 0; display: block; width: 260px; padding: 12px var(--pad) 16px 28px; }
 #menu-me > div { display: block; padding: 0; border: 0 !important; } #menu-me :is(a, .menu-fb) { display: flex; align-items: center; min-height: 48px; } #menu-me span { display: none; }
 @media (max-width: 860px) {
-  .you-tabs { gap: 0; justify-content: space-between; margin: -24px 0 32px; } #view-profile .you-tabs { margin-top: -24px; }
+  .you-tabs { gap: 0; justify-content: space-between; margin: -10px 0 32px; } #view-profile .you-tabs { margin-top: 0; }
   .you-tabs a { min-height: 56px; font-size: 16px; } #view-profile #pf-chart { display: none; }
   .yo-two { grid-template-columns: minmax(0, 1fr); gap: 44px; } .yo-two + .yo-two { margin-top: 48px; }
   .yo-weeks { gap: 8px; } .yo-weeks i { height: 120px; } .yo-weeks b { font-size: 16px; } .yo-weeks span { font-size: 13px; }
