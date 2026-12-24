@@ -121,7 +121,7 @@ function route() {
   else if (v === 'train' && !cur) nextPuzzle();
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
-  if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  if (v !== 'analysis') showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
 }
 addEventListener('hashchange', route);
