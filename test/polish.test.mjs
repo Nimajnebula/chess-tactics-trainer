@@ -163,7 +163,7 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
 
 test('the board and both columns share one size, so they end on the same line', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /--bd: min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\);/);
+  assert.match(look, /--bd: round\(down, min\(100vh - 160px, 100vw - 2 \* var\(--pad\) - 660px\), 8 \* var\(--px, 1px\)\);/);
   assert.match(look, /#view-train \.panel \{[^}]*min-height: var\(--bd\); \}/);
   assert.match(look, /#view-train \.more \{[^}]*min-height: var\(--bd\);/);
 });
