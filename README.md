@@ -166,11 +166,26 @@ Signed in, their puzzles, progress, games, linked accounts and review days are s
 To turn on sign-in (same Supabase project as the move of the day, about five minutes):
 
 1. Open **SQL Editor**, paste `supabase/accounts.sql` and run it. It makes three tables (`user_puzzles`, `user_games`, `user_profiles`) that only the signed-in owner of a row can see or change, and the function behind *Delete my account*. It also keeps, out of everyone's reach, whose account each newly shared puzzle came from (`shared_puzzle_owners`), so deleting an account deletes the puzzles it shared too. Puzzles shared while signed out, or before this was run, have no owner and stay. Run `supabase/setup.sql` first. Running it again is safe; until the current version has been run, deleting an account says it is not turned on yet and deletes nothing.
-2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. To have every email address proved as well, set up your own email service under **Authentication → Emails → SMTP Settings**, then turn **Confirm email** on: the site already handles the confirmation link.
-3. Paste `supabase/connect.sql` into the **SQL Editor** and run it. It must end with **ok** under both Chess.com and Lichess: that is this database reaching the two sites. If the site's address changes, change it in `private.site_address()` there too, or Lichess will refuse. Running it again is safe. Until it is run, nobody can connect an account, so nobody can add games.
+2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. To have every email address proved as well, set up your own email service under **Authentication → Emails → SMTP Settings**, then turn **Confirm email** on: the site already handles the confirmation link, and can send the email again. Accounts made before that count as confirmed and keep working.
+3. Paste `supabase/connect.sql` into the **SQL Editor** and run it. It must end with **ok** under both Chess.com and Lichess: that is this database reaching the two sites. If the site gets a new address, add it to `private.site_addresses()` there too, or Lichess will refuse (see "The site's own address"). Running it again is safe. Until it is run, nobody can connect an account, so nobody can add games.
 4. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
 
 Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
+
+## The site's own address
+
+A browser keeps what a site saved apart for each address, so at a new one everybody's puzzles would seem to be gone. GitHub's own custom domain setting can't be used for this: once it is on, the old address only forwards, and no page there can read the saved puzzles any more. So the new address is served by Cloudflare (`wrangler.jsonc`, `.assetsignore`: the same files, nothing to build) and the old one stays on GitHub Pages, for good, to send people on:
+
+- **Nothing saved in that browser**: straight to the same page at the new address, shared puzzle links included.
+- **Puzzles, progress or a sign-in saved there**: a page says where the site is now. One click opens it and hands everything over from tab to tab (`js/move.js`), checked on both sides by address. If the browser blocks that, it offers a backup to copy instead.
+- **Icons on a phone's home screen** keep pointing at the old address: add the site again from the new one.
+
+To switch, in this order:
+
+1. Connect this repository to Cloudflare (Workers, no build command) and give it the domain. Check that the site opens there. Do **not** set a custom domain in GitHub's Pages settings.
+2. Add the address to `private.site_addresses()` in `supabase/connect.sql` and run the script in Supabase. The old address keeps working.
+3. In Supabase, **Authentication → URL Configuration**: make the new address the Site URL.
+4. Put the address in `HOME` in `js/address.js` and in the `og:image` line of `index.html`, and run `node tools/versions.mjs`. This is the moment people start being sent on. Emptying `HOME` again undoes it.
 
 ## Move of the day
 
@@ -254,6 +269,7 @@ node test/e2e-analysis.mjs           # Games page: grade a game, solve the puzzl
 node test/e2e-today.mjs              # today's set from start to finish, and how you train (Settings)
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
+node test/e2e-move.mjs               # the site's own web address, and confirming an email
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 

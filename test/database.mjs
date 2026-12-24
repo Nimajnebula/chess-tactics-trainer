@@ -130,6 +130,13 @@ try {
   const asked = sql('select method, headers, content from extensions.asked order by n desc limit 3;');
   check(/^DELETE.*Bearer lio_secret/.test(asked) && /redirect_uri=https%3A%2F%2Fnimajnebula\.github\.io%2Fchess-tactics-trainer%2F/.test(asked), 'for this site only, and the key is thrown away');
   check(!sql('select string_agg(c::text, \'\') from public.chess_connections c;').includes('lio_secret'), 'and never stored');
+  const askedFrom = (from) => { rested(); return call(C, `connect_lichess('liu_abc', '${verifier}', '${from}')`); };
+  const lastAsked = () => sql('select content from extensions.asked order by n desc limit 3;');
+  check(askedFrom('https://nimajnebula.github.io/chess-tactics-trainer/').connections?.length === 2, "the page may say which of the site's addresses it is on");
+  check(askedFrom('https://evil.example/').error === 'refused' && askedFrom('').error === 'refused', "an address that is not the site's is refused");
+  sql("create or replace function private.site_addresses() returns text[] language sql immutable set search_path = '' as $$ select array['https://nimajnebula.github.io/chess-tactics-trainer/', 'https://new.example/'] $$;");
+  check(askedFrom('https://new.example/').connections?.length === 2 && /redirect_uri=https%3A%2F%2Fnew\.example%2F/.test(lastAsked()), 'with a second address in the list, players there can connect too');
+  rested(); check(call(C, lichess).connections?.length === 2 && /nimajnebula/.test(lastAsked()), 'and the first one still works');
   rested(); check(call(C, "connect_lichess('a&client_id=other', 'x')").error === 'refused', 'nothing else can be slipped into the request');
 
   sql(as(C, add(9)));

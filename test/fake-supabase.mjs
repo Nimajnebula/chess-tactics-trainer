@@ -9,6 +9,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
   const shared = []; // shared_puzzles, each with the owner the database notes privately
   const log = [];
+  const mails = []; // addresses a confirmation email went to
   const connections = []; // { user_id, site, user }, as supabase/connect.sql keeps them
   const codeOf = (uid) => `WS-0000000${uid.slice(-1)}`;
   const mine = (uid) => ({ connections: connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user })), code: codeOf(uid) });
@@ -38,11 +39,24 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
     if (!headers.apikey) return reply(401, { message: 'No API key found in request' });
 
     if (u.pathname === '/auth/v1/signup') {
+      // As Supabase does with confirming on: a confirmed address gets a made-up user and no email,
+      // one still waiting gets its email again.
+      if (users.has(body.email) && confirmEmail) {
+        const had = users.get(body.email);
+        if (!had.confirmed) mails.push(body.email);
+        return reply(200, { id: had.confirmed ? 'made-up' : had.id, email: body.email, identities: had.confirmed ? [] : [{ id: had.id }] });
+      }
       if (users.has(body.email)) return reply(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
       if (String(body.password).length < 6) return reply(422, { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' });
       const user = { id: `00000000-0000-4000-8000-${String(users.size + 1).padStart(12, '0')}`, email: body.email, password: body.password, confirmed: !confirmEmail };
       users.set(body.email, user);
-      return reply(200, confirmEmail ? { id: user.id, email: user.email } : session(user));
+      if (confirmEmail) mails.push(user.email);
+      return reply(200, confirmEmail ? { id: user.id, email: user.email, identities: [{ id: user.id }] } : session(user));
+    }
+    if (u.pathname === '/auth/v1/resend') {
+      if (api.mailLimit) return reply(429, { code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' });
+      if (body.type === 'signup' && users.get(body.email)?.confirmed === false) mails.push(body.email);
+      return reply(200, {});
     }
     if (u.pathname === '/auth/v1/token') {
       const grant = u.searchParams.get('grant_type');
@@ -142,7 +156,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false, noConnect: false, chesscom: {}, lichess: {}, connections, connect,
+    noDelete: false, noConnect: false, mailLimit: false, mails, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.

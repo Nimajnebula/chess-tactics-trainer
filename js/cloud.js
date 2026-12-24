@@ -30,6 +30,10 @@ export function authMessage(status, body = {}) {
   if (code === 'weak_password' || /password should be/i.test(msg)) return 'Choose a longer password (at least 6 characters).';
   if (code === 'validation_failed' || /invalid format|unable to validate email/i.test(msg)) return 'That does not look like an email address.';
   if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return 'New accounts are turned off on this site.';
+  // The site's own email service (Supabase, Authentication > Emails > SMTP Settings).
+  if (code === 'over_email_send_rate_limit') return 'Too many emails were asked for just now. Wait a few minutes and try again.';
+  if (code === 'email_address_not_authorized') return 'This site cannot send email to that address yet.';
+  if (/error sending/i.test(msg)) return 'The email could not be sent. Try again in a few minutes.';
   if (code === 'over_request_rate_limit' || status === 429) return 'Too many tries. Wait a minute and try again.';
   return msg || `Sign-in failed (${status}).`;
 }
@@ -87,6 +91,7 @@ export class Cloud {
     if (!res.ok) {
       const err = new Error(authMessage(res.status, data));
       err.status = res.status;
+      err.code = data.error_code || (/not confirmed/i.test(data.msg || '') ? 'email_not_confirmed' : '');
       throw err;
     }
     return data;
@@ -106,8 +111,13 @@ export class Cloud {
   async signUp(email, password) {
     const data = await this.auth('signup', { email: email.trim(), password });
     if (data.access_token) return { session: this.keep(data) };
+    // With confirming on, Supabase answers as if all went well when the address already has an
+    // account, but sends nothing: the only sign is a user with no way to sign in.
+    if (Array.isArray(data.identities) && !data.identities.length) throw new Error(authMessage(422, { error_code: 'user_already_exists' }));
     return { confirm: true };
   }
+  // The confirmation email once more.
+  async resend(email) { await this.auth('resend', { type: 'signup', email: email.trim() }); }
 
   async signIn(email, password) {
     return this.keep(await this.auth('token?grant_type=password', { email: email.trim(), password }));
@@ -135,7 +145,9 @@ export class Cloud {
   }
   loadConnections() { return this.chess('my_chess_accounts'); }
   connectChesscom(username) { return this.chess('connect_chesscom', { username }); }
-  connectLichess(code, verifier) { return this.chess('connect_lichess', { code, verifier }); }
+  // from: the address the player left from and came back to, when it is not the first one the site had
+  // (a database that has not heard of a second address yet does not know this field).
+  connectLichess(code, verifier, from = '') { return this.chess('connect_lichess', { code, verifier, ...(from ? { came_from: from } : {}) }); }
   disconnect(site) { return this.chess('disconnect_chess', { which: site }); }
 
   // Deletes the account for good. The database function (supabase/accounts.sql) removes the

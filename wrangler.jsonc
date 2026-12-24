@@ -1,0 +1,7 @@
+// Cloudflare serves the site at its own web address from this file (README, "The site's own address").
+// There is nothing to build: the repository is the site, less what .assetsignore lists.
+{
+  "name": "winning-side",
+  "compatibility_date": "2026-12-22",
+  "assets": { "directory": "." }
+}
