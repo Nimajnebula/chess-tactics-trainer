@@ -186,6 +186,24 @@ try {
     }
   }
 
+  // The black and white split on You stays below the menu, wherever the score puts its edge.
+  await page.goto(URL_ + '#profile');
+  await page.waitForSelector('.pf-two');
+  for (const w of [1440, 1200, 900]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const m = await page.evaluate(() => {
+      const head = document.querySelector('#view-profile > .head'), sub = head.querySelector('.subnav');
+      const links = [...sub.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
+      return { side: getComputedStyle(document.querySelector('.side')).backgroundImage, dark: getComputedStyle(document.querySelector('.side')).backgroundColor,
+        band: head.getBoundingClientRect().top + parseFloat(getComputedStyle(head).getPropertyValue('--menu')), bottom: Math.max(...links.map((r) => r.bottom)), rows: new Set(links.map((r) => r.top)).size,
+        title: head.querySelector('h1').getBoundingClientRect().top, wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    check(m.side === 'none' && m.dark === 'rgb(8, 8, 11)', `${w} wide: the menu on You is on plain black (${m.dark})`);
+    check(m.rows === 1 && m.bottom <= m.band && m.title >= m.band, `${w} wide: the split starts under the row of pages and above the name`);
+    check(m.wide <= 0, `${w} wide: no sideways scroll on You`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // Phone: the page stacks and fits the screen.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
   const p2 = await phone.newPage();
