@@ -1,4 +1,4 @@
-// The Puzzle survival page: puzzles from every source, each one a little harder than the
+// The Puzzle survival page: Lichess puzzles, each one a little harder than the
 // last, until three mistakes end the run. The rules and the ratings are in js/survival.js.
 // It looks like Train: the page behind the board is the evaluation bar. It rests in the middle
 // while you think, falls when a move is wrong and rises once the right one is on the board.
@@ -10,7 +10,7 @@ import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { miniBoardHtml } from './lounge.js';
 import { setWin, swingWin, puzzleWin, sayFor } from './winbar.js';
 import { withDetails } from './level.js';
-import { LIVES, OPENER, classicPuzzles, survivalPool, pickNext, newRun, scoreRun, topRating, better, fromLabel, livesLeft } from './survival.js';
+import { LIVES, OPENER, survivalPool, poolText, pickNext, newRun, scoreRun, topRating, better, livesLeft } from './survival.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -19,7 +19,7 @@ const SOLVED_MS = 1500; // the bar is up, and there was time to read the number
 const TRIED_MS = 1500; // a wrong move stays on the board this long before the right one
 
 let board = null;
-let deps = null; // { ownPuzzles(), loadCommunity() -> Promise<puzzles>, loadLevel() -> Promise<puzzles> }
+let deps = null; // { loadLevel() -> Promise<puzzles> }
 let pool = null;
 let run = null;
 let cur = null; // { p, chess, step, done, msg, cls, best, tried, alt, mate }
@@ -58,12 +58,9 @@ function stage(name) {
   if (name !== 'over') $('sv-missed').innerHTML = '';
 }
 
-const counts = (list) => list.reduce((o, p) => ((o[p.from] = (o[p.from] || 0) + 1), o), {});
-
+// The puzzles, or null when they could not be loaded.
 async function buildPool() {
-  const quiet = (load) => load().catch((e) => { console.warn(e); return []; });
-  const [community, level] = await Promise.all([quiet(deps.loadCommunity), quiet(deps.loadLevel)]);
-  return survivalPool({ community, own: deps.ownPuzzles(), classics: classicPuzzles(), level });
+  try { return survivalPool(await deps.loadLevel()); } catch (e) { console.warn(e); return null; }
 }
 
 const nums = (list) => list.filter(Boolean).map(([key, num, label]) => `<div class="stat ${key}"><b>${num}</b><span>${label}</span></div>`).join('');
@@ -86,29 +83,30 @@ async function renderIntro() {
     <p class="status">Each puzzle is harder than the last. Three mistakes and the run is over. No hints, no clock.</p>
     <div class="acts"><button type="button" id="sv-start" class="btn primary">Start a run</button></div>
     ${best?.score ? `<div class="stats sv-nums">${nums([['total', best.score, 'your best run'], best.rating && ['top', best.rating, 'hardest solved']])}</div>` : ''}
-    <p class="sv-note" id="sv-pool">Counting puzzles…</p>
+    <p class="sv-note" id="sv-pool">Loading the puzzles…</p>
   </div>`;
   const t = token;
   pool = await buildPool();
   if (t !== token || run || !$('sv-pool')) return;
-  const c = counts(pool);
-  const parts = [[c.level, 'from Lichess'], [c.community, 'from other players'], [c.yours, 'from your games'], [c.classic, 'famous combinations']]
-    .filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
-  $('sv-pool').textContent = `${pool.length} puzzles: ${parts.join(', ')}.`;
+  $('sv-pool').textContent = pool ? poolText(pool) : NO_PUZZLES;
 }
 
+const NO_PUZZLES = 'The puzzles could not be loaded. Check your connection and try again.';
+
 async function start() {
-  token++;
+  const t = ++token;
+  pool ??= await buildPool();
+  if (t !== token) return;
+  if (!pool) { $('sv-pool').textContent = NO_PUZZLES; return; }
   run = newRun();
   toBeat = readBest()?.score ?? 0;
-  if (!pool) pool = await buildPool();
   next();
 }
 
 function next() {
   token++;
   if (!run) return;
-  const p = withDetails(pickNext(pool || [], run.used, run.solved));
+  const p = withDetails(pickNext(pool, run.used, run.solved));
   if (!p) { run.over = true; run.allPlayed = true; return gameOver(); }
   cur = { p, chess: new Chess(p.fen), step: 0, done: false, msg: '', cls: '', best: puzzleWin(p), tried: '', alt: '', mate: false };
   stage('play');
@@ -141,7 +139,7 @@ function renderCard() {
   $('sv-panel').innerHTML = `<div class="card${done ? ` over ${cls}` : ''}">
     <h2 class="say">${esc(say)}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(msg || `Find the best move${moves > 1 ? `. It takes ${moves} moves` : ''}.`)}</p>
-    <p class="sv-about">Puzzle ${run.history.length + (done ? 0 : 1)}, <span class="sv-rating" title="How hard this puzzle is">rated ${p.rating}</span>${done ? `<br>${esc(fromLabel(p))}` : ''}</p>
+    <p class="sv-about">Puzzle ${run.history.length + (done ? 0 : 1)}, <span class="sv-rating" title="How hard this puzzle is">rated ${p.rating}</span>${done ? `<br><a href="https://lichess.org/training/${encodeURIComponent(p.key)}" target="_blank" rel="noopener">See it on Lichess</a>` : ''}</p>
     ${done && cls === 'no' ? `<div class="acts"><button type="button" id="sv-next" class="btn primary">${run.over ? 'See how you did' : 'Next puzzle'}</button></div>` : ''}
   </div>`;
 }
