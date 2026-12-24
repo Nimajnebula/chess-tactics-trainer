@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
+import { initGame, showGame } from './game-view.js';
 import { initLines, showLines, linesActive } from './opening-practice-view.js';
 import { initFinish, showFinish, finishList } from './finish-view.js';
 import { openCount } from './finish.js';
@@ -87,13 +88,13 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 const PARTS = { weaknesses: 'profile', daily: 'practice' };
 const PART_AT = { weaknesses: 'yo-habits', daily: 'potw' };
 const YOU_VIEWS = ['profile', 'scorecard', 'openings', 'clock'];
-const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', game: 'practice', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
 // What the browser's tab and history say, so two open pages can be told apart.
 const PAGE_NAMES = {
   home: 'Today', train: 'Puzzles', done: 'Your session', practice: 'Practice', survival: 'Survival', import: 'Add games', analysis: 'Your games',
-  masters: 'Master games', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Opening practice', threats: 'Spot the threat', library: 'Browse puzzles',
+  masters: 'Master games', game: 'A master game', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Opening practice', threats: 'Spot the threat', library: 'Browse puzzles',
   profile: 'You', scorecard: 'Tactics', openings: 'Openings', clock: 'Clock', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
 };
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
@@ -104,7 +105,7 @@ function route() {
   // there is an account or a linked username to manage.
   if (!location.hash && isNewVisitor()) history.replaceState(null, '', '#account');
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
-  const moved = location.hash !== lastHash;
+  const moved = location.hash !== lastHash, from = lastHash;
   if (lastHash !== null && moved) toTop();
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
@@ -133,6 +134,7 @@ function route() {
   if (v === 'masters') showMasters(arg);
   if (v === 'endgames') showEndgames(arg);
   if (v === 'lines') showLines(arg, rest);
+  if (v === 'game') showGame(location.hash, from);
   if (v === 'analysis') showReview(arg && decodeURIComponent(arg));
   // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
@@ -158,7 +160,7 @@ function route() {
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // like Masters and Endgames, it shows its own bar once a position is open
   else if (v === 'threats') showThreats(arg);
-  else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
+  else if (!['analysis', 'masters', 'endgames', 'game'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
   if (part && moved) stayHere();
   if (part && moved) $(PART_AT[part])?.scrollIntoView();
@@ -1828,6 +1830,7 @@ safely('Masters', initMasters);
 safely('Endgames', () => initEndgames({ session: daySteps }));
 safely('Unfinished wins', initFinish);
 safely('Opening practice', initLines);
+safely('Master game', initGame);
 safely('Spot the threat', () => initThreats({ session: daySteps }));
 safely('Survival', () => initSurvival({ loadLevel }));
 // Puzzles found or solved on the Analysis page: refresh the badges and the Train queue.

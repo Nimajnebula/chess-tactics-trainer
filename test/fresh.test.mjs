@@ -17,5 +17,5 @@ test('a page that is not the site has no version', () => {
   for (const x of ['', '<h1>404</h1>', '<title>Hotel Wi-Fi</title>']) assert.equal(versionOf(x), '');
 });
 test('pages where something is played or typed never reload under you', () => {
-  for (const v of ['train', 'endgames', 'survival', 'masters', 'threats', 'finish', 'lines', 'analysis', 'import', 'settings', 'account']) assert.ok(!RESTING.includes(v), v);
+  for (const v of ['train', 'endgames', 'survival', 'masters', 'threats', 'finish', 'lines', 'game', 'analysis', 'import', 'settings', 'account']) assert.ok(!RESTING.includes(v), v);
 });

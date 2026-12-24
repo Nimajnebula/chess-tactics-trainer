@@ -96,7 +96,7 @@ try {
   const prompt = await page.textContent('.mstudy .prompt');
   check(/^Find the move \S+ played/.test(prompt) && (prompt.includes(g.wShort) || prompt.includes(g.bShort)), 'it asks for the winner\'s move by name: ' + prompt);
   check((await page.textContent('.mstudy')).includes(index[0].name), 'the event is named');
-  check(await page.getAttribute('.mstudy a[target=_blank]', 'href') === g.url, 'it links to the game on Lichess');
+  check(await page.getAttribute('#m-about a[href^="#game/"]', 'href') === `#game/m/${g.id}`, 'the whole game opens on this site');
   check(/Moment 1 of/.test(await page.textContent('.mstudy .eyebrow')), 'moment 1 is up');
   const bar = () => page.evaluate(() => { const r = document.documentElement; return { on: r.dataset.winbar, win: document.querySelector('[data-win=masters]').textContent.trim(), rest: getComputedStyle(r).getPropertyValue('--win').trim() }; });
   const rest = await bar();

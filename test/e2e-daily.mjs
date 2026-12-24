@@ -118,6 +118,8 @@ try {
   await page.click('nav [data-menu=practice]');
   await page.click('#menu-daily');
   await page.waitForFunction(() => location.hash === '#daily' && document.querySelector('#potw')?.getBoundingClientRect().top < innerHeight - 100);
+  // The address changes a moment before the page is drawn.
+  await page.waitForFunction(() => document.querySelector('.menu a.on')?.id === 'menu-daily' && document.querySelector('#potw [data-solve].primary')?.offsetWidth, null, { timeout: 5000 }).catch(() => {});
   check(await page.isVisible('#potw [data-solve].primary') && await page.$eval('.menu a.on', (a) => a.id) === 'menu-daily', 'Move of the day is in the Practice menu while there is one');
   await page.click('#potw [data-solve].primary');
   await page.waitForSelector('#puzzle-card .card');

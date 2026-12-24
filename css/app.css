@@ -2683,7 +2683,7 @@ button.mm-san:hover { text-decoration-thickness: 3px; }
   .i-mine .site-seg { width: 100%; }
   .head .site-seg { display: flex; width: 100%; margin: 14px 0 18px; } .head .site-seg button, .head .site-seg button:hover { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
   :root:has(#m-study:not([hidden])) #view-masters > .head, :root:has(#eg-play:not([hidden])) #view-endgames > .head, :root:has(#fs-play:not([hidden])) #view-finish > .head, :root:has(#th-play:not([hidden])) #view-threats > .head, :root:has(#ol-play:not([hidden])) #view-lines > .head { display: none; }
-  :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side { min-height: 0; } :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side > :not(nav) { display: none; }
+  :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play, #gm-play):not([hidden])) .side { min-height: 0; } :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play, #gm-play):not([hidden])) .side > :not(nav) { display: none; }
 
   /* The first visit: the headline, the board, then what to do. */
   .first { --today-bd: min(100vw, 100vh - 400px); }
@@ -2985,6 +2985,13 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
   .es-list { grid-area: 2 / 1 / auto / span 2; margin: 0; } .es-board { grid-area: 1 / 2; } .es-row b { font-size: 18px; }
 }
 
+/* ---------- A master game, move by move ---------- */
+#gm-moves { align-content: start; } #gm-graph:empty, #gm-from:empty { display: none; }
+#gm-graph { cursor: pointer; } #gm-graph .gg { height: 72px; }
+#gm-list { max-height: calc(var(--bd) - 470px); min-height: 150px; padding: 0; border: 0; border-radius: 0; align-content: start; font-size: 16px; }
+#gm-list .rv-no { align-self: center; color: var(--muted); }
+@media (max-width: 860px) { #gm-list { max-height: 300px; } }
+
 /* ---------- Colors, boards and pieces (js/theme.js) ----------
    Picked in Settings. A site theme brings the light side, the dark side, their grays, a board of
    its own, and one accent (--signal) that only the main button wears. Text on the bar is drawn as
@@ -3262,7 +3269,7 @@ button, a, summary, select, label { touch-action: manipulation; }
 
   /* Playing: where you are, the board, whose move it is and the buttons, all without scrolling. */
   :root:is([data-page=train], [data-reviewing]) main, :root:has(.view:not([hidden]) > .desk:not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
-  :root:is([data-page=train], [data-reviewing]) .side, :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
+  :root:is([data-page=train], [data-reviewing]) .side, :root:has(.view:not([hidden]) > :is(#m-study, #eg-play, #fs-play, #th-play, #ol-play, #gm-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
   :is(#view-train, .desk, #view-survival, #rv-main) .win-now b { font-size: 19px; }
   #view-train .win-now, .desk .win-now, #view-survival[data-sv=play] .win-now { min-height: 26px; margin: 0 0 6px; }
   #view-train .train > :is(.board-wrap, .ex-col), .desk > :is(.board-wrap, .ex-col), #view-survival[data-sv=play] .board-wrap { width: var(--play); min-width: 0; }
