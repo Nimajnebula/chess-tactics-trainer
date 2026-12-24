@@ -343,7 +343,7 @@ function render() {
     place = 'From memory';
     head = q.first === all ? 'You know it by heart' : `${q.first} of ${all} from memory`;
     body = p(q.first === all ? `All ${all} moves at the first try.` : 'Play it once more, and the rest will stick.') + p(`<b>What to play for:</b> ${esc(it.end)}`);
-    acts = q.first === all ? `<a class="btn primary" href="${lineHref(it.color, it.moves.slice(0, it.steps[0].ply || 2))}">Practice against masters' replies</a>${onward}` : `${button('ll-play', 'Play it once more', { main: true })}${onward}`;
+    acts = q.first === all ? `<a class="btn primary" href="${lineHref(it.color, it.moves.slice(0, it.steps[0].ply || 2))}">Practice this opening</a>${onward}` : `${button('ll-play', 'Play it once more', { main: true })}${onward}`;
   } else if (tried) {
     place = q ? `From memory: move ${q.at + 1} of ${q.asked.length}` : `Move ${step + 1} of ${lastStep()}`;
     ({ head, body } = triedWords(tried, q ? '' : st.ask.task));

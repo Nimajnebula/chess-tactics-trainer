@@ -41,6 +41,20 @@ const piece = (page, sq) => page.$eval(`#ol-board [data-sq="${sq}"]`, (e) => e.q
 const go = (page, key, step) => page.evaluate((h) => { location.hash = h; }, learnHref(key, step));
 const drag = async (page, uci) => { await page.click(`#ol-board [data-sq="${uci.slice(0, 2)}"]`); await page.click(`#ol-board [data-sq="${uci.slice(2, 4)}"]`); };
 const yourTurn = (page) => page.waitForFunction(() => document.querySelector('#ol-say .say')?.textContent === 'Your move');
+// The words beside the board that the edge between the halves cuts through, once it has come to rest.
+const cut = async (page) => {
+  await page.waitForTimeout(1200);
+  return page.evaluate(() => {
+    const edge = document.querySelector('.winbar i').getBoundingClientRect().top, out = [];
+    const walk = document.createTreeWalker(document.querySelector('.view:not([hidden]) .say-col'), NodeFilter.SHOW_TEXT), range = document.createRange();
+    for (let n; (n = walk.nextNode());) {
+      if (!n.data.trim()) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 1 && edge > r.top + r.height * .12 && edge < r.bottom - r.height * .12) out.push(n.data.trim());
+    }
+    return out;
+  });
+};
 const atStep = async (page) => +((await hash(page)).split('~')[1] || 0);
 const dark = (page, n, sel) => page.evaluate(([a, b]) => { const r = (q) => document.querySelector(`${b} [data-sq="${q}"]`).getBoundingClientRect().top; return r('a8') > r('a1'); }, [n, sel]);
 // Plays the rest of a lesson from memory, without a mistake.
@@ -102,9 +116,7 @@ try {
   check(named >= 1 && named <= 3, `it says how many master games you follow and names ${named}`);
   check(await page.locator('.ll-forks li').count() === 2 && /\d+%/.test(await text(page, '.ll-forks')), 'White\'s other moves are offered where they come up, with how often masters choose them');
   await page.waitForFunction(() => /\d%/.test(document.querySelector('.win-now[data-win=lines]').innerText));
-  await page.waitForTimeout(900);
-  const cut = await page.evaluate(() => { const edge = document.querySelector('.winbar i').getBoundingClientRect().top; return [...document.querySelectorAll('.say-col[class] :is(b, span, small, .say)')].filter((e) => e.closest('#ol-panel') && e.offsetHeight).some((e) => { const r = e.getBoundingClientRect(); return edge > r.top + r.height * .15 && edge < r.bottom - r.height * .15; }); });
-  check(!cut, 'the edge between the halves goes through none of the words');
+  check(!(await cut(page)).length, 'the edge between the halves goes through none of the words');
   await shot(page, 'your-move');
   await page.click('#ll-hint');
   check(await page.$$eval('#ol-board .hint', (h) => h.map((x) => x.dataset.sq).join()) === 'e7', 'Hint marks the piece, not where it goes');
@@ -115,6 +127,7 @@ try {
   await says(page, /costs you \d+ points.*White's best answer is \w+/, 30000);
   check(!/e5/.test(await text(page, '#ol-say')), 'it says what it costs and what White answers, without the solution: ' + await text(page, '#ol-say p'));
   check(/Take space in the center/.test(await text(page, '#ol-say')), 'and the idea is still there');
+  check(!(await cut(page)).length, 'the edge stays out of these words too');
   await shot(page, 'a-miss');
   await page.click('#ll-try');
   await yourTurn(page);
@@ -207,6 +220,7 @@ try {
   await page.click('#ll-play');
   await playOut(page, najdorf.key);
   check(await head(page) === 'You know it by heart', 'a run without a mistake says so');
+  { const c = await cut(page); check(!c.length, 'and the edge leaves the words alone at the end: ' + (c.join() || 'yes')); }
   await shot(page, 'by-heart');
   await page.click('#ol-panel .back');
   await page.waitForSelector('.ll-plan li');
