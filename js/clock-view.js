@@ -7,7 +7,7 @@ import { fetchClocks } from './importers.js';
 import { linkedSites, playerOn } from './accounts.js';
 import { siteKey } from './sites.js';
 import { emptyHtml, markEmpty } from './empty.js';
-import { clockRecord, clockReport, clockTitle, clockLine, mainHabit, rateText, timeText, WHY } from './clock.js';
+import { clockRecord, clockReport, clockTitle, clockLine, mainHabit, rateText, timeText, WHY, CLOCK } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -80,9 +80,13 @@ function draw() {
         : '<p>None worth naming. You play recaptures, forced moves and won positions at a good pace.</p>'}</section>
     </div>
     ${r.daily || r.without ? `<p class="meta ck-left">Left out: ${[r.daily && plural(r.daily, 'daily game'), r.without && `${plural(r.without, 'game')} without clock times`].filter(Boolean).join(' and ')}.</p>` : ''}
-    <p class="meta ck-how"><a href="#how">How this is worked out</a></p>`;
+    ${howHtml()}`;
   wireChart();
 }
+
+// The rules, in the numbers js/clock.js uses.
+export const howHtml = (R = CLOCK) => `<details class="how-calc ck-how"><summary>How this is worked out</summary>
+      <p class="meta">A game's usual pace is its starting time, plus ${R.moves} increments, shared out over ${R.moves} moves: ${600 / R.moves} seconds a move in a 10-minute game. A big mistake played in a third of that or less was rushed. One played with ${Math.round(100 * R.trouble)}% of your starting time left, or less, came in time trouble. An easy move is a recapture, the only legal move, or any move when you already had a ${R.won}% chance of winning or better. It is listed when it took at least ${R.slow} times the usual pace and was not a mistake. Daily games are left out.</p></details>`;
 
 /* ---------- The chart: time left by move, and the mistakes on it ---------- */
 const pct = (x) => `${Math.round(x * 1000) / 10}%`;

@@ -7,7 +7,6 @@ import { Chess } from '../js/vendor/chess.js';
 import { analyzeGameFull, DEFAULTS } from '../js/analyzer.js';
 import { fetchClocks } from '../js/importers.js';
 import { area, trainingPlan } from '../js/skills.js';
-import { howHtml } from '../js/how.js';
 import * as C from '../js/clock.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -211,9 +210,10 @@ test('Clock management leads to the page', () => {
   assert.equal(trainingPlan({ key: 'clock', advice: 'x' }).steps.find((s) => s.key === 'drill').action.href, '#clock');
 });
 
-test('How it works explains the numbers with the ones in use', () => {
+test('the page explains the numbers with the ones in use', async () => {
+  const { howHtml } = await import('../js/clock-view.js');
   assert.match(howHtml(), /15 seconds a move in a 10-minute game/);
-  assert.match(howHtml(), /a 97% chance or better/);
+  assert.match(howHtml(), /a 97% chance of winning or better/);
 });
 
 test('one main button at most, American spelling', () => {
