@@ -272,7 +272,7 @@ test('with the real engine: a blunder into a knight fork is found and named', as
 
 test('the page is in the Your play section and has its own section', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<a href="#profile" data-view="you">/);
+  assert.match(html, /<a href="#profile" data-view="you" data-menu="you"/);
   const page = html.slice(html.indexOf('id="view-profile"'), html.indexOf('id="view-week"'));
   assert.match(page, /<section id="weaknesses"[^]*id="wk-body"[^]*<section id="clock"/);
   assert.match(html, /id="wk-body"/);

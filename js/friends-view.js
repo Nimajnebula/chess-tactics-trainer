@@ -72,7 +72,7 @@ function render() {
   const p = ready() ? page() : null;
   $('fr-main').hidden = !p;
   $('fr-body').innerHTML = p ? ''
-    : !ownGamesOnly() || error?.code === 'off' ? gate('Not open yet', 'Friends are not turned on for this site yet. You can still send any puzzle to a friend with Share, once you have finished it.', '<a class="btn primary" href="#train">Go to Train</a>')
+    : !ownGamesOnly() || error?.code === 'off' ? gate('Not open yet', 'Friends are not turned on for this site yet. You can still send any puzzle to a friend with Share, once you have finished it.', '<a class="btn primary" href="#train">Go to Puzzles</a>')
     : !cloud.user ? gate('Friends need an account', 'That way only the people you say yes to can see your moves. Everything else on the site stays open without one.', '<a class="btn primary" href="#account/create">Create account</a><a class="txt" href="#account/sign-in">Sign in</a>')
     : !ready() ? gate('Connect your chess account', 'Friends find each other by their Chess.com or Lichess name, so yours has to be connected first.', '<a class="btn primary" href="#account/link">Connect an account</a>')
     : error ? gate('Could not load your friends', error instanceof TypeError ? 'Check your connection and try again.' : esc(error.message), '<button type="button" class="btn primary" data-reload>Try again</button>')

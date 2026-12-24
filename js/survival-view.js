@@ -269,7 +269,7 @@ function gameOver() {
     <p class="status">${run.allPlayed ? 'You have played every puzzle there is. Come back when there are more.' : record ? 'The run is over, and it is a new best.' : top ? 'The run is over.' : 'The run is over. The first puzzles are the easiest, so try again.'}</p>
     ${run.history.length ? `<div class="ticks sv-runlog" role="img" aria-label="${run.solved} of ${run.history.length} solved">${run.history.map((h) => `<i class="${h.ok ? 'on' : 'no'}" title="Rated ${h.rating}, ${h.ok ? 'solved' : 'missed'}"></i>`).join('')}</div>` : ''}</div>
     <div class="sv-low"><div class="stats sv-nums">${nums([top && ['top', top, 'hardest solved'], ['total', b.score, 'best run']])}</div>
-    <div class="acts"><button type="button" id="sv-again" class="btn primary">Play again</button><a class="txt" href="#train">Back to Train</a></div></div>
+    <div class="acts"><button type="button" id="sv-again" class="btn primary">Play again</button><a class="txt" href="#train">Back to Puzzles</a></div></div>
   </div>`;
   const wrong = run.history.filter((h) => h.miss);
   $('sv-missed').innerHTML = wrong.length ? `<h3 class="sr">The ones that got away</h3>${wrong.map(({ rating, miss: m }) => `<div class="sv-miss">${miniBoardHtml(m.at, m.color, m.uci)}

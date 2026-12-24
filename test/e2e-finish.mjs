@@ -72,13 +72,7 @@ try {
   check(!/Rival5/.test(await text('#fs-body')), 'a game you won is not there');
   check((await saved(page, 'chesscom:g4')).lead?.fen.includes(' w '), 'the position found is kept with the game');
   check(/Finish what you started/.test(await text('#view-finish h1')) && /lost on time/.test(await text('#fs-body')), 'the page says how each one ended');
-  check(await page.locator('#view-finish .subnav a.on').textContent() === 'Unfinished wins' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is a tab of Practice');
-  for (const w of [1280, 1000, 870]) {
-    await page.setViewportSize({ width: w, height: 860 });
-    const r = await page.evaluate(() => { const a = [...document.querySelectorAll('#view-finish .subnav a')].map((e) => e.getBoundingClientRect()); return { rows: new Set(a.map((x) => Math.round(x.top))).size, right: Math.max(...a.map((x) => x.right)) }; });
-    check(r.rows === 1 && r.right <= w, `the Practice tabs fit in one row at ${w}px (${Math.round(r.right)})`);
-  }
-  await page.setViewportSize({ width: 1280, height: 860 });
+  check(await page.locator('.menu a.on b').textContent() === 'Unfinished wins' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is in the Practice menu');
   await d.shot('list-desktop');
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('.fs-item').length === 4);
@@ -142,7 +136,6 @@ try {
   const p = await open({ width: 375, height: 700 }, '#finish');
   await p.page.waitForSelector('.fs-item');
   check(await p.fits(), 'the list fits a phone');
-  check(await p.page.isVisible('#view-finish .submenu') && !await p.page.isVisible('#view-finish .subnav'), 'a phone has the one menu');
   await p.shot('list-phone');
   await p.page.goto(URL_ + '#finish/' + encodeURIComponent('chesscom:g3'));
   await p.says('Rival3');

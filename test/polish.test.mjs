@@ -37,15 +37,15 @@ test('the board is bare squares: no frame, and no extra card around it', () => {
   assert.match(css.slice(css.lastIndexOf('Winning Side (Ben')), /\.walnut, \.setup-fig \.mini \{ margin: 0; padding: 0; border: 0; outline: 0;/);
 });
 
-test('seven pages and your own link are the whole menu, the same on a phone', () => {
+test('four words and your own link are the whole menu, the same on a phone', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
-  assert.deepEqual([...nav.matchAll(/data-view="(\w+)">(\w+)</g)].map((m) => [m[1], m[2]]),
-    [['home', 'Today'], ['train', 'Train'], ['endgames', 'Endgames'], ['survival', 'Survival'], ['analysis', 'Games'], ['practice', 'Practice'], ['you', 'You']]);
+  assert.deepEqual([...nav.matchAll(/data-view="(\w+)"[^>]*>([\w ]+)</g)].map((m) => [m[1], m[2]]),
+    [['home', 'Today'], ['practice', 'Practice'], ['analysis', 'Your games'], ['you', 'You']]);
   assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings">/);
   assert.doesNotMatch(html + app, /more-sheet|nav-more/);
 });
 
-test('on a phone the seven pages are words along the bottom', () => {
+test('on a phone the four words are along the bottom', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
   assert.match(look, /\.side nav \{ position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0; padding: 0 2px env\(safe-area-inset-bottom\);/);
   assert.match(look, /env\(safe-area-inset-bottom\)/);
@@ -75,27 +75,43 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-test('Your puzzles, Unfinished wins, Threats, Masters and Openings are the Practice pages', () => {
-  const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Practice">(.*?)<\/div>/g)];
-  assert.equal(subs.length, 5);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'threats', 'masters', 'lines']);
-  assert.match(app, /library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', lines: 'practice', threats: 'practice'/);
-});
-
-test('Endgames and Survival are pages of their own: in the menu, with no tabs of another page', () => {
-  for (const v of ['endgames', 'survival']) {
-    const start = html.indexOf(`id="view-${v}"`);
-    assert.doesNotMatch(html.slice(start, html.indexOf('</header>', start)), /subnav/, v);
-    assert.doesNotMatch(app, new RegExp(`\\b${v}: '(practice|you)'`), v);
-    assert.doesNotMatch(html, new RegExp(`data-sub="${v}"`), v);
+const menu = (name) => {
+  const part = html.slice(html.indexOf(`<div class="menu" id="menu-${name}"`));
+  return [...part.slice(0, part.indexOf('\n</div>')).matchAll(/<a href="#(\w+)" data-sub="(\w+)"[^>]*><b>([^<]+)<\/b> <span>([^<]+)<\/span><\/a>/g)].map((m) => m.slice(1));
+};
+test('Practice and You open a menu with every page that has no word of its own', () => {
+  assert.deepEqual(menu('practice').map((m) => m[2]), ['Puzzles', 'Browse puzzles', 'Spot the threat', 'Unfinished wins', 'Survival', 'Endgames', 'Master games', 'Opening practice', 'Move of the day']);
+  assert.deepEqual(menu('you').map((m) => m[2]), ['Your play', 'Your week', 'Tactics score', 'Opening results', 'Friends', 'Settings', 'How it works']);
+  for (const name of ['practice', 'you']) {
+    assert.match(html, new RegExp(`data-menu="${name}" role="button" aria-expanded="false" aria-controls="menu-${name}"`));
+    for (const [href, sub] of menu(name)) assert.equal(href, sub);
   }
 });
 
-test('the Scorecard is one of the You pages, and every You page has the same tabs', () => {
-  const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="You">(.*?)<\/div>/g)].map(([, inner]) => [...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]));
-  assert.ok(subs[0].includes('scorecard'));
-  assert.equal(subs.length, subs[0].length);
-  for (const s of subs) assert.deepEqual(s, subs[0]);
+test('no two pages have the same name, and each says in a few words what it is', () => {
+  const all = [...menu('practice'), ...menu('you')];
+  const names = [...all.map((m) => m[2]), 'Today', 'Practice', 'Your games', 'You'];
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(!names.includes('Train') && !names.includes('Openings'));
+  assert.equal(new Set(all.map((m) => m[3])).size, all.length);
+  for (const m of all) assert.ok(m[3].length <= 34, m[3]);
+});
+
+test('every page in a menu exists, and is marked under the word that opens it', () => {
+  const views = app.match(/const VIEWS = \[(.*?)\]/)[1];
+  const section = app.slice(app.indexOf('const SECTION'), app.indexOf('const VIEWS'));
+  const you = app.match(/const YOU_VIEWS = \[(.*?)\]/)[1];
+  for (const [v] of menu('practice')) {
+    if (v === 'daily') continue; // a part of the Practice page
+    assert.ok(views.includes(`'${v}'`), v);
+    assert.match(section, new RegExp(`\\b${v}: 'practice'`), v);
+  }
+  for (const [v] of menu('you')) if (v !== 'settings') assert.ok(you.includes(`'${v}'`) || new RegExp(`\\b${v}: 'you'`).test(section), v);
+  assert.match(app, /daily: 'practice'/);
+});
+
+test('the pages have no rows of tabs any more: the menu is the one way around', () => {
+  assert.doesNotMatch(html + app + css, /subnav|submenu/);
 });
 
 test('Move of the day lives on Practice, not beside the board', () => {
@@ -116,10 +132,10 @@ test('text over the bar is drawn as the difference, so it reads on both colors',
   assert.match(look, /\[data-winbar\] :is\(\.side \.brand :is\(\.mark, span\), \.side nav,[^{]*\) \{ color: #fff; mix-blend-mode: difference; \}/);
 });
 
-test('the page you are on is the bold word, and section tabs are underlined in their text color', () => {
+test('the page you are on is the bold word, and underlined in yellow inside its menu', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
   assert.match(look, /nav a\.on, \.side \.me\.on \{ font-weight: 700; \}/);
-  assert.match(look, /\.subnav a\.on \{ color: var\(--ink\); font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; \}/);
+  assert.match(look, /\.menu a\.on b \{ box-shadow: 0 3px 0 var\(--signal\);/);
 });
 
 test('Train is the puzzle, the board and the evaluation: no strip of other puzzles', () => {
@@ -128,12 +144,8 @@ test('Train is the puzzle, the board and the evaluation: no strip of other puzzl
   assert.doesNotMatch(html + css, /\bup-?next/);
 });
 
-test('no label above a title: only the tabs of the section', () => {
+test('no label above a title', () => {
   assert.doesNotMatch(html, /class="eyebrow"/);
-  for (const v of ['library', 'scorecard', 'masters', 'lines', 'profile', 'week', 'openings', 'friends']) {
-    const start = html.indexOf(`id="view-${v}"`);
-    assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
-  }
 });
 
 test('the first visit shows its steps, and Analysis its title, without a label repeating it', () => {
@@ -161,11 +173,10 @@ test('one card style: 16px corners and the softer shadow', () => {
   assert.match(last, /\.home-train, \.home \.potw-card, \.potw-card, \.sc-focus, \.how, \.form \{ border-radius: var\(--r\); \}/);
 });
 
-test('Today has no grid of links: every report is a word in the menu or a tab', () => {
+test('Today has no grid of links: every report is in the menu', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
-  for (const v of ['week', 'scorecard', 'openings']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
+  for (const v of ['week', 'scorecard', 'openings', 'endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
   assert.match(html, /<a href="#masters" data-sub="masters"/);
-  for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"`), v);
 });
 
 test('Train keeps its switches in one picker and the rest of the puzzle behind Details', () => {

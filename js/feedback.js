@@ -33,7 +33,7 @@ export const feedbackDialog = `<dialog id="fb-dialog" aria-labelledby="fb-h">
     <h2 id="fb-h">What should we fix or add?</h2>
     <label>Your message <textarea id="fb-text" rows="5" maxlength="${MAX_MESSAGE}" aria-describedby="fb-msg"></textarea></label>
     <label>Your name (optional) <input type="text" id="fb-name" maxlength="40" autocomplete="off" spellcheck="false"></label>
-    <p class="meta">Sent with it: the page you are on, the position if you are on Train, your browser and, if you are signed in, your account.</p>
+    <p class="meta">Sent with it: the page you are on, the position if you are on Puzzles, your browser and, if you are signed in, your account.</p>
     <p class="err" id="fb-msg" role="alert"></p>
     <div class="row"><button type="submit" class="primary" id="fb-send">Send</button><button type="button" id="fb-copy" hidden>Copy message</button><button type="button" data-fb-close>Cancel</button></div>
   </form>
@@ -49,6 +49,7 @@ export function initFeedback({ context = () => ({}), token = async () => null, c
   if (!cfg) return; // a copy of the site without a database has nowhere to send it
   const $ = (id) => document.getElementById(id);
   $('me-link').insertAdjacentHTML('beforebegin', feedbackButton);
+  $('menu-site').nextElementSibling.insertAdjacentHTML('beforeend', '<button type="button" class="menu-fb" data-feedback><b>Feedback</b> <span>Tell us what to fix</span></button>');
   $('p-ticks').insertAdjacentHTML('beforebegin', feedbackButton);
   document.body.insertAdjacentHTML('beforeend', feedbackDialog);
   const box = $('fb-dialog');

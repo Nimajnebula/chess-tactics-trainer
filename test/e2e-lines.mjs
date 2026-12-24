@@ -62,7 +62,7 @@ try {
   await page.click('[data-quad="openings"] a.u');
   await page.waitForSelector('.ol-card');
   check(await page.locator('.ol-card').count() === 10, 'without games of your own there are ten common openings to pick from');
-  check(await page.locator('#view-lines .subnav a.on').textContent() === 'Openings', 'Openings is one of the Practice tabs');
+  check(await page.locator('.menu a.on b').textContent() === 'Opening practice', 'Opening practice is in the Practice menu');
   const credit = await page.textContent('#ol-gallery .mm-credit');
   check(/1,234 games \(2020 to 2026\)/.test(credit) && /rated 2300 or higher/.test(credit) && /CC BY-SA 4\.0/.test(credit), 'it says where the games come from, who counts as a master, and the license');
   await shot(page, 'pick');
@@ -200,8 +200,7 @@ try {
   const small = await open({ width: 870, height: 800 });
   await small.page.goto(URL_ + '#lines');
   await small.page.waitForSelector('.ol-card');
-  const tabs = await small.page.$$eval('#view-lines .subnav a', (as) => as.map((a) => a.getBoundingClientRect()).map((r) => [r.top, r.right]));
-  check(new Set(tabs.map(([t]) => t)).size === 1 && tabs.every(([, r]) => r <= 870), 'the Practice tabs fit one row on a small tablet');
+  check(await small.page.evaluate(() => document.documentElement.scrollWidth) <= 870, 'the page fits a small tablet');
 
   const phone = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });
   const p = phone.page;

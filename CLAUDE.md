@@ -4,7 +4,7 @@
   ```sh
   node --test test/*.test.mjs   # unit tests (keep this above 100 passing)
   node test/e2e.mjs             # browser run (needs Playwright and Chrome)
-  node test/e2e-openings.mjs    # Openings page in the browser
+  node test/e2e-openings.mjs    # Opening results page in the browser
   node test/e2e-weaknesses.mjs  # Weaknesses and How it works pages
   node test/e2e-daily.mjs       # Move of the day, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
@@ -13,7 +13,7 @@
   node test/e2e-endgames.mjs    # Endgames page: play a position out against Stockfish
   node test/e2e-lines.mjs       # What masters play here, and practicing an opening against their replies
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board first
-  node test/e2e-masters-library.mjs  # Masters page: games from top events
+  node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
   node test/e2e-profile.mjs     # You page, the Chess.com / Lichess switch
@@ -29,9 +29,10 @@
   node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
-  node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, one menu on Practice pages, adding the site to a phone
+  node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, adding the site to a phone
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-threats.mjs     # Spot the threat: the opponent's move, then yours, older puzzles looked up, phones
+  node test/e2e-menu.mjs        # the Practice and You menus: mouse, keyboard, phones, every page in them
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
   node test/e2e-carry-over.mjs  # Does practice carry over: before and since, too few games, the practice log
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend

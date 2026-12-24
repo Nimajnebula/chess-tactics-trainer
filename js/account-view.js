@@ -836,6 +836,6 @@ function toast(text, { train = false, connect = false } = {}) {
     el.setAttribute('role', 'status');
     document.body.append(el);
   }
-  el.innerHTML = `<span>${esc(text)}</span>${train ? ' <a href="#train" data-toast-close>Train</a>' : ''}${connect ? ' <a href="#account/link" data-toast-close>Connect</a>' : ''}
+  el.innerHTML = `<span>${esc(text)}</span>${train ? ' <a href="#train" data-toast-close>Solve them</a>' : ''}${connect ? ' <a href="#account/link" data-toast-close>Connect</a>' : ''}
     <button type="button" data-toast-close aria-label="Close">×</button>`;
 }

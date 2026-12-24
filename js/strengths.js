@@ -66,7 +66,7 @@ const KEEP = {
   convert: 'When you get ahead, you finish the job. Steer towards positions where you can get an edge.',
   comeback: 'You keep fighting in bad positions. Keep setting problems when you are worse.',
   clean: 'Many of your games have no big mistake at all. Steady play wins games.',
-  color: 'Look at the Openings page for the openings behind this.',
+  color: 'Look at Opening results for the openings behind this.',
   clock: 'You rarely lose on time, so you can afford to think at the critical moments.',
   safe: 'Your pieces are rarely left loose. Keep making the safety check before you move.',
   upset: 'You raise your game against stronger players. Do not be afraid of a higher rating.',
