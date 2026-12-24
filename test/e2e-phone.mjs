@@ -163,6 +163,56 @@ try {
     hint: document.getElementById('m-hint').getBoundingClientRect().bottom, nav: document.querySelector('nav').getBoundingClientRect().top }));
   check(ms.board < 60 && ms.hint < ms.nav, `a master game starts with the board and the Hint button on screen (${Math.round(ms.board)}, ${Math.round(ms.hint)})`);
 
+  // An iPhone in Safari with its toolbars showing, and the smallest one: what you need to go on is on the first screen.
+  const shown = (sels) => page.evaluate((list) => {
+    const nav = document.querySelector('nav').getBoundingClientRect().top;
+    return list.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => !r || !r.width || r.top < 0 || r.bottom > nav + 1).map(([s, r]) => `${s} ${r ? Math.round(r.bottom) : 'missing'} (menu at ${Math.round(nav)})`);
+  }, sels);
+  for (const [width, height] of [[393, 659], [375, 553]]) {
+    await page.setViewportSize({ width, height });
+    const fits = async (what, sels) => { const off = await shown(sels); check(!off.length, `${width}x${height}: ${what}${off.length ? ': ' + off.join(', ') : ''}`); };
+    await page.goto(URL_ + '#home'); await page.waitForSelector('#t-acts .btn');
+    await fits('Today shows its board and Start', ['#home-train .mini', '#t-acts .btn']);
+    await page.goto(URL_ + '#train'); await page.waitForSelector('#p-hint, #p-next');
+    if (await page.locator('#p-next').count()) await page.click('#p-retry');
+    await fits('Puzzles shows the board, whose move it is and the buttons', ['#board', '#puzzle-card h2', '#puzzle-card .status', '#p-hint', '#p-show']);
+    const seen = await page.evaluate(() => { const b = document.querySelector('#view-train .set-line .fb'); return getComputedStyle(b).color; });
+    check(seen === 'rgb(255, 255, 255)', `${width}x${height}: the feedback button beside the board can be seen (${seen})`);
+    await page.goto(URL_ + '#endgames/queen-mate'); await page.waitForSelector('#eg-hint');
+    await fits("today's endgame shows its place in the day, the board and its buttons", ['#eg-day', '#eg-board', '#eg-say .say', '#eg-hint', '#eg-again']);
+    await page.goto(URL_ + '#endgames/two-rooks'); await page.waitForFunction(() => /rook/i.test(document.getElementById('eg-about').textContent));
+    await fits('another endgame shows the board, its buttons and the way back', ['#eg-play .back', '#eg-board', '#eg-say .say', '#eg-hint', '#eg-again']);
+    await page.goto(URL_ + '#endgames'); await page.waitForSelector('#eg-hero .btn');
+    await fits('Endgames shows the next one and its button', ['.eh-board .mini', '#eg-hero .btn']);
+    await page.goto(URL_ + '#survival'); await page.waitForSelector('#sv-start');
+    await fits('Survival shows its board and Start a run', ['#sv-board', '#sv-start']);
+    await page.goto(URL_ + '#masters'); await page.locator('#m-games .mcard-link').first().click(); await page.waitForSelector('#m-hint');
+    await fits('a master game shows the board and its buttons', ['#m-board', '#m-say .say', '#m-hint']);
+  }
+  const words = await page.$$eval('nav a', (as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
+  check(Math.max(...words) - Math.min(...words) <= 1, 'the four words of the menu have equal room: ' + words);
+
+  // The strip around the clock has the color the page starts with.
+  await page.setViewportSize({ width: 393, height: 659 });
+  const strip = async (h) => { await page.goto(URL_ + '#' + h); await page.waitForTimeout(300); return page.evaluate(() => [getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content]); };
+  check((await strip('openings')).every((c) => c === 'rgb(8, 8, 11)') && (await strip('practice')).every((c) => c === 'rgb(255, 255, 255)'), 'the strip around the clock follows the page: black over a black header, white over a white one');
+
+  // Browse puzzles: Delete is off the board, and big enough; the kinds are one row.
+  await page.goto(URL_ + '#library'); await page.waitForSelector('.pc-del');
+  const del = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { d: r('.pc-del'), b: r('.pc-board'), tabs: new Set([...document.querySelectorAll('#lib-summary .tab')].map((t) => t.getBoundingClientRect().top)).size }; });
+  check(del.d.top >= del.b.bottom && del.d.height >= 44 && del.tabs === 1, `Delete is under the board (${Math.round(del.d.top)} > ${Math.round(del.b.bottom)}), and the kinds are one row`);
+  for (const v of ['library', 'scorecard', 'openings', 'profile', 'settings', 'friends']) {
+    await page.goto(URL_ + '#' + v); await page.waitForTimeout(400);
+    const small = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && !e.closest('.mini, svg, .sr, .wk-badge, th, .rv-mark, .seg, .back, .sw-icon') && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.5).map((e) => e.className + ':' + e.textContent.trim().slice(0, 20)));
+    check(!small.length, `#${v}: no small print on a phone${small.length ? ': ' + [...new Set(small)].slice(0, 5).join(' | ') : ''}`);
+  }
+
+  // On its side: the board on the left, the words and the buttons beside it.
+  await page.setViewportSize({ width: 734, height: 340 });
+  await page.goto(URL_ + '#endgames/queen-mate'); await page.waitForSelector('#eg-hint');
+  const side = await page.evaluate(() => ({ b: document.getElementById('eg-board').getBoundingClientRect(), h: document.getElementById('eg-hint').getBoundingClientRect(), nav: document.querySelector('nav').getBoundingClientRect().top, w: document.documentElement.scrollWidth }));
+  check(side.b.bottom <= side.nav && side.b.width > 250 && side.h.left > side.b.right && side.h.bottom <= side.nav && side.w <= 734, `a phone on its side: the whole board, and the buttons beside it (${Math.round(side.b.width)}px, ${Math.round(side.h.left)})`);
+
   // Desktop is untouched: the full board frame and the Train title are still there.
   const deskPage = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await deskPage.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));

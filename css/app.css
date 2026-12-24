@@ -3181,3 +3181,142 @@ nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate
   :root[data-menu-open][data-page] .side nav a.on:not([aria-expanded=true]) { font-weight: 500; box-shadow: none; }
   :root[data-menu-open][data-page] .side nav a[aria-expanded=true] { font-weight: 700; box-shadow: inset 0 3px 0 light-dark(var(--side-b), #fff); }
 }
+
+/* ---------- Phones: fitted to the screen you can see ----------
+   Sizes come from svh, the height left while Safari shows its toolbars. (vh is the height without
+   them, so boards sized with it pushed the words and buttons under the menu.) env() is the room the
+   notch and the home indicator take. --play is a board's side: what is left of the screen once the
+   words and the buttons have theirs. */
+html { -webkit-tap-highlight-color: transparent; }
+body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+button, a, summary, select, label { touch-action: manipulation; }
+.board { -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A finger leaves no hover behind, but a press shows. */
+@media (hover: none) {
+  :is(.pc-board, .mcard-link, .quad-b, .ht-board, .potw-board, .eh-board, .es-board):hover .mini { box-shadow: none; }
+  :is(button, a.btn, .txt, .mcard-link, .ht-board, .gl-row):active { opacity: .65; }
+  .pc-play { display: none; }
+}
+@media (max-width: 860px) {
+  :root { --tabs: calc(52px + env(safe-area-inset-bottom, 0px)); --notch: env(safe-area-inset-top, 0px); --scr: calc(100svh - var(--tabs) - var(--notch));
+    --play: min(100vw, max(256px, round(down, var(--scr) - 210px, 8 * var(--px, 1px)))); --edge: max(calc((100 - var(--mine)) * 1svh), 48px); }
+  .app, body { min-height: 100svh; }
+  /* Safari paints the strip around the clock in the body's color: the color the page starts with. The page has its own. */
+  body { background: var(--side-b); }
+  :root:not([data-winbar]):is([data-page=home], [data-page=train], [data-page=practice]) body { background: var(--bg); }
+  [data-winbar][data-side=b] body, [data-page=done] body { background: var(--side-w); }
+  :root:not([data-winbar], [data-page=done]) .app { background: var(--bg); }
+  [data-page=done] body { background: linear-gradient(to bottom, var(--side-b) calc(52px + var(--notch)), var(--side-w) 0) no-repeat, var(--side-w); }
+
+  /* The menu: four equal words, above the home indicator. */
+  .side, .side:is([data-x], *) { min-height: calc(52px + var(--notch)); padding: var(--notch) 20px 0; }
+  .side nav { padding: 0 0 env(safe-area-inset-bottom, 0px); }
+  :root[data-page] .side nav a, nav a, nav a.on, nav a:hover { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0; white-space: nowrap; }
+  .menu { bottom: calc(var(--tabs) + 1px); max-height: calc(100svh - var(--tabs) - var(--notch) - 44px); }
+  .menu :is(a, .menu-fb) { font-size: 15px; }
+  .toast { bottom: calc(var(--tabs) + 10px); }
+  main, :root:is([data-page=home], [data-page=train]) main, [data-reviewing] main, [data-first] main { padding-bottom: calc(var(--tabs) + 32px); }
+
+  /* Page tops: the title, one line about it, and on to the page. */
+  main > section > .head { gap: 14px; padding: 8px 20px 22px; margin-bottom: 20px; }
+  main > section > .head .lede { margin-top: 8px; font-size: 16px; line-height: 1.45; }
+  .head .filters { margin-top: 16px; } .head-r { font-size: 16px; }
+  .foot { margin-top: 28px; }
+  .stats { gap: 8px 24px; } .stats .stat:is(*) span { font-size: 15px; } .stats .stat:is(*) b { font-size: 24px; }
+  .stats .stat:is(*) { justify-items: start; text-align: left; }
+
+  /* Nothing on a phone is set smaller than 14px, and what you read is 15px or more. */
+  main :is(.meta, .chip, .tag, .pill, .trend) { font-size: 14px; }
+  main label { font-size: 15px; }
+
+  /* Today: Start is on the first screen. */
+  .today { --today-bd: min(100vw, max(150px, round(down, var(--scr) - 340px, 8 * var(--px, 1px)))); }
+  :root:is([data-page=home], [data-page=train]) main { padding-top: 6px; }
+  #home-train { min-width: 0; } :root:not([data-winbar]) #home-train, .today:has(.win-now[hidden]) #home-train { margin-top: 12px; }
+  #t-title { font-size: 30px; } #t-sub { margin: 14px 0 12px; font-size: 16px; line-height: 1.45; } #t-path:not(:empty) { order: 4; margin: 14px 0 0; }
+  #t-acts { margin-top: 14px; } #t-acts .btn { min-height: 52px; } #t-stats { margin-top: 14px; }
+
+  /* Playing: where you are, the board, whose move it is and the buttons, all without scrolling. */
+  :root:is([data-page=train], [data-reviewing]) main, :root:has(:is(.desk, #ol-play):not([hidden])) main, :root:has(#view-survival[data-sv=play]:not([hidden])) main { padding-top: calc(2px + var(--notch)); }
+  :root:is([data-page=train], [data-reviewing]) .side, :root:has(:is(#m-study, #eg-play, #fs-play, #th-play, #ol-play):not([hidden])) .side, :root:has(#view-survival[data-sv=play]:not([hidden])) .side { min-height: 0; padding: 0; }
+  :is(#view-train, .desk, #view-survival, #ol-play, #rv-main) .win-now b { font-size: 19px; }
+  #view-train > .win-now, .desk .win-now, #ol-play > .win-now, #view-survival[data-sv=play] > .win-now { min-height: 26px; margin: 0 0 6px; }
+  #view-train .train > :is(.board-wrap, .ex-col), .desk > :is(.board-wrap, .ex-col), #view-survival[data-sv=play] .board-wrap { width: var(--play); min-width: 0; }
+  #view-train #puzzle-card, [data-sv=play] #sv-panel { margin-top: 8px; }
+  #view-train .card > h2, .desk .card > .say, #sv-panel .say { font-size: 24px; line-height: 1.12; }
+  #view-train .card { gap: 0; } #view-train .card > p { margin-top: 4px; font-size: 16px; line-height: 1.4; } #view-train .card > .coach { font-size: 17px; }
+  #view-train .card > :is(.acts, .row) { margin-top: 2px; }
+  [data-winbar] #view-train .card.over > .p-share.up { color: #fff; mix-blend-mode: difference; }
+  #view-train .set-line :is(.fb, .fb.txt) { color: #fff; }
+  .desk .card { gap: 3px; margin-top: 8px; } .desk .card > :is(p, .status) { font-size: 16px; line-height: 1.4; }
+  .desk .card > .acts { margin-top: 0; } #th-play .th-msg { min-height: 0; } #th-play .th-msg:empty { display: none; } #th-play .th-step { font-size: 15px; }
+  /* Once it is over, the next one stays in reach above the menu. (Before that the buttons are plain
+     words on the bar: sticky would start a stacking context, and they would lose their color.) */
+  #view-train .card.over > .acts, .desk .card.over > .acts { position: sticky; z-index: 15; bottom: calc(var(--tabs) - 1px); margin: 4px -20px 0; padding: 4px 20px; }
+  .desk .card.over > .acts { background: light-dark(var(--paper), var(--side-b)); }
+  [data-winbar][data-side=b] .desk .card.over > .acts { background: var(--side-b); } [data-winbar][data-side=w] .desk .card.over > .acts { background: var(--side-w); }
+  #view-train .card.over > .coach { margin-top: 2px; scroll-margin-bottom: calc(var(--tabs) + 58px); }
+  :is(#view-train, .desk) .acts .btn { min-height: 50px; }
+  /* Out of a position, back to the list: an arrow in the corner. */
+  .desk { position: relative; } .desk:not([data-session]) .win-now { min-height: 36px; margin-bottom: 2px; padding-left: 32px; line-height: 36px; }
+  .desk:not([data-session]) .desk-a > .back { position: absolute; z-index: 2; top: -2px; left: -12px; justify-content: center; width: 44px; min-height: 40px; overflow: hidden; font-size: 0; }
+  .desk .desk-a > .back::before { margin: 0; font-size: 24px; line-height: 1; }
+  .desk-a { margin-top: 22px; }
+
+  /* Opening practice: the board, then the words on their dark field. */
+  #ol-play .board-wrap { width: var(--play); min-width: 0; }
+  #ol-panel { margin-top: 0; } .ol-card-in { gap: 6px; }
+
+  /* A game: its name, the board, the buttons, then what this move was. */
+  #rv-main .rv-left { width: auto; } #rv-main .board-wrap { width: min(100vw, max(256px, round(down, var(--scr) - 196px, 8 * var(--px, 1px)))); margin: 0 auto; }
+  #rv-main .win-now { min-height: 24px; margin: 0 0 6px; line-height: 24px; }
+  #rv-main #rv-head { display: flex; align-items: center; gap: 4px; min-height: 36px; } #rv-main #rv-head h1 { flex: 1; min-width: 0; font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #rv-main #rv-head .back { display: inline-flex; flex: none; justify-content: center; width: 44px; min-height: 44px; margin: -4px 0 -4px -12px; font-size: 0; text-decoration: none; } #rv-main #rv-head .back::before { content: "\2190"; font-size: 24px; line-height: 1; }
+  #rv-main #rv-say { order: 4; margin: 0 0 16px; padding-top: 10px; } #rv-main #rv-graphbox { order: 5; }
+  #view-analysis :is(.rv-move, .rv-solve) > p { margin: 0 0 6px; font-size: 16px; line-height: 1.4; } .rv-grade b { font-size: 21px; }
+
+  /* Browse puzzles: the kinds in one row to swipe, and Delete under the words, off the board. */
+  #lib-summary { flex-wrap: nowrap; margin: 0 -20px 18px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; } #lib-summary::-webkit-scrollbar { display: none; }
+  #lib-summary .tab { flex: none; min-height: 44px; font-size: 15px; }
+  #lib-pager button { min-height: 44px; }
+  .pgrid { gap: 14px; } .pcard { position: relative; gap: 4px; padding: 0; } .pc-wrap { position: static; }
+  .pcard .pc-top { margin-top: 6px; } .pc-top .chip, .pc-top .when { font-size: 14px; } .pc-top .chip { padding: 0 6px; } .pcard .pz-game { font-size: 16px; } .pc-move { font-size: 14px; }
+  .pc-foot { flex-direction: column; align-items: flex-start; gap: 5px; padding-right: 34px; } .pc-foot .pc-move { max-width: 100%; } .pc-foot .mastery i { width: 9px; }
+  .pcard .pc-del:is(*), .pcard .pc-del:hover { top: auto; right: -12px; bottom: -12px; width: 44px; height: 44px; border: 0 !important; background: none; color: var(--muted); font-size: 15px; line-height: 44px; opacity: 1; }
+
+  /* The reports: words you can read and buttons you can hit. In a list every row has its own
+     button, so those are outlined: yellow stays with the one main button of a page. */
+  .op-filters label { font-size: 15px !important; } .head .filters select:is(*, #x) { min-height: 44px; padding: 6px 4px 6px 8px; }
+  main :is(.hl-kind, .wdl-n, .tip, .also > summary, .how-calc > summary, .pl-steps p, .pl-checks li, .pl-checks h3, .sc-mini, .ph span, .ck-low span, .rv-key, .wk-detail, .op-high .meta, .switch small), #op-high p.meta, .sc-focus p.meta, .sc-focus-rate .meta, .sw-head .meta { font-size: 14px !important; line-height: 1.45; }
+  .tip b, .also > summary b, .rt-facts dt, .rt-table { font-size: 14px; }
+  .how-calc > summary, .also > summary { min-height: 44px; align-content: center; }
+  .wk-badge span { font-size: 12px; } .rv-pick .rv-mark { font-size: 12px; }
+  .sc-focus button.primary, .pl-steps :is(button, .btn), button.wk-go, main a.btn:not(.primary) { min-height: 44px; font-size: 15px; }
+  .sc-focus button.primary, .wks button.wk-go, .pl-steps :is(button, .btn).primary { border: 1px solid var(--ink) !important; background: none; color: var(--ink); }
+  button.wk-go { margin-top: 10px; }
+  table.score th { padding: 0 3px 8px; font-size: 12px; line-height: 1.25; } table.score td { padding: 5px 2px; font-size: 15px; } td.sc-rate b { font-size: 14px; } td.sc-rate .sc-meter { display: none; } .sc-table .pill { display: inline-grid; place-items: center; min-width: 38px; min-height: 36px; font-size: 15px; } .sc-table ~ p.meta { font-size: 14px; }
+  .rv-list .rv-mv { min-height: 40px; }
+  .mlib-search #m-lib-q { min-height: 44px; border: 2px solid light-dark(#7b8398, #7d859b); }
+  .th-go { margin-top: 16px; } .th-go .btn { min-height: 50px; padding: 0 28px; font-size: 17px; }
+  main .btn.primary, .form button.primary { font-size: 16px; }
+
+  /* The first position of a page and its button share the first screen. */
+  #view-endgames .eh-board { width: min(100vw, max(200px, round(down, var(--scr) - 312px, 8 * var(--px, 1px)))); min-width: 0; }
+  @media (min-height: 741px) { #view-endgames .eh-board { width: min(100vw, round(down, var(--scr) - 380px, 8 * var(--px, 1px))); } }
+  #view-survival:not([data-sv=play]) .board-wrap { width: min(100vw, max(180px, round(down, var(--scr) - 304px, 8 * var(--px, 1px)))); min-width: 0; }
+  [data-page=survival] main { padding-top: 6px; } #view-survival > .head h1 { font-size: 30px; } #view-survival > .head { margin-bottom: 0; }
+  #sv-panel { margin-top: 14px; } #sv-panel .card { gap: 0; } #sv-panel .card > p { font-size: 16px; line-height: 1.4; } #sv-panel .card > .acts { margin-top: 12px; }
+  .first { --today-bd: min(100vw, max(200px, round(down, var(--scr) - 312px, 8 * var(--px, 1px)))); } .fp-board { min-width: 0; }
+}
+/* A phone on its side: the board on the left, everything else beside it. */
+@media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
+  :root { --play: round(down, 100svh - 60px - env(safe-area-inset-bottom, 0px), 8 * var(--px, 1px)); }
+}
+@media (max-width: 860px) and (max-height: 480px) and (orientation: landscape) {
+  :is(#view-train, .desk, #ol-play, #rv-main):not([hidden]), #view-survival[data-sv=play]:not([hidden]) { display: grid !important; grid-template-columns: var(--play) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; gap: 0 24px; align-items: start; }
+  :is(#view-train .set-line, #view-train > .win-now, #puzzle-card, #p-facts, #p-more, #p-ex-tools, .desk-a, .desk-a > div, .desk-b > *, #ol-play > .win-now, #ol-panel, #rv-head, #rv-main .win-now, #rv-say, #rv-graphbox, #rv-panel, #rv-report, #sv-stats, #view-survival > .win-now, #sv-panel):is(*, #x) { grid-column: 2; grid-row: auto; }
+  :is(#view-train .train, .desk, #ol-play, #view-survival .sv) > :is(.board-wrap, .ex-col):is(*, #x), #rv-main .rv-left:is(*, #x) { grid-area: 1 / 1 / span 7; order: 0; position: sticky; top: 4px; align-self: start; justify-self: start; width: var(--play); max-width: none; margin: 0; }
+  #rv-main .board-wrap { width: calc(var(--play) - 44px); }
+  .desk:not([data-session]) .desk-a > .back { left: calc(var(--play) + 12px); }
+  #ol-panel, #rv-main #rv-graphbox, #rv-main .rv-panel, #rv-main #rv-report:not([hidden]) { margin-left: 0; margin-right: 0; }
+}
