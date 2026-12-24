@@ -5,7 +5,8 @@
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
-import { uciToMove, winPct, confirmPuzzle, endgameStart, DEFAULTS } from './analyzer.js';
+import { uciToMove, winPct, confirmPuzzle, endgameStart, longLook, DEFAULTS } from './analyzer.js';
+import { checkBrilliant } from './brilliant.js';
 import { chessComGames, lichessGames, pgnGames, fetchGame, chessComAccuracies, lichessGameStats } from './importers.js';
 import * as store from './store.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
@@ -509,12 +510,27 @@ async function finishReview() {
     }
     if (sure) kept.push(sure);
   }
+  await keepBrilliancies(mine);
+  if (rv !== mine) return;
   mine.checking = false;
   mine.puzzles = playable(kept);
   if (mine.puzzles.length) onPuzzles();
   const turn = costly(mine.puzzles);
   if (mine.atTurn && turn && resultOf(mine.game) !== 'win' && !mine.ply && !mine.explore && !mine.solving) mine.ply = turn.ply + 1;
   render();
+}
+
+// A brilliant move of yours that the import passed over is kept with the game too, for your friends.
+async function keepBrilliancies(mine) {
+  const saved = store.game(mine.game.id);
+  if (!saved || saved.userColor !== mine.game.userColor) return;
+  const have = Array.isArray(saved.brilliant) ? saved.brilliant : [];
+  const more = [];
+  for (const g of mine.graded) {
+    if (g.grade !== 'brilliant' || g.color !== saved.userColor || have.some((b) => b.ply === g.i)) continue;
+    try { const b = await checkBrilliant(mine.moves, g.i, longLook(await getEngine())); if (b) more.push(b); } catch (e) { console.warn(e); }
+  }
+  if (more.length) store.updateGame(saved.id, { brilliant: store.keepBrilliant(have, more) });
 }
 
 function nav(where) {

@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=073ee7af">
+<link rel="stylesheet" href="css/app.css?v=4bc7a9b2">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -434,7 +434,7 @@
   <section id="view-openings" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings" class="on" aria-current="page">Openings</a><a href="#friends" data-sub="friends">Friends</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Your openings</h1>
         <p class="lede">Which openings you win and lose with, your winning chances after 15 moves, and what decided each game.</p>
@@ -456,7 +456,7 @@
   <section id="view-weaknesses" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses" class="on" aria-current="page">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#friends" data-sub="friends">Friends</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1>Strengths &amp; weaknesses</h1>
         <div class="filters">
@@ -475,7 +475,7 @@
   <section id="view-profile" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile" class="on" aria-current="page">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile" class="on" aria-current="page">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#friends" data-sub="friends">Friends</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1 id="pf-name">Your play</h1>
         <p class="lede" id="pf-sub"></p>
@@ -488,7 +488,7 @@
   <section id="view-week" class="view" hidden>
     <header class="head hero">
       <div>
-        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week" class="on" aria-current="page">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a></div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week" class="on" aria-current="page">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#friends" data-sub="friends">Friends</a></div>
         <div class="seg site-seg" role="group" aria-label="Which account" hidden></div>
         <h1 id="wr-title">Your week</h1>
         <p class="lede" id="wr-sub"></p>
@@ -496,6 +496,41 @@
       <p class="head-r wr-nav" id="wr-nav"></p>
     </header>
     <div id="wr-body"></div>
+  </section>
+
+  <section id="view-friends" class="view" hidden>
+    <header class="head hero">
+      <div>
+        <div class="subnav" role="navigation" aria-label="You"><a href="#profile" data-sub="profile">You</a><a href="#week" data-sub="week">Your week</a><a href="#weaknesses" data-sub="weaknesses">Strengths and weaknesses</a><a href="#openings" data-sub="openings">Openings</a><a href="#friends" data-sub="friends" class="on" aria-current="page">Friends</a></div>
+        <h1>Friends</h1>
+        <p class="lede">When a friend plays a brilliant move, it turns up here as a puzzle. See if you can find it too.</p>
+      </div>
+    </header>
+    <div id="fr-body"></div>
+    <div id="fr-main" class="fr" hidden>
+      <div>
+        <div id="fr-asking"></div>
+        <section id="fr-feed" aria-label="Your friends' brilliant moves"></section>
+        <section id="fr-mine" aria-labelledby="fr-mine-h">
+          <h2 id="fr-mine-h">Your brilliant moves</h2>
+          <p>Friends get these to solve: the position, the move, both players' names and ratings, the time control and the date. They see nothing else about your games.</p>
+          <div id="fr-own"></div>
+          <p id="fr-status" class="meta" aria-live="polite"></p>
+        </section>
+      </div>
+      <aside>
+        <section aria-labelledby="fr-add-h">
+          <h2 id="fr-add-h">Add a friend</h2>
+          <form id="fr-form" class="fr-form" novalidate>
+            <label>Their username <input id="fr-name" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+            <label>On <select id="fr-site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>
+            <button type="submit" id="fr-go">Send request</button>
+          </form>
+          <p id="fr-msg" class="meta" role="status"></p>
+        </section>
+        <div id="fr-people"></div>
+      </aside>
+    </div>
   </section>
 
   <section id="view-settings" class="view" hidden>
@@ -598,15 +633,16 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=20461eec",
+  "./js/account-view.js": "./js/account-view.js?v=205a2116",
   "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
-  "./js/analyzer.js": "./js/analyzer.js?v=89f2139d",
+  "./js/analyzer.js": "./js/analyzer.js?v=b7964d8b",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=97e9c3f1",
+  "./js/app.js": "./js/app.js?v=d4c15da1",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
-  "./js/cloud.js": "./js/cloud.js?v=ddb72e30",
+  "./js/brilliant.js": "./js/brilliant.js?v=5f9f606f",
+  "./js/cloud.js": "./js/cloud.js?v=3833a7ca",
   "./js/coach-links.js": "./js/coach-links.js?v=bd2e3a62",
   "./js/coach.js": "./js/coach.js?v=fa584306",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
@@ -623,6 +659,8 @@
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
   "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
+  "./js/friends-view.js": "./js/friends-view.js?v=303ac75b",
+  "./js/friends.js": "./js/friends.js?v=ead361b0",
   "./js/game-graph.js": "./js/game-graph.js?v=98cfedbd",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
   "./js/how.js": "./js/how.js?v=ef1fb033",
@@ -654,7 +692,7 @@
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=af7f4843",
   "./js/rating.js": "./js/rating.js?v=4ce9a6e0",
-  "./js/review-view.js": "./js/review-view.js?v=0a99821f",
+  "./js/review-view.js": "./js/review-view.js?v=b5f9f8d2",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=4dc38a83",
   "./js/scorecard.js": "./js/scorecard.js?v=9893ca75",
@@ -667,7 +705,7 @@
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=b3567c57",
   "./js/sound.js": "./js/sound.js?v=1f228a11",
-  "./js/store.js": "./js/store.js?v=79d10250",
+  "./js/store.js": "./js/store.js?v=59aa281f",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/submenu.js": "./js/submenu.js?v=58b854e3",
@@ -686,11 +724,11 @@
   "./js/week-view.js": "./js/week-view.js?v=eec1db65",
   "./js/week.js": "./js/week.js?v=3e19e2d0",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
-  "./js/winbar.js": "./js/winbar.js?v=9081e794",
+  "./js/winbar.js": "./js/winbar.js?v=09d20610",
   "./js/your-play.js": "./js/your-play.js?v=2910e0a9"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=97e9c3f1"></script>
+<script type="module" src="js/app.js?v=d4c15da1"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const MODE = 'auto';
 const MAX_ENGINES = 2;
 
-let hooks = { onPuzzles: () => {}, onNames: () => {}, isBusy: () => false };
+let hooks = { onPuzzles: () => {}, onNames: () => {}, onReady: () => {}, isBusy: () => false };
 export { cloud };
 let changing = null; // the connected site being swapped for another account
 let proving = ''; // the Chess.com username waiting for its code to be found
@@ -544,6 +544,7 @@ async function onSignIn(e) {
     await cloudSync({ loud: true });
     await refreshConnections();
     // Straight on: to connecting a chess account, or with one connected, to the site itself.
+    hooks.onReady();
     if (linkedSites(importAccounts()).length) { location.hash = '#home'; runSync(); }
     else location.hash = '#account/link';
   } catch (err) {
@@ -630,6 +631,7 @@ export async function startAccount() {
   if (cloud.user && waiting) { startRecheck(); await lookAgain(); }
   else if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
   renderAccount();
+  hooks.onReady();
   await fillNames();
   if (store.autoCheck()) await runSync();
 }

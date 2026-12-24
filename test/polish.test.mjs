@@ -114,7 +114,7 @@ test('Train is the puzzle, the board and the evaluation: no strip of other puzzl
 
 test('no label above a title: only the tabs of the section', () => {
   assert.doesNotMatch(html, /class="eyebrow"/);
-  for (const v of ['library', 'scorecard', 'survival', 'masters', 'endgames', 'lines', 'profile', 'weaknesses', 'openings']) {
+  for (const v of ['library', 'scorecard', 'survival', 'masters', 'endgames', 'lines', 'profile', 'weaknesses', 'openings', 'friends']) {
     const start = html.indexOf(`id="view-${v}"`);
     assert.match(html.slice(start, html.indexOf('<h1', start)), /class="subnav"/, v);
   }
