@@ -580,7 +580,7 @@ try {
   await page.reload();
   await page.waitForTimeout(300);
   const emptyBad = await nestedIn();
-  check(emptyBad.length === 0 && await page.locator('#puzzle-card a.btn[href="#account/link"]').count() === 1, `empty Train: link buttons are plain links (${emptyBad.join(', ') || 'none'})`);
+  check(emptyBad.length === 0 && await page.locator('#puzzle-card .starter a[href="#account/link"]').count() === 1, `empty Train: link buttons are plain links (${emptyBad.join(', ') || 'none'})`);
   await page.evaluate((v) => v && localStorage.setItem('tactics-trainer.v1', v), keep);
   check(errors.length === 0, 'no page errors ' + errors.join(' | '));
 } finally {
