@@ -6,6 +6,7 @@ import { Board } from './board.js';
 import { getEngine } from './engine.js';
 import { uciToMove, winPct, sameMove } from './analyzer.js';
 import { titleFor } from './lounge.js';
+import { notePractice } from './carry-over-view.js';
 import { withDetails } from './level.js';
 import { LIVES, classicPuzzles, survivalPool, pickNext, newRun, scoreRun, topRating, better, targetRating, fromLabel } from './survival.js';
 
@@ -175,6 +176,7 @@ function solved(text) {
   cur.done = true;
   cur.ok = true;
   playSound('solved');
+  notePractice(cur.p);
   run = scoreRun(run, cur.p, true);
   saveBest();
   board.set({ locked: true });
@@ -187,6 +189,7 @@ function solved(text) {
 // A wrong move costs a life; the answer is shown on the board.
 function missed(uci, san) {
   cur.done = true;
+  notePractice(cur.p);
   run = scoreRun(run, cur.p, false);
   saveBest();
   renderStats();

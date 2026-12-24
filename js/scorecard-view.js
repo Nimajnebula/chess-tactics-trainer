@@ -7,6 +7,7 @@ import { yourPlay } from './your-play.js';
 import { coreWeaknesses, RULES } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { focusFor, loadMotifs, saveMotifs } from './weaknesses-view.js';
+import { carryHtml } from './carry-over-view.js';
 import { scorecard, rateText } from './scorecard.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +73,7 @@ export function renderScorecard(onPractice) {
       <header class="sc-head"><h2>Work on these first</h2>${sc.best ? `<span class="meta">Your best: <b>${esc(sc.best.name)}</b>, spotted ${rateText(sc.best)} of the time</span>` : ''}</header>
       <div class="sc-focus-list">${sc.focus.map(focusCard).join('')}</div>
     </section>` : ''}
+    ${carryHtml(games, all, filters)}
     <section class="wpanel tactics">
       <table class="stack score sc-table"><thead><tr><th><h2>Every tactic</h2></th><th>You found it</th><th>You missed it</th><th>You allowed it</th><th>Spot rate</th></tr></thead>
       <tbody>${sc.rows.map((row) => `<tr><td data-l="Tactic">${esc(row.name)}</td>
