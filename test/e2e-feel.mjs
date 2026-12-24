@@ -1,16 +1,16 @@
 // What a visitor feels, in a real browser: the first position played before anything is asked, pieces
 // that slide, the speaker button, the coach's moves and arrows on the board, how today's set ends, and
 // the same on a phone.
-// Run: node test/e2e-feel.mjs   (needs playwright and Chrome; starts python's http.server on :8797)
+// Run: node test/e2e-feel.mjs   (needs playwright and Chrome; starts python's http.server on :8798)
 // SHOTS=dir also saves screenshots there.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn('python3', ['-m', 'http.server', '8797', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+const server = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const URL_ = 'http://127.0.0.1:8797/';
+const URL_ = 'http://127.0.0.1:8798/';
 
 let ok = true;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) ok = false; };
