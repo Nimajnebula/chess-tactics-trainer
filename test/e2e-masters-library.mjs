@@ -141,6 +141,12 @@ try {
   await page2.waitForFunction(() => /could not be loaded/.test(document.querySelector('#m-shelf-sub')?.textContent || ''));
   check(true, 'a failed download says so');
   check(await page2.locator('#m-games .mcard').count() >= 19, 'and the famous games still show');
+  // Small boards are big enough to read the pieces, at every width, and all sit in one page width.
+  for (const [w, min] of [[1440, 224], [1200, 224], [900, 224], [390, 160], [360, 144]]) {
+    await page2.setViewportSize({ width: w, height: 850 });
+    const b = await page2.evaluate(() => ({ boards: [...document.querySelectorAll('#m-games .mini')].map((x) => x.getBoundingClientRect().width), wide: document.documentElement.scrollWidth - innerWidth }));
+    check(Math.min(...b.boards) >= min && b.wide <= 0, `${w} wide: Masters boards are ${Math.round(Math.min(...b.boards))} pixels, no sideways scroll`);
+  }
   // 7. Typing a search on a slow connection downloads each event once, not once per key press.
   const page3 = await browser.newPage();
   await page3.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
