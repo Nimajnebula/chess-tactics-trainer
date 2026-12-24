@@ -155,13 +155,22 @@ export function updatePuzzle(id, fields) {
   return true;
 }
 
-// Analyzing a game again keeps that you won its position on the Unfinished wins page.
-const playedOut = (g) => (g?.wonOut ? { wonOut: g.wonOut, ...(g.wonOutMoves ? { wonOutMoves: g.wonOutMoves } : {}) } : {});
+// Moves found in the same game at different times, once each. The newest look wins.
+export const keepBrilliant = (old, now) => {
+  const byPly = new Map([...(Array.isArray(old) ? old : []), ...(Array.isArray(now) ? now : [])].map((b) => [b.ply, b]));
+  return byPly.size ? [...byPly.values()].sort((a, b) => a.ply - b.ply) : now ?? old;
+};
+// Analyzing a game again keeps that you won its position on the Unfinished wins page, and the
+// brilliant moves found in it before (a quicker look may pass over one).
+const kept = (g, now) => ({
+  ...(g?.wonOut ? { wonOut: g.wonOut, ...(g.wonOutMoves ? { wonOutMoves: g.wonOutMoves } : {}) } : {}),
+  ...(Array.isArray(g?.brilliant) ? { brilliant: keepBrilliant(g.brilliant, now?.brilliant) } : {}),
+});
 
 export function addGame(gameId, puzzles, summary) {
   const first = analysedAt(gameId) || Date.now();
   state.analysed[gameId] = Date.now();
-  if (summary) { state.games[gameId] = { id: gameId, ...summary, ...playedOut(state.games[gameId]), first }; touch('g', gameId); }
+  if (summary) { state.games[gameId] = { id: gameId, ...summary, ...kept(state.games[gameId], summary), first }; touch('g', gameId); }
   for (const p of puzzles) {
     if (!state.puzzles[p.id]) { state.puzzles[p.id] = { ...p, box: 0, due: Date.now(), attempts: 0, solved: 0, added: Date.now() }; touch('p', p.id); }
   }

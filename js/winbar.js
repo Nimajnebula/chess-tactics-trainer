@@ -41,7 +41,7 @@ export function sayFor(p, { done = false, cls = '', mate = false, step = 0, move
     if (cls === 'no') return best ? `It was ${best}` : 'Here is the solution';
     if (mate) return best ? `${best.replace(/[#+]+$/, '')} is checkmate` : 'Checkmate';
     if (!best) return 'You found it';
-    return p.category === 'missed_win' || p.category === 'basic' ? `${best} wins` : p.category === 'positional' ? `${best}, the quiet one` : `${best} is the move`;
+    return p.category === 'missed_win' || p.category === 'basic' ? `${best} wins` : p.category === 'positional' ? `${best}, the quiet one` : p.category === 'brilliant' && !alt ? `${best} is brilliant` : `${best} is the move`;
   }
   if (cls === 'no') return tried ? `${tried} isn't it` : 'Not that one';
   if (cls === 'ok') {

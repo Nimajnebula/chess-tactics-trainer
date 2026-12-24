@@ -33,6 +33,8 @@ import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
 import { renderWeek, wireWeek } from './week-view.js';
+import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
+import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initSubmenus } from './submenu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -62,7 +64,7 @@ const CAT = { missed_win: 'Missed win', blunder: 'Blunder', positional: 'Critica
 // The chip on a puzzle: its kind, but the move of the day is never called a master game.
 // Kinds that say how the position stands, so they wait until the puzzle is over.
 const CAT_TELLS = ['missed_win', 'blunder', 'positional'];
-const chipLabel = (p) => (p.daily ? 'Move of the day' : p.weekly ? 'Puzzle of the week' : CAT[p.category]);
+const chipLabel = (p) => (p.daily ? 'Move of the day' : p.weekly ? 'Puzzle of the week' : p.friend ? 'Brilliant move' : CAT[p.category]);
 const BASICS_BTN = '<button type="button" data-basics>Try five basic puzzles</button>';
 const PRIORITY = { missed_win: 0, blunder: 1, positional: 2, master: 3, basic: 4 }; // Ben's order of importance
 const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
@@ -71,10 +73,10 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 
 /* ---------- Views ---------- */
 // Five pages in the header; every other page belongs to one of them.
-const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings'];
+const YOU_VIEWS = ['profile', 'week', 'weaknesses', 'openings', 'friends'];
 const SECTION = { done: 'home', library: 'practice', scorecard: 'practice', survival: 'practice', masters: 'practice', endgames: 'practice', finish: 'practice', import: 'analysis', account: 'settings', how: 'practice',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'library', 'openings', 'weaknesses', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
@@ -109,6 +111,7 @@ function route() {
   if (v === 'weaknesses') renderWeaknesses(practiceSet);
   if (v === 'profile') renderProfile();
   if (v === 'week') renderWeek(arg, practiceSet);
+  if (v === 'friends') showFriends();
   if (YOU_VIEWS.includes(v)) siteSwitches();
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
@@ -212,8 +215,8 @@ function renderHome() {
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
   $('t-acts').innerHTML = acts;
-  const rating = store.puzzleRating();
-  $('t-stats').innerHTML = `${s.streak ? `<p><b>${s.streak} day${s.streak === 1 ? '' : 's'}</b>in a row</p>` : ''}${rating ? `<p><a href="#profile"><b>${ratingLabel(rating)}</b>puzzle rating</a></p>` : ''}`;
+  const rating = store.puzzleRating(), news = friendsNews();
+  $('t-stats').innerHTML = `${s.streak ? `<p><b>${s.streak} day${s.streak === 1 ? '' : 's'}</b>in a row</p>` : ''}${rating ? `<p><a href="#profile"><b>${ratingLabel(rating)}</b>puzzle rating</a></p>` : ''}${news ? `<p><a href="#friends"><b>${news.n}</b>${news.text}</a></p>` : ''}`;
   const last = store.get(set.ids.at(-1));
   const show = next || (set.finished ? last : null);
   $('home-train').innerHTML = next ? `<a class="ht-board" href="#train" aria-label="Start training: ${esc(titleFor(next))}">${miniBoardHtml(next.fen, next.userColor, next.lastMove)}</a>`
@@ -432,7 +435,7 @@ function levelList() {
 const isLevel = () => source === 'level' && !practicing;
 const myTarget = () => levelTarget(store.puzzleRating());
 // A puzzle by id, from your collection, other players' or the ones at your level.
-const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id);
+const getPuzzle = (id) => store.get(id) || (sent?.p?.id === id && sent.p) || friendMoves().find((p) => p.id === id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id);
 
 // The words on the picker: which puzzles these are.
 function pickName() {
@@ -576,14 +579,23 @@ let forcedId = null;
 let practicing = null; // { title, ids: Set } from the Weaknesses page
 
 // Train on one set of puzzles (a weakness).
-function practiceSet({ title, ids, focus = null, first = undefined }) {
+function practiceSet({ title, ids, focus = null, first = undefined, friends = false }) {
   setSource('mine', { go: false });
-  practicing = { title, ids: new Set(ids), focus };
+  practicing = { title, ids: new Set(ids), focus, friends };
   $('f-set-name').textContent = title;
   $('f-set').hidden = false;
   cur = null;
   location.hash = '#train';
   if (first || !$('view-train').hidden) nextPuzzle(first);
+}
+// Your friends' brilliant moves, one after the other, from the one picked.
+function solveFriends(id) {
+  practiceSet({ title: 'Brilliant moves by friends', ids: friendMoves().map((p) => p.id), first: id, friends: true });
+}
+// The ones still to find, from the one after this puzzle and round again.
+function friendsLeft() {
+  const all = friendMoves(), at = all.findIndex((p) => p.id === cur?.p.id);
+  return toFind([...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))]);
 }
 function endPractice() {
   practicing = null;
@@ -604,6 +616,7 @@ function chooseList() {
   pickName();
 }
 function queue() {
+  if (practicing?.friends) return toFind(friendMoves());
   if (onToday()) return today().left.map((id) => store.get(id));
   if (isLevel()) return levelQueue(levelList(), myTarget(), SHUFFLE_SEED);
   // Other players' puzzles: the ones nearest to your puzzle rating first.
@@ -621,11 +634,12 @@ function nextPuzzle(id) {
     picked = false; cur = null; chooseList();
     if (!$('view-train').hidden) { justDone = true; location.hash = '#done'; return; }
   }
+  if (practicing?.friends && !id && !friendsLeft().length) { endPractice(); cur = null; location.hash = '#friends'; return; }
   const list = queue();
   // Skipping goes on to the one after it, and round again to what you skipped.
   const at = onToday() ? today().ids.indexOf(cur?.p.id) : -1;
   const after = at < 0 ? null : list.find((x) => today().ids.indexOf(x.id) > at);
-  let p = id ? getPuzzle(id) : after || list.find((x) => x.id !== cur?.p.id) || list[0];
+  let p = id ? getPuzzle(id) : practicing?.friends ? friendsLeft()[0] : after || list.find((x) => x.id !== cur?.p.id) || list[0];
   if (!p && isLevel()) {
     if (!level.rows && !level.error) return setSource('level');
     const failed = !level.rows;
@@ -730,6 +744,7 @@ function masterText(p) {
 // move when the puzzle was shared with names, else speaks of "a player"; the move they played
 // isn't shared.
 function communityText(p) {
+  if (p.friend) return { prompt: 'Find the best move.', meta: `From ${esc(p.by)}'s game${p.date ? `, ${esc(dayText(p.date))}` : ''}`, lines: [`${esc(p.by)} played <b>${esc(moveLabel(p, p.bestSan))}</b>.`] };
   if (p.sent) return { prompt: 'Find the best move.', meta: 'Sent by a friend', lines: [`The best move is <b>${esc(moveLabel(p, p.bestSan))}</b>.${matesIn(p, p.bestSan)}`] };
   if (p.level) {
     return {
@@ -772,6 +787,7 @@ function doneLine(p, { master, cls, alt }) {
   const out = [];
   if (alt) out.push(`${p.bestSan} was the move we had, and yours is just as good.`);
   if (p.sent) return [...out, sentDone(p)].filter(Boolean).join(' ');
+  if (p.friend) return [...out, friendDone(p)].join(' ');
   if (p.level) return out.join(' ') || (cur.clean ? lineFor(p) : 'Not on the first try.');
   if (cls === 'no') out.push('You will see this one again soon.');
   else if (!cur.clean) out.push('Not on the first try, so it comes back soon.');
@@ -840,7 +856,7 @@ function factsHtml(p, master) {
 }
 const speedName = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
-const nextLabel = () => (onToday() && today().finished ? 'See how you did' : 'Next puzzle');
+const nextLabel = () => (practicing?.friends && !friendsLeft().length ? 'Back to friends' : onToday() && today().finished ? 'See how you did' : 'Next puzzle');
 function renderCard() {
   if (playout.active) return playout.render();
   const { p, done, msg, cls, alt } = cur;
@@ -877,7 +893,7 @@ function renderCard() {
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
-  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
+  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : master || !p.playedSan ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt }))}</h2>
     ${done ? '<button type="button" class="txt p-share up">Share</button>' : ''}
@@ -992,6 +1008,7 @@ function ratingLine() {
   const rates = `This puzzle is rated ${p.level ? '' : 'about '}${cur.level}.`;
   const note = change ? rates
     : p.sent ? 'Not rated: a friend sent it.'
+    : p.friend ? 'Not rated: a friend already found it.'
     : isBasic(p) ? 'Not rated: basic puzzles are only for practice.'
     : !p.community && !store.get(p.id) ? 'Not rated: only your puzzles and other players\' puzzles count.'
     : rated ? 'Your first try counts: solve it without a hint.'
@@ -1056,7 +1073,7 @@ function lineSan(p) {
 // or an estimate, which also looks at who missed it.
 const puzzleDifficulty = (p) => (p.community && Number.isFinite(+p.rating) ? +p.rating
   : difficulty({ ...p, myRating: p.myRating ?? store.game(p.gameId)?.myRating }));
-const isRated = (p) => !isBasic(p) && !p.sent && (p.community || !!store.get(p.id)) && firstTry(p);
+const isRated = (p) => !isBasic(p) && !p.sent && !p.friend && (p.community || !!store.get(p.id)) && firstTry(p);
 function ratePuzzleTry(solved) {
   if (!cur?.rated) return;
   const res = ratePuzzle(store.puzzleRating(), cur.level, solved, localDay(Date.now()), Date.now(), cur.p.level ? { measured: true } : { rd: ESTIMATE_RD });
@@ -1069,7 +1086,7 @@ function ratePuzzleTry(solved) {
 function recordPuzzle(p, correct) {
   if (!p.community) return store.record(p.id, correct);
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
-  const fresh = (p.level ? levelList() : communityList()).find((x) => x.id === p.id);
+  const fresh = (p.level ? levelList() : p.friend ? friendMoves() : communityList()).find((x) => x.id === p.id);
   if (fresh) Object.assign(p, { attempts: fresh.attempts, solved: fresh.solved });
 }
 
@@ -1632,6 +1649,7 @@ const safely = (name, start) => { try { start(); } catch (err) { console.error(`
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
+  onReady: loadFriends, // signed in and synced: what friends have been up to, for Today
   // Old games just learned who played them: the open Your play page counts again.
   onNames: () => { if ([...YOU_VIEWS, 'scorecard'].some((v) => !$(`view-${v}`).hidden)) route(); },
   // New puzzles from a background check: update the counts, and fill an empty Train page.
@@ -1661,6 +1679,7 @@ safely('Openings', wireOpenings);
 safely('Weaknesses', wireWeaknesses);
 safely('Scorecard', wireScorecard);
 safely('Your week', wireWeek);
+safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solveFriends, onNews: badges }));
 safely('Section menus', initSubmenus);
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
 catchReturn();
@@ -1668,7 +1687,7 @@ route();
 // Today is drawn by script: show it once it is filled in, so nothing jumps on a slow phone.
 document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
-// the last visit into puzzles.
+// the last visit into puzzles. Then what friends have been up to, for Today.
 startAccount();
 // Titles for Chess.com players (opponents, and the player whose games they are, which older
 // imports didn't save): refresh the lists
