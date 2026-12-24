@@ -2739,6 +2739,7 @@ button.sc-n:is(*, #x), button.sc-n:is(*, #x):hover { min-width: 44px; min-height
   html { scroll-padding-top: calc(52px + var(--notch)); }
   .item { gap: 14px; } .item > .mini { --mini: 60px; }
   .ol-lists { margin-top: 36px; }
+  #op-sub { display: none; } /* the first rows say the same, right below */
   #t-acts > .btn, .done .acts > .btn { white-space: normal; line-height: 1.2; }
   .sc-table :is(th, td):not(:first-child) { width: 4.6em; }
 }

@@ -128,8 +128,10 @@ try {
   }
   await page.goto(URL_ + '#library');
   check(await page.isHidden('#l-stats') && /To solve\s*\d/.test(await line('#lib-summary')), 'Browse puzzles: the counts are on the kinds, not twice');
+  await page.goto(URL_ + '#lines');
+  check(await line('#view-lines .lede') === 'Learn an opening, then play your side.', 'a phone gets the short line');
   await page.goto(URL_ + '#scorecard');
-  check(await line('#view-scorecard .lede') === 'Tactics you found, missed and allowed.', 'a phone gets the short line');
+  check((await line('#sc-title')).length > 0 && (await line('#sc-sub')).length > 0, 'Tactics says what it found: ' + await line('#sc-title'));
   // Every choice can be read whole on a narrow phone, and the filters share a row.
   await page.setViewportSize({ width: 360, height: 780 });
   const cut = await page.$$eval('#sc-color, #sc-tc', (els) => els.map((e) => { const c = e.cloneNode(true); c.style.cssText = 'width:auto;position:absolute;visibility:hidden'; e.after(c); const need = c.offsetWidth; c.remove(); return Math.round(e.offsetWidth - need); }));
@@ -137,7 +139,8 @@ try {
   check(await page.evaluate(() => document.getElementById('sc-color').getBoundingClientRect().top === document.getElementById('sc-tc').getBoundingClientRect().top), 'the two choices share a row');
   // A computer keeps the whole line and the numbers.
   await page.setViewportSize({ width: 1200, height: 800 });
-  check(/^Every named tactic in your games/.test(await line('#view-scorecard .lede')) && !/Tactics you found, missed/.test(await line('#view-scorecard .lede')), 'a computer gets the long line only');
+  await page.goto(URL_ + '#lines');
+  check(/^Learn an opening move by move/.test(await line('#view-lines .lede')) && !/then play your side\.$/.test(await line('#view-lines .lede')), 'a computer gets the long line only');
   await page.goto(URL_ + '#library');
   check(await page.isVisible('#l-stats'), 'and the numbers on Browse puzzles');
   await page.setViewportSize({ width: 360, height: 780 });

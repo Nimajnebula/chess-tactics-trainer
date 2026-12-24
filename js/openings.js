@@ -285,12 +285,10 @@ export function highlights(stats, minGames = 3) {
 // "12 won, 2 drawn, 9 lost"
 export const recordText = ({ wins, draws, losses }) => [`${wins} won`, draws && `${draws} drawn`, `${losses} lost`].filter(Boolean).join(', ');
 
-// The answer at the top of Openings, from highlights(): what works, and what doesn't.
+// The answer at the top of Openings, from highlights(). The rows under it say the rest.
 export function openingsAnswer({ favorite, best, worst }) {
   if (!favorite) return { title: 'Openings', text: '' };
   const games = (s) => `${s.n} game${s.n === 1 ? '' : 's'}`;
   if (!best || !worst || best.score === worst.score) return { title: `You play the ${favorite.name} most`, text: `You score ${favorite.score}% with it in ${games(favorite)}.` };
-  // The same opening can be your best with White and your worst with Black.
-  const goes = worst.name === best.name ? `As ${worst.color === 'w' ? 'White' : 'Black'} it` : worst.name;
-  return { title: `Your best opening: ${best.name}`, text: `You score ${best.score}% with it in ${games(best)}. ${goes} goes worst, at ${worst.score}%.` };
+  return { title: `Your best opening: ${best.name}`, text: `You score ${best.score}% with it in ${games(best)}.` };
 }
