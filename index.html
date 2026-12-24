@@ -26,7 +26,7 @@
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=59521fb2">
+<link rel="stylesheet" href="css/app.css?v=c1408f64">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -74,7 +74,7 @@
           <div class="acts" id="t-acts"></div>
         </div>
       </div>
-      <div class="nums" id="t-stats"></div>
+      <div class="today-b"><div class="nums" id="t-stats"></div><p class="community" id="t-community"></p></div>
       <div id="home-train"></div>
     </div>
   </section>
@@ -675,7 +675,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=fafd3275",
+  "./js/app.js": "./js/app.js?v=3f1de9ac",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
@@ -687,6 +687,7 @@
   "./js/cloud.js": "./js/cloud.js?v=b3c0bef3",
   "./js/coach-links.js": "./js/coach-links.js?v=93ad4f9b",
   "./js/coach.js": "./js/coach.js?v=fa584306",
+  "./js/community.js": "./js/community.js?v=3e3b206c",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/connect.js": "./js/connect.js?v=225c7430",
   "./js/daily.js": "./js/daily.js?v=a8fb4762",
@@ -700,7 +701,7 @@
   "./js/feedback.js": "./js/feedback.js?v=7de1ef6d",
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
-  "./js/first-puzzle.js": "./js/first-puzzle.js?v=6b6a8c42",
+  "./js/first-puzzle.js": "./js/first-puzzle.js?v=7b270b4b",
   "./js/fresh.js": "./js/fresh.js?v=18f57176",
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
@@ -752,7 +753,7 @@
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/rating-view.js": "./js/rating-view.js?v=9ee24ecb",
   "./js/rating.js": "./js/rating.js?v=4eb22f7f",
-  "./js/review-view.js": "./js/review-view.js?v=b11a5d1a",
+  "./js/review-view.js": "./js/review-view.js?v=46428064",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=8a86cb33",
   "./js/scorecard.js": "./js/scorecard.js?v=96fd2ef8",
@@ -771,11 +772,11 @@
   "./js/store.js": "./js/store.js?v=6b767335",
   "./js/strengths.js": "./js/strengths.js?v=8426e088",
   "./js/study.js": "./js/study.js?v=a3a598ff",
-  "./js/survival-view.js": "./js/survival-view.js?v=078432d3",
+  "./js/survival-view.js": "./js/survival-view.js?v=888ecd1d",
   "./js/survival.js": "./js/survival.js?v=11a5bb40",
   "./js/theme.js": "./js/theme.js?v=7892fed0",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
-  "./js/threat-view.js": "./js/threat-view.js?v=ac4fac11",
+  "./js/threat-view.js": "./js/threat-view.js?v=14e3cdbb",
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/to-top.js": "./js/to-top.js?v=793510a2",
@@ -792,6 +793,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=fafd3275"></script>
+<script type="module" src="js/app.js?v=3f1de9ac"></script>
 </body>
 </html>

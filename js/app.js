@@ -41,6 +41,7 @@ import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initFeedback } from './feedback.js';
+import { initCommunity, countSolve } from './community.js';
 import { closeMenu, initMenus, markMenu } from './menu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -1226,6 +1227,7 @@ function ratePuzzleTry(solved) {
 
 function recordPuzzle(p, correct) {
   notePractice(p);
+  if (correct) countSolve();
   if (!p.community) return store.record(p.id, correct);
   store.practicedToday();
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
@@ -1851,6 +1853,7 @@ document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles. Then what friends have been up to, for Today.
 startAccount();
+safely('Community numbers', () => initCommunity($('t-community')));
 // Titles for Chess.com players (opponents, and the player whose games they are, which older
 // imports didn't save): refresh the lists
 // (once a week) and draw the current view again with the badges.

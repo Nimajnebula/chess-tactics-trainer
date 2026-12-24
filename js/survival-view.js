@@ -3,6 +3,7 @@
 // It looks like Train: the page behind the board is the evaluation bar. It rests in the middle
 // while you think, falls when a move is wrong and rises once the right one is on the board.
 import { playSound } from './sound.js';
+import { countSolve } from './community.js';
 import { Chess } from './vendor/chess.js';
 import { Board } from './board.js';
 import { getEngine } from './engine.js';
@@ -204,6 +205,7 @@ function solved(san, mate = false, last = san) {
   playSound('solved');
   $('sv-board').parentElement.dataset.won = ''; // the ring around the board (css/app.css)
   notePractice(cur.p);
+  countSolve();
   run = scoreRun(run, cur.p, true);
   saveBest();
   board.set({ locked: true });
