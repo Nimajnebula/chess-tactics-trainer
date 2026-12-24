@@ -88,6 +88,7 @@ try {
   // The rest of the puzzle waits behind Details, and stays open once you open it.
   const about = () => page.evaluate(() => [document.querySelector('#p-about').offsetParent !== null, document.querySelector('#p-details').textContent, document.querySelector('#p-details').getAttribute('aria-expanded')].join());
   check(await about() === 'false,Details,false', 'the details of a puzzle start closed');
+  check(await page.locator('#puzzle-card .coach').count() === 0, 'nothing is explained before the puzzle is solved');
   await move('b5', 'c7');
   await page.waitForSelector('#p-next');
   check(await page.locator('#board .sq.good[data-sq="c7"]').count() === 1 && await page.$eval('#board .sq.good', (e) => getComputedStyle(e, '::after').backgroundImage.includes('svg')), 'solved: a check mark sits on the square');
@@ -96,6 +97,9 @@ try {
   check(await page.textContent('#puzzle-card .say') === 'Nc7+ wins', 'the big line names the move: ' + await page.textContent('#puzzle-card .say'));
   check(/23%after Kd2, the move you played/.test(await page.textContent('#p-facts')) && /Rival/.test(await page.textContent('#p-facts')), 'beside the board: what your move was worth, and which game');
   check(/In the game you played/.test(await page.textContent('#puzzle-card .status')), 'and one line says what you played in the game');
+  await page.waitForFunction(() => /Nc7\+/.test(document.querySelector('#puzzle-card .coach')?.textContent || ''), null, { timeout: 30000 });
+  check(/^Nc7\+ forks the king on \w\d and the (rook|queen) on \w\d/.test(await page.textContent('#puzzle-card .coach')), 'solved, the coach says why it is the best move: ' + await page.textContent('#puzzle-card .coach'));
+  if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
   await page.click('#p-details');
   check(await about() === 'true,Hide details,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
   const ends = await page.evaluate(() => ['#board', '#view-train .set-line'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().bottom)));

@@ -37,6 +37,16 @@ try {
   await page.goto('http://127.0.0.1:8768/#analysis');
   check(await page.isVisible('nav a[data-view="analysis"].on'), 'the menu has a Games page and it is highlighted');
   check(await page.isVisible('#rv-pick') && await page.isHidden('#rv-main'), 'the page starts with the game picker');
+  // The titled-player lists arrive a moment later: the form you are using must stay as it is.
+  const late = await browser.newPage();
+  await late.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  let answered = 0;
+  await late.route('https://api.chess.com/**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); answered++; await r.fulfill({ json: { players: ['Rival'] }, headers: { 'access-control-allow-origin': '*' } }); });
+  await late.goto('http://127.0.0.1:8768/#analysis');
+  await late.evaluate(() => { window.__btn = document.getElementById('rv-load'); });
+  await late.waitForTimeout(1800);
+  check(answered > 0 && await late.evaluate(() => window.__btn === document.getElementById('rv-load')), 'titles loading late leave the form alone, so no click is lost');
+  await late.close();
   await page.fill('#rv-user', 'TestUser');
   await page.selectOption('#rv-depth', 'quick');
   await page.click('#rv-load');
@@ -52,6 +62,9 @@ try {
   await page.waitForSelector('.rv-puzzles [data-solve]', { state: 'attached', timeout: 30000 }).catch(() => {});
   // It opens at the move that cost the most, with the puzzle one click away.
   check(/^7\. a3, a missed chance/.test((await page.textContent('.rv-grade')).trim()) && await page.isVisible('.rv-say [data-solve]'), 'the game opens at the move that cost the most: ' + (await page.textContent('.rv-grade')).trim());
+  await page.waitForSelector('.rv-move .coach', { timeout: 30000 });
+  const lost = await page.textContent('.rv-move .coach');
+  check(/^Your a3 /.test(lost) && !/Bxf7/.test(lost), 'the coach says what 7. a3 cost, and keeps the unsolved puzzle\'s answer: ' + lost);
   check(true, 'analysis finished');
   check(await page.locator('.rv-mv').count() === 14, 'all 14 moves are in the move list');
   const accs = await page.locator('.rv-acc b').allTextContents();
@@ -135,6 +148,9 @@ try {
   await page.waitForTimeout(900);
   await page.click('[data-sq="c3"]'); await page.click('[data-sq="d5"]');
   await page.waitForFunction(() => /Solved/.test(document.querySelector('.rv-solve .status')?.textContent || ''));
+  await page.waitForSelector('.rv-solve .coach', { timeout: 30000 });
+  check(/^Bxf7\+ forces mate in 2/.test(await page.textContent('.rv-solve .coach')), 'solved, the coach explains the move: ' + await page.textContent('.rv-solve .coach'));
+  if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
   check(/It rests for a week now/.test(await page.textContent('.rv-solve .status')), 'solving it says when it comes back');
   const stored = await page.evaluate((pid) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[pid], id);
   check(stored?.solved === 1, 'the puzzle is saved as solved');

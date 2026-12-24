@@ -19,6 +19,7 @@ import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from '
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
+import { coachFor, puzzleQuestion } from './coach.js';
 import { mountExplorer } from './explore.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
@@ -514,6 +515,7 @@ function nextPuzzle(id) {
   trainWin(puzzleWin(p));
   trainBar();
   renderCard();
+  askCoach(p);
 }
 // Your chance in the puzzle on the board. It rests in the middle until the puzzle is
 // over, after the last move of a long one, so it never gives away whether the position is won,
@@ -597,12 +599,32 @@ function doneLine(p, { master, cls, alt }) {
   if (alt) out.push(`${p.bestSan} was the move we had, and yours is just as good.`);
   if (cls === 'no') out.push('You will see this one again soon.');
   else if (!cur.clean) out.push('Not on the first try, so it comes back soon.');
-  const idea = ideaOf(p);
-  if (idea) out.push(`The idea is ${idea}.`);
-  if (p.mate > 1) out.push(`It forces mate in ${p.mate}.`);
   if (p.category === 'basic') return p.idea || out.join(' ');
   if (master || !p.playedSan) return out.join(' ') || lineFor(p);
-  out.push(p.refutationSan ? `${p.playedSan}, your move in the game, let ${p.opponent || 'your opponent'} play ${p.refutationSan}.` : `In the game you played ${p.playedSan}.`);
+  out.push(`In the game you played ${p.playedSan}.`);
+  return out.join(' ');
+}
+// The coach: why the best move is best, and what yours let happen. Stockfish is asked while you
+// think, so the words are ready when the puzzle is over; nothing shows before that.
+const coached = new Map(); // puzzle id -> { best, played }
+async function askCoach(p) {
+  if (isBasic(p) || coached.has(p.id)) return;
+  try {
+    const text = await coachFor(puzzleQuestion(p), await getEngine());
+    coached.set(p.id, text);
+    if (cur?.p.id === p.id && cur.done) { const el = $('puzzle-card').querySelector('.coach'); if (el) el.textContent = coachLine(p); }
+  } catch (e) { console.warn(e); }
+}
+function coachLine(p) {
+  if (isBasic(p)) return '';
+  const c = coached.get(p.id);
+  if (c) return [c.best, c.played].filter(Boolean).join(' ');
+  // Until Stockfish has answered: what was saved with the puzzle.
+  const out = [];
+  const idea = ideaOf(p);
+  if (idea) out.push(`The idea is ${idea}.`);
+  if (p.mate > 1) out.push(`${p.bestSan} forces mate in ${p.mate}.`);
+  if (isOwn(p) && !p.community && p.refutationSan) out.push(`Your ${p.playedSan} let ${p.opponent || 'your opponent'} play ${p.refutationSan}.`);
   return out.join(' ');
 }
 // Beside a finished puzzle: what your move was worth, and which game this was.
@@ -656,6 +678,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt }))}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>
+    ${done ? `<p class="coach" aria-live="polite">${esc(coachLine(p))}</p>` : ''}
     ${done && cur.change ? `<p class="gain">Puzzle rating <b>${ratingLabel(store.puzzleRating())}</b> <span>${diffLabel(cur.change.diff)}</span></p>` : ''}
     <div class="acts">
       ${done ? `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${onToday() && today().finished ? 'See how you did' : 'Next puzzle'}</button><button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button>`
