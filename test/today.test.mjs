@@ -258,7 +258,7 @@ test('a game that is gone says so', async () => {
   await assert.rejects(fetchGame(CC, { fetchFn: async () => reply({ games: [] }) }), /not saved/);
   await assert.rejects(fetchGame(CC, { fetchFn: async () => reply({}, 404) }), /could not be found/);
   await assert.rejects(fetchGame(CC, { fetchFn: async () => reply({}, 429) }), /busy/);
-  await assert.rejects(fetchGame({ id: 'pgn:1' }, { fetchFn: async () => reply({}) }), /Paste its PGN/);
+  await assert.rejects(fetchGame({ id: 'pgn:1' }, { fetchFn: async () => reply({}) }), /moves of this game are not saved/);
 });
 test('a Lichess game is asked for by its id', async () => {
   let url;

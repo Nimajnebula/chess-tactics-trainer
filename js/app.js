@@ -45,9 +45,10 @@ import { refreshTitled, versus, opponentTitle } from './titles.js';
 import { playersHtml, needsDetails, siteOf } from './players.js';
 // "GM Hikaru" as plain text, for labels and logs.
 const oppText = (p) => `${opponentTitle(p) ? `${opponentTitle(p)} ` : ''}${p.opponent || 'opponent'}`;
-import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor } from './account-view.js';
+import { cloud, initAccount, renderAccount, startAccount, stopSync, showSetup, hasAccount, isNewVisitor, catchReturn } from './account-view.js';
+import { ownGamesOnly, importAccounts } from './connect.js';
 import { THEMES, theme, setTheme } from './theme.js';
-import { displayName, ownGames, importSources, linkedSites, SITES } from './accounts.js';
+import { displayName, ownGames, importSources, linkedSites, playedBy, SITES } from './accounts.js';
 import { puzzleToPgn, puzzlesToPgn, selectPuzzles, chunks, lichessAnalysisUrl, chessComAnalysisUrl, exportFileName, LICHESS_STUDY_MAX } from './export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -317,7 +318,7 @@ function renderDaily() {
   const { puzzle: p, count } = dailyPick();
   shown = p;
   const shareOn = localStorage.getItem(SHARE_KEY) === '1';
-  const shareBox = shareCfg && store.all().some(isOwn) ? `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
+  const shareBox = shareCfg && store.all().some(isOwn) ? !canShare() ? '<p class="meta"><a href="#account/link">Connect your chess account</a> to put your best moves in the running.</p>' : `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
           Put my best moves in the running for Move of the day <span class="meta">(the position, the answer, and both players' names and ratings: no game links or dates)</span></label>` : '';
   // No standout move to show: the card only appears when you can put your own moves forward.
   box.hidden = !p && !shareBox;
@@ -432,11 +433,14 @@ function showCommunityLoading() {
 
 // With sharing on, send the most interesting puzzles not sent yet (a few at a time).
 let sharing = false;
+// Only from your own games, so only with a connected chess account (supabase/connect.sql).
+const canShare = () => linkedSites(importAccounts()).length > 0;
 async function shareBest() {
   if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
+  if (!canShare()) return;
   let ids;
   try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
-  const list = toShare(playable(store.all()).filter((p) => p.added >= SHARED_SINCE), ids);
+  const list = toShare(playable(store.all()).filter((p) => p.added >= SHARED_SINCE && playedBy({ site: siteOf(p), user: p.user || store.game(p.gameId)?.user }, importAccounts())), ids);
   sharing = true;
   try {
     // Signed in, they go up under the account, so deleting it deletes them too.
@@ -1138,28 +1142,34 @@ syncSite();
 // the same Chess.com / Lichess switch as on Analysis. Another player's games and PGNs are one
 // click away.
 let importOther = false;
-const linkedNames = () => Object.fromEntries(linkedSites(store.accounts()).map((k) => [k, store.accounts()[k].user]));
-const mySources = () => (importOther ? [] : importSources(store.accounts(), nameView(linkedNames(), store.accounts()) || 'all'));
+const linkedNames = () => Object.fromEntries(linkedSites(importAccounts()).map((k) => [k, importAccounts()[k].user]));
+const mySources = () => (importOther ? [] : importSources(importAccounts(), nameView(linkedNames(), importAccounts()) || 'all'));
 function renderImport() {
   const names = linkedNames();
   const linked = Object.keys(names);
   const mine = linked.length > 0 && !importOther;
   $('i-mine').hidden = !mine;
-  $('i-other').hidden = mine;
+  // With sign-in, only your own games come in: no typed name and no PGN, which can't show whose game it is.
+  const gate = ownGamesOnly() && !linked.length;
+  $('i-gate').hidden = !gate;
+  $('i-form').hidden = gate;
+  if (gate) $('i-gate').innerHTML = `<h2>Only your own games</h2><p>${cloud.user ? 'Connect' : 'Create an account and connect'} Chess.com or Lichess, and your games come straight from there. Everything else on the site stays open without it.</p>
+    <div class="row"><a class="btn primary" href="#account/link">${cloud.user ? 'Connect an account' : 'Create account'}</a>${cloud.user ? '' : '<a class="btn" href="#account/sign-in">Sign in</a>'}</div>`;
+  $('i-other').hidden = mine || ownGamesOnly();
   $('i-link').hidden = linked.length > 0;
-  $('i-switch').hidden = !linked.length;
+  $('i-switch').hidden = !linked.length || ownGamesOnly();
   $('i-switch').textContent = mine ? 'Import another player\'s games or a PGN' : 'Back to my own games';
   // Another player's name goes here, so your own is not waiting in the field.
   if (linked.some((k) => names[k].toLowerCase() === $('i-user').value.trim().toLowerCase())) $('i-user').value = '';
   const from = mine ? mySources() : [];
   $('i-max-label').textContent = from.length > 1 ? 'Games from each' : 'Games';
   if (!mine) return;
-  const choices = nameChoices(names, store.accounts()), view = nameView(names, store.accounts());
+  const choices = nameChoices(names, importAccounts()), view = nameView(names, importAccounts());
   const focus = $('i-mine').contains(document.activeElement) ? document.activeElement.dataset.site : null;
   const missing = Object.keys(SITES).find((k) => !names[k]);
   $('i-mine').innerHTML = `${choices.length > 1 ? `<div class="seg site-seg" role="group" aria-label="Which account">${SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) => `<button type="button" data-site="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>` : ''}
     <ul class="i-from">${from.map((x) => `<li><b>${esc(x.user)}</b> <span>${SITES[x.site].name}</span></li>`).join('')}</ul>
-    <p class="meta">${missing ? `<a href="#account/link">Link ${SITES[missing].name} too</a>` : '<a href="#settings">Change linked accounts</a>'}</p>`;
+    <p class="meta">${missing ? `<a href="#account/link">${ownGamesOnly() ? 'Connect' : 'Link'} ${SITES[missing].name} too</a>` : '<a href="#settings">Change linked accounts</a>'}</p>`;
   if (focus) $('i-mine').querySelector(`[data-site="${focus}"]`)?.focus();
 }
 $('i-mine').addEventListener('click', (e) => {
@@ -1172,6 +1182,7 @@ $('i-cancel').addEventListener('click', () => abort?.abort());
 $('import-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const linked = mySources();
+  if (ownGamesOnly() && !linked.length) { renderImport(); return; }
   const user = linked[0]?.user || $('i-user').value.trim();
   const s = linked[0]?.site || site();
   const sources = linked.length ? linked : [{ site: s, user }];
@@ -1544,6 +1555,7 @@ safely('Scorecard', wireScorecard);
 safely('Your week', wireWeek);
 safely('Section menus', initSubmenus);
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
+catchReturn();
 route();
 // Today is drawn by script: show it once it is filled in, so nothing jumps on a slow phone.
 document.documentElement.classList.add('ready');

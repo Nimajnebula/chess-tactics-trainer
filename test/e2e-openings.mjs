@@ -38,6 +38,9 @@ try {
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   await page.goto('http://127.0.0.1:8771/#openings');
@@ -116,6 +119,7 @@ try {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
   await mobile.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   // Never touch the live puzzle-of-the-week database from a test: it answers with no shared puzzles.
+  await mobile.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await mobile.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await mobile.goto('http://127.0.0.1:8771/#openings');
   check(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll on a phone (empty)');

@@ -15,7 +15,7 @@ const URL0 = 'http://127.0.0.1:8795/';
 
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const now = Date.now();
-const own = { id: 'g0#38', gameId: 'g0', category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7', 'e8d8', 'c7a8'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 95, playedWin: 30, userColor: 'w', themes: ['check', 'fork'], opponent: 'SecretRival', gameUrl: 'https://lichess.org/xyz', box: 0, due: now + 86400000, added: now + 86400000, attempts: 0, solved: 0 };
+const own = { id: 'g0#38', gameId: 'g0', category: 'missed_win', moveNo: 20, ply: 38, fen: FORK, lastMove: null, solution: ['b5c7', 'e8d8', 'c7a8'], bestSan: 'Nc7+', playedSan: 'Kd2', bestWin: 95, playedWin: 30, userColor: 'w', themes: ['check', 'fork'], opponent: 'SecretRival', gameUrl: 'https://lichess.org/xyz', site: 'Lichess', user: 'Me', box: 0, due: now + 86400000, added: now + 86400000, attempts: 0, solved: 0 };
 // Just as good, but from before the shared puzzles were cleared: it must not be shared again.
 const before = { ...own, id: 'g0#40', ply: 40, fen: 'q3kb1r/7p/8/1N6/8/8/8/1RB1K2R w - - 0 20', added: Date.UTC(2026, 11, 20) };
 const saved = JSON.stringify({ puzzles: { [own.id]: own, [before.id]: before }, analysed: { g0: now }, games: {}, lastImport: null });
@@ -30,6 +30,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+
+  await page.route('https://lichess.org/**', (r) => r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } })); // the made-up game is not there
 
   // 1. No database and no games of your own: no card at all (it never shows master games).
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
@@ -53,7 +55,7 @@ try {
   const masterRow = { fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16', solution: ['b3b8', 'd7b8', 'd1d8'], category: 'master', themes: [], move_no: 16, side: 'w', last_move: null, mate: 2, best_win: 100, played_win: 100, time_class: null, created_at: new Date(now - 3 * 86400000).toISOString() };
   const shared = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: ['fork'], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(now - 7 * 86400000).toISOString(),
     white: 'AliceW', black: 'BobB', white_elo: 1812, black_elo: 1755, white_title: 'FM', black_title: null, time_control: '180+2', site: 'Lichess' };
-  const posted = [];
+  const posted = [], tokens = [];
   let asked = '';
   let rows = [masterRow];
   await page.unroute('**/js/config.js*');
@@ -61,7 +63,10 @@ try {
     body: "export const SUPABASE_URL = 'https://demo.supabase.co'; export const SUPABASE_KEY = 'sb_publishable_test';" }));
   await page.route('https://demo.supabase.co/**', async (r) => {
     const req = r.request();
-    if (req.method() === 'POST') { posted.push(...JSON.parse(req.postData())); return r.fulfill({ status: 201, body: '' }); }
+    // Signed in with a connected Lichess account (js/connect.js); the rest of the account is empty.
+    if (/rpc\/my_chess_accounts/.test(req.url())) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ connections: [{ site: 'lichess', user: 'Me' }], code: 'WS-1' }) });
+    if (!/shared_puzzles/.test(req.url())) return r.fulfill({ contentType: 'application/json', body: '[]' });
+    if (req.method() === 'POST') { tokens.push(req.headers().authorization); posted.push(...JSON.parse(req.postData())); return r.fulfill({ status: 201, body: '' }); }
     asked = req.url();
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows) });
   });
@@ -76,7 +81,18 @@ try {
   await page.waitForTimeout(600);
   const t1 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
   check(/No standout move today/.test(t1) && !(await page.$('#potw [data-solve]')), 'a master game, a mate in one and a plain capture are never featured: ' + t1.slice(0, 120));
-  check(!!(await page.$('#potw-share')), 'the share option is still there');
+  check(!(await page.$('#potw-share')) && !!(await page.$('#potw a[href="#account/link"]')), 'sharing asks for a connected chess account first');
+  await page.evaluate(() => {
+    localStorage.setItem('tactics-trainer.session', JSON.stringify({ access_token: 'mine', refresh_token: 'r', expires_at: Date.now() + 36e5, user: { id: 'u1', email: 'a@example.com' }, chess: [{ site: 'lichess', user: 'Me' }], code: 'WS-1' }));
+    const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
+    // Another player's game, as good as your own: it is not yours to share.
+    s.puzzles.theirs = { ...Object.values(s.puzzles)[0], id: 'theirs', fen: 'q3kb1r/p7/8/1N6/8/8/8/1RB1K2R w - - 0 20', user: 'Hikaru' };
+    s.autoCheck = false;
+    localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForSelector('#potw-share');
+  check(true, 'with one connected, the share option is there');
   check(!/SecretRival/.test(t1), 'your own games are not featured');
   check(/category=neq\.master/.test(asked), 'asks the database for players\' games only');
   check(/created_at=gte\.2026-12-22T05/.test(asked) && /created_at=lt\./.test(asked), 'asks for everything shared since the clear-out and before today');
@@ -119,7 +135,8 @@ try {
   // 3. Opting in shares the best puzzle, with the players' names but no game link.
   await page.check('#potw-share');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.shared-ids') || '[]').length === 1);
-  check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle, and none from before the clear-out');
+  check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle, none from before the clear-out and none from another player\'s game');
+  check(tokens[0] === 'Bearer mine', 'under the account that connected it');
   check(JSON.stringify(posted).includes('SecretRival'), 'the players\' names are sent with it');
   check(!JSON.stringify(posted).includes('lichess.org'), 'no game link is sent');
   await page.reload();
@@ -132,6 +149,7 @@ try {
   // of the position names the players, and the saved puzzle picks the names up.
   rows = [{ ...shared, white: null, black: null, white_elo: null, black_elo: null, white_title: null, time_control: null, site: null }];
   await page.evaluate((k) => {
+    localStorage.removeItem('tactics-trainer.session');
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
     const d = s.puzzles[`daily:${k}`];
     for (const f of ['players', 'white', 'black', 'player']) delete d[f];

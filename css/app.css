@@ -1129,8 +1129,6 @@ label.check.potw-share .meta { grid-column: 2; font-size: 12px; font-weight: 400
 .how-page .kind { box-shadow: none; }
 
 /* Account: one gold button per step; Link is the quieter green */
-.acct-site button.primary { background: light-dark(var(--club), #1f5a43); background-image: none; border-color: transparent; color: #f4ecdb; box-shadow: none; }
-.acct-site button.primary:hover { background: light-dark(#16402f, #276b50); }
 .how-page { font-size: 14px; }
 .how-page .kind { background: var(--soft); border: 0; border-top: 3px solid var(--line); border-radius: 14px; }
 .how-page .kind.missed_win { border-top-color: var(--win); }
@@ -1817,9 +1815,9 @@ td.nm small { display: block; font: 12.5px/1.4 "Zalando Sans", sans-serif; color
 .setup-steps b { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid currentColor; font: 600 15px/1 var(--head-font); }
 .setup-steps .now { color: var(--ink); font-weight: 600; }
 .setup-steps .now b { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.setup-steps .done { color: var(--ink2); }
-.setup-steps .done b { font-size: 0; }
-.setup-steps .done b::before { content: ""; width: 10px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; }
+.setup-steps .past { color: var(--ink2); }
+.setup-steps .past b { font-size: 0; }
+.setup-steps .past b::before { content: ""; width: 10px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; }
 .setup { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 440px); justify-content: space-between; gap: 32px 64px; align-items: start; max-width: 1080px; }
 .setup-main { display: grid; gap: 18px; }
 .setup-main > * { margin: 0; }
@@ -2714,3 +2712,13 @@ button.cm.show { white-space: nowrap; }
   #view-train .card.over > .acts { order: 4; position: sticky; z-index: 15; bottom: calc(64px + env(safe-area-inset-bottom)); margin: 10px -20px 0; padding: 8px 20px; background: light-dark(#fff, #08080b); }
   [data-winbar][data-side=b] #view-train .card.over > .acts { background: #08080b; } [data-winbar][data-side=w] #view-train .card.over > .acts { background: var(--side-w); }
 }
+
+/* ---------- Connecting a chess account ---------- */
+.srow[hidden] { display: none; }
+.acct-gate { display: grid; gap: 14px; } .acct-gate p { margin: 0; }
+.i-gate h2, .i-gate p { margin: 0; } .i-gate { justify-items: start; }
+.acct-site { justify-content: space-between; align-items: center; }
+.acct-what { display: grid; gap: 2px; flex: 1 1 220px; }
+.acct-site.proving { display: grid; gap: 14px; justify-content: stretch; }
+.proving ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; line-height: 1.5; }
+.proving code { padding: 3px 8px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 17px; font-weight: 700; letter-spacing: .04em; user-select: all; }

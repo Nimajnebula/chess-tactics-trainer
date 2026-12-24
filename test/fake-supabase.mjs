@@ -9,6 +9,15 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   const tables = { user_puzzles: [], user_games: [], user_profiles: [] };
   const shared = []; // shared_puzzles, each with the owner the database notes privately
   const log = [];
+  const connections = []; // { user_id, site, user }, as supabase/connect.sql keeps them
+  const codeOf = (uid) => `WS-0000000${uid.slice(-1)}`;
+  const mine = (uid) => ({ connections: connections.filter((c) => c.user_id === uid).map(({ site, user }) => ({ site, user })), code: codeOf(uid) });
+  const connect = (uid, site, user) => {
+    const at = connections.findIndex((c) => c.user_id === uid && c.site === site);
+    if (at >= 0) connections.splice(at, 1);
+    connections.push({ user_id: uid, site, user });
+    return mine(uid);
+  };
   let clock = Date.UTC(2026, 11, 17, 12);
   let n = 0;
   const now = () => new Date((clock += 1000)).toISOString();
@@ -62,9 +71,33 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
       for (const [email, user] of users) if (user.id === uid) users.delete(email);
       for (const t of Object.values(tables)) t.splice(0, t.length, ...t.filter((r) => r.user_id !== uid));
+      connections.splice(0, connections.length, ...connections.filter((c) => c.user_id !== uid));
       shared.splice(0, shared.length, ...shared.filter((r) => r.owner !== uid));
       for (const map of [tokens, refresh]) for (const [k, id] of map) if (id === uid) map.delete(k);
       return reply(204);
+    }
+
+    // supabase/connect.sql. `api.chesscom` holds the profiles ({ name: location }) and `api.lichess`
+    // the one-time codes Lichess would accept ({ code: username }).
+    const fn = u.pathname.match(/^\/rest\/v1\/rpc\/(my_chess_accounts|connect_chesscom|connect_lichess|disconnect_chess)$/)?.[1];
+    if (fn) {
+      if (api.noConnect) return reply(404, { code: 'PGRST202', message: 'Could not find the function in the schema cache' });
+      const uid = tokens.get(String(headers.authorization || '').replace('Bearer ', ''));
+      if (!uid) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
+      if (fn === 'my_chess_accounts') return reply(200, mine(uid));
+      if (fn === 'connect_chesscom') {
+        const name = body.username.toLowerCase();
+        if (!(name in api.chesscom)) return reply(200, { error: 'no_player' });
+        return reply(200, api.chesscom[name].includes(codeOf(uid)) ? connect(uid, 'chesscom', name) : { error: 'no_code' });
+      }
+      if (fn === 'connect_lichess') {
+        const user = api.lichess[body.code];
+        delete api.lichess[body.code];
+        return reply(200, user && body.verifier?.length >= 43 ? connect(uid, 'lichess', user) : { error: 'refused' });
+      }
+      if (mine(uid).connections.length < 2) return reply(200, { error: 'last_one' });
+      connections.splice(connections.findIndex((c) => c.user_id === uid && c.site === body.which), 1);
+      return reply(200, mine(uid));
     }
 
     if (u.pathname === '/rest/v1/shared_puzzles') {
@@ -72,6 +105,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
       if (bearer && !tokens.has(bearer)) return reply(401, { code: 'PGRST301', message: 'JWT expired' });
       if (method === 'GET') return reply(200, shared.map(({ owner, ...row }) => row));
       if (method === 'POST') {
+        if (!mine(tokens.get(bearer) || '-').connections.length) return reply(401, { code: '42501', message: 'new row violates row-level security policy' });
         for (const row of body) if (!shared.some((r) => r.fen === row.fen)) shared.push({ ...row, id: shared.length + 1, created_at: now(), owner: tokens.get(bearer) || null });
         return reply(201);
       }
@@ -108,7 +142,7 @@ export function fakeSupabase({ confirmEmail = false, tokenLife = 3600 } = {}) {
   }
 
   const api = {
-    noDelete: false,
+    noDelete: false, noConnect: false, chesscom: {}, lichess: {}, connections, connect,
     users, tables, shared, log, tokens,
     fetch: (url, init) => handle(String(url), init),
     // For the browser tests: answers a Playwright route with the same fake.

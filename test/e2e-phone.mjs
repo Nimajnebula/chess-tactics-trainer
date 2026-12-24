@@ -30,6 +30,9 @@ try {
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  // Without a database there is no sign-in, so a typed username or a PGN is enough (js/connect.js).
+  // Importing with a connected account is in e2e-account.mjs.
+  await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.route('https://lichess.org/**', (r) => r.fulfill({ status: 404, body: '' }));
 
@@ -42,6 +45,10 @@ try {
   await page.selectOption('#i-depth', 'quick');
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 90000 });
+
+  // The site as it is online: with accounts.
+  await page.unroute('**/js/config.js*');
+  await page.reload();
 
   // Nothing runs off the side of the screen on any page.
   for (const v of ['home', 'train', 'practice', 'profile', 'week', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'masters', 'endgames', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
@@ -143,6 +150,7 @@ try {
   // Desktop is untouched: the full board frame and the Train title are still there.
   const deskPage = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await deskPage.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await deskPage.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
   await deskPage.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await deskPage.goto(URL_ + '#train');
   await deskPage.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), await page.evaluate(() => localStorage.getItem('tactics-trainer.v1')));
