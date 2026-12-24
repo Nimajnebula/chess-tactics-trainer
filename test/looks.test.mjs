@@ -54,6 +54,28 @@ for (const key of Object.keys(LOOKS)) test(`${key}: every choice is a button dra
   const html = lookHtml(key, names(key)[1]);
   for (const v of names(key)) assert.match(html, new RegExp(`data-value="${v}" aria-pressed="${v === names(key)[1]}"><i class="look-${key}" data-${key}="${v}">`));
 });
+test('boards come in kinds, plain ones first, and every board is shown once', () => {
+  const html = lookHtml('board', 'match');
+  assert.deepEqual([...html.matchAll(/class="look-kind">([^<]+)</g)].map((m) => m[1]), ['Plain', 'Wood and stone']);
+  assert.deepEqual([...html.matchAll(/data-value="([\w-]+)"/g)].map((m) => m[1]), names('board'));
+  assert.equal(new Set(names('board')).size, 18);
+});
+test('a board preview is eight real squares, light and dark in turn', () => {
+  const one = lookHtml('board', 'match').match(/<i class="look-board" data-board="slate">(.*?)<\/i><\/i>|<i class="look-board" data-board="slate">(.*?)<\/button>/)[0];
+  assert.equal([...one.matchAll(/class="ms( dark)?"/g)].map((m) => (m[1] ? 'd' : 'l')).join(''), 'ldlddldl');
+});
+test('no checkerboard is drawn as a gradient: its edges come out crooked at 125% and 150%', () => assert.doesNotMatch(css, /repeating-conic-gradient/));
+test('the first boards kept their colors', () => {
+  const was = { slate: '#e6e9f1 #98a4bf', walnut: '#f0d9b5 #b58863', green: '#eeeed2 #769656', blue: '#e4edf5 #6f9ac4', gray: '#e9e9e9 #929292', rosewood: '#f3e2d6 #b0705f', purple: '#ece7f5 #9b86c6' };
+  for (const [b, c] of Object.entries(was)) { const v = vars('board', b); assert.equal(`${v['--light-sq']} ${v['--dark-sq']}`, c, b); assert.ok(!v['--tex-l'], b); }
+});
+for (const b of names('board').slice(LOOKS.board.kinds[1][1])) test(`${b} board: both pictures exist and are small`, () => {
+  const v = vars('board', b);
+  for (const k of ['--tex-l', '--tex-d']) {
+    const file = v[k].match(/^url\(\.\.\/(img\/boards\/[\w-]+\.webp)\)$/)[1];
+    assert.ok(readFileSync(at(file)).length < 80000, file);
+  }
+});
 
 for (const c of names('colors')) {
   const v = vars('colors', c);

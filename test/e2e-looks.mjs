@@ -29,7 +29,7 @@ async function open(viewport, hash) {
   await ctx.route(/api\.chess\.com|lichess\.org/, (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('response', (r) => { if (r.url().includes('/img/pieces/') && !r.ok()) missing.push(r.url()); });
+  page.on('response', (r) => { if (/\/img\/(pieces|boards)\//.test(r.url()) && !r.ok()) missing.push(r.url()); });
   await page.goto(URL_ + hash);
   return { ctx, page };
 }
@@ -44,7 +44,7 @@ try {
     check(await page.locator(`[data-look="${key}"]`).count() === options.length, `Settings offers every choice of ${key}`);
     check(await page.getAttribute(`[data-look="${key}"][aria-pressed="true"]`, 'data-value') === options[0][0], `and ${options[0][1]} is the usual one`);
   }
-  check(await page.$$eval('.look-pieces .wN', (l) => new Set(l.map((e) => getComputedStyle(e).backgroundImage)).size) === LOOKS.pieces.options.length, 'each piece choice shows its own knight');
+  check(await page.$$eval('.look-pieces .wK', (l) => new Set(l.map((e) => getComputedStyle(e).backgroundImage)).size) === LOOKS.pieces.options.length, 'each piece choice shows its own king');
   check(await page.$$eval('.look-colors', (l) => new Set(l.map((e) => getComputedStyle(e).backgroundImage)).size) === LOOKS.colors.options.length, 'each color choice shows its own two sides');
 
   await pick(page, 'colors', 'ocean');
@@ -89,6 +89,31 @@ try {
   await phone.page.tap('[data-look="colors"][data-value="forest"]');
   check(await phone.page.$eval('.side nav', (e) => getComputedStyle(e).backgroundColor) === 'rgb(247, 244, 233)', 'the menu at the bottom takes the colors too');
   await phone.ctx.close();
+  // Windows display scaling. Only the browser's own switch lays the page out the way Windows does.
+  for (const scale of [1.25, 1.5]) {
+    const win = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: [`--force-device-scale-factor=${scale}`, `--window-size=${Math.round(1920 / scale)},${Math.round(1000 / scale)}`] });
+    try {
+      const c = await win.newContext({ viewport: null });
+      await c.addInitScript((s) => { localStorage.setItem('tactics-trainer.v1', s); localStorage.setItem('tactics-trainer.look', '{"board":"wood-walnut"}'); }, STATE);
+      await c.route(/supabase\.co|chess\.com|lichess\.org|googleapis/, (r) => r.fulfill({ status: 404, body: '' }));
+      const w = await c.newPage();
+      w.on('pageerror', (e) => errors.push(e.message));
+      for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '.quad .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings', '.look-board']]) {
+        await w.goto(URL_ + hash);
+        await w.waitForSelector(`${sel} :is(.sq, .ms)`);
+        // Every square's edges, in screen pixels, after the browser rounds them.
+        const sizes = await w.$$eval(sel, (l) => l.filter((e) => e.offsetWidth).slice(0, 6).map((e) => {
+          const d = devicePixelRatio, of = (a, b) => [...new Set([...e.querySelectorAll('.sq, .ms')].map((q) => { const r = q.getBoundingClientRect(); return Math.round(r[b] * d) - Math.round(r[a] * d); }))];
+          return [of('left', 'right'), of('top', 'bottom')];
+        }));
+        check(sizes.length > 0 && sizes.every(([x, y]) => x.length === 1 && y.length === 1), `at ${scale * 100}% every square on ${hash} is the same whole number of pixels: ${JSON.stringify(sizes[0])}`);
+      }
+      await w.goto(`${URL_}#train`);
+      await w.waitForSelector('#board .sq');
+      const wood = await w.$$eval('#board .sq', (l) => l.map((e) => { const s = getComputedStyle(e); return `${/dark/.test(s.backgroundImage)}${s.backgroundPosition}`; }));
+      check(new Set(wood).size === 64, 'on a wooden board every square is its own piece of wood');
+    } finally { await win.close(); }
+  }
   check(missing.length === 0, `no piece picture is missing ${missing.join(' ')}`);
   check(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
 } catch (e) { console.log('FAIL', e.message); ok = false; } finally { await browser.close(); server.kill(); }
