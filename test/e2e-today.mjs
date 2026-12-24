@@ -120,8 +120,9 @@ try {
   for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'endgames'], ['survival', '#survival', 'survival'], ['openings', '#lines', 'practice']]) {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
-    // The address changes a moment before the page does, so wait for the page itself.
-    await page.waitForFunction(([v, n]) => location.hash === v && document.documentElement.dataset.page === n, [view, view.slice(1)]);
+    await page.waitForFunction((v) => location.hash === v, view);
+    // The address changes a moment before the page is drawn.
+    await page.waitForSelector(`nav a[data-view="${menu}"].on`, { state: 'attached', timeout: 3000 }).catch(() => {});
     check(await page.locator(`nav a[data-view="${menu}"].on`).count() === 1, `${quad} opens ${view}, with ${menu} marked in the menu`);
   }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
