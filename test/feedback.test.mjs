@@ -48,7 +48,7 @@ test('a refused message is an error, never a silent loss', async () => {
   await assert.rejects(sendFeedback(null, {}));
 });
 test('the form says what goes with the message, and has one main button', () => {
-  assert.match(feedbackDialog, /the page you are on, the position if you are on Train, your browser and, if you are signed in, your account/);
+  assert.match(feedbackDialog, /the page you are on, the position if you are on Puzzles, your browser and, if you are signed in, your account/);
   assert.equal(feedbackDialog.match(/class="primary"/g).length, 1);
   assert.doesNotMatch(feedbackButton, /primary/);
   assert.match(feedbackButton, /aria-label="Feedback"/);

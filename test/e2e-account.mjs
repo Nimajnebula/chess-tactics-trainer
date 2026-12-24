@@ -85,6 +85,7 @@ try {
   await page.fill('#c-pass', 'secret1');
   check(await page.inputValue('#c-email-in') === 'ben@example.com', 'the email stays typed');
   await page.click('#c-up');
+  await page.click('#key-done');
   await page.waitForSelector('.setup form[data-site="chesscom"]');
   check(await page.isDisabled('.setup-next button'), 'a new account connects a chess account next, and Continue waits for it');
   await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/e2e-account-connect.png' });
@@ -262,10 +263,11 @@ try {
   check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'the dark theme stays, from the first paint');
 
   /* ---------- The whole first visit, on a phone ---------- */
-  check(await page.$$eval('nav a', (as) => as.length === 7 && as.every((a) => a.textContent.trim() && a.getClientRects().length)), 'the phone tab bar has its seven names');
+  check(await page.$$eval('nav a', (as) => as.length === 4 && as.every((a) => a.textContent.trim() && a.getClientRects().length)), 'the phone tab bar has its four words');
   await page.fill('#c-email-in', 'new@example.com');
   await page.fill('#c-pass', 'secret2');
   await page.click('#c-up');
+  await page.click('#key-done');
   await page.waitForSelector('.setup form[data-site="chesscom"]');
   await page.fill('.setup form[data-site="chesscom"] input', 'TestUser');
   await page.click('.setup form[data-site="chesscom"] button');
@@ -284,7 +286,7 @@ try {
   check(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and fits a phone');
   await page.click('.setup-next a.primary');
   await page.waitForSelector('#p-hint');
-  check(true, 'and the first one opens on Train');
+  check(true, 'and the first one opens on Puzzles');
 
   /* ---------- People from before: puzzles from a typed username, with and without an account ---------- */
   const old = await newDevice(browser);
@@ -304,6 +306,7 @@ try {
   await old.page.fill('#c-email-in', 'old@example.com');
   await old.page.fill('#c-pass', 'secret3');
   await old.page.click('#c-up');
+  await old.page.click('#key-done');
   await old.page.waitForSelector('.setup form[data-site="chesscom"]');
   check(await old.page.inputValue('.setup form[data-site="chesscom"] input') === 'TestUser', 'making an account fills in the name used before');
   check(sb.tables.user_puzzles.some((r) => r.id === 'x'), 'and saves the puzzles, connected or not');

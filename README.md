@@ -16,14 +16,14 @@ Everything runs in your browser. Games are fetched from the public Chess.com and
 
 ## Pages
 
-Seven pages, in the top bar (at the bottom of the screen on phones), and Settings in the corner:
+Four words in the top bar (at the bottom of the screen on phones): Today, Practice, Your games and You. Practice and You open a menu of pages (`js/menu.js`), each with a line on what it is. Your name in the corner opens Settings. Every page has a name of its own:
 
 - **Today**: a few moves from your own games, picked once a day (`js/today.js`), one board and one button. Moves you missed come back the next day, moves you found rest for a week, and the newest games go first. When the set is finished it says how you did, what it did to your puzzle rating, which days of the week you played, and the pattern you miss most (`js/set-end.js`). After the moves the same session goes on to one threat from your own games and one endgame, each with a Skip (`js/session.js`). A player with no moves of their own left gets Lichess puzzles near their level instead.
-- **Train**: one puzzle at a time. Another list can be picked beside the board. The list says whose puzzles they are: *My games*, *Everyone* (puzzles players shared, nearest to your rating first), or *My level*: 2,058 Lichess puzzles from beginner to about 2350, nearest to your puzzle rating first (`js/level.js`, `data/level-puzzles.json`). They never join your collection. Until there are puzzles from your own games, *My games* plays Lichess puzzles too, starting with an easy one that is built in (`js/starter.js`); your own take over as soon as they are in. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even. *Share* makes a link with the whole puzzle in it (`js/share-link.js`), so a friend can solve it with no account: nothing is stored on a server, and the link names neither the opponent nor the game. Chats show one picture for every link, `img/share.png` (`node tools/share-image.mjs` draws it), because a static site can't make one for each puzzle.
+- **Puzzles** (`#train`): one puzzle at a time. Another list can be picked beside the board. The list says whose puzzles they are: *My games*, *Everyone* (puzzles players shared, nearest to your rating first), or *My level*: 2,058 Lichess puzzles from beginner to about 2350, nearest to your puzzle rating first (`js/level.js`, `data/level-puzzles.json`). They never join your collection. Until there are puzzles from your own games, *My games* plays Lichess puzzles too, starting with an easy one that is built in (`js/starter.js`); your own take over as soon as they are in. After a wrong move, *Why not?* plays Stockfish's answer to it on the board and says what it does, without naming the right move (`js/punish.js`). After a puzzle, *Play it out* goes on from there against Stockfish (`js/playout.js`): win it, or hold it when the position is even. *Share* makes a link with the whole puzzle in it (`js/share-link.js`), so a friend can solve it with no account: nothing is stored on a server, and the link names neither the opponent nor the game. Chats show one picture for every link, `img/share.png` (`node tools/share-image.mjs` draws it), because a static site can't make one for each puzzle.
 - **Endgames**: classic positions to play out against Stockfish, for up to three stars (`js/endgames.js`).
 - **Survival**: puzzles that get harder until three mistakes end the run (`js/survival.js`).
-- **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
-- **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day and links to the Tactics scorecard, Strengths and weaknesses and How it works under them.
+- **Your games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
+- **The Practice page** (*Practice something else* on Today): squares of a board leading to Browse puzzles, Master games, Endgames and Puzzle survival, with the move of the day and links to the Tactics score, Strengths and weaknesses and How it works under them.
 - **You**: *Your play* is how many of the points you take, your ratings and the eight skill areas, then your strengths and weaknesses and how you manage your clock, all on one page. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. The *Clock management* section of Your play (`js/clock.js`) reads the clock times in your games: which big mistakes were rushed, which came in time trouble, and where time went on easy moves. Games imported before clock times were kept are looked up once. The Tactics scorecard, Openings and Friends are its other tabs. *Does practice carry over?*, on the Tactics scorecard, compares how often you found each tactic you practiced before you started and since (`js/carry-over.js`). It needs 8 chances on each side, and calls a change a change only when luck would rarely make one that big.
 - **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the site's colors, the board and the pieces (`js/theme.js`), adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
@@ -61,11 +61,11 @@ The **Games** page gives any one game a free, full Stockfish analysis. Games fro
 - the **best move as an arrow**, the best line, and for a mistake the move played next to the better one;
 - **your own lines**: move a piece and Stockfish evaluates the new position.
 
-Your missed wins and blunders in that game become puzzles, with the same ids and rules as the import, and you can solve them right on the board. Solve one cleanly and it counts as solved, so it leaves the Train queue and shows under Solved in Your puzzles. The last 12 analyzed games are kept, so reopening one is instant. The code is in `js/review.js` (grading, pure) and `js/review-view.js` (the page).
+Your missed wins and blunders in that game become puzzles, with the same ids and rules as the import, and you can solve them right on the board. Solve one cleanly and it counts as solved, so it leaves the Puzzles queue and shows under Solved in Your puzzles. The last 12 analyzed games are kept, so reopening one is instant. The code is in `js/review.js` (grading, pure) and `js/review-view.js` (the page).
 
-## Masters
+## Master games
 
-The **Masters** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (one menu narrows them to Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
+The **Master games** page is its own place to learn from famous games, apart from your puzzles and with no schedule. Pick a game (one menu narrows them to Morphy, Anderssen, Fischer, Tal, Nezhmetdinov, Karpov, Kasparov and others), and it stops at each turning point so you can find the move the master played. The game move is the answer, and any other move that mates on the spot counts too. Afterwards a short note explains the idea. The page remembers which moments you found (`js/study.js`, its own localStorage key).
 
 There are 19 famous games with 44 moments, in `js/masters.js`.
 
@@ -83,7 +83,7 @@ The **Unfinished wins** page under Practice collects every game where your winni
 
 ## Spot the threat
 
-The **Threats** page under Practice collects the mistakes where your opponent was already threatening something before you moved, and your move let it happen. You play the opponent's move first, then your own answer to it. The background stays neutral until your last move is played.
+The **Spot the threat** page under Practice collects the mistakes where your opponent was already threatening something before you moved, and your move let it happen. You play the opponent's move first, then your own answer to it. The background stays neutral until your last move is played.
 
 `js/threat.js` finds them. Stockfish looks at the position before your move as if it were the opponent's turn. Their best move counts as a threat when it mates or wins something, costs you at least 20 points of winning chances, and was still there after the move you played. Any other move that is just as strong has to be a threat too, and is accepted as an answer. In 100 mistakes from 48 club games on Lichess, 16 had one. New imports save the threat with the puzzle; very large imports and older puzzles are looked at while the page's list is open. Asking to be shown the move keeps the position on the list.
 
@@ -95,9 +95,9 @@ Each position has a goal: **checkmate the computer**, **make a queen and keep it
 
 Positions, goals and scoring are in `js/endgames.js`; the page is `js/endgames-view.js`. The tests check every position with Stockfish and play several of them out move by move.
 
-## Openings report
+## Opening results
 
-The **Openings** page groups every imported game by opening (or by variation) and color, and shows:
+The **Opening results** page groups every imported game by opening (or by variation) and color, and shows:
 
 - your score with each opening, and which ones you do best and worst with;
 - your **winning chances after move 15** (Stockfish's evaluation once both sides have played 15 moves, on the Lichess win-chance scale, where 50% is level), plus a move-by-move chart of your average winning chances;
@@ -107,13 +107,13 @@ The **Openings** page groups every imported game by opening (or by variation) an
 
 ### What masters play here
 
-For a position from the opening, a small table shows the moves masters choose, how often, and how those games ended for White and Black (`js/master-moves.js`, `js/master-table.js`). It is on the Openings page, under a game's opening moves on the Games page, and in Opening practice. It never shows a position that one of your unsolved puzzles asks about.
+For a position from the opening, a small table shows the moves masters choose, how often, and how those games ended for White and Black (`js/master-moves.js`, `js/master-table.js`). It is on Opening results, under a game's opening moves on the Games page, and in Opening practice. It never shows a position that one of your unsolved puzzles asks about.
 
 A **master** here is a player rated 2300 or higher, which is the rating the FIDE Master title takes, and both players must be. The games come from [Lichess broadcasts](https://database.lichess.org/#broadcasts): finished standard and rapid games, no blitz. The first 16 moves are counted by position, and a position is kept when at least 8 games reached it (`RULES`). The result, `data/openings/masters.json`, ships with the site, so nothing is asked of any server while you look around. To rebuild it, see the top of `tools/build-master-moves.mjs`.
 
 ### Opening practice
 
-The **Openings** page under Practice (`js/opening-practice.js`, `js/opening-practice-view.js`) plays one of your own openings against the replies masters choose most, in the proportion they choose them. When your move is not one masters play, the coach stops, says why and what it costs, and you try again or ask to see their moves. When the book ends, it says how many of your moves were masters' moves and what to play for next. *Look around* walks through the positions without being asked for a move.
+The **Opening practice** page (`js/opening-practice.js`, `js/opening-practice-view.js`) plays one of your own openings against the replies masters choose most, in the proportion they choose them. When your move is not one masters play, the coach stops, says why and what it costs, and you try again or ask to see their moves. When the book ends, it says how many of your moves were masters' moves and what to play for next. *Look around* walks through the positions without being asked for a move.
 
 ### What the studies teach
 
@@ -191,8 +191,11 @@ To turn on sign-in (same Supabase project as the move of the day, about five min
 2. Open **Authentication → Sign In / Providers → Email**. Keep Email turned on, and turn **Confirm email** off. Supabase's built-in email only reaches the project's own team, so with it on, other players would never get their confirmation email. To have every email address proved as well, set up your own email service under **Authentication → Emails → SMTP Settings**, then turn **Confirm email** on: the site already handles the confirmation link.
 3. Paste `supabase/connect.sql` into the **SQL Editor** and run it. It must end with **ok** under both Chess.com and Lichess: that is this database reaching the two sites. If the site's address changes, change it in `private.site_address()` there too, or Lichess will refuse. Running it again is safe. Until it is run, nobody can connect an account, so nobody can add games.
 4. Open **Authentication → URL Configuration** and set **Site URL** to the site's address (for GitHub Pages, `https://<user>.github.io/chess-tactics-trainer/`).
+5. Paste `supabase/recovery.sql` into the **SQL Editor** and run it. It must end with **ready**. Running it again is safe, and keys already given out keep working. Until it is run, accounts are created without a key, and *Forgot your password?* says keys are not turned on yet.
 
-Until step 1 is done, signing in works but saving says the account tables are not set up yet. Without a forgotten-password email (which also needs your own email service), a player who forgets their password can make a new account; their puzzles stay in the browser they used.
+Until step 1 is done, signing in works but saving says the account tables are not set up yet.
+
+A player who forgets their password chooses a new one with their **recovery key**, so no email service is needed. The key is shown once, when the account is created; **Settings** makes a new one, also for accounts from before there were keys. Using a key signs the player's other devices out and gives them the next key. The database keeps only a fingerprint of each key. If someone has lost both, and you are sure it is them, run `select private.recovery_key_for('their@email.com');` in the **SQL Editor** and send them the key it prints.
 
 ## Move of the day
 
@@ -233,7 +236,7 @@ To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.
 
 ## Feedback
 
-**Feedback** in the header (a speech bubble on phones, beside the board on Train) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
+**Feedback** in the header (a speech bubble on phones, beside the board on Puzzles) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
 
 To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`), paste `supabase/feedback.sql` and run it. Running it again is safe. Read the messages under **Table Editor → feedback**, newest at the bottom. Nobody can read them with the site's key, at most 100 an hour are accepted, and deleting an account deletes the messages sent from it.
 
@@ -296,11 +299,13 @@ node test/e2e-today.mjs              # today's set from start to finish, and how
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
 node test/e2e-clock.mjs              # Clock management: rushed mistakes, time trouble, older games
 node test/e2e-threats.mjs            # Spot the threat: find the opponent's move, then your answer
-node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
+node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
+node test/e2e-menu.mjs               # the Practice and You menus: mouse, keyboard, phones, every page in them
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
 node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
 node test/e2e-friends.mjs            # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database)
+node test/e2e-password.mjs           # the recovery key: shown with a new account, a new password with it, a new one from Settings
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 

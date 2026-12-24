@@ -84,7 +84,7 @@ try {
   check(counts.length === 3 && counts.reduce((a, b) => a + b) === 45, `every mistake is in one group: ${counts}`);
   check(await page.locator('#clock .primary').count() === 1, 'one main button');
   check(await page.locator('.ck-easy li').count() === 5 && /taking back, against/.test(await text('.ck-easy')), 'slow easy moves are listed');
-  check(await page.locator('#view-profile .subnav a.on').textContent() === 'Your play' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a section of Your play, under You');
+  check(await page.locator('.menu a.on b').textContent() === 'Your play' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a section of Your play, under You');
   await d.shot('desktop');
   const at = await page.locator('.ck-dot.rushed').first().boundingBox();
   await page.mouse.move(at.x + 5, at.y + 5);
@@ -130,7 +130,9 @@ try {
   const p = await open({ width: 360, height: 700 });
   await p.page.waitForSelector('.ck-dot');
   check(await p.fits(), 'the page fits a phone');
-  check(await p.page.isVisible('#view-profile .submenu') && !await p.page.isVisible('#view-profile .subnav'), 'a phone has the one menu');
+  await p.page.click('nav a[data-menu=you]');
+  check(await p.page.locator('.menu a:visible').count() === 7 && await p.fits(), 'the You menu opens over it on a phone');
+  await p.page.keyboard.press('Escape');
   await p.shot('phone');
   await p.page.locator('.ck-dot').last().scrollIntoViewIfNeeded();
   const t = await p.page.locator('.ck-dot').last().boundingBox();

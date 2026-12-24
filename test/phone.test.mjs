@@ -38,8 +38,8 @@ test('the More menu dims the page behind it on phones', () => {
   assert.match(phone, /\.side:has\(\.more-sheet:not\(\[hidden\]\)\)::before \{[^}]*position: fixed; inset: 0;/);
 });
 
-test('Puzzles tabs are 40px tall to tap on phones', () => {
-  assert.match(block(), /\.subnav a \{[^}]*min-height: 40px;/);
+test('the pages in the menus are at least 44px tall to tap on phones', () => {
+  assert.match(css, /\.menu :is\(a, \.menu-fb\) \{ min-height: 58px;/);
 });
 
 test('boards get a slimmer wood frame on phones so the squares get the room', () => {

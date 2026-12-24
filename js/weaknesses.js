@@ -145,7 +145,7 @@ const ADVICE = {
   'back-rank': 'Give your king an escape square (a pawn move such as h3) once the back rank could be attacked.',
   hanging: 'Before you move, ask "what does this leave undefended?" and "is anything of theirs undefended?"',
   promotion: 'Count pawn races and watch passed pawns: one push can decide the game.',
-  opening: 'Learn the first ten moves and the main ideas of the openings you play most (the Openings page shows which).',
+  opening: 'Learn the first ten moves and the main ideas of the openings you play most (Opening results shows which).',
   convert: 'When you are winning, slow down: trade pieces, remove the opponent\'s counterplay, and check their checks and captures.',
   endgame: 'Practice basic endgames (king activity, passed pawns, rook endings) and take extra care once the queens come off.',
   clock: 'Spend less time early on and keep a reserve for the end; a slower time control may help.',

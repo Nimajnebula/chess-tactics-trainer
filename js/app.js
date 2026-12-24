@@ -41,7 +41,7 @@ import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initFeedback } from './feedback.js';
-import { initSubmenus } from './submenu.js';
+import { closeMenu, initMenus, markMenu } from './menu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
@@ -82,9 +82,9 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
 // Your play holds what used to be two pages of their own. Their addresses open it at that section.
-const PARTS = { weaknesses: 'profile', clock: 'profile' };
+const PARTS = { weaknesses: 'profile', clock: 'profile', daily: 'practice' };
 const YOU_VIEWS = ['profile', 'week', 'openings', 'friends'];
-const SECTION = { done: 'home', library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', lines: 'practice', threats: 'practice', import: 'analysis', account: 'settings', how: 'practice',
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', scorecard: 'you', how: 'you', account: 'settings', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
 const VIEWS = ['home', 'train', 'done', 'practice', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'threats', 'library', 'openings', 'profile', 'week', 'friends', 'settings', 'how', 'account'];
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
@@ -110,6 +110,8 @@ function route() {
     a.classList.toggle('on', a.dataset.view === section);
     if (a.dataset.view === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  markMenu(part === 'daily' ? part : v === 'account' ? 'settings' : v);
+  closeMenu();
   $('me-link').textContent = me() || 'Settings';
   $('me-link').setAttribute('aria-label', me() ? `Settings, ${me()}` : 'Settings');
   $('f-pick').open = false;
@@ -142,7 +144,7 @@ function route() {
   else if (v === 'threats') showThreats(arg);
   else if (!['analysis', 'masters', 'endgames'].includes(v)) showWinBar(playing ? 'first' : v === 'home' ? 'home' : v === 'survival' ? 'survival' : v === 'lines' && linesActive() ? 'lines' : v === 'train' && cur ? 'train' : null); // Analysis shows its own once a game is open
   badges();
-  if (part && moved) $(part).scrollIntoView();
+  if (part && moved) $(part === 'daily' ? 'potw' : part).scrollIntoView();
 }
 addEventListener('hashchange', route);
 const drawPractice = () => renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: openCount(finishList().list), threats: threatsNow(), waiting: waitingPuzzle() });
@@ -155,7 +157,7 @@ function whenWaiting(view, draw) {
 // Your play: the numbers, then what is behind them. Without games there is only the first part.
 function renderPlay() {
   const any = renderProfile();
-  for (const id of Object.keys(PARTS)) $(id).hidden = !any;
+  for (const id of ['weaknesses', 'clock']) $(id).hidden = !any;
   if (any) { renderWeaknesses(practiceSet); renderClock(practiceSet); }
 }
 
@@ -790,7 +792,7 @@ function nextPuzzle(id) {
     $('puzzle-card').innerHTML = `<div class="card"><h2>${community.error ? 'Could not load other players\' puzzles' : n ? 'All solved' : 'No puzzles from other players yet'}</h2>
       <p class="meta">${community.error ? 'Check your connection and try again in a moment.'
         : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind, or try Survival.`
-        : 'Puzzles appear here once players share them: turn on sharing under Move of the day on the Practice page to add yours.'}</p>
+        : 'Puzzles appear here once players share them: turn on sharing under Move of the day to add yours.'}</p>
       <div class="row"><button type="button" class="btn primary" data-src-switch="level">Puzzles at my level</button><button type="button" class="txt" data-src-switch="mine">Back to your puzzles</button><a class="txt" href="#survival">Survival</a></div></div>`;
     trainBar();
     return;
@@ -804,8 +806,8 @@ function nextPuzzle(id) {
     aboutOff();
     $('puzzle-card').innerHTML = `<div class="card"><h2>${allSolved ? 'All solved' : 'Nothing here yet'}</h2>
       <p class="meta">${allSolved
-        ? `You've solved all ${total} of your puzzles. They are under Solved in <a href="#library">Your puzzles</a> if you want to play one again, or import more games for new ones.`
-        : 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Your puzzles</a>, or import more games.'}</p>
+        ? `You've solved all ${total} of your puzzles. They are under Solved in <a href="#library">Browse puzzles</a> if you want to play one again, or import more games for new ones.`
+        : 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Browse puzzles</a>, or import more games.'}</p>
       <div class="acts"><a class="btn primary" href="#import">Add games</a><button type="button" class="txt" data-src-switch="level">Puzzles at my level</button><a class="txt" href="#masters">Master games</a></div></div>`;
     trainBar();
     return;
@@ -1632,7 +1634,7 @@ function renderLibrary() {
   $('l-next').disabled = pg.page >= pg.pages - 1;
   if (!shown.length) {
     $('lib-list').innerHTML = `<p class="empty">${$('l-q').value.trim() ? 'No puzzles match. Try another tab or clear the search.'
-      : lib.cat === 'solved' ? 'Puzzles you solve move here, so Train only gives you ones you haven\'t solved yet.'
+      : lib.cat === 'solved' ? 'Puzzles you solve move here, so Puzzles only gives you ones you haven\'t solved yet.'
       : 'Nothing left to solve here. Your solved puzzles are on the Solved tab.'}</p>`;
     return;
   }
@@ -1818,7 +1820,8 @@ safely('Scorecard', wireScorecard);
 safely('Your week', wireWeek);
 safely('Your clock', wireClock);
 safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solveFriends, onNews: badges }));
-safely('Section menus', initSubmenus);
+// Move of the day is only there when players have shared one.
+safely('Menus', () => initMenus({ before: () => { $('menu-daily').hidden = !dailyPick().puzzle; } }));
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
 catchReturn();
 route();

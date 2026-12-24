@@ -36,13 +36,13 @@ export function practiceCells({ puzzles = [], games = [], unfinished = 0, threat
   const line = positionAfter((top || COMMON[0]).line);
   const showEg = eg || endgameById(ENDGAMES[0].id);
   return [
-    { key: 'mine', dark: true, title: 'Your puzzles',
+    { key: 'mine', dark: true, title: 'Browse puzzles',
       text: own.length ? `${left.length ? `${left.length} move${left.length === 1 ? '' : 's'} still to find` : 'Every one solved'}, from ${own.length} in your games.` : puzzles.length ? 'Five basic ones for now. Your own come from your games.' : `The moves you missed, once your games are in.${waiting ? ' Until then, there is always one from Lichess.' : ''}`,
       ...(!puzzles.length && waiting ? { all: ['#train', 'Play this one'], boardHref: '#train' } : {}),
       ...(unfinished ? { all: ['#finish', `${unfinished} unfinished win${unfinished === 1 ? '' : 's'}`] } : {}),
       cta: puzzles.length ? 'Choose one' : 'Find my moves', href: puzzles.length ? '#library' : '#account/link',
       board: first ? miniBoardHtml(first.fen, first.userColor, first.lastMove) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
-    { key: 'masters', dark: false, title: 'Masters', text: 'Stop at the turning points of famous games and find what the master played.',
+    { key: 'masters', dark: false, title: 'Master games', text: 'Stop at the turning points of famous games and find what the master played.',
       cta: m.game ? `${m.started ? 'Continue' : 'Start with'} ${m.game.name || `${last(m.game.white)} against ${last(m.game.black)}`}` : 'See the games', href: m.game ? `#masters/${encodeURIComponent(m.game.id)}` : '#masters',
       all: ['#masters', 'All games'], board: m.game ? thumb(m.game) : '' },
     { key: 'endgames', dark: false, title: 'Endgames', text: `Play them out against Stockfish. ${t.done} of ${t.total} done.`,
@@ -50,7 +50,7 @@ export function practiceCells({ puzzles = [], games = [], unfinished = 0, threat
       board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
     { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
       cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
-    { key: 'openings', dark: true, title: 'Openings', text: `Play ${top ? `your ${top.name}` : 'an opening'} against the replies masters choose. The coach steps in when you leave the book.`,
+    { key: 'openings', dark: true, title: 'Opening practice', text: `Play ${top ? `your ${top.name}` : 'an opening'} against the replies masters choose. The coach steps in when you leave the book.`,
       cta: 'Pick an opening', href: '#lines', board: miniBoardHtml(line.fen, (top || COMMON[0]).color, line.lastMove) },
     { key: 'threats', dark: false, title: 'Spot the threat', text: `Before you move, find what your opponent is up to.${threats.left ? ` ${threats.left} from your games.` : threats.next ? ' You have spotted every one.' : ''}`,
       cta: threats.left ? 'Find the next one' : 'See the threats', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',

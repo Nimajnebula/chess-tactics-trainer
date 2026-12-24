@@ -135,19 +135,10 @@ async function week() {
   check(/four weeks before/.test(await text('#wr-sub')), 'it compares with the four weeks before');
   check(/up from 47%/.test(await text('#wr-body')), 'it says what got better');
   check(/Missing knight forks/.test(await text('#wr-body')) && /3½ points/.test(await text('#wr-body')), 'it names the mistake that cost the most, and how much');
-  check(await page.locator('#view-week .subnav [aria-current]').first().textContent() === 'Your week', 'its tab is the current one');
+  check(await page.locator('.menu [aria-current] b').first().textContent() === 'Your week', 'its tab is the current one');
   await shot('desktop-week');
   await go('#week/1', '#wr-title');
   check(/0% to|%|No games/.test(await text('#wr-title')), 'the week before has its own page');
-  for (const w of [1200, 1000, 870]) {
-    await page.setViewportSize({ width: w, height: 860 });
-    for (const v of ['profile', 'week', 'scorecard', 'openings', 'friends']) {
-      await go(`#${v}`, `#view-${v} .subnav a`);
-      const box = await page.evaluate((id) => { const a = [...document.querySelectorAll(`#view-${id} .subnav a`)].map((e) => e.getBoundingClientRect()); return { rows: new Set(a.map((r) => Math.round(r.top))).size, right: Math.max(...a.map((r) => r.right)) }; }, v);
-      check(box.rows === 1 && box.right <= w, `${v}: the five tabs stay on one row at ${w}px`);
-    }
-  }
-  await page.setViewportSize(DESK);
   await go('#week', '#wr-body [data-fix]');
   await page.locator('#wr-body [data-fix]').first().click();
   await page.waitForSelector('#p-hint');
@@ -165,21 +156,9 @@ async function menus() {
   check(await d.page.locator('#view-masters button:visible').count() < 21 && await d.page.locator('#m-shelves').count() === 1, 'Masters has one menu instead of rows of buttons');
   await d.page.selectOption('#m-shelves', 'by:Tal');
   check(await d.page.inputValue('#m-shelves') === 'by:Tal', 'a pick stays picked');
-  check(await d.page.locator('#view-masters .subnav').isVisible() && !await d.page.locator('#view-masters .submenu').isVisible(), 'a computer keeps the row of tabs');
   await d.ctx.close();
 
   const p = await open(PHONE, '#masters');
-  await p.page.waitForSelector('#view-masters .submenu summary');
-  check(!await p.page.locator('#view-masters .subnav').isVisible(), 'a phone has no row of tabs to cut off');
-  check(/Masters$/.test(await p.text('#view-masters .submenu summary')), 'its menu names the page you are on');
-  await p.page.click('#view-masters .submenu summary');
-  await p.shot('phone-menu');
-  await p.page.keyboard.press('Escape');
-  check(!await p.page.locator('#view-masters .submenu').evaluate((e) => e.open), 'Escape closes the menu');
-  await p.page.click('#view-masters .submenu summary');
-  await p.page.locator('#view-masters .submenu a', { hasText: 'Unfinished wins' }).click();
-  await p.page.waitForSelector('#view-finish:not([hidden])');
-  check(!await p.page.locator('#view-finish .submenu').evaluate((e) => e.open), 'a pick opens its page with the menu closed');
   await p.go('#week', '#wr-title');
   check(await fits(p.page), 'Your week fits a phone');
   await p.shot('phone-week');

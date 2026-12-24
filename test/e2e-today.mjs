@@ -46,7 +46,7 @@ try {
   await page.waitForSelector('#t-acts .btn');
   check(await text('#t-title') === 'Five moves to find, TestUser', 'the site opens on today: ' + await text('#t-title'));
   check(/^From five games you played/.test(await text('#t-sub')), 'and says where they come from: ' + await text('#t-sub'));
-  check(await page.locator('nav a').count() === 7 && (await text('nav')).replace(/ /g, '') === 'TodayTrainEndgamesSurvivalGamesPracticeYou', 'seven pages in the menu');
+  check(await page.locator('nav a').count() === 4 && (await text('nav')).replace(/ /g, '') === 'TodayPracticeYourgamesYou', 'four words in the menu');
   await page.click('#t-acts .btn');
   await page.waitForSelector('#puzzle-card .say');
 
@@ -119,7 +119,7 @@ try {
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
   check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,masters,endgames,survival,openings,threats', 'Practice is six squares');
-  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'endgames'], ['survival', '#survival', 'survival'], ['openings', '#lines', 'practice']]) {
+  for (const [quad, view, menu] of [['mine', '#library', 'practice'], ['endgames', '#endgames', 'practice'], ['survival', '#survival', 'practice'], ['openings', '#lines', 'practice']]) {
     await page.goto(URL_ + '#practice');
     await page.click(`[data-quad="${quad}"] a[href="${view}"]`);
     await page.waitForFunction((v) => location.hash === v, view);
