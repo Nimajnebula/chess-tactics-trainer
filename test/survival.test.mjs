@@ -8,6 +8,8 @@ import {
   newRun, scoreRun, topRating, better, fromLabel, LIVES, START_RATING, STEP, MIN_RATING, MAX_RATING,
 } from '../js/survival.js';
 import { classicPuzzles } from '../js/survival.js';
+import * as S from '../js/survival.js';
+import { Chess } from '../js/vendor/chess.js';
 import { allUrl, fetchAllShared } from '../js/shared.js';
 import { puzzlePlayers } from '../js/players.js';
 
@@ -318,4 +320,29 @@ test('survival best score is kept in this browser', () => {
 test('the new pages use American spelling', () => {
   const survival = readFileSync(new URL('../js/survival.js', import.meta.url), 'utf8');
   for (const s of [view, survival, html]) assert.doesNotMatch(s, /\b(practise|colour|favourite|recognise|analysed)\b/i);
+});
+
+/* ---------- The look: the same page as Train ---------- */
+test('a mistake is kept with the run, to look back at', () => {
+  const miss = { tried: 'Qd2', best: 'Qc2+' };
+  const run = S.scoreRun(S.newRun(), { fen: 'x', rating: 900 }, false, miss);
+  assert.deepEqual(run.history, [{ fen: 'x', rating: 900, ok: false, miss }]);
+  assert.deepEqual(S.scoreRun(S.newRun(), { fen: 'x', rating: 900 }, true).history, [{ fen: 'x', rating: 900, ok: true }]);
+});
+
+test('what a mistake leaves you with, in words', () => {
+  assert.deepEqual([2, 1, 0].map(S.livesLeft), ['Two lives left.', 'One life left.', 'That was your last life.']);
+});
+
+test('the board before a run is a legal position', () => {
+  assert.ok(new Chess(S.OPENER).moves().length > 0);
+});
+
+test('Survival has the evaluation bar behind it, and nothing about the position before it is solved', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('index.html'), /<p class="win-now" data-win="survival" hidden>/);
+  const view = read('js/survival-view.js');
+  assert.match(view, /hidden: !cur\.done \|\| win == null/);
+  assert.doesNotMatch(view, /mate in/);
+  assert.match(read('js/app.js'), /v === 'survival' \? 'survival'/);
 });

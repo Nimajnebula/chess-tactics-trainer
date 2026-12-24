@@ -9,9 +9,9 @@ import { nextUp, endgameById, sideToPlay, ENDGAMES, totals } from './endgames.js
 import { BEST_KEY } from './survival-view.js';
 import { openingStats } from './openings.js';
 import { COMMON } from './opening-practice.js';
+import { OPENER } from './survival.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SURVIVAL = { fen: 'r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 w kq - 0 22' };
 const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
 
 // The master game to go on with: one you have started, else the first you haven't.
@@ -47,7 +47,7 @@ export function practiceCells({ puzzles = [], games = [], unfinished = 0 } = {})
       cta: eg ? eg.title : 'Play one again', href: eg ? `#endgames/${eg.id}` : '#endgames', all: ['#endgames', 'All endgames'],
       board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
     { key: 'survival', dark: true, title: 'Survival', text: `Each puzzle is harder than the last. Three mistakes end it.${score ? ` Best run: ${score}.` : ''}`,
-      cta: 'Start a run', href: '#survival', board: miniBoardHtml(SURVIVAL.fen) },
+      cta: 'Start a run', href: '#survival', board: miniBoardHtml(OPENER) },
     { key: 'openings', dark: true, title: 'Openings', text: `Play ${top ? `your ${top.name}` : 'an opening'} against the replies masters choose. The coach steps in when you leave the book.`,
       cta: 'Pick an opening', href: '#lines', board: miniBoardHtml(line.fen, (top || COMMON[0]).color, line.lastMove) },
   ];

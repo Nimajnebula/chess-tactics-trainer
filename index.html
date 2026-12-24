@@ -21,11 +21,12 @@
 <meta name="apple-mobile-web-app-title" content="Winning Side">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08080b">
-<script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
+<script>try { const t = localStorage.getItem('tactics-trainer.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+    try { const l = JSON.parse(localStorage.getItem('tactics-trainer.look')) || {}; for (const k of ['colors', 'board', 'pieces']) if (typeof l[k] === 'string') document.documentElement.dataset[k] = l[k]; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@600;700&family=Zalando+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=e14bf249">
+<link rel="stylesheet" href="css/app.css?v=d6f2f646">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -396,18 +397,17 @@
     </header>
     <div id="sc-body"></div>
   </section>
-  <section id="view-survival" class="view" hidden>
-    <header class="head hero">
-      <div>
-        <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival" class="on" aria-current="page">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
-        <h1>Puzzle survival</h1>
-        <p class="lede">Every puzzle on the site, from every player. Each one you solve brings a harder one, and three mistakes end the run.</p>
-      </div>
-      <div class="stats" id="sv-stats" aria-label="This run"></div>
+  <section id="view-survival" class="view" data-sv="intro" hidden>
+    <header class="head">
+      <div class="subnav" role="navigation" aria-label="Practice"><a href="#practice" data-sub="practice">Practice</a><a href="#library" data-sub="library">Your puzzles</a><a href="#finish" data-sub="finish">Unfinished wins</a><a href="#masters" data-sub="masters">Masters</a><a href="#endgames" data-sub="endgames">Endgames</a><a href="#lines" data-sub="lines">Openings</a><a href="#survival" data-sub="survival" class="on" aria-current="page">Survival</a><a href="#scorecard" data-sub="scorecard">Scorecard</a></div>
+      <h1>Puzzle survival</h1>
     </header>
-    <div class="train">
+    <p class="win-now" data-win="survival" hidden><b></b> <span></span> <small></small></p>
+    <div class="sv">
+      <div class="stats" id="sv-stats" aria-label="This run"></div>
       <div class="board-wrap"><div class="walnut"><div id="sv-board" aria-label="Survival board"></div></div></div>
-      <aside class="panel" id="sv-panel"></aside>
+      <div id="sv-panel"></div>
+      <div id="sv-missed"></div>
     </div>
   </section>
   <section id="view-openings" class="view" hidden>
@@ -491,8 +491,9 @@
       </section>
       <section aria-labelledby="set-look" id="set-looks">
         <h2 id="set-look">Appearance</h2>
-        <div><div class="seg" id="theme-seg" role="group" aria-labelledby="set-look"></div>
-          <p class="meta">Applies to this browser.</p></div>
+        <div><div class="srow"><div><b>Light or dark</b><p>Applies to this browser, like the rest here.</p></div><div class="seg" id="theme-seg" role="group" aria-label="Light or dark"></div></div>
+          <div id="look-rows"></div>
+          <p class="look-credit">Pieces: Staunton and Fantasy by Maurizio Monge, Merida by Armando Hernandez Marroquin, Classic by Colin M.L. Burnett, Cartoon by RhosGFX, and <a href="https://nikoichu.itch.io/">Paper Cut by Nikolay Anzarov</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></div>
       </section>
       <section id="set-app" aria-labelledby="set-app-h" hidden>
         <h2 id="set-app-h">Put it on your phone</h2>
@@ -580,7 +581,7 @@
   "./js/accounts.js": "./js/accounts.js?v=b76ed1e0",
   "./js/analyzer.js": "./js/analyzer.js?v=cf7c5d96",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=d94d48ae",
+  "./js/app.js": "./js/app.js?v=2eee5802",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=944144a6",
@@ -597,6 +598,7 @@
   "./js/engine.js": "./js/engine.js?v=07c29bf3",
   "./js/explore.js": "./js/explore.js?v=882d0062",
   "./js/export.js": "./js/export.js?v=52372d92",
+  "./js/feedback.js": "./js/feedback.js?v=008b73dd",
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
   "./js/first-puzzle.js": "./js/first-puzzle.js?v=b02d1aa8",
@@ -624,7 +626,7 @@
   "./js/players.js": "./js/players.js?v=0351552c",
   "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
-  "./js/practice-view.js": "./js/practice-view.js?v=3366b45c",
+  "./js/practice-view.js": "./js/practice-view.js?v=e432a1a2",
   "./js/prefs.js": "./js/prefs.js?v=1e74e4e6",
   "./js/profile-view.js": "./js/profile-view.js?v=19c08a76",
   "./js/profile.js": "./js/profile.js?v=9a312ff2",
@@ -644,13 +646,13 @@
   "./js/skill-stats.js": "./js/skill-stats.js?v=63bfd982",
   "./js/skills.js": "./js/skills.js?v=0c7a8789",
   "./js/sound.js": "./js/sound.js?v=1f228a11",
-  "./js/store.js": "./js/store.js?v=268deb40",
+  "./js/store.js": "./js/store.js?v=79d10250",
   "./js/strengths.js": "./js/strengths.js?v=2e462c97",
   "./js/study.js": "./js/study.js?v=a3a598ff",
   "./js/submenu.js": "./js/submenu.js?v=58b854e3",
-  "./js/survival-view.js": "./js/survival-view.js?v=e49c1ab8",
-  "./js/survival.js": "./js/survival.js?v=45b3696a",
-  "./js/theme.js": "./js/theme.js?v=52f7005c",
+  "./js/survival-view.js": "./js/survival-view.js?v=572e8317",
+  "./js/survival.js": "./js/survival.js?v=f09b601a",
+  "./js/theme.js": "./js/theme.js?v=3da1b6f6",
   "./js/thinking.js": "./js/thinking.js?v=d22aa67f",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/today.js": "./js/today.js?v=5e7c7970",
@@ -666,6 +668,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=d94d48ae"></script>
+<script type="module" src="js/app.js?v=2eee5802"></script>
 </body>
 </html>

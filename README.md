@@ -23,7 +23,7 @@ Five pages, in the top bar (at the bottom of the screen on phones), and Settings
 - **Games**: every game as one row with its graph, drawn like Lichess's, a red dot at the move that cost the most, and that move's name (`js/game-graph.js`). Opening a game goes through it with Stockfish, starting at that move.
 - **Practice**: four squares of a board leading to Your puzzles, Masters, Endgames and Puzzle survival, with the move of the day, the Tactics scorecard, Strengths and weaknesses and How it works under them.
 - **You**: how many of the points you take, your ratings, and your best and weakest skill. *Your week* is one page about seven days of games (`js/week.js`): what got better than in the four weeks before, which mistake cost the most points, and three puzzles against it. Openings and Strengths and weaknesses are its other tabs.
-- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
+- **Settings**: moves a day and what a hint gives away (`js/prefs.js`), light or dark, the site's colors, the board and the pieces (`js/theme.js`), adding the site to a phone's home screen, where it opens full screen (`manifest.webmanifest`, `js/app-install.js`), the account, linked usernames, backup and start over.
 
 **The page is the evaluation bar.** Behind a board the page is split into a white and a black part, as tall as each side's winning chances, with your chance written on the edge (`js/winbar.js`). While you solve a puzzle it rests in the middle, so it doesn't give away who is better. A wrong move swings it down to what that move leaves (98% to 15%) before the piece goes back, and the last right move brings it up.
 
@@ -211,6 +211,12 @@ To turn on sharing (free Supabase project, about five minutes):
 
 Note: Supabase pauses free projects after a week with no traffic; the move of the day is hidden until it is woken up in the dashboard.
 
+## Feedback
+
+**Feedback** in the header (a speech bubble on phones, beside the board on Train) sends a short message from any page, signed in or not (`js/feedback.js`). With it go the page, the position on the Train board, the browser and, for a signed-in player, the account; the form says so. If a message can't be sent it stays in the form, with a button to copy it.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`), paste `supabase/feedback.sql` and run it. Running it again is safe. Read the messages under **Table Editor → feedback**, newest at the bottom. Nobody can read them with the site's key, at most 100 an hour are accepted, and deleting an account deletes the messages sent from it.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -270,6 +276,8 @@ node test/e2e-today.mjs              # today's set from start to finish, and how
 node test/e2e-finish.mjs             # Unfinished wins: play a winning position you let slip until you win it
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, the section menus, adding the site to a phone
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
+node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
+node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
 ```
 
@@ -296,6 +304,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/how.js` | The How it works page, built from the analyzer's settings |
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
+| `js/feedback.js`, `supabase/feedback.sql` | The Feedback button and form, and the table messages go to |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |
 | `js/today.js`, `js/prefs.js` | Today's set: what is picked, how it went and its wording; the training choices in Settings |
 | `js/game-graph.js` | A game as one graph, the way Lichess draws it, with a dot at the move that cost the most |
@@ -305,8 +314,12 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/masters.js`, `js/study.js`, `js/masters-view.js` | Famous games, the find-the-move logic and progress, and the Masters page |
 | `js/master-library.js`, `data/masters/`, `tools/build-master-library.mjs` | Games from top events: loading them one event at a time, the data, and the script that builds it |
 
+## Looks
+
+Five site themes, seven boards and six piece sets, at the end of `css/app.css` ("Colors, boards and pieces") and listed in `js/theme.js`. A theme is a light side, a dark side, their grays, a board and one accent, which only the main button wears. Write page colors as variables (`--side-b`, `--paper`, `--n-card`, `--n-line`, ...), never as a fixed black, or the themes miss them; `test/looks.test.mjs` checks this and measures every theme's contrast.
+
 ## Licenses
 
-Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`). The piece images in `img/pieces` are by Colin M.L. Burnett, GPLv2+ (via Lichess).
+Stockfish.js is GPL-3.0 (`engine/Copying.txt`); chess.js is BSD-2-Clause (`js/vendor/LICENSE`). The six piece sets in `img/pieces` are by five artists, under MIT, GPLv2+, CC BY 4.0 and CC0: see `img/pieces/LICENSES.md`. Sets that rule out commercial use were left out.
 
 The master games in `data/masters/` and the counts in `data/openings/masters.json` are made from Lichess broadcasts, and are shared under the same license: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
