@@ -75,11 +75,11 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-test('Your puzzles, Unfinished wins and Masters are the Practice pages', () => {
+test('Your puzzles, Unfinished wins, Threats and Masters are the Practice pages', () => {
   const subs = [...html.matchAll(/<div class="subnav" role="navigation" aria-label="Practice">(.*?)<\/div>/g)];
-  assert.equal(subs.length, 3);
-  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'masters']);
-  assert.match(app, /library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice'/);
+  assert.equal(subs.length, 4);
+  for (const [, inner] of subs) assert.deepEqual([...inner.matchAll(/data-sub="(\w+)"/g)].map((m) => m[1]), ['practice', 'library', 'finish', 'threats', 'masters']);
+  assert.match(app, /library: 'practice', scorecard: 'you', masters: 'practice', finish: 'practice', threats: 'practice'/);
 });
 
 test('Endgames and Survival are pages of their own: in the menu, with no tabs of another page', () => {
