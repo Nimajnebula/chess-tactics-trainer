@@ -1,12 +1,12 @@
-// Your chess profile: the overall rating, your share of the points, the headline numbers and the style
-// matches with modern players (js/profile.js), and the page wiring.
+// Your chess profile: the overall rating, your share of the points, and the headline numbers
+// (js/profile.js), and the page wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { overallOf, bandOf, BANDS, styleOf, pointsShare, headline, bestOpening, latestRatings, learnFrom, styleMatches, MODERN, DRAWS } from '../js/profile.js';
+import { overallOf, bandOf, BANDS, pointsShare, headline, bestOpening, latestRatings } from '../js/profile.js';
 import { AREAS } from '../js/skills.js';
 
-const areaList = (ratings) => AREAS.map((a, i) => ({ key: a.key, name: a.name, rating: ratings[i], level: null, model: a.model, known: a.known, line: '' }));
+const areaList = (ratings) => AREAS.map((a, i) => ({ key: a.key, name: a.name, rating: ratings[i], level: null, line: '' }));
 const prof = (ratings) => {
   const areas = areaList(ratings);
   const rated = areas.filter((a) => a.rating != null);
@@ -32,13 +32,6 @@ test('bands follow the skills scale: 70 strong, 55 good, 40 fair, below that wea
   assert.deepEqual([100, 70, 69, 55, 54, 40, 39, 0].map(bandOf), ['strong', 'strong', 'good', 'good', 'fair', 'fair', 'weak', 'weak']);
   assert.equal(bandOf(null), 'none');
   assert.deepEqual(BANDS.map((b) => b.key), ['strong', 'good', 'fair', 'weak']);
-});
-
-test('the style label comes from the strongest area, once it is at least 55', () => {
-  assert.equal(styleOf(prof(SAMPLE)), 'Endgame player');
-  assert.equal(styleOf(prof([90, 10, 10, 10, 10, 10, 10, 10])), 'Tactician');
-  assert.equal(styleOf(prof([50, 10, 10, 10, 10, 10, 10, 10])), null);
-  assert.equal(styleOf(prof(Array(8).fill(null))), null);
 });
 
 /* ---------- Your share of the points ---------- */
@@ -97,56 +90,12 @@ test('latest rating on each site comes from the newest game', () => {
   assert.deepEqual(latestRatings(games), [{ site: 'chesscom', timeClass: 'blitz', rating: 1432 }, { site: 'lichess', timeClass: 'rapid', rating: 1610 }]);
 });
 
-/* ---------- Players to learn from ---------- */
-test('learn from: the models for your two best areas and your weakest one', () => {
-  const l = learnFrom(prof(SAMPLE));
-  assert.deepEqual(l.map((x) => [x.key, x.why]), [['endgame', 'strength'], ['time', 'strength'], ['defense', 'weakness']]);
-  assert.equal(l[0].model, 'José Raúl Capablanca');
-  assert.deepEqual(learnFrom(prof(Array(8).fill(null))), []);
-});
-
-/* ---------- Modern players with a style like yours ---------- */
-test('style matches: your standout areas, strongest first, at most three', () => {
-  const m = styleMatches([], prof(SAMPLE));
-  assert.deepEqual(m.map((x) => x.player), ['Magnus Carlsen', 'Hikaru Nakamura', 'Fabiano Caruana']);
-  assert.deepEqual(m.map((x) => x.grade), ['A', 'A', 'B']);
-});
-
-test('style matches: someone who draws a lot is compared with Bluebaum', () => {
-  const games = [...Array(6).fill(0).map(() => g('draw')), ...Array(6).fill(0).map(() => g('win'))];
-  const m = styleMatches(games, prof(Array(8).fill(50)));
-  assert.equal(m[0].player, 'Matthias Bluebaum');
-  assert.equal(m[0].trait, 'draws');
-  assert.match(m[0].why, /You drew 50% of your games/);
-  assert.equal(m[0].grade, 'A');
-});
-
-test('style matches: a drawing style makes the list even when the areas are higher', () => {
-  const games = [...Array(3).fill(0).map(() => g('draw')), ...Array(7).fill(0).map(() => g('win'))];
-  const m = styleMatches(games, prof([90, 90, 90, 90, 90, 90, 90, 90]));
-  assert.equal(m.length, 3);
-  assert.equal(m[0].player, 'Matthias Bluebaum');
-  assert.equal(m[0].grade, 'A', '30% drawn is a strong match');
-});
-
-test('style matches: a few draws, or too few games, are not a drawing style', () => {
-  const few = [g('draw'), g('draw'), g('win')];
-  assert.ok(!styleMatches(few, prof(Array(8).fill(50))).some((x) => x.trait === 'draws'));
-  const rare = [g('draw'), ...Array(19).fill(0).map(() => g('win'))];
-  assert.ok(!styleMatches(rare, prof(Array(8).fill(50))).some((x) => x.trait === 'draws'));
-  assert.equal(DRAWS.min, 10);
-});
-
-test('style matches: areas under 55 and unrated ones never match', () => {
-  assert.deepEqual(styleMatches([], prof([54, null, 30, 10, 0, 20, 40, 50])), []);
-});
-
-test('every trait has one modern player, and every skill area is covered', () => {
-  const traits = MODERN.map((x) => x.trait);
-  assert.equal(new Set(traits).size, traits.length);
-  for (const a of AREAS) assert.ok(traits.includes(a.key), a.key);
-  assert.ok(traits.includes('draws'));
-  for (const p of MODERN) assert.ok(p.short && p.player.includes(p.short) && /^(is|was) /.test(p.known), p.player);
+/* ---------- Your numbers, not other people's ---------- */
+test('no page about you compares you with a named player', () => {
+  const src = ['js/profile.js', 'js/profile-view.js', 'js/skills.js', 'js/weaknesses-view.js', 'js/week-view.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  for (const name of ['Tal', 'Petrosian', 'Kasparov', 'Karpov', 'Capablanca', 'Carlsen', 'Lasker', 'Nakamura', 'Bluebaum', 'Firouzja', 'Caruana', 'Gukesh', 'Karjakin']) assert.doesNotMatch(src, new RegExp(`\\b${name}\\b`), name);
+  assert.doesNotMatch(src, /play like|style like|learn from/i);
+  for (const a of AREAS) assert.ok(!a.model && !a.known, a.key);
 });
 
 /* ---------- Page wiring ---------- */

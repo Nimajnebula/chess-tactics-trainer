@@ -99,7 +99,8 @@ try {
   });
   check(room.line && room.side === 0 && room.text > 60 && room.page, 'the panel and the puzzles have room: ' + JSON.stringify(room));
   // The graph never leaves its place, and it is on the first screen.
-  const spots = [];
+  // Neither do the words beside the board, however far the bar moves behind them.
+  const spots = [], still = [];
   const size = page.viewportSize();
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]]) {
     await page.setViewportSize({ width, height });
@@ -111,8 +112,30 @@ try {
       at.push(await page.$eval('#rv-graph', (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; }));
     }
     spots.push(at);
+    const tops = [];
+    for (const [k, mine] of [['Home', 4], ['ArrowRight', 50], ['End', 96]]) {
+      await page.keyboard.press(k);
+      await page.evaluate((m) => document.documentElement.style.setProperty('--mine', m), mine);
+      await page.waitForTimeout(800);
+      tops.push(await page.evaluate(() => ['.rv-title', '#rv-main .win-now', '#rv-say > :first-child'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY)).join()));
+    }
+    still.push(tops);
+    // A note about new games leaves the board and its controls free.
+    const note = await page.evaluate(() => {
+      const e = document.createElement('div');
+      e.className = 'toast';
+      e.innerHTML = '<span>21 new games analyzed, 22 new puzzles.</span> <a href="#train">Train</a><button type="button">×</button>';
+      document.body.append(e);
+      const r = e.getBoundingClientRect();
+      const covers = ['#rv-board', '#rv-nav button'].flatMap((s) => [...document.querySelectorAll(s)]).filter((x) => x.checkVisibility()).some((x) => { const b = x.getBoundingClientRect(); return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; });
+      const out = { covers, inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, link: getComputedStyle(e.querySelector('a')).color, back: getComputedStyle(e).backgroundColor };
+      e.remove();
+      return out;
+    });
+    check(!note.covers && note.inside && note.link === 'rgb(255, 255, 255)' && note.back === 'rgb(8, 8, 11)', `${width}x${height}: a note covers no controls and its link reads: ` + JSON.stringify(note));
   }
   check(spots.every((at) => at.every((s) => s[0] === at[0][0] && s[0] >= 0 && s[1] <= s[2])), 'the graph stays put while the bar moves, without scrolling: ' + JSON.stringify(spots));
+  check(still.every((t) => t.every((x) => x === t[0])), 'the words on the left stay put while the bar moves: ' + JSON.stringify(still));
   await page.setViewportSize(size);
   await page.hover('#rv-graph', { position: { x: 6, y: 20 } });
   check(/^Start /.test(await page.textContent('#rv-graph .gg-tip')) && await page.isVisible('#rv-graph .gg-tip'), 'pointing at the graph names the move and its score: ' + await page.textContent('#rv-graph .gg-tip'));

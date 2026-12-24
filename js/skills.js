@@ -11,54 +11,45 @@ import { AREA_VALUES, placeOf, scoreArea } from './skill-score.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// Each area: the fewest games it needs, a strong player known for it, a habit, and a page to
-// drill it. How it is measured is in js/skill-stats.js.
+// Each area: the fewest games it needs, a habit, and a page to drill it. How it is measured is in js/skill-stats.js.
 export const AREAS = [
   {
     key: 'tactics', name: 'Tactical vision', min: 5,
-    model: 'Mikhail Tal', known: 'was famous for sharp attacks and combinations',
     check: 'Checks, captures and threats: look at all of yours before you choose a move.',
     drill: { href: '#survival', label: 'Puzzle survival' },
   },
   {
     key: 'safety', name: 'Safety (blunder check)', min: 5,
-    model: 'Tigran Petrosian', known: 'was famous for prophylaxis: stopping the opponent\'s ideas before they got going',
     check: 'Before you move: what does their last move threaten, and what does my move leave loose?',
     drill: { href: '#train', label: 'your puzzles' },
   },
   {
     key: 'opening', name: 'Openings', min: 5,
-    model: 'Garry Kasparov', known: 'was famous for deep opening preparation',
     check: 'In the opening: develop, castle, and ask why your opponent\'s move is not a mistake.',
     drill: { href: '#openings', label: 'your openings' },
   },
   {
     key: 'positional', name: 'Positional play', min: 5,
-    model: 'Anatoly Karpov', known: 'was famous for quietly improving his pieces and squeezing his opponents',
     check: 'In quiet positions: which of my pieces is worst, and where would it be better?',
     drill: { href: '#masters', label: 'master games' },
   },
   {
     key: 'endgame', name: 'Endgames', min: 3,
-    model: 'José Raúl Capablanca', known: 'was famous for clean endgame technique; his book Chess Fundamentals starts with endings',
     check: 'Once the queens are off: bring the king forward and push your passed pawns.',
     drill: { href: '#endgames', label: 'Endgames' },
   },
   {
     key: 'converting', name: 'Converting', min: 3,
-    model: 'Magnus Carlsen', known: 'is famous for grinding small edges into wins',
     check: 'When winning: trade pieces, stop their counterplay, and check their checks first.',
     drill: { href: '#finish', label: 'your unfinished wins' },
   },
   {
     key: 'defense', name: 'Defense', min: 3,
-    model: 'Emanuel Lasker', known: 'was famous for tough defense and for setting problems in bad positions',
     check: 'When worse: don\'t give up material for nothing; make every move a problem for them.',
     drill: { href: '#train', label: 'your puzzles' },
   },
   {
     key: 'time', name: 'Clock management', min: 5,
-    model: 'Hikaru Nakamura', known: 'is one of the best blitz players ever, known for fast, practical play',
     check: 'Play the obvious moves quickly and keep time in hand for the critical moment.',
     drill: null,
   },
@@ -141,7 +132,7 @@ export function skillProfile(games, puzzles, filters = {}) {
     const s = used.length >= a.min ? scoreArea(a.key, used) : null;
     const rating = s ? s.score : null;
     const line = !s ? NO_DATA[a.key] || 'Needs a few more analyzed games.' : WHOLE[a.key] ? WHOLE[a.key](used.map((o) => o.sk)) : LINES[a.key](s, used.length);
-    return { key: a.key, name: a.name, rating, level: levelOf(rating), early: !!s && s.trust < EARLY, trust: s ? s.trust : 0, sample: used.length, line, model: a.model, known: a.known };
+    return { key: a.key, name: a.name, rating, level: levelOf(rating), early: !!s && s.trust < EARLY, trust: s ? s.trust : 0, sample: used.length, line };
   });
   const rated = areas.filter((a) => a.rating != null);
   return {
@@ -201,7 +192,7 @@ export function trainingPlan(f, { solved = 0 } = {}) {
     steps.push({ key: 'drill', text: why, action: { href: a.drill.href, label: a.drill.label } });
   }
   steps.push({ key: 'check', text: 'Play your next games, then come back: this card shows whether it happens less in your recent games.' });
-  return { area: a ? { key: a.key, name: a.name, model: a.model, known: a.known } : null, steps, trend: trendText(f.trend) };
+  return { area: a ? { key: a.key, name: a.name } : null, steps, trend: trendText(f.trend) };
 }
 
 // Which weakness to start with: a coach starts with what can be trained on positions from your own

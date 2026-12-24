@@ -124,10 +124,10 @@ test('levels', () => {
   assert.equal(levelOf(null), null);
 });
 
-test('areas: eight, each with a model player, a check and a smallest sample', () => {
+test('areas: eight, each with a name, a check and a smallest sample', () => {
   assert.equal(AREAS.length, 8);
   for (const a of AREAS) {
-    assert.ok(a.model && a.known && a.check && a.name, a.key);
+    assert.ok(a.check && a.name, a.key);
     assert.ok(a.min >= 3, a.key);
   }
 });
@@ -253,7 +253,6 @@ test('plan: practice, habit, drill, check back', () => {
   assert.equal(pl.steps[0].action.set, 'missed:knight-fork');
   assert.equal(pl.steps[2].action.href, '#survival');
   assert.equal(pl.area.key, 'tactics');
-  assert.equal(pl.area.model, 'Mikhail Tal');
   assert.equal(pl.trend.dir, 'better');
 });
 

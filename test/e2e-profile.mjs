@@ -108,10 +108,8 @@ try {
   check(areas.filter(([, , t]) => /typical/.test(t)).length === 6, 'each says what is typical for players of your rating');
   check(/50 is level\./.test(await page.textContent('#pf-areas')), 'the scale is explained');
   check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
-  const match = await page.$$eval('.pf-match li', (rows) => rows.map((r) => r.querySelector('b').textContent));
-  check(match.includes('Matthias Bluebaum'), 'a player who draws 30% of games is matched with Bluebaum: ' + match.join(', '));
-  check(match.length >= 1 && match.length <= 3, 'at most three style matches');
-  check(await page.locator('.pf-learn li').count() >= 2, 'players to learn from');
+  check(!/play like|style like|learn from|Bluebaum/i.test(await page.textContent('#view-profile')), 'no comparisons with named players');
+  check(await page.$eval('.side .mute', (e) => { const c = getComputedStyle(e); return c.color === 'rgb(255, 255, 255)' && c.mixBlendMode === 'difference'; }), 'the sound button reads on black and on white');
   const go = await page.$eval('#pf-areas .btn.primary', (e) => [e.textContent, +e.closest('.split-bar')?.querySelector('b').textContent, Math.min(...[...document.querySelectorAll('#pf-areas .split-bar b')].map((b) => +b.textContent))]);
   check(go[0] === 'Practice this' && go[1] === go[2], 'the button sits on the weakest area: ' + go);
   check(/is where you lose the most/.test(await page.textContent('#pf-areas')) && await page.isVisible('#pf-areas .btn.primary'), 'the lowest area is named, with a button to practice it: ' + await page.textContent('#pf-areas .btn.primary'));

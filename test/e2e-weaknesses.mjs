@@ -105,7 +105,7 @@ try {
   check(await page.locator('.plan .pl-steps li').count() >= 4, 'the plan has numbered steps');
   check(await page.isVisible('.plan .pl-practice button[data-set="missed:knight-fork"]') && /Practice 4/.test(await page.textContent('.plan .pl-practice')), 'step 1 practices the 4 positions');
   check(await page.isVisible('.plan .pl-drill a[href="#survival"]'), 'a tactic is drilled further in Puzzle survival');
-  check(/Learn from Mikhail Tal/.test(await page.textContent('.plan .pl-model')), 'the plan names a strong player known for it');
+  check(!/learn from|model:|Mikhail Tal/i.test(await page.textContent('#view-weaknesses')), 'no comparisons with named players');
   check(await page.locator('.pl-checks li').count() >= 2, 'a checklist to use before every move');
   // Is it getting better? The knight forks were all in the oldest games.
   check(/Improving/.test(await page.textContent('.plan h2 .trend.better')), 'the plan says the weakness is improving');
@@ -118,7 +118,7 @@ try {
   check(await page.locator('.profile .sk.none').count() >= 1 && /Too few/.test(await page.textContent('.profile .sk.none')), 'areas without enough games say so');
   check(/typical: \d+%/.test(await page.textContent('.profile .sk[data-area="tactics"] p')), 'an area says what is typical for your rating');
   await page.click('.profile .sk[data-area="tactics"] summary');
-  check(/Model: Mikhail Tal/.test(await page.textContent('.profile .sk[data-area="tactics"]')), 'an area opens to how it is measured and a model player');
+  check(await page.isVisible('.profile .sk[data-area="tactics"] p.meta'), 'an area opens to how it is measured');
   await page.click('.plan .pl-practice button');
   await page.waitForFunction(() => location.hash === '#train');
   check(/Missing knight forks/.test(await page.textContent('#f-set')), 'the plan opens its positions in Train');

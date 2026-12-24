@@ -159,7 +159,6 @@ function plan(f, solvedIn, core) {
       <h2 id="plan-title">${esc(f.title)}${pl.trend ? ` <span class="trend ${pl.trend.dir}">${pl.trend.label}</span>` : ''}</h2>
       <p class="meta">${esc(f.detail)}${pl.trend ? ` ${esc(pl.trend.text)}` : ''}</p>
       <ol class="pl-steps">${pl.steps.map(step).join('')}</ol>
-      ${a ? `<p class="pl-model"><b>Learn from ${esc(a.model)}</b>, who ${esc(a.known)}.</p>` : ''}
       ${checks.length ? `<div class="pl-checks"><h3>Before every move</h3><ul>${checks.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul></div>` : ''}
     </section>`;
 }
@@ -172,7 +171,6 @@ function profileHtml(prof) {
       <summary><span class="sk-name">${esc(x.name)}</span><span class="sk-bar" aria-hidden="true"><i style="width:${x.rating ?? 0}%"></i></span>
         <b>${x.rating ?? '–'}</b><span class="sk-lvl">${x.early ? 'Early' : x.level ? word[x.level] : 'Too few'}</span></summary>
       <p class="meta">${esc(x.line)}${x.early ? ' Few games so far, so this is an early estimate.' : ''}</p>
-      <p class="meta">Model: <b>${esc(x.model)}</b>, who ${esc(x.known)}.</p>
     </details>`;
   return `<section class="wpanel profile" aria-labelledby="sk-title">
       <h2 id="sk-title">Your skill profile</h2>
