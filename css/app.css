@@ -2155,6 +2155,9 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
   #view-train .panel:not(:has(.card.over)) { justify-content: flex-start; padding-top: calc(50vh - 84px); }
   #view-train .panel:not(:has(.card.over)) .card > .say { font-size: clamp(28px, 2.25vw, 44px); }
   #p-facts { margin-top: 56px; }
+  /* What is at the foot of this column starts below the chance, even in a narrow, tall window where
+     the board ends just under the middle: the facts above it reach at least that far down. */
+  #view-train:has(> .win-now:not([hidden])):not(:has(#p-more.open)) #p-facts { display: grid; align-content: start; min-height: max(0px, var(--label) - 104px - 56px + 36px); }
   /* Open, Details fills this column: the chance moves to the top of it and Details starts below. */
   #view-train:has(#p-more.open) { --label: 104px; }
   #view-train:has(> .win-now:not([hidden])) .more:has(> #p-more.open) { padding-top: 56px; }
