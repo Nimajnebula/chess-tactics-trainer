@@ -81,6 +81,22 @@ export function clearOfBoth(edge, words, others, most = 26) {
   return least < 1000 ? best : 0;
 }
 
+// Whole pieces of text stay on one side: a headline or a paragraph is never half on black and half
+// on white. blocks are [top, bottom] of every headline, paragraph and group of bars, first beside
+// the board, others in the column next to it. Cutting a line is worse than cutting between two
+// lines, and with no way round within `most` pixels the edge stays where it cuts the least.
+export function clearOfBlocks(edge, { lines = [], blocks = [], others = [] }, most = 110, least = -Infinity) {
+  const cuts = (at, list) => list.filter(([t, b]) => at > t - 1 && at < b + 1).length;
+  let best = 0, low = Infinity;
+  for (let by = -most; by <= most; by++) {
+    if (by && edge + by < least) continue;
+    const at = edge + by;
+    const cost = cuts(at, lines) * 4000 + cuts(at, blocks) * 1000 + cuts(at, others) * 400 + Math.abs(by);
+    if (cost < low) { low = cost; best = by; }
+  }
+  return Math.round(best);
+}
+
 /* ---------- On the page ---------- */
 const state = {}; // page name -> { win, color, score, hidden }
 let page = null;
@@ -119,7 +135,8 @@ let due = 0;
 function nudge() {
   const root = document.documentElement;
   const view = document.querySelector('main > .view:not([hidden])');
-  const section = matchMedia(NARROW).matches ? view : view?.querySelector('.panel:has(.say-col)');
+  const narrow = matchMedia(NARROW).matches;
+  const section = narrow ? view : view?.querySelector('.panel:has(.say-col), .today-l, .say-side, .desk') || view;
   if (!page || !section) { root.style.removeProperty('--nudge'); return; }
   if (!ruler) {
     ruler = document.createElement('div');
@@ -128,20 +145,37 @@ function nudge() {
   }
   const { win = null, hidden = false } = state[page] || {};
   const edge = Math.max(((100 - (hidden ? 50 : win ?? 50)) / 100) * ruler.offsetHeight, 48); // like --edge in css/app.css
-  const lines = [], beside = [];
-  const narrow = section === view;
-  const add = (r, to = lines) => { const t = r.top + scrollY, h = r.height; if (h && r.width > 1 && t < edge + 60 && t + h > edge - 60) to.push([t + h * 0.1, t + h * 0.9]); };
+  const lines = [], blocks = new Map(), beside = new Map();
+  const add = (r, block, to) => {
+    const t = r.top + scrollY, h = r.height;
+    if (!h || r.width <= 1) return;
+    const line = [t + h * 0.1, t + h * 0.9], was = to.get(block);
+    if (to === blocks) lines.push(line);
+    to.set(block, was ? [Math.min(was[0], line[0]), Math.max(was[1], line[1])] : line);
+  };
   const walk = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let n; (n = walk.nextNode());) {
-    if (!n.data.trim() || n.parentElement.closest('.board, .sr')) continue;
+    const el = n.parentElement;
+    if (!n.data.trim() || el.closest('.board, .mini, .sr, .acts > .btn, .rv-side') || !el.checkVisibility()) continue;
+    const block = el.closest('.wcs, .win-now, .acts, .path, .nums, .rv-progress, h1, h2, h3, p, li, tr, button, a') || el;
     range.selectNodeContents(n);
-    for (const r of range.getClientRects()) add(r, narrow || n.parentElement.closest('.say-col') ? lines : beside);
+    const main = narrow || !section.matches('.panel, .desk') || el.closest('.say-col');
+    for (const r of range.getClientRects()) add(r, block, main ? blocks : beside);
   }
-  for (const s of section.querySelectorAll('button svg')) add(s.getBoundingClientRect());
-  root.style.setProperty('--nudge', `${narrow ? clearOf(edge, lines) : clearOfBoth(edge, lines, beside)}px`);
+  for (const s of section.querySelectorAll('button svg')) if (s.checkVisibility()) add(s.getBoundingClientRect(), s, blocks);
+  const top = narrow ? 48 : 96;
+  root.style.setProperty('--nudge', `${clearOfBlocks(edge, { lines, blocks: [...blocks.values()], others: [...beside.values()] }, narrow ? 60 : 110, top)}px`);
 }
-const nudgeSoon = () => { if (!page) return; clearTimeout(due); due = setTimeout(nudge, 80); };
+// Soon after the words change, and at least four times a second while they keep changing (a counter
+// that runs would otherwise put it off until it stops).
+let asked = 0;
+const nudgeSoon = () => {
+  if (!page) return;
+  clearTimeout(due);
+  asked ||= now();
+  due = setTimeout(() => { asked = 0; nudge(); }, Math.max(0, Math.min(80, 250 - (now() - asked))));
+};
 if (globalThis.MutationObserver && globalThis.document?.querySelector('main')) {
   new MutationObserver(nudgeSoon).observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true });
   addEventListener('resize', nudgeSoon);

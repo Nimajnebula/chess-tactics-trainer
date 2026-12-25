@@ -93,6 +93,12 @@ const MINUTES = { moves: 1.2, threat: 1.5, endgame: 3 };
 export const timeText = (steps) => minutesText(steps.reduce((t, x) => t + (x.n - x.done) * MINUTES[x.kind], 0));
 
 // The session as a row of marks, the same on Today and on every step. labels: the names under them.
+// What comes after the moves, in the line under the headline: "Then a threat and an endgame."
+export const thenText = (steps) => {
+  const rest = steps.filter((x) => x.kind !== 'moves' && !x.over).map((x) => (x.kind === 'threat' ? 'a threat' : 'an endgame'));
+  return rest.length ? `Then ${rest.join(' and ')}.` : '';
+};
+
 const NAME = { moves: 'Moves', threat: 'Threat', endgame: 'Endgame' };
 export function pathHtml(session, { labels = false, now = session.step?.kind, marks = null } = {}) {
   const k = session.steps.findIndex((x) => x.kind === now);

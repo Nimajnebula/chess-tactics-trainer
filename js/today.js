@@ -107,10 +107,12 @@ export const placeOf = (k, n) => `${NTH[k] ?? k} of ${lower(n)}`;
 export const setName = (n) => `Today's ${lower(n)}`;
 
 // The headline on Today.
-export function todayTitle(set, name = '') {
+// more: how many steps come after the moves (a threat, an endgame), so the count is the whole session.
+export function todayTitle(set, name = '', more = 0) {
   const who = name ? `, ${name}` : '';
   if (set.finished) return `That's today done${who}`;
-  const k = set.left.length;
+  const k = set.left.length + more;
+  if (more) return set.done ? `${word(k)} left today${who}` : `${word(k)} to solve today${who}`;
   return set.done ? `${word(k)} left to find${who}` : `${word(k)} move${k === 1 ? '' : 's'} to find${who}`;
 }
 
@@ -138,7 +140,9 @@ export function todayLine(puzzles, now = Date.now(), time = minutesText(puzzles.
 export function doneText(set, puzzles) {
   const n = set.ids.length;
   const gone = puzzles.filter((p) => set.res[p.id] === 0);
-  const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${set.found ? word(set.found) : 'None'} of ${lower(n)}.`;
+  // A day when nothing was found isn't scored: these are the ones to learn.
+  if (!set.found) return { head: n === 1 ? 'One to learn.' : `${word(n)} to learn.`, line: gone.every((p) => p.level) ? 'New ones are here tomorrow.' : `${n === 1 ? 'It comes' : 'They come'} back tomorrow.` };
+  const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${word(set.found)} of ${lower(n)}.`;
   const names = gone.map((p) => p.bestSan).filter(Boolean);
   // A puzzle at your level that got away doesn't come back by itself.
   const line = gone.length && gone.every((p) => p.level) ? `${gone.length === 1 ? names[0] || 'One' : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]}` : word(gone.length)} got away. New ones are here tomorrow.`
