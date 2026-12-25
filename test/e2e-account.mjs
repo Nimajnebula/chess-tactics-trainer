@@ -261,14 +261,13 @@ try {
   // A puzzle shared while signed in goes up under the account; one another player shared is not theirs.
   sb.shared.push({ id: 900, fen: 'another player', owner: null, created_at: new Date().toISOString() });
   await page.evaluate(() => {
-    localStorage.setItem('tactics-trainer.share', '1');
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
     for (const p of Object.values(s.puzzles)) p.added = Date.now();
     localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
   });
   await page.goto(URL0 + '#home'); await page.reload();
   for (let i = 0; i < 50 && sb.shared.length < 2; i++) await page.waitForTimeout(100);
-  check(sb.shared.length > 1 && sb.shared.slice(1).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
+  check(sb.shared.length > 1 && sb.shared.filter((r) => r.id !== 900).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
   await page.goto(URL0 + '#settings/account');
   await page.click('#del-open');
   check(/1 saved game/.test(await page.textContent('#del-what')), 'the dialog says what goes: ' + await page.textContent('#del-what'));

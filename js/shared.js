@@ -1,10 +1,13 @@
 // Talks to the shared puzzle table (Supabase's REST API). Nothing here runs unless
 // js/config.js has a project URL and key, and nothing is sent unless the player opts in.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { toShared, poolEnd, withPlayerTags } from './daily.js';
+import { toShared, poolEnd, withPlayerTags, AUTO_SINCE } from './daily.js';
 
 const TABLE = 'shared_puzzles';
-export const SHARE_KEY = 'tactics-trainer.share'; // '1' while the player shares their best moves
+// Puzzles from a player's own games are shared by themselves. There used to be a box to tick, saved
+// under this key: a player who had turned it off ('0') only shares what is added from AUTO_SINCE on.
+export const SHARE_KEY = 'tactics-trainer.share';
+export const SHARE_CHUNK = 100; // puzzles in one request
 // Every column ("*"): the players' names and ratings came later, and a database set up
 // before them still answers with the columns it has.
 const FIELDS = '*';
@@ -25,18 +28,32 @@ function headers(cfg, extra = {}, token = null) {
   return h;
 }
 
+// The database hands out at most 1,000 rows at a time, so long lists come in pages. The id settles
+// the order of rows shared in the same moment, or a page could repeat some and miss others.
+export const PAGE = 1000;
+const ORDER = 'created_at.desc,id.desc';
+async function pages(url, cfg, fetchFn, most) {
+  const out = [];
+  while (out.length < most) {
+    const res = await fetchFn(out.length ? `${url}&offset=${out.length}` : url, { headers: headers(cfg) });
+    if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) break;
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+
 // The REST address for the move of the day's pool: every position any player has shared
 // from their own games before today (master games are left out), newest first.
-export function dailyUrl(cfg, t = Date.now(), limit = 5000) {
-  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
+export function dailyUrl(cfg, t = Date.now(), limit = PAGE) {
+  const q = new URLSearchParams({ select: FIELDS, order: ORDER, limit: String(limit) });
   return `${cfg.url}/rest/v1/${TABLE}?${q}&category=neq.master&created_at=lt.${new Date(poolEnd(t)).toISOString()}${sinceParam}`;
 }
 
 export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
-  const res = await fetchFn(dailyUrl(cfg, t), { headers: headers(cfg) });
-  if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
-  const rows = await res.json();
-  return Array.isArray(rows) ? rows : [];
+  return pages(dailyUrl(cfg, t), cfg, fetchFn, 20000); // every day so far is replayed from these
 }
 
 // Adds puzzles to the shared table; a position already there is skipped. A database that
@@ -60,19 +77,20 @@ export async function share(cfg, puzzles, fetchFn = fetch, token = null) {
   return puzzles.length;
 }
 
-// The REST address for every shared puzzle, newest first (the Other players switch on Train
-// and Puzzle survival).
-export function allUrl(cfg, limit = 2000) {
-  const q = new URLSearchParams({ select: FIELDS, order: 'created_at.desc', limit: String(limit) });
+// The REST address for every shared puzzle, newest first (Everyone on Train, and the one
+// from another player in Today's set).
+export function allUrl(cfg, limit = PAGE) {
+  const q = new URLSearchParams({ select: FIELDS, order: ORDER, limit: String(limit) });
   return `${cfg.url}/rest/v1/${TABLE}?${q}${sinceParam}`;
 }
 
 export async function fetchAllShared(cfg, fetchFn = fetch) {
-  const res = await fetchFn(allUrl(cfg), { headers: headers(cfg) });
-  if (!res.ok) throw new Error(`Shared puzzles: HTTP ${res.status}`);
-  const rows = await res.json();
-  return Array.isArray(rows) ? rows : [];
+  return pages(allUrl(cfg), cfg, fetchFn, 5000);
 }
+
+// Which puzzles may go up: made since the clear-out, and since AUTO_SINCE for a player who had turned
+// sharing off when there was a box for it.
+export const mayShare = (p, choice = null) => p.added >= (choice === '0' ? AUTO_SINCE : SHARED_SINCE);
 
 // Puzzles shared before names were kept: fill in the players' names on their rows, only where
 // the row has none (the table allows nothing else; see supabase/setup.sql). Returns how many
