@@ -1057,7 +1057,7 @@ function renderCard() {
   const master = p.community ? communityText(p) : isBasic(p) ? basicText(p) : p.category === 'master' ? masterText(p) : null;
   const remaining = queue().length;
   const userMoves = Math.ceil(p.solution.length / 2);
-  const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">open game</a>` : '';
+  const gameLink = p.gameUrl ? `<a href="${esc(p.gameUrl)}" target="_blank" rel="noopener">Open on ${esc(siteOf(p) || 'its site')}</a>` : '';
   let explain = '';
   // Solved with another good move: the board shows that move, the text below the puzzle's own.
   const yours = alt ? [`Your move, <b>${esc(moveLabel(p, alt))}</b>, works too.`] : [];
@@ -1068,7 +1068,8 @@ function renderCard() {
   } else if (done) {
     const lines = [...yours, `In the game you played <b>${esc(moveLabel(p, p.playedSan))}</b>. The best move was <b>${esc(p.bestSan)}</b>.`];
     if ((p.category === 'blunder' || focus?.side === 'allowed') && p.refutationSan) lines.push(`It let your opponent play <b>${esc(p.refutationSan)}</b>.`);
-    if (p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
+    // Yours is the line on the board: the puzzle's own is only written here.
+    if (alt && p.solution.length > 1) lines.push(`Full line: ${esc(lineSan(p))}.`);
     explain = `<div class="explain"><p>${lines.join(' ')}</p></div>`;
   }
   // Before it is solved: what happened in the game, without giving the answer away.
@@ -1096,15 +1097,25 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   // Once it is over: its moves, again, share, and everything else about it behind Details.
   $('p-more').hidden = !done;
   $('p-tools').innerHTML = done ? (canPlayOut(cur.chess) ? '<button type="button" id="p-out" class="txt">Play it out</button>' : '') + '<button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button><button type="button" class="txt p-share">Share</button>' : '';
-  $('p-about').innerHTML = `${done ? `<p class="coach-full">${coachMore(p)}</p>` : ''}${explain}
+  // More: the moves first, then which game it was, and the small print behind one more line.
+  const wasOpen = $('p-about').querySelector('.p-rest')?.open;
+  $('p-about').innerHTML = `${done ? `<p class="coach-full">${coachMore(p)}</p>` : ''}${master || alt ? explain : ''}
     ${story}
     ${done ? '' : `<p class="prompt">${master ? master.prompt : 'Find the best move.'}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
-    ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
-    ${done ? siteLinks(p) : ''}
-    ${done && p.themes?.length ? `<div class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span>${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="card-top">${done || p.daily || p.weekly || !CAT_TELLS.includes(p.category) ? `<span class="chip ${p.category}">${chipLabel(p)}</span>` : ''}<span class="meta">${master ? master.meta : [esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')} ${gameLink ? '· ' + gameLink : ''}</span></div>
-    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts && !cur.change ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
-    ${ratingLine()}`;
+    <div class="p-game">${done ? '<h3>The game</h3>' : ''}
+      ${playersHtml(p, { done, esc, game: store.game(p.gameId), me: me() })}
+      <p class="card-top"><span class="meta">${master ? master.meta : [gameLink ? '' : esc(siteOf(p)), fmtDate(p.date)].filter(Boolean).join(' · ')}</span>${gameLink ? ` ${gameLink}` : ''}</p>
+    </div>
+    ${done ? `<details class="p-rest"${wasOpen ? ' open' : ''}><summary>About this puzzle</summary><div>
+      ${master || alt ? '' : explain}
+      <p class="p-kind"><span class="meta">Type</span> <span class="chip ${p.category}">${chipLabel(p)}</span></p>
+      ${p.themes?.length ? `<p class="tags"><span class="meta">Themes${alt ? ` of ${esc(p.bestSan)}` : ''}</span> ${p.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join(', ')}</p>` : ''}
+      ${p.attempts > 1 && !cur.change ? `<p class="count"><span class="meta">Played</span> ${p.attempts} times</p>` : ''}
+      ${ratingLine()}
+      ${siteLinks(p)}</div></details>`
+      : `${p.daily || p.weekly || !CAT_TELLS.includes(p.category) ? `<p><span class="chip ${p.category}">${chipLabel(p)}</span></p>` : ''}
+    <p class="count">${remaining} puzzle${remaining === 1 ? '' : 's'} in this list · ${p.attempts ? `played ${p.attempts} time${p.attempts === 1 ? '' : 's'}` : 'new'}</p>
+    ${ratingLine()}`}`;
 }
 
 // Details stays open or closed from one puzzle to the next.
@@ -1237,7 +1248,7 @@ function fillDetails(p) {
   }).catch(() => {});
 }
 function siteLinks(p) {
-  return `<p class="analyse">Analyze this position on
+  return `<p class="analyse">Analyze it on
     <a href="${esc(lichessAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Lichess</a> ·
     <a href="${esc(chessComAnalysisUrl(p.fen, p.userColor))}" target="_blank" rel="noopener">Chess.com</a> ·
     <button type="button" class="link" id="p-pgn">Copy PGN</button></p>`;

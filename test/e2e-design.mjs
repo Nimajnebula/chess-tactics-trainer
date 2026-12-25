@@ -90,6 +90,11 @@ try {
     check(!(await cut(page)).length, `${kind}: the edge misses every word of the answer: ${await cut(page)}`);
     await page.click('#p-details');
     check(await page.isVisible('#p-retry') && await page.isVisible('[data-nav=prev]') && await text('#p-details') === 'Less', `${kind}: More has the moves and the tools`);
+    const top = (s) => page.evaluate((q) => document.querySelector(q).getBoundingClientRect().top, s);
+    check(await top('#p-details') < await top('#p-ex-tools') && await top('#p-ex-tools') < await top('.p-game'), `${kind}: the buttons first, then the moves, then which game it was`);
+    check(await page.isHidden('.p-rest .tags') && await page.isHidden('#p-pgn') && await page.isHidden('.pr-line') && !/in this list/.test(await text('#p-about')), `${kind}: themes, ratings and other sites wait under About this puzzle`);
+    await page.click('.p-rest > summary');
+    check(await page.isVisible('.p-rest .tags') && await page.isVisible('#p-pgn') && /Missed win/.test(await text('.p-kind')), `${kind}: where one tap shows them`);
     await page.click('#p-details');
     check(await page.isHidden('#p-retry'), `${kind}: and closes again`);
 

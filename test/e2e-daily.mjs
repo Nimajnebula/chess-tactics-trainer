@@ -122,7 +122,7 @@ try {
   await page.click('#potw [data-solve]');
   await page.waitForSelector('#puzzle-card .card');
   check(/Move of the day: find the strongest move/.test(await page.textContent('#p-about')), 'shared pick plays as a puzzle');
-  const chip = (await page.textContent('#p-about .card-top .chip')).trim();
+  const chip = (await page.textContent('#p-about .chip')).trim();
   check(chip === 'Move of the day', 'the chip says Move of the day, not Master game: ' + chip);
   const playersLine = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/AliceW/.test(playersLine) && /BobB/.test(playersLine) && /FM/.test(playersLine), 'the players are named: ' + playersLine);

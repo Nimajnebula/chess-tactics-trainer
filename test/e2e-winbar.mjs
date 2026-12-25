@@ -85,6 +85,7 @@ try {
         hits.push(...await page.evaluate((tag) => {
           const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1);
           const e = seen('[data-win=train], .wcs')[0]; if (!e) return [];
+          scrollTo(0, 0); // everything is measured from the top of the page
           const l = e.getBoundingClientRect();
           // On a phone the buttons stay at the bottom and the words scroll under them: at the end nothing is under them.
           const acts = document.querySelector('#puzzle-card .acts');
@@ -152,6 +153,7 @@ try {
   await page.click('#p-details');
   check(await about() === 'true,Less,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
   check(await num() > 60 && near((await bar()).h, await num()), `the right move keeps the win: ${await num()}`);
+  await page.click('.p-rest > summary');
   check(await page.$eval('#p-pgn', (e) => getComputedStyle(e).color === getComputedStyle(e.parentElement).color), 'Copy PGN can be read on the bar');
   // Stepping through the line on the analysis board moves it too.
   await page.waitForFunction(() => /^[+-]/.test(document.querySelector('#p-ex-bar b').textContent), null, { timeout: 60000 });

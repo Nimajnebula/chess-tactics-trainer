@@ -81,10 +81,19 @@ export function nowText(line, ev) {
   if (!ev) return `${where}: checking…`;
   if (ev.over) return `${where}: ${ev.over === 'mate' ? 'checkmate' : 'draw'}.`;
   const mate = ev.lines?.[0]?.mate;
-  if (!mate) return `${where}: evaluation ${scoreText(ev, turn)}.`;
+  if (!mate) return `${where}: ${standing(ev.lines?.[0], turn)}.`;
   const n = Math.abs(mate);
   const who = (mate > 0) === (turn === 'w') ? 'White' : 'Black';
   return `${where}: ${who} mates in ${n}${line.ply ? ' more' : ''} move${n === 1 ? '' : 's'}.`;
+}
+
+// What a score means, in words: "White is much better". `turn` is the side the score is for.
+export function standing(l, turn) {
+  const other = turn === 'w' ? 'Black' : 'White', mover = turn === 'w' ? 'White' : 'Black';
+  if (l?.mate) return `${l.mate > 0 ? mover : other} mates in ${Math.abs(l.mate)}`;
+  const cp = l?.cp || 0, by = Math.abs(cp);
+  if (by < 50) return 'about equal';
+  return `${cp > 0 ? mover : other} is ${by < 150 ? 'a little better' : by < 350 ? 'much better' : 'winning'}`;
 }
 
 // A puzzle's forced mate, position by position: fen -> { mate, pv }, scored for the side to move.
@@ -115,6 +124,22 @@ export const MAX_LINES = 5;
 export const clampLines = (n) => Math.max(1, Math.min(MAX_LINES, Math.round(+n) || 1));
 function savedLines() {
   try { return clampLines(localStorage.getItem(LINES_KEY) || 1); } catch { return 1; }
+}
+
+// A move with its number, which never end up on two different lines.
+const numbered = (m, html) => `<span class="ex-step">${m.num ? `<span class="ex-no">${m.num}</span>` : ''}${html}</span>`;
+
+// One engine line as a row: its first move, what it leads to in words, and how play may go on.
+// Every move has the moves that lead up to it, so a tap can play them all.
+function lineHtml(fen, l, n = 7) {
+  const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w';
+  const line = new Line(fen, l.pv.slice(0, n));
+  const moves = line.numbered().map((m, i) => ({ ...m, upTo: line.moves.slice(0, i + 1).map((x) => x.lan).join(' ') }));
+  if (!moves.length) return '';
+  const said = standing(l, turn);
+  const btn = (m, cls) => `<button type="button" class="${cls}" data-pv="${esc(m.upTo)}" aria-label="Play ${esc(m.num)} ${esc(m.san)}">${esc(m.san)}</button>`;
+  const rest = moves.slice(1).map((m) => numbered(m, btn(m, 'ex-mv'))).join(' ');
+  return `<li>${btn(moves[0], 'ex-pv')}<span class="ex-say">${esc(said[0].toUpperCase() + said.slice(1))}${l.mate ? '' : ` <span class="ex-score">(${esc(scoreText({ lines: [l] }, turn))})</span>`}</span>${rest ? `<span class="ex-then">then ${rest}</span>` : ''}</li>`;
 }
 
 // The engine's lines as rows to show: score from White's view ("+1.2", "-M3"), the moves
@@ -184,19 +209,27 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
     score().textContent = ev ? scoreText(ev, turn) : '…';
     bar.setAttribute('aria-label', ev ? `Evaluation ${scoreText(ev, turn)}, White's winning chances ${Math.round(w)}%` : 'Evaluating');
     els.tools.querySelector('.ex-now').textContent = nowText(line, ev);
-    const moves = line.numbered().map((m) => `${m.num ? `<span class="ex-no">${m.num}</span>` : ''}<button type="button" class="ex-mv${m.k === line.ply ? ' on' : ''}" data-ply="${m.k}">${esc(m.san)}</button>`).join(' ');
-    const rows = ev ? lineRows(fen, ev.lines, 8) : [];
+    const moves = line.numbered().map((m) => numbered(m, `<button type="button" class="ex-mv${m.k === line.ply ? ' on' : ''}" data-ply="${m.k}">${esc(m.san)}</button>`)).join(' ');
     els.tools.querySelector('.ex-line').innerHTML = `<button type="button" class="ex-mv ex-start${line.ply === 0 ? ' on' : ''}" data-ply="0">Start</button> ${moves}`;
-    els.tools.querySelector('.ex-best').innerHTML = ev?.over === 'mate' ? 'Checkmate.'
+    const best = els.tools.querySelector('.ex-best'), more = els.tools.querySelector('.ex-nlines');
+    // While Stockfish thinks, the list keeps its room, so nothing under it jumps.
+    best.style.minHeight = ev ? '' : `${best.offsetHeight}px`;
+    const rows = (ev?.lines || []).filter((l) => l?.pv?.length);
+    const side = turn === 'w' ? 'White' : 'Black';
+    best.innerHTML = ev?.over === 'mate' ? 'Checkmate.'
       : ev?.over === 'draw' ? 'Draw.'
-      : ev ? `<span class="meta">${shownLines === 1 ? 'Best line' : `Top ${rows.length} engine lines`}</span><ol class="ex-lines">${rows.map((r, i) =>
-        `<li><button type="button" class="ex-pv" data-pv="${esc(r.first)}" title="Play ${esc(r.sans[0])}"><b class="ex-score">${esc(r.score)}</b> ${esc(r.sans.join(' '))}</button></li>`).join('')}</ol>`
-      : `Stockfish is checking this position${shownLines > 1 ? ` (top ${shownLines} lines)` : ''}…`;
-    els.tools.querySelectorAll('[data-lines]').forEach((b) => {
-      const on = +b.dataset.lines === shownLines;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on);
-    });
+      : ev ? `<b class="ex-head">${side}'s best move${rows.length > 1 ? `s, strongest first` : ' here'}</b><ol class="ex-lines">${rows.map((l) => lineHtml(fen, l)).join('')}</ol>`
+      : `Stockfish is looking for ${side}'s best move${shownLines > 1 ? 's' : ''}…`;
+    // One tap for more moves to compare, one to go back to the best.
+    const next = shownLines < 3 ? [3, 'Compare other moves'] : shownLines < MAX_LINES ? [MAX_LINES, 'Show more moves'] : null;
+    const ways = [next, shownLines > 1 && [1, 'Only the best']].filter(Boolean);
+    more.hidden = !!ev?.over || chess.moves().length < 2;
+    if (more.dataset.n !== String(shownLines)) {
+      const had = more.contains(document.activeElement);
+      more.dataset.n = shownLines;
+      more.innerHTML = ways.map(([n, words]) => `<button type="button" data-lines="${n}">${words}</button>`).join('');
+      if (had) more.querySelector('button').focus();
+    }
     els.tools.querySelectorAll('[data-nav]').forEach((b) => {
       const k = b.dataset.nav;
       if (k === 'first' || k === 'prev') b.disabled = line.ply === 0;
@@ -222,7 +255,7 @@ export function createExplorer({ board, els, getEngine, depth = 16, isShown = ()
       return render();
     }
     const pv = e.target.closest('[data-pv]');
-    if (pv && line?.play(pv.dataset.pv)) return render();
+    if (pv && line) { for (const uci of pv.dataset.pv.split(' ')) if (!line.play(uci)) break; return render(); }
     const mv = e.target.closest('[data-ply]');
     if (mv) go(+mv.dataset.ply);
   });
@@ -292,8 +325,8 @@ export function mountExplorer({ boardEl, board, prefix, getEngine, isShown, onWi
     <button type="button" data-nav="flip" class="ghost">Flip board</button>
   </div>
   <p class="ex-line"></p>
-  <div class="ex-nlines" role="group" aria-label="Engine lines"><span class="meta">Engine lines</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-lines="${n}" aria-label="Show ${n} engine line${n > 1 ? 's' : ''}">${n}</button>`).join('')}</div>
   <div class="ex-best"></div>
+  <div class="ex-nlines"></div>
 </div>`);
   return createExplorer({ board, getEngine, isShown, onWin, arrows, els: { wrap, bar: col.querySelector('.ex-bar'), tools: col.querySelector('.ex-tools') } });
 }
