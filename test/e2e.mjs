@@ -87,20 +87,30 @@ try {
   check(await page.textContent('#p-ex-tools .ex-mv.on') === 'Ke7', 'back steps to the previous move');
   await page.waitForFunction(() => /^[+-]?(\d|M)/.test(document.querySelector('#p-ex-bar b')?.textContent || ''), null, { timeout: 30000 });
   check(true, 'Stockfish evaluates the position: ' + await page.textContent('#p-ex-bar b'));
-  check(/Best line/.test(await page.textContent('#p-ex-tools .ex-best')) && await page.locator('#p-ex-tools .ex-lines li').count() === 1 && /M1\s+Nd5#/.test(await page.textContent('#p-ex-tools .ex-lines li')), 'it shows the best line, with its score: ' + await page.textContent('#p-ex-tools .ex-best'));
-  check(await page.getAttribute('#p-ex-tools [data-lines="1"]', 'aria-pressed') === 'true', 'one engine line is the default');
+  check(/White's best move here/.test(await page.textContent('#p-ex-tools .ex-best')) && await page.locator('#p-ex-tools .ex-lines li').count() === 1 && /^Nd5#\s*White mates in 1$/.test(await page.textContent('#p-ex-tools .ex-lines li')), 'it shows the best move, and what it leads to in words: ' + await page.textContent('#p-ex-tools .ex-best'));
+  check((await page.locator('#p-ex-tools .ex-nlines button').allTextContents()).join() === 'Compare other moves', 'one move is the default, with one button to compare others');
   // Up to five engine lines.
   await page.click('#p-ex-tools [data-lines="3"]');
   await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 3, null, { timeout: 30000 });
   const three = await page.locator('#p-ex-tools .ex-lines li').allTextContents();
-  check(/Top 3 engine lines/.test(await page.textContent('#p-ex-tools .ex-best')) && /Nd5#/.test(three[0]), 'picking 3 shows the top three engine lines, best first: ' + three.map((t) => t.trim()).join(' / '));
+  check(/White's best moves, strongest first/.test(await page.textContent('#p-ex-tools .ex-best')) && /Nd5#/.test(three[0]), 'picking 3 shows the top three engine lines, best first: ' + three.map((t) => t.trim()).join(' / '));
   check(await page.evaluate(() => localStorage.getItem('tactics-trainer.engineLines')) === '3', 'the choice is remembered');
   await page.click('#p-ex-tools [data-lines="5"]');
   await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 5, null, { timeout: 30000 });
   check(true, 'picking 5 shows five lines');
-  const second = (await page.locator('#p-ex-tools .ex-lines .ex-pv').nth(1).textContent()).trim().split(/\s+/)[1];
+  const second = (await page.locator('#p-ex-tools .ex-lines .ex-pv').nth(1).textContent()).trim();
   await page.locator('#p-ex-tools .ex-lines .ex-pv').nth(1).click();
   check(await page.textContent('#p-ex-tools .ex-mv.on') === second, 'clicking a line plays its first move: ' + second);
+  await page.click('#p-ex-tools [data-nav="prev"]');
+  await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 5, null, { timeout: 30000 });
+  {
+    const row = page.locator('#p-ex-tools .ex-lines li').nth(1), first = await row.locator('.ex-pv').textContent(), then = await row.locator('.ex-then .ex-mv').allTextContents();
+    check(/^(White|Black) (is (a little better|much better|winning) \([+-]\d+\.\d\)|mates in \d+)$|^About equal/.test((await row.locator('.ex-say').textContent()).trim()), 'each move says who is better: ' + await row.locator('.ex-say').textContent());
+    await row.locator('.ex-then .ex-mv').nth(1).click();
+    const at = await page.locator('#p-ex-tools .ex-line .ex-mv').allTextContents();
+    check(at.slice(-3).join() === [first, then[0], then[1]].join(), 'a tap on a later move plays everything up to it: ' + at.join(' '));
+    await page.click('#p-ex-tools [data-nav="prev"]'); await page.click('#p-ex-tools [data-nav="prev"]');
+  }
   await page.click('#p-ex-tools [data-nav="prev"]');
   await page.click('#p-ex-tools [data-lines="1"]');
   await page.click('#p-ex-tools [data-nav="first"]');
@@ -123,6 +133,7 @@ try {
   const ccom = await page.getAttribute('.analyse a[href*="chess.com"]', 'href');
   check(new URL(ccom).searchParams.get('fen')?.startsWith('r2qkbnr/ppp2ppp/'), 'solved card links the position on Chess.com');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  if (!await page.isVisible('#p-pgn')) await page.click('.p-rest > summary');
   await page.click('#p-pgn');
   await page.waitForFunction(() => /copied|failed/i.test(document.getElementById('p-pgn')?.textContent || ''));
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));

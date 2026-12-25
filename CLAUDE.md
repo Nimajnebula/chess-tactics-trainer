@@ -30,6 +30,7 @@
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
   node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Games, phones
   node test/e2e-import.mjs      # Import: games from the linked accounts, the switch, another player
+  node test/e2e-note.mjs        # the note about new games: closed, it stays closed until that check is done, phones
   node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice and Puzzles
   node test/e2e-session.mjs     # the daily session: moves, a threat, an endgame, Skip, no games yet, phones
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo

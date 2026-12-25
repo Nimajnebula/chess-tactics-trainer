@@ -136,7 +136,7 @@ test('numbered moves give each move its ply', () => {
   assert.deepEqual(l.numbered().map((m) => m.k), [1, 2, 3, 4, 5]);
 });
 
-import { lineRows, clampLines, MAX_LINES } from '../js/explore.js';
+import { standing, lineRows, clampLines, MAX_LINES } from '../js/explore.js';
 
 test('up to five engine lines', () => {
   assert.equal(MAX_LINES, 5);
@@ -162,6 +162,17 @@ test('scores are from White\'s side when Black is to move', () => {
   const [row] = lineRows(BLACK_TO_MOVE, [{ multipv: 1, cp: 150, pv: ['g8f6'] }]);
   assert.equal(row.score, '-1.5');
   assert.deepEqual(row.sans, ['Nf6']);
+});
+
+test('a score in words names the side that is better', () => {
+  assert.equal(standing({ cp: 30 }, 'w'), 'about equal');
+  assert.equal(standing({ cp: 0 }, 'b'), 'about equal');
+  assert.equal(standing({ cp: 80 }, 'w'), 'White is a little better');
+  assert.equal(standing({ cp: 80 }, 'b'), 'Black is a little better');
+  assert.equal(standing({ cp: -250 }, 'w'), 'Black is much better');
+  assert.equal(standing({ cp: -600 }, 'b'), 'White is winning');
+  assert.equal(standing({ mate: 3 }, 'b'), 'Black mates in 3');
+  assert.equal(standing({ mate: -2 }, 'b'), 'White mates in 2');
 });
 
 test('a mate line shows as M and a number', () => {
@@ -207,7 +218,7 @@ test('the bar caption says which side mates, and one move is singular', () => {
 
 test('the bar caption without a mate: the score, a finished game, or still checking', () => {
   const l = new Line(START, ['e2e4']);
-  assert.equal(nowText(l, { win: 45, lines: [{ cp: -30, pv: ['e7e5'] }] }), 'After 1. e4: evaluation +0.3.');
+  assert.equal(nowText(l, { win: 45, lines: [{ cp: -30, pv: ['e7e5'] }] }), 'After 1. e4: about equal.');
   assert.equal(nowText(l, { win: 0, lines: [], over: 'mate' }), 'After 1. e4: checkmate.');
   assert.equal(nowText(l, { win: 50, lines: [], over: 'draw' }), 'After 1. e4: draw.');
   assert.equal(nowText(l, null), 'After 1. e4: checking…');
