@@ -227,7 +227,7 @@ test('beating stronger players', () => {
   const r = coreStrengths(games(10, (i) => (i < 4 ? { myRating: 1500, oppRating: 1650, result: i < 2 ? 'win' : i === 2 ? 'draw' : 'loss' } : { myRating: 1500, oppRating: 1500 })), []);
   const s = find(r, 'upset');
   assert.ok(s, JSON.stringify([...r.core, ...r.more].map((x) => x.key)));
-  assert.equal(s.stat, '63% vs higher-rated');
+  assert.equal(s.stat, '2 of 4 won');
   assert.match(s.detail, /Against 4 opponents rated 100\+ points above you \(150 on average\), you won 2 and drew 1/);
 });
 
@@ -241,7 +241,7 @@ test('your best opening', () => {
   const s = find(r, 'bestOpening');
   assert.ok(s);
   assert.equal(s.title, 'Italian Game as White');
-  assert.equal(s.stat, '88% score');
+  assert.equal(s.stat, '3 of 4 won');
   assert.match(s.detail, /3 wins, 1 draws and 0 losses in 4 games/);
 });
 
@@ -255,7 +255,7 @@ test('strongest time control', () => {
   const s = find(r, 'timeClass');
   assert.ok(s);
   assert.equal(s.title, 'Strongest in rapid');
-  assert.match(s.detail, /100% in rapid \(6 games\), against 0% in bullet/);
+  assert.match(s.detail, /won 6 of 6 games in rapid, and won 0 of 6 in bullet/);
   assert.equal(find(coreStrengths(games(12, (i) => ({ timeClass: i < 6 ? 'rapid' : 'bullet', result: 'win' })), [], { timeClass: 'rapid' }), 'timeClass'), undefined);
 });
 
@@ -299,7 +299,7 @@ test('improving: recent games better than the ones before', () => {
   const r = coreStrengths(games(20, (i) => ({ date: 1000 + i, result: i >= 10 ? 'win' : 'loss' })), []);
   const s = find(r, 'form');
   assert.ok(s);
-  assert.match(s.detail, /100% in your last 10 games, up from 0%/);
+  assert.match(s.detail, /won 10 of 10 in your latest games\. In the 10 before, you won 0 of 10/);
   assert.equal(find(coreStrengths(games(20, (i) => ({ date: 1000 + i, result: i < 10 ? 'win' : 'loss' })), []), 'form'), undefined);
 });
 
@@ -328,7 +328,7 @@ test('with few strengths, the better color is shown anyway', () => {
   const s = find(r, 'better:color');
   assert.ok(s, JSON.stringify([...r.core, ...r.more].map((x) => x.key)));
   assert.equal(s.title, 'Better with White');
-  assert.equal(s.stat, '100% vs 50%');
+  assert.equal(s.stat, '3 of 3 won, and 0 of 3 with Black');
 });
 
 test('typical data now gives several strengths, all well formed', () => {

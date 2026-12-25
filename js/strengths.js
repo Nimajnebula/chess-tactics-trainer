@@ -3,6 +3,7 @@
 // converting, fighting back, clean games. Pure functions, no DOM.
 import { coreWeaknesses, PATTERNS, phaseOf, puzzleMotifs } from './weaknesses.js';
 import { AT_MOVE, openingStats } from './openings.js';
+import { tally, wonText } from './results.js';
 
 export const STRENGTH_RULES = {
   minGames: 3,
@@ -227,8 +228,8 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
           title: `Strong with ${name}`,
           count: cg.length,
           rate: score / 100,
-          stat: `${score}% score`,
-          detail: `You score ${score}% with ${name} over ${cg.length} games.`,
+          stat: `${tally(cg).wins} of ${cg.length} won`,
+          detail: `You ${wonText(tally(cg), true)} with ${name}.`,
           advice: KEEP.color,
         });
       }
@@ -284,7 +285,7 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
         title: 'Beating stronger players',
         count: wins,
         rate: Math.min(1, score / 60),
-        stat: `${score}% vs higher-rated`,
+        stat: `${wins} of ${stronger.length} won`,
         detail: `Against ${stronger.length} opponents rated ${rules.upsetGap}+ points above you (${gap} on average), you won ${wins} and drew ${draws}.`,
         advice: KEEP.upset,
       });
@@ -303,7 +304,7 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
       title: `${op.name} as ${side}`,
       count: op.n,
       rate: op.score / 100,
-      stat: `${op.score}% score`,
+      stat: `${op.wins} of ${op.n} won`,
       detail: `Your best opening: ${op.wins} wins, ${op.draws} draws and ${op.losses} losses in ${plural(op.n, 'game')} with the ${op.name} as ${side}.`,
       advice: KEEP.bestOpening,
     });
@@ -314,7 +315,7 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
     const tcs = [];
     for (const tc of new Set(gs.map((g) => TC_NAME[g.timeClass]).filter(Boolean))) {
       const tg = gs.filter((g) => TC_NAME[g.timeClass] === tc);
-      if (tg.length >= rules.timeClassMin) tcs.push({ tc, n: tg.length, score: scoreOf(tg) });
+      if (tg.length >= rules.timeClassMin) tcs.push({ tc, n: tg.length, score: scoreOf(tg), t: tally(tg) });
     }
     tcs.sort((a, b) => b.score - a.score);
     const [best, worst] = [tcs[0], tcs.at(-1)];
@@ -325,8 +326,8 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
         title: `Strongest in ${best.tc}`,
         count: best.n,
         rate: best.score / 100,
-        stat: `${best.score}% score`,
-        detail: `You score ${best.score}% in ${best.tc} (${best.n} games), against ${worst.score}% in ${worst.tc}.`,
+        stat: `${best.t.wins} of ${best.n} won`,
+        detail: `You ${wonText(best.t, true)} in ${best.tc}, and ${wonText(worst.t)} in ${worst.tc}.`,
         advice: KEEP.timeClass,
       });
     }
@@ -403,8 +404,8 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
   // Recent form: the newest games against the ones before them.
   const dated = gs.filter((g) => g.date).sort((a, b) => b.date - a.date);
   if (dated.length >= 2 * rules.formWindow) {
-    const now = scoreOf(dated.slice(0, rules.formWindow));
-    const before = scoreOf(dated.slice(rules.formWindow, 2 * rules.formWindow));
+    const last = dated.slice(0, rules.formWindow), prior = dated.slice(rules.formWindow, 2 * rules.formWindow);
+    const now = scoreOf(last), before = scoreOf(prior);
     if (now >= rules.formScore && now - before >= rules.formGain) {
       add({
         key: 'form',
@@ -412,8 +413,8 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
         title: 'Improving',
         count: rules.formWindow,
         rate: now / 100,
-        stat: `${now}% recent score`,
-        detail: `You scored ${now}% in your last ${rules.formWindow} games, up from ${before}% in the ${rules.formWindow} before.`,
+        stat: `${tally(last).wins} of your last ${rules.formWindow} won`,
+        detail: `You ${wonText(tally(last))} in your latest games. In the ${rules.formWindow} before, you ${wonText(tally(prior))}.`,
         advice: KEEP.form,
       });
     }
@@ -475,15 +476,15 @@ export function coreStrengths(games, puzzles, filters = {}, rules = STRENGTH_RUL
     if (w.length >= 3 && b.length >= 3 && !list.some((x) => x.key.startsWith('color:'))) {
       const [sw, sb] = [scoreOf(w), scoreOf(b)];
       if (Math.abs(sw - sb) >= rules.relativeGap) {
-        const [name, hi, lo, k] = sw > sb ? ['White', sw, sb, w.length] : ['Black', sb, sw, b.length];
+        const [name, hi, lo, k] = sw > sb ? ['White', tally(w), tally(b), w.length] : ['Black', tally(b), tally(w), b.length];
         add({
           key: 'better:color',
           kind: 'relative',
           title: `Better with ${name}`,
           count: k,
           rate: 0.3,
-          stat: `${hi}% vs ${lo}%`,
-          detail: `You score ${hi}% with ${name} and ${lo}% with ${name === 'White' ? 'Black' : 'White'}.`,
+          stat: `${hi.wins} of ${hi.n} won, and ${lo.wins} of ${lo.n} with ${name === 'White' ? 'Black' : 'White'}`,
+          detail: `You ${wonText(hi, true)} with ${name}, and ${wonText(lo)} with ${name === 'White' ? 'Black' : 'White'}.`,
           advice: KEEP.relative,
         });
       }

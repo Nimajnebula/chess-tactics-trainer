@@ -1,4 +1,4 @@
-// Your chess profile: the share of the points you take, and the numbers from your
+// Your chess profile: the numbers from your
 // games. Pure, no DOM: profile-view.js draws it.
 import { openingLabel } from './openings.js';
 
@@ -16,13 +16,6 @@ export const BANDS = [
   { key: 'weak', min: 0, label: 'under 40' },
 ];
 export const bandOf = (rating) => (rating == null ? 'none' : (BANDS.find((b) => rating >= b.min) || BANDS.at(-1)).key);
-
-// The share of the points you take, 0 to 100: a win is one, a draw a half. null without results.
-export function pointsShare(games = []) {
-  const done = games.filter((g) => ['win', 'loss', 'draw'].includes(g.result));
-  if (!done.length) return null;
-  return Math.round((100 * done.reduce((s, g) => s + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0)) / done.length);
-}
 
 // The headline row: numbers from your own games and puzzles.
 // games: saved game records; puzzles: yours, plus the basic ones everyone has; chances: { found, chances } from coreStrengths.

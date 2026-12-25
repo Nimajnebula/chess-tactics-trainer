@@ -80,14 +80,14 @@ try {
   ]) {
     await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, accounts: acc }));
     await page.reload();
-    await page.waitForSelector('.yo-two');
+    await page.waitForSelector('#yo-body .yo-two');
     check(await picked() === want && await offered() === sites && new RegExp(`Your last ${n} games`).test(await page.textContent('#pf-sub')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/switch.png`, clip: { x: 0, y: 0, width: 1440, height: 620 } });
   await page.click('#view-profile .site-seg button[data-site="all"]');
   await page.waitForFunction(() => /last 30 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
   await page.reload();
-  await page.waitForSelector('.yo-two');
+  await page.waitForSelector('#yo-body .yo-two');
   check(await picked() === 'all', 'a pick is kept on the next visit');
   check(await page.textContent('#me-link') === 'Nimajnebula', 'the header carries your username, not the last player imported: ' + await page.textContent('#me-link'));
   check(await page.textContent('#pf-name') === 'Missing knight forks cost you the most', 'the headline is what cost the most points: ' + await page.textContent('#pf-name'));
@@ -181,7 +181,7 @@ try {
 
   // The top of You is one black field with the menu.
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('.yo-two');
+  await page.waitForSelector('#yo-body .yo-two');
   for (const w of [1440, 1200, 900]) {
     await page.setViewportSize({ width: w, height: 800 });
     const m = await page.evaluate(() => {
@@ -207,7 +207,7 @@ try {
   await p2.goto(URL_ + '#profile');
   await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await p2.reload();
-  await p2.waitForSelector('.yo-two');
+  await p2.waitForSelector('#yo-body .yo-two');
   check(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll on Profile');
   const order = await p2.evaluate(() => ['#pf-name', '#pf-acts', '#pf-boards', '#yo-week', '#pf-ratings', '#pf-chart'].map((s) => document.querySelector(s).getBoundingClientRect().top));
   check(order.every((y, i) => !i || y > order[i - 1]), 'phone: the headline, its button, the positions, the week, then your ratings');

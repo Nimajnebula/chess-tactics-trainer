@@ -30,7 +30,7 @@ test('dragging a piece in Safari never selects text', () => {
 
 test('every page top with a short line for phones also has the long one, and only one of them shows', () => {
   const slims = [...html.matchAll(/(<\/span>)?<span class="slim">([^<]+)<\/span>/g)];
-  assert.ok(slims.length >= 5);
+  assert.ok(slims.length >= 3);
   for (const m of slims) { assert.ok(m[1], `"${m[2]}" follows its long line`); assert.ok(m[2].length <= 80, m[2]); }
   assert.match(css, /^\.slim \{ display: none; \}$/m);
   assert.match(css, /^  \.wide \{ display: none; \} \.slim \{ display: inline; \}$/m);

@@ -218,6 +218,6 @@ test('the page explains the numbers with the ones in use', async () => {
 
 test('one main button at most, American spelling', () => {
   const view = read('js/clock-view.js');
-  assert.match(view, /k === main \? 'primary' : ''/);
+  assert.doesNotMatch(view, /'primary'/); // every row is a button of its own
   assert.doesNotMatch(view + read('js/clock.js'), /\b(colour|practise|favourite|centre|defence|analyse[sd]?)\b/i);
 });

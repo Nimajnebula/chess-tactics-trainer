@@ -83,8 +83,8 @@ test('leaving the book does not name the right move by itself', () => {
 test('what a move out of the book costs, without calling a good move bad', () => {
   assert.match(costWords(54, 53), /nothing wrong/);
   assert.match(costWords(54, 60), /nothing wrong/);
-  assert.equal(costWords(54, 48), 'It is playable, but costs you 6 points of winning chances.');
-  assert.equal(costWords(54, 10), 'It costs you 44 points of winning chances.');
+  assert.equal(costWords(54, 48), 'It is playable, but takes 6% off your winning chances.');
+  assert.equal(costWords(54, 10), 'It takes 44% off your winning chances.');
   assert.equal(costWords(null, 10), '');
 });
 test('only moves found at the first try count as such', () => {

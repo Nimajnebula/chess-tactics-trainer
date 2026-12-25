@@ -4,6 +4,7 @@ import { Chess } from './vendor/chess.js';
 import { lineMotifs, moveMotifs, pieceMaterial, ENDGAME_MATERIAL } from './motifs.js';
 import { AT_MOVE } from './openings.js';
 import { isPlayable } from './analyzer.js';
+import { tally, wonText } from './results.js';
 
 export const RULES = {
   minGames: 3, // below this, no findings at all
@@ -288,7 +289,7 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
   const colorScore = {};
   for (const c of ['w', 'b']) {
     const cg = gs.filter((g) => g.userColor === c);
-    colorScore[c] = { n: cg.length, score: pct(cg.filter((g) => g.result === 'win').length + cg.filter((g) => g.result === 'draw').length / 2, cg.length) };
+    colorScore[c] = { ...tally(cg), score: pct(cg.filter((g) => g.result === 'win').length + cg.filter((g) => g.result === 'draw').length / 2, cg.length) };
   }
   if (color === 'all' && colorScore.w.n >= rules.colorMinGames && colorScore.b.n >= rules.colorMinGames &&
       Math.abs(colorScore.w.score - colorScore.b.score) >= rules.colorGap) {
@@ -302,8 +303,8 @@ export function coreWeaknesses(games, puzzles, { color = 'all', timeClass = 'all
       title: `Weaker with ${name[weak]}`,
       count: colorScore[weak].n,
       rate: (colorScore[strong].score - colorScore[weak].score) / 100,
-      stat: `${colorScore[weak].score}% vs ${colorScore[strong].score}% score`,
-      detail: `You score ${colorScore[weak].score}% with ${name[weak]} (${colorScore[weak].n} games) and ${colorScore[strong].score}% with ${name[strong]} (${colorScore[strong].n} games).`,
+      stat: `${colorScore[weak].wins} of ${colorScore[weak].n} won, and ${colorScore[strong].wins} of ${colorScore[strong].n} with ${name[strong]}`,
+      detail: `You ${wonText(colorScore[weak], true)} with ${name[weak]}, and ${wonText(colorScore[strong])} with ${name[strong]}.`,
       advice: ADVICE.color,
       color: weak,
       // The big mistakes from those games, to practice; the trend follows your losses with that color.

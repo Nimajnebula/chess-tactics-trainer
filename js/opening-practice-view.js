@@ -17,8 +17,10 @@ import { openingPlan } from './opening-theory.js';
 import { loadMasters, mastersAt } from './master-moves.js';
 import { mastersHtml, creditHtml, isAsked } from './master-table.js';
 import { loadGames } from './master-games.js';
+import { rowsHtml } from './rows.js';
+import { saveLast } from './last.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
-import { learnHref, readLearn, loadLessons, openingOf, leadOf, allDone, setupOf, planOf } from './opening-lessons.js';
+import { learnHref, readLearn, loadLessons, openings, lessonAt, openingOf, leadOf, allDone, setupOf, planOf } from './opening-lessons.js';
 import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, showSetups } from './lesson-view.js';
 import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
 
@@ -92,26 +94,41 @@ export async function showLines(arg, rest) {
 }
 
 /* ---------- Picking an opening ---------- */
-function cardHtml(o) {
+const FIRST = 5; // your openings on top; the others are in the list to search
+function openingRow(o) {
   const learn = openingOf(o), done = allDone();
   const plan = learn ? planOf(learn, setupOf(learn)) : [], n = plan.filter((x) => done[x.key]).length;
   const { fen, lastMove } = positionAfter(o.line);
   const run = runsOf(o.color, o.line);
-  return `<article class="mcard ol-card"><a href="${learn ? learnHref(learn.id) : lineHref(o.color, o.line)}" class="mcard-link" aria-label="${learn ? 'Learn and practice' : 'Practice'} the ${esc(o.name)} as ${SIDE[o.color]}">
-      <div class="mboard" aria-hidden="true">${miniBoardHtml(fen, o.color, lastMove)}</div>
-      <div class="mcard-body"><h3>${esc(o.name)}</h3>
-        <p class="meta">As ${SIDE[o.color]}${o.games ? ` · ${o.games} game${o.games === 1 ? '' : 's'}, ${o.score}% score` : ''}</p>
-        <p class="meta">${n ? `${n} of ${plan.length} lessons done` : learn && !run ? 'Lessons and practice' : runText(run)}</p></div>
-    </a></article>`;
+  const how = n ? `${n} of ${plan.length} lessons done` : run ? runText(run) : '';
+  return { title: o.name, text: `As ${SIDE[o.color]}${o.games ? `. You won ${o.wins} of ${o.games}` : ''}${how ? `. ${how}` : ''}`, lead: miniBoardHtml(fen, o.color, lastMove), cls: 'ol-card',
+    href: learn ? learnHref(learn.id) : lineHref(o.color, o.line), label: `${learn ? 'Learn and practice' : 'Practice'} the ${o.name} as ${SIDE[o.color]}` };
 }
+// The lessons by name, so typing "Najdorf" finds it. They only show once you search.
+const lessonRows = () => openings.flatMap((o) => o.lessons.filter((l) => l.id !== 'basics').map((l) => {
+  const it = lessonAt(`${o.id}.${l.id}`), st = it.steps.at(-1);
+  return { title: `${o.name}: ${l.name}`, text: l.line, lead: miniBoardHtml(st.fen, o.color, st.last), href: learnHref(it.key), more: `as ${SIDE[o.color]} lesson` };
+}));
+// What you typed in the title, the opening or the moves, in any order and without accents.
+const bare = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const matches = (row, q) => { const all = bare(`${row.title} ${row.text} ${row.more || ''}`); return bare(q).split(/\s+/).filter(Boolean).every((w) => all.includes(w)); };
 
 function renderGallery() {
   const { games, puzzles } = yourPlay('all');
-  const yours = yourLines(data.book, openingStats(games, puzzles));
-  const others = otherLines(yours);
-  const group = (title, list) => (list.length ? `<section class="eg-group" aria-label="${title}"><div class="eg-group-head"><h2>${title}</h2></div><div class="mgrid">${list.map(cardHtml).join('')}</div></section>` : '');
-  $('ol-gallery').innerHTML = `${learnHtml(leadOf(yours, allDone()))}${group('Your openings', yours)}${group(yours.length ? 'More to try' : 'Openings to start with', others)}
-    <p class="ol-free"><a class="txt u" href="${lineHref('w', [], true)}">Look around from the first move</a></p>${creditHtml(data.db)}`;
+  const yours = yourLines(data.book, openingStats(games, puzzles), 20);
+  const top = yours.slice(0, FIRST).map(openingRow), rest = [...yours.slice(FIRST), ...otherLines(yours)].map(openingRow);
+  $('ol-gallery').innerHTML = `${learnHtml(leadOf(yours, allDone()))}
+    <div class="yo-two ol-lists">${top.length ? `<section aria-label="Your openings"><h2>Your openings</h2>${rowsHtml(top)}</section>` : ''}
+    <section aria-label="${top.length ? 'More openings' : 'Openings to start with'}"><h2>${top.length ? 'More openings' : 'Openings to start with'}</h2>
+      <label class="ol-find"><span class="sr">Find an opening</span><input type="search" id="ol-q" placeholder="Find an opening, like Najdorf" autocomplete="off" spellcheck="false"></label>
+      <div id="ol-found"></div><p class="ol-free"><a class="txt u" href="${lineHref('w', [], true)}">Look around from the first move</a></p></section></div>${creditHtml(data.db)}`;
+  const all = [...top, ...rest];
+  const find = () => {
+    const q = $('ol-q').value.trim(), hits = q ? [...all, ...lessonRows()].filter((r) => matches(r, q)) : rest;
+    $('ol-found').innerHTML = hits.length ? rowsHtml(hits) : `<p class="ol-none" role="status">${q ? `No lesson or opening called “${esc(q)}”.` : 'All of them are in your list.'}</p>`;
+  };
+  $('ol-q').addEventListener('input', find);
+  find();
 }
 
 /* ---------- On the board ---------- */
@@ -124,6 +141,7 @@ function start({ color, line, see = false }) {
   delete $('ol-board').parentElement.dataset.won;
   setWin('lines', null, { color });
   showWinBar('lines');
+  if (!see && line.length) saveLast({ kind: 'line', title: nameNow(), text: `You play ${SIDE[color]}, against the replies masters choose.`, href: lineHref(color, line), fen: chess.fen(), color, move: last()?.lan ?? null });
   go();
 }
 
@@ -299,7 +317,7 @@ function render() {
     const now = last();
     const were = now && mastersAt(data.db, now.before)?.moves.find((m) => m.uci === now.lan);
     head = title;
-    body = text(line) + text(were ? `Masters scored ${s.color === now.color ? were.points : 100 - were.points}% from here with your side.` : '')
+    body = text(line) + text(were ? `From here, masters playing your side won ${Math.round((100 * (s.color === 'w' ? were.white : were.black)) / were.games)}% of their games and drew ${Math.round((100 * were.draw) / were.games)}%.` : '')
       + text(plan ? `<b>What to play for:</b> ${esc(plan)}` : '') + text(s.saved ? `${runText(s.saved)}.` : '');
     acts = '<button type="button" id="ol-again" class="btn primary">Play it again</button><button type="button" id="ol-look" class="txt">Look around</button>';
     follows = now && { until: movesText([now.san], s.follow?.ply) };

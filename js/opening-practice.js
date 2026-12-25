@@ -36,9 +36,9 @@ export function startLine(book, name, line) {
   return line.slice(0, 6);
 }
 
-// Your openings, the most played first: { color, name, line, games, score }. stats: openingStats().
+// Your openings, the most played first: { color, name, line, games, wins }. stats: openingStats().
 export const yourLines = (book, stats, max = 8) => stats.filter((s) => s.line.length >= 2).slice(0, max)
-  .map((s) => ({ color: s.color, name: s.name, line: startLine(book, s.name, s.line), games: s.n, score: s.score }));
+  .map((s) => ({ color: s.color, name: s.name, line: startLine(book, s.name, s.line), games: s.n, wins: s.wins }));
 
 // The common ones that aren't among yours already.
 export const otherLines = (yours) => COMMON.filter((c) => !yours.some((y) => y.color === c.color && family(y.name) === family(c.name)));
@@ -82,8 +82,8 @@ export function costWords(before, after) {
   if (before == null || after == null) return '';
   const drop = Math.round(before - after);
   if (drop < 3) return 'Stockfish sees nothing wrong with it, so it is a matter of taste.';
-  if (drop < 8) return `It is playable, but costs you ${drop} points of winning chances.`;
-  return `It costs you ${drop} points of winning chances.`;
+  if (drop < 8) return `It is playable, but takes ${drop}% off your winning chances.`;
+  return `It takes ${drop}% off your winning chances.`;
 }
 
 // The master games you are still following: how many, and the highest rated ones by name, each a link

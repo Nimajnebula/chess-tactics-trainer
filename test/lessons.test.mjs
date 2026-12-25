@@ -162,10 +162,10 @@ test('a mistake with no named tactic counts as its part of the game', () => {
 const weeks = (nowRes, oldRes, nx = {}, ox = {}) => ({
   games: [...nowRes.map((r, i) => game(`n${i}`, i * 0.5, r, nx)), ...oldRes.map((r, i) => game(`o${i}`, 10 + i, r, ox))], puzzles: [],
 });
-test('what got better: points and the opening, the biggest change first', () => {
+test('what got better: wins and the opening, the biggest change first', () => {
   const r = W.weekReport({ ...weeks(['win', 'win', 'win', 'loss'], ['loss', 'loss', 'win', 'loss'], { at15: 60 }, { at15: 50 }), now: NOW });
-  assert.deepEqual(r.better.map((x) => x.key), ['points', 'opening']);
-  assert.equal(r.better[0].text, 'You took 75% of them, up from 25%.');
+  assert.deepEqual(r.better.map((x) => x.key), ['wins', 'opening']);
+  assert.equal(r.better[0].text, 'You won 75% of your games, up from 25%.');
   assert.equal(r.better[1].text, '60% winning chances after move 15, up from 50%.');
 });
 test('fewer big mistakes a game is an improvement too', () => {
@@ -207,14 +207,14 @@ test('the puzzle rating over the week starts from the last one before it', () =>
 });
 test('the headline and its line', () => {
   const r = W.weekReport({ ...weeks(['win', 'draw', 'loss'], ['loss', 'loss', 'win']), now: NOW });
-  assert.equal(W.weekTitle(r), '50% of the points');
-  assert.equal(W.weekLine(r), 'December 18 to 24, against 33% in the four weeks before. 3 games: 1 won, 1 lost, 1 drawn.');
+  assert.equal(W.weekTitle(r), 'You won 1 of 3 and drew 1');
+  assert.equal(W.weekLine(r), 'December 18 to 24. 3 games: 1 won, 1 lost, 1 drawn. In the four weeks before, you won 33% of your games.');
   const none = W.weekReport({ games: [game('o', 20, 'win')], puzzles: [], now: NOW });
   assert.equal(W.weekTitle(none), 'No games this week');
   assert.equal(none.earlier, true);
 });
-test('half points read as words', () => {
-  assert.deepEqual([0.5, 1, 1.5, 2].map(W.pointsText), ['half a point', '1 point', '1½ points', '2 points']);
+test('a week without draws leaves them out of the headline', () => {
+  assert.equal(W.weekTitle(W.weekReport({ ...weeks(['win', 'win', 'loss'], []), now: NOW })), 'You won 2 of 3');
 });
 
 /* ---------- One menu ---------- */

@@ -6,9 +6,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 export const EMPTY = {
   library: { title: 'Your puzzles collect here', text: 'Each one is a moment from a game you played, waiting for a better move.',
     rows: [['Missed wins', 'You had a winning move and played something else.'], ['Blunders', 'One move gave the game away.'], ['Positional', 'A quiet move decided who came out better.']] },
-  openings: { title: 'How each opening treats you', text: 'Every opening you play gets its own score, as White and as Black.',
+  openings: { title: 'How each opening treats you', text: 'See how many games you win with every opening you play, as White and as Black.',
     now: ['#lines', 'Practice an opening now'],
-    rows: [['Your score', 'How many points you take with it.'], ['After 15 moves', 'Whether you leave the opening better or worse.'], ['What decided it', 'The move each game turned on.']] },
+    rows: [['Your results', 'How many games you win with it.'], ['After 15 moves', 'Whether you leave the opening better or worse.'], ['What decided it', 'The move each game turned on.']] },
   finish: { title: 'The wins that got away', text: 'Games you were winning and didn\'t win collect here.',
     now: ['#endgames', 'Play an endgame now'],
     rows: [['The position', 'The last moment the win was still there.'], ['Stockfish defends', 'You play your side until you win.'], ['No clock', 'Take back a move or start over as often as you like.']] },

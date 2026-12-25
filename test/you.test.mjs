@@ -10,10 +10,10 @@ const html = read('index.html'), app = read('js/app.js');
 const NOW = new Date(2026, 11, 24, 15).getTime(), DAY = 86400000;
 const g = (days, result) => ({ id: `${days}${result}`, date: NOW - days * DAY, result });
 
-test('six weeks of points, the oldest first and this week last', () => {
+test('six weeks of wins, the oldest first and this week last', () => {
   const w = weeklyShares([g(0, 'win'), g(1, 'loss'), g(8, 'draw'), g(36, 'win')], NOW);
   assert.deepEqual(w.map((x) => x.back), [5, 4, 3, 2, 1, 0]);
-  assert.deepEqual(w.map((x) => x.share), [100, null, null, null, 50, 50]);
+  assert.deepEqual(w.map((x) => x.share), [100, null, null, null, 0, 50]);
   assert.deepEqual(w.map((x) => x.n), [1, 0, 0, 0, 1, 2]);
 });
 test('a week without games has no number, not a zero', () => assert.ok(weeklyShares([], NOW).every((w) => w.share === null && w.n === 0)));
@@ -36,20 +36,20 @@ test('the five tabs are links, and the page you are on is marked once', () => {
 
 /* ---------- The one message ---------- */
 const cost = (points, title = 'Missing forks') => ({ key: 'missed:fork', title, points, games: ['a'], puzzles: [] });
-const rep = (costs, back = 0) => ({ costs, back, fix: [], range: { from: NOW - 7 * DAY, to: NOW } });
+const rep = (costs, back = 0, record = { losses: 4, draws: 0 }) => ({ costs, back, record, fix: [], range: { from: NOW - 7 * DAY, to: NOW } });
 test('You leads with the biggest cost of the week', () => {
   const m = mostCostly(rep([cost(4), cost(3)]), [], []);
   assert.equal(m.cost.points, 4);
-  assert.equal(costText(m), '4 of the 7 points you dropped this week.');
+  assert.equal(costText(m), 'The main reason in 1 of the 4 games you lost this week.');
 });
-test('one cause for everything says so', () => assert.equal(costText(mostCostly(rep([cost(2)]), [], [])), 'Every point you dropped this week.'));
-test('an earlier week says which one', () => assert.match(costText(mostCostly(rep([cost(2), cost(0.5)], 2), [], [])), /^2 of the 2½ points you dropped from December \d+ to \d+\.$/));
+test('one cause for everything says so', () => assert.equal(costText(mostCostly(rep([{ ...cost(2), games: ['a', 'b'] }], 0, { losses: 1, draws: 1 }), [], [])), 'The main reason in every game you lost or drew this week.'));
+test('an earlier week says which one', () => assert.match(costText(mostCostly(rep([cost(2), cost(0.5)], 2), [], [])), /^The main reason in 1 of the 4 games you lost from December \d+ to \d+\.$/));
 test('a week that cost nothing leads with the biggest cost in all your games', () => {
   const games = [{ id: 'x', date: NOW - 30 * DAY, result: 'loss' }, { id: 'y', date: NOW - 31 * DAY, result: 'win' }];
   const p = { id: 'x#1', gameId: 'x', category: 'blunder', moveNo: 5, ply: 9, fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1', solution: ['e1e2'], bestWin: 60, playedWin: 20, userColor: 'w' };
   const m = mostCostly(rep([]), games, [p]);
   assert.equal(m.cost.points, 1);
-  assert.equal(costText(m), 'Every point you dropped in your last 2 games.');
+  assert.equal(costText(m), 'The main reason in the one game you lost out of your last 2.');
 });
 test('nothing to blame, no message', () => assert.equal(mostCostly(rep([]), [{ id: 'y', date: NOW, result: 'win' }], []), null));
 

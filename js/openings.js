@@ -1,6 +1,8 @@
 // Opening report: which openings you score best and worst with, your winning chances
 // after move 15, and why the games were won or lost. Pure functions, no DOM.
 
+import { wonText } from './results.js';
+
 export const AT_MOVE = 15; // "winning chances after 15 moves"
 const AHEAD = 60;
 const BEHIND = 40;
@@ -234,7 +236,7 @@ export function explain(s) {
     const won = ahead.filter((g) => g.result === 'win').length;
     out.push(won === ahead.length
       ? `You won every game where you were better after move ${AT_MOVE} (${won} of ${ahead.length}).`
-      : `When you were better after move ${AT_MOVE}, you went on to win ${won} of ${ahead.length}${won / ahead.length < 0.6 ? ', so converting good positions is costing you points here' : ''}.`);
+      : `When you were better after move ${AT_MOVE}, you went on to win ${won} of ${ahead.length}${won / ahead.length < 0.6 ? ', so converting good positions is costing you wins here' : ''}.`);
   }
   const behind = s.games.filter((g) => g.at15 != null && g.at15 <= BEHIND);
   if (behind.length >= 2 && behind.length >= s.n15 / 2) {
@@ -280,4 +282,14 @@ export function highlights(stats, minGames = 3) {
     worst: byScore.length > 1 ? byScore.at(-1) : null,
     minGames: pool === enough ? minGames : 2,
   };
+}
+
+// "12 won, 2 drawn, 9 lost"
+export const recordText = ({ wins, draws, losses }) => [`${wins} won`, draws && `${draws} drawn`, `${losses} lost`].filter(Boolean).join(', ');
+
+// The answer at the top of Openings, from highlights(). The rows under it say the rest.
+export function openingsAnswer({ favorite, best, worst }) {
+  if (!favorite) return { title: 'Openings', text: '' };
+  if (!best || !worst || best.score === worst.score) return { title: `You play the ${favorite.name} most`, text: `You ${wonText(favorite, true)} with it.` };
+  return { title: `Your best opening: ${best.name}`, text: `You ${wonText(best, true)} with it.` };
 }

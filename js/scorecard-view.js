@@ -8,7 +8,8 @@ import { coreWeaknesses, RULES } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { focusFor, loadMotifs, saveMotifs } from './weaknesses-view.js';
 import { carryHtml } from './carry-over-view.js';
-import { scorecard, rateText } from './scorecard.js';
+import { scorecard, tacticsAnswer, rowText } from './scorecard.js';
+import { rowsHtml } from './rows.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -16,8 +17,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 let practice = () => {};
 let sets = new Map(); // button key -> { title, ids, focus }
 
-const meter = (r) => `<span class="sc-meter${r.rate == null ? ' none' : r.rate >= 0.67 ? ' good' : r.rate >= 0.4 ? ' even' : ' bad'}" title="Spot rate">
-  <i style="width:${Math.round((r.rate ?? 0) * 100)}%"></i></span>`;
+const meter = (r) => (r.rate == null ? '' : `<span class="item-bar" aria-hidden="true"><i style="width:${Math.round(r.rate * 100)}%"></i></span>`);
+const tellPage = (title, text) => { $('sc-title').textContent = title; $('sc-sub').textContent = text; };
 
 export function renderScorecard(onPractice) {
   if (onPractice) practice = onPractice;
@@ -33,57 +34,37 @@ export function renderScorecard(onPractice) {
   const box = $('sc-body');
   markEmpty('scorecard', !games.length);
   if (!r.n || !sc.rows.length) {
-    $('sc-stats').innerHTML = '';
+    tellPage('Tactics', 'The forks, pins and other tactics in your games.');
     if (!games.length) { box.innerHTML = emptyHtml('scorecard', { linked: linkedSites(store.accounts()).length > 0 }); return; }
     box.innerHTML = `<p class="empty">${!r.n ? 'No games match these filters.' : 'No forks, pins, skewers or other named tactics in these games yet.'}</p>`;
     return;
   }
-  const tile = (cls, label, short, value) => `<div class="stat ${cls}"><span><em class="sx">${short}</em><em class="lx">${label}</em></span><b>${value}</b></div>`;
-  $('sc-stats').innerHTML = tile('solved', 'Spot rate', 'Spot rate', rateText(sc.totals))
-    + tile('total', 'Tactics found', 'Found', sc.totals.found)
-    + tile('streak', 'Tactics missed', 'Missed', sc.totals.missed)
-    + tile('allowed', 'Tactics allowed', 'Allowed', sc.totals.allowed);
+  const { title, text } = tacticsAnswer(sc);
+  tellPage(title, text);
 
-  const pill = (cls, n, side, row) => {
-    if (!n) return `<span class="pill ${cls} zero">0</span>`;
-    const ids = side === 'missed' ? row.missedIds : side === 'allowed' ? row.allowedIds : null;
-    if (!ids?.length) return `<span class="pill ${cls}">${n}</span>`;
-    sets.set(`${side}:${row.key}:all`, { title: `${row.name} (${side})`, ids, focus: focusFor(side, row.key) });
-    return `<button type="button" class="pill ${cls}" data-set="${side}:${row.key}:all" aria-label="Practice ${n} ${side}">${n}</button>`;
+  // Every tactic is one row, and the whole row practices it.
+  const row = (x) => {
+    const ids = [...new Set([...x.missedIds, ...x.allowedIds])];
+    if (ids.length) sets.set(`focus:${x.key}`, { title: x.name, ids, focus: focusFor(x.missed >= x.allowed ? 'missed' : 'allowed', x.key) });
+    return { title: x.name, text: rowText(x), under: meter(x), end: ids.length ? `Practice ${ids.length}` : '', data: ids.length ? { set: `focus:${x.key}` } : null };
   };
-  const focusCard = (row, i) => {
-    const ids = [...new Set([...row.missedIds, ...row.allowedIds])];
-    if (ids.length) sets.set(`focus:${row.key}`, { title: row.name, ids, focus: focusFor(row.missed >= row.allowed ? 'missed' : 'allowed', row.key) });
-    const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-    const parts = [row.missed ? `you missed ${row.has || 'it'} ${times(row.missed)}` : '',
-      row.allowed ? `you let your opponent ${row.lets || 'use it'} ${times(row.allowed)}` : ''].filter(Boolean);
-    const said = parts.join(', and ');
-    return `<article class="sc-focus">
-      <span class="sc-rank">${i + 1}</span>
-      <div class="sc-focus-main">
-        <h3>${esc(row.name)}</h3>
-        <p class="meta">${esc(said.charAt(0).toUpperCase() + said.slice(1))}.</p>
-        <div class="sc-focus-rate">${meter(row)}<span class="meta">Spotted ${row.found} of ${row.found + row.missed}${row.rate != null ? ` (${rateText(row)})` : ''}</span></div>
-      </div>
-      ${ids.length ? `<button type="button" class="primary" data-set="focus:${row.key}">Practice ${ids.length}</button>` : ''}
-    </article>`;
+  const first = new Set(sc.focus.map((x) => x.key)), rest = sc.rows.filter((x) => !first.has(x.key));
+  const number = (n, side, x) => {
+    const ids = side === 'missed' ? x.missedIds : side === 'allowed' ? x.allowedIds : [];
+    if (!n || !ids.length) return `${n}`;
+    sets.set(`${side}:${x.key}:all`, { title: `${x.name} (${side === 'missed' ? 'you missed' : 'played on you'})`, ids, focus: focusFor(side, x.key) });
+    return `<button type="button" class="sc-n ${side}" data-set="${side}:${x.key}:all" aria-label="Practice ${n} ${side === 'missed' ? 'you missed' : 'played on you'}">${n}</button>`;
   };
   box.innerHTML = `
-    ${sc.focus.length ? `<section class="sc-focuses" aria-label="Work on these first">
-      <header class="sc-head"><h2>Work on these first</h2>${sc.best ? `<span class="meta">Your best: <b>${esc(sc.best.name)}</b>, spotted ${rateText(sc.best)} of the time</span>` : ''}</header>
-      <div class="sc-focus-list">${sc.focus.map(focusCard).join('')}</div>
-    </section>` : ''}
+    <div class="yo-two">
+      ${sc.focus.length ? `<section id="sc-first"><h2>Work on these first</h2>${rowsHtml(sc.focus.map(row))}</section>` : ''}
+      ${rest.length ? `<section id="sc-rest"><h2>${sc.focus.length ? 'The others' : 'Your tactics'}</h2>${rowsHtml(rest.map(row))}</section>` : ''}
+    </div>
     ${carryHtml(games, all, filters)}
-    <section class="wpanel tactics">
-      <table class="stack score sc-table"><thead><tr><th><h2>Every tactic</h2></th><th>You found it</th><th>You missed it</th><th>You allowed it</th><th>Spot rate</th></tr></thead>
-      <tbody>${sc.rows.map((row) => `<tr><td data-l="Tactic">${esc(row.name)}</td>
-        <td data-l="You found it">${pill('found', row.found)}</td><td data-l="You missed it">${pill('missed', row.missed, 'missed', row)}</td>
-        <td data-l="You allowed it">${pill('allowed', row.allowed, 'allowed', row)}</td>
-        <td data-l="Spot rate" class="sc-rate">${meter(row)}<b>${rateText(row)}</b></td></tr>`).join('')}</tbody></table>
-      <p class="meta">Pick a missed or allowed number to practice those puzzles.</p>
-    </section>
-    <details class="how-calc"><summary>How this is worked out</summary>
-      <p class="meta">"Found" counts the times your opponent's mistake gave you this tactic and you played it. "Missed" and "allowed" count games: "missed" means the best line had this tactic and you played something else; "allowed" means your move let the opponent use it. The spot rate is found out of found plus missed.</p>
+    <details class="how-calc" id="sc-numbers"><summary>All the numbers</summary>
+      <table class="score sc-table"><thead><tr><th>Tactic</th><th>You found</th><th>You missed</th><th>Played on you</th></tr></thead>
+      <tbody>${sc.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.found}</td><td>${number(x.missed, 'missed', x)}</td><td>${number(x.allowed, 'allowed', x)}</td></tr>`).join('')}</tbody></table>
+      <p class="meta">"You found" counts the times your opponent's mistake gave you this tactic and you played it. "You missed" and "Played on you" count games: the best line had this tactic and you played something else, or your move let the opponent use it. Choose a number to practice those puzzles.</p>
       <p class="meta">Each puzzle's best line and your opponent's best reply are checked for the tactic they contain. Patterns are clearest after at least ${RULES.minGames} games. See <a href="#how">how puzzles are chosen</a>.</p>
     </details>`;
 }

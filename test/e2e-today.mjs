@@ -81,10 +81,11 @@ try {
   /* ---------- How it went ---------- */
   await page.waitForSelector('#view-done:not([hidden])');
   check(/^Four of five$/.test(await text('#done-body h1')), 'the end of the set: ' + await text('#done-body h1'));
-  check(/That's today done\. One got away, against Rival\d\./.test(await text('#done-body')) && await text('#done-body .btn.primary') === 'Try it once more', 'it says which one got away, with a way to try it again');
+  check(/That's today done\. One got away, against Rival\d\./.test(await text('#done-body')) && /^Try the \S+ you missed$/.test(await text('#done-body .btn.primary')), 'it says which one got away, with a way to try it again');
   check(await page.locator('.done-list li').count() === 6 && await page.locator('.done-list .found').count() === 4, 'every move of the set is listed, four of them found, and the skipped endgame');
   await page.goto(URL_ + '#home');
   check(/^That's today done/.test(await text('#t-title')), 'Today is done: ' + await text('#t-title'));
+  check(/^Try the \S+ you missed$/.test(await text('#t-acts .btn.primary')), 'and names one thing to do next: ' + await text('#t-acts .btn.primary'));
   await page.reload();
   check(/^That's today done/.test(await text('#t-title')), 'and stays done after a reload');
 

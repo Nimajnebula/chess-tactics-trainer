@@ -72,7 +72,7 @@ try {
   await page.waitForSelector('.ll-in');
   check(await page.$eval('#ol-gallery', (g) => !!(g.querySelector('.ll-in').compareDocumentPosition(g.querySelector('.ol-card')) & 4)), 'Opening practice starts with learning the Sicilian');
   check(await text(page, '.ll-in .btn') === 'Start learning' && await page.locator('.ll-in').count() === 1, 'with one button to start');
-  check(await page.locator('.ol-card a[href*="/learn/"]').count() === openings.length, 'and every opening on the page leads to its own lessons');
+  check(await page.locator('a.ol-card[href*="/learn/"]').count() === openings.length, 'and every opening on the page leads to its own lessons');
   await shot(page, 'opening-practice');
   await page.click('.ll-in .btn');
   await page.waitForSelector('.ll-plan li');
@@ -128,7 +128,7 @@ try {
   await drag(page, 'b7b5');
   await says(page, /Not b5/);
   check(await page.locator('#ol-board .tried').count() === 1 && await piece(page, 'b5') === 'bP', 'a move that isn\'t it stays on the board, marked');
-  await says(page, /costs you \d+ points.*White's best answer is \w+/, 30000);
+  await says(page, /takes \d+% off your winning chances.*White's best answer is \w+/, 30000);
   check(!/e5/.test(await text(page, '#ol-say')), 'it says what it costs and what White answers, without the solution: ' + await text(page, '#ol-say p'));
   check(/Take space in the center/.test(await text(page, '#ol-say')), 'and the idea is still there');
   check(!(await cut(page)).length, 'the edge stays out of these words too');

@@ -75,7 +75,7 @@ try {
   await shot(page, 'pick');
 
   /* ---------- Practicing ---------- */
-  await page.click('.ol-card a[aria-label*="Ruy Lopez"]');
+  await page.click('a.ol-card[aria-label*="Ruy Lopez"]');
   await page.click('.ll-plan a[href="#lines/w/e4_e5_Nf3_Nc6_Bb5"]');
   check(true, 'an opening leads to its lessons, and from there to practicing it');
   await says(/Your move/);
@@ -92,7 +92,7 @@ try {
   await move('h2', 'h4');
   await says(/Masters hardly ever play h4 here/);
   check(await page.locator('#ol-board .tried').count() === 1, 'a move out of the book is marked on the board');
-  await says(/costs you \d+ points/, 30000);
+  await says(/takes \d+% off your winning chances/, 30000);
   await says(/bishop on b5/, 30000);
   check(!/Ba4|Bxc6/.test(await panel()), 'the coach says what is wrong with it, without giving the move away: ' + (await panel()).match(/here\. ?(.*?)Try again/)?.[1]);
   await shot(page, 'left-the-book');
@@ -168,7 +168,7 @@ try {
   await shot(page, 'openings-page');
   await page.goto(URL_ + '#lines');
   await page.waitForSelector('.ol-card');
-  check(/Your openings/.test(await page.textContent('#ol-gallery')) && /As White · 2 games/.test(await page.textContent('.ol-card')), 'your own openings come first');
+  check(/Your openings/.test(await page.textContent('#ol-gallery')) && /As White\. You won \d of 2/.test(await page.textContent('.ol-card')), 'your own openings come first');
   check(/Best run: 2 of 2/.test(await page.textContent('.ol-card')), 'with your best run');
 
   /* ---------- A game ---------- */

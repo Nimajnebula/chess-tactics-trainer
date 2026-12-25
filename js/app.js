@@ -15,11 +15,13 @@ import { initThreats, showThreats, threatsNow, threatData, findOne } from './thr
 import { renderOpenings, wireOpenings, gameRecord, gameRatings } from './openings-view.js';
 import { renderProfile } from './profile-view.js';
 import { renderPractice, wirePractice } from './practice-view.js';
+import { saveLast, lastThing } from './last.js';
+import { initTopBar } from './top-bar.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { missedPattern, patternText, week, setGain } from './set-end.js';
 import { todaySet, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName, word, lower } from './today.js';
 import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace } from './session.js';
-import { ENDGAMES, endgameById, resultOf, goalText, sideToPlay } from './endgames.js';
+import { ENDGAMES, endgameById, nextUp, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
 import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
@@ -167,7 +169,7 @@ function route() {
   if (part && moved) $(PART_AT[part])?.scrollIntoView();
 }
 addEventListener('hashchange', route);
-const drawPractice = () => renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: finishList().list, threats: threatsNow(), waiting: waitingPuzzle() });
+const drawPractice = () => renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: finishList().list, threats: threatsNow(), waiting: waitingPuzzle(), last: lastThing() });
 // Once the built-in puzzle has been played, the one waiting on Train is known after the download.
 function whenWaiting(view, draw) {
   if (level.rows || !needsStarter(store.all()) || starters()[0]) return;
@@ -319,7 +321,9 @@ function renderHome() {
     const { head, line: more } = set.ids.length ? doneText(set, set.ids.map(getPuzzle)) : { head: '', line: 'A new one is here tomorrow.' };
     title = todayTitle({ finished: true }, me());
     line = `${head} ${more}`.trim();
-    acts = go('#train', 'Keep training') + btn('#done', set.ids.length === 1 && day.steps.length === 1 ? 'See how it went' : 'See how they went');
+    const one = missedToday(set, day)[0], pattern = one ? null : missedPattern(all);
+    donePattern = pattern;
+    acts = nextButton(one, pattern) + btn('#done', 'How it went');
   }
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
@@ -352,6 +356,15 @@ function missedToday(set, day) {
   });
   return [...moves, ...rest.filter(Boolean)];
 }
+// The one thing to do after today: the move that got away, else the kind of move that keeps getting
+// away, else an endgame. Its button says which.
+function nextButton(one, pattern) {
+  if (one?.id) return `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Try ${one.p.bestSan ? `the ${esc(one.p.bestSan)} you missed` : 'the one you missed'}</button>`;
+  if (one) return `<a class="btn primary" href="${one.href}">${one.eg ? 'Try the endgame again' : 'Spot the threat you missed'}</a>`;
+  if (pattern) return `<button type="button" class="btn primary" data-pattern>Practice ${esc(pattern.name.toLowerCase())}</button>`;
+  const eg = nextUp();
+  return eg ? `<a class="btn primary" href="#endgames/${eg.id}">Play an endgame</a>` : '<a class="btn primary" href="#survival">Play a survival run</a>';
+}
 function renderDone() {
   const set = today();
   const day = session(set);
@@ -374,8 +387,7 @@ function renderDone() {
   const words = !one ? (found.size ? 'You found every one that got away.' : line)
     : `${missed.length === 1 ? 'One got away' : `${word(missed.length)} got away`}${against ? `, ${missed.length === 1 ? '' : 'the first '}against ${against.replace(/^vs /, '')}` : ''}.`;
   const show = one?.board || (list.length ? [list.at(-1).fen, list.at(-1).userColor, list.at(-1).lastMove] : [new Chess().fen()]);
-  const cta = !one ? pattern ? '<button type="button" class="btn primary" data-pattern>Practice them</button>' : '<a class="btn primary" href="#train">Keep training</a>'
-    : one.href ? `<a class="btn primary" href="${one.href}">Try it once more</a>` : `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Try it once more</button>`;
+  const cta = nextButton(one, pattern);
   const rows = list.length + day.steps.filter((x) => x.kind !== 'moves').length;
   const mini = miniBoardHtml(show[0], show[1], show[2] ?? null, { coords: true });
   $('done-body').innerHTML = `<div class="done-l"><div class="say-col"><div class="card">
@@ -395,7 +407,7 @@ function stepRow(x) {
   const [name, what, how] = p ? ['Threat', oppText(p), 'Spotted'] : ['Endgame', endgameById(x.id).title, endgameById(x.id).goal === 'draw' ? 'Held' : 'Won'];
   return `<li class="${x.res === 1 ? 'found' : x.res === 0 ? 'gone' : 'skipped'}"><a href="${stepHref(x)}"><b>${name}</b><span>${esc(what)}</span><em>${x.res === 1 ? how : x.res === 0 ? 'Missed' : 'Skipped'}</em></a></li>`;
 }
-$('done-body').addEventListener('click', (e) => {
+for (const id of ['done-body', 't-acts']) $(id).addEventListener('click', (e) => {
   if (e.target.closest('[data-pattern]') && donePattern) return practiceSet({ title: donePattern.name, ids: donePattern.ids });
   const id = e.target.closest('[data-replay]')?.dataset.replay;
   if (id) { retrying = true; location.hash = '#train'; nextPuzzle(id); }
@@ -719,6 +731,7 @@ function practiceSet({ title, ids, focus = null, first = undefined, friends = fa
   setSource('mine', { go: false });
   practicing = { title, ids: new Set(ids), focus, friends };
   retrying = false;
+  if (!friends) saveLast({ kind: 'set', title, ids: [...ids], focus });
   $('f-set-name').textContent = title;
   $('f-set').hidden = false;
   cur = null;
@@ -1795,6 +1808,7 @@ document.addEventListener('click', (e) => {
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
 safely('Clock strip', () => followTop());
+safely('Top bar', () => initTopBar(() => PAGE_NAMES[document.documentElement.dataset.page]));
 // After a touch, focus that a page moves by itself shows no frame (css/app.css). A key brings the frame back.
 safely('Touch', () => {
   const root = document.documentElement;

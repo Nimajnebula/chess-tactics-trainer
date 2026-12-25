@@ -131,11 +131,11 @@ async function wonOut() {
 async function week() {
   const { ctx, page, text, go, shot } = await open(DESK, '#week');
   await page.waitForSelector('#view-profile [data-you=week]');
-  check(/^This week: \d+%$/.test(await text('#yo-week')), `You shows the points of the week: ${await text('#yo-week')}`);
-  check(/Up from \d+% in the month before/.test(await text('#yo-body')), 'it compares with the month before');
+  check(/^This week: \d+ of \d+ won$/.test(await text('#yo-week')), `You shows how many games you won this week: ${await text('#yo-week')}`);
+  check(/You won \d+% of your games, up from \d+% in the month before/.test(await text('#yo-body')), 'it compares with the month before');
   check(/47%/.test(await text('.yo-better')), 'and says what got better: ' + await text('.yo-better'));
   check(await page.locator('.yo-weeks li').count() === 6 && await page.locator('.yo-weeks li.on').count() === 1, 'the last six weeks are bars, one of them picked');
-  check(/^Missing knight forks cost you the most$/.test(await text('#pf-name')) && /points? you dropped this week\.$/.test(await text('#pf-lede')), 'it leads with the mistake that cost the most, and how much: ' + await text('#pf-lede'));
+  check(/^Missing knight forks cost you the most$/.test(await text('#pf-name')) && /^The main reason in .*games? you (lost|drew|lost or drew) this week\.$/.test(await text('#pf-lede')), 'it leads with the mistake that cost the most, and how much: ' + await text('#pf-lede'));
   check(await page.locator('#view-profile .you-tabs [aria-current]').textContent() === 'Overview', 'its tab is the current one');
   await shot('desktop-week');
   await go('#week/1', '#yo-week');
