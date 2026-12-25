@@ -16,7 +16,7 @@
   node test/e2e-learn-all.mjs   # Opening lessons of the other nine openings: every lesson to its end, every move on a phone
   node test/e2e-game.mjs        # a master game played through on the site: from Opening practice and Master games, back again, no connection, phones
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
-  node test/e2e-iphone.mjs      # what Ben's iPhone recording showed: page tops after a game, the bar's edge between lines, long names
+  node test/e2e-iphone.mjs      # what Ben's iPhone recordings showed: page tops after a game, the bar's edge between lines, long names, the clock on the home screen, one frame on a tapped setup
   node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)

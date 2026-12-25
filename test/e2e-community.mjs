@@ -101,7 +101,8 @@ try {
     await page.goto(URL_);
     await page.waitForSelector('#t-community > span');
     const at = await clear(page);
-    check(await page.isVisible('#t-stats p') && !at.over.length && at.bottom <= h && at.wide <= 0, `${w}x${h}: your own numbers come first: ${JSON.stringify(at)}`);
+    // On a phone your own numbers wait until today is done (css/app.css); this line still fits.
+    check(await page.isVisible('#t-stats p') === w > 600 && !at.over.length && at.bottom <= h && at.wide <= 0, `${w}x${h}: your own numbers come first: ${JSON.stringify(at)}`);
     if (shots) await page.screenshot({ path: `${shots}/stats-${w}.png` });
     await ctx.close();
   }

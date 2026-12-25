@@ -236,7 +236,7 @@ test('the dot sits on the position the costly move left', () => {
 });
 test('the graph as HTML', () => {
   const html = graphHtml({ values: [50, 60, 20, 30], turn: 1, now: 0.5, id: 'x' });
-  assert.match(html, /class="gg-turn" style="left:66.67%;top:80%"/);
+  assert.match(html, /class="gg-turn" style="left:clamp\(9px,66.67%,calc\(100% - 9px\)\);top:80%"/);
   assert.match(html, /class="gg-now" style="left:50%"/);
   assert.match(html, /role="img" aria-label="White's winning chances/);
   assert.match(html, /class="gg-tip" hidden/);
