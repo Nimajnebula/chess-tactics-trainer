@@ -7,7 +7,7 @@ import { getEngine } from './engine.js';
 import { playSound } from './sound.js';
 import { miniBoardHtml, positionAfter } from './lounge.js';
 import { yourPlay } from './your-play.js';
-import { openingStats, movesText } from './openings.js';
+import { openingStats, movesText, lastMoves } from './openings.js';
 import { uciToMove, winPct } from './analyzer.js';
 import { scoreText } from './review.js';
 import { coachFor } from './coach.js';
@@ -301,7 +301,7 @@ function look(on) {
 function render() {
   if (!s) return;
   const fen = s.chess.fen();
-  const moves = movesText(s.chess.history(), 0);
+  const moves = lastMoves(s.chess.history());
   const name = nameNow();
   const plan = openingPlan(name)?.[s.color];
   const table = () => `<div class="mm-sheet">${mastersHtml(data.db, fen)}</div>`;
@@ -335,7 +335,7 @@ function render() {
       + (s.shown ? table() + text(said ? plain(said) : '', 'coach') : '');
     acts = `${s.shown ? '' : `<button type="button" id="ol-show" class="txt"${yours ? '' : ' disabled'}>Show moves</button>`}<button type="button" id="ol-again" class="txt">Start over</button><button type="button" id="ol-look" class="txt">Look around</button>`;
   }
-  $('ol-about').innerHTML = `<div class="desk-top"><h2>${esc(name)}</h2>${moves ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>')}</p>` : ''}
+  $('ol-about').innerHTML = `<div class="desk-top"><h2>${esc(name)}</h2>${moves || s.see ? `<p class="ol-moves">${esc(moves).replace(/O-O(-O)?/g, '<span class="nb">$&</span>') || '&nbsp;'}</p>` : ''}
       <p>${s.see ? 'Looking around' : `You play ${SIDE[s.color]}`}</p></div>`;
   $('ol-more').innerHTML = follows ? following(follows) : '';
   $('ol-say').innerHTML = `<div class="card${s.over ? ' over ok' : ''}" aria-live="polite"><h2 class="say">${esc(head)}</h2>${body}<div class="acts">${acts}</div></div>`;
