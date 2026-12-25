@@ -265,10 +265,12 @@ One line at the bottom of **Today**, labeled *Community stats* (*Community* on p
 
 - **Puzzles solved**: every puzzle solved without help on Puzzles, Your games, Survival and Spot the threat, and the first position, signed in or not. It starts with what was saved in accounts when the file was first run. Solving one again counts again. Endgames and master games are not in it.
 - **Shared**: the puzzles from players' own games in the shared table, since the clear of December 22, 2026.
-- **Online now**: browsers with the site open and in view in the last five minutes, signed in or not. It shows from two on, because a lone "1" is only ever you. Each browser makes up a random number for this; it is linked to no account and deleted about an hour after the last visit.
+- **Online**: signed-in accounts with the site open, in view and in use (a click, key, touch or mouse move in the last five minutes). An account counts once, on however many devices, and goes as soon as its last page is closed or left (two minutes if the browser never says so). Visitors who are not signed in see the line but are not counted. It shows from two on, because a lone "1" is mostly just you. Which accounts are online is never given out, and is forgotten when they leave.
 - **Rating change**: shown once 100 players qualify (`private.players_needed()`). A player qualifies a month after joining, with practice on 4 days and 30 games at one speed on one site in that month, and 5 games at that speed in the 90 days before. The last 5 ratings before are compared with the last 5 of the month. Everyone who qualifies counts, up or down, and the line says what happened, not that the site caused it. On phones there is one row, so this part is left out.
 
-To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`, `accounts.sql` and `connect.sql`), paste `supabase/community.sql` and run it. It must end with **ready**. Running it again is safe and keeps the count. Until it is run there is no line, and nothing else changes. The site's key is public, so at most 5000 solved puzzles and 5000 browsers are counted an hour; raise both in the file if the site gets that busy.
+A copy of the site on your own machine (localhost), such as a test run, is never counted and shows no line. To see it there, set `tactics-trainer.count-here` to `1` in the browser's local storage; that copy then counts.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`, `accounts.sql` and `connect.sql`), paste `supabase/community.sql` and run it. It must end with **ready**. Running it again is safe and keeps the count. Until it is run there is no line, and nothing else changes. The site's key is public, so at most 5000 solved puzzles are counted an hour; raise it in the file if the site gets that busy.
 
 ## Run it
 
