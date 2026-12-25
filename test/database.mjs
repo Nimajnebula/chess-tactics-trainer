@@ -255,27 +255,38 @@ try {
   check(sql(file('community.sql')) === 'ready', 'community.sql runs, and says ready');
   const web = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const numbers = (n, solved = 0, uid = null) => JSON.parse(sql(as(uid, `select public.site_numbers('${web(n)}', ${solved});`)));
+  const leave = (n, uid) => sql(as(uid, `select public.site_leave('${web(n)}');`));
   const x1 = numbers(1);
-  check(JSON.stringify(x1) === JSON.stringify({ change: null, online: 1, shared: 0, solved: 4 }) || (x1.solved === 4 && x1.online === 1 && x1.shared === 0 && x1.change === null), `the count starts with what is saved in accounts: ${JSON.stringify(x1)}`);
+  check(x1.solved === 4 && x1.online === 0 && x1.shared === 0 && x1.change === null, `the count starts with what is saved in accounts: ${JSON.stringify(x1)}`);
   check(numbers(1, 2).solved === 6 && numbers(2, 1, L).solved === 7, 'signed out or in, solved puzzles add up');
+  sql('create table public.site_visitors (id uuid);');
   sql(file('community.sql'));
   check(numbers(1).solved === 7, 'running the file again neither loses nor doubles the count');
+  check(sql("select to_regclass('public.site_visitors') is null;") === 't', 'and takes away the list of browsers the first version kept');
   check(numbers(1, -100).solved === 7 && numbers(1, 1000000).solved === 57, 'nobody can lower it, or add more than 50 at once');
-  check(numbers(1).online === 2 && numbers(2).online === 2, 'one browser is one player online, however often it calls');
-  sql(`update public.site_visitors set seen_at = now() - interval '6 minutes' where id = '${web(2)}';`);
-  check(numbers(1).online === 1, 'five minutes after the last call a player is not online');
-  sql(`update public.site_visitors set seen_at = now() - interval '2 hours' where id = '${web(2)}';`);
-  numbers(1);
-  check(sql('select count(*) from public.site_visitors;') === '1', 'and an hour later the browser is forgotten');
-  sql(`insert into public.site_visitors (id) select gen_random_uuid() from generate_series(1, 4999);`);
-  check(numbers(77).online === 5000 && sql('select count(*) from public.site_visitors;') === '5000', 'a script can not fill the table with made-up browsers');
-  sql(`delete from public.site_visitors; update public.site_totals set in_hour = 4990, hour = date_trunc('hour', now());`);
-  check(numbers(1, 50).solved === 67 && numbers(1, 50).solved === 67, 'or run the count up without end');
+  check(numbers(1).online === 1 && numbers(5).online === 1, 'signed-out visitors see who is online and do not count');
+  check(numbers(3, 0, L).online === 1 && numbers(2, 0, L).online === 1, 'an account counts once, on however many devices');
+  check(numbers(4, 0, M).online === 2 && numbers(1).online === 2, 'two accounts are two players online');
+  leave(2, L);
+  check(numbers(1).online === 2, 'closing one of two pages leaves the player online');
+  leave(3, M); leave(4, L);
+  check(numbers(1).online === 2, 'nobody can take another player off');
+  leave(3, L);
+  check(numbers(1).online === 1, 'closing the last one takes them off at once');
+  check(refused(as(null, `select public.site_leave('${web(4)}');`)), 'signed out there is nothing to leave');
+  check(JSON.parse(sql(as(M, 'select public.site_numbers(null, 0);'))).online === 1 && JSON.parse(sql(as(L, 'select public.site_numbers(null, 0);'))).online === 1, 'a signed-in player who is not active is not added');
+  sql(`update public.online_pages set seen_at = now() - interval '121 seconds';`);
+  check(numbers(1).online === 0 && sql('select count(*) from public.online_pages;') === '0', 'two minutes after the last call a player is off, and forgotten');
+  for (let i = 0; i < 25; i++) numbers(100 + i, 0, L);
+  check(sql('select count(*) from public.online_pages;') === '20', 'one account can not fill the table');
+  check(numbers(1, 0, '00000000-0000-4000-8000-0000000000ff').online === 1, 'a deleted account still signed in somewhere gets the numbers and does not count');
+  sql(`update public.site_totals set in_hour = 4990, hour = date_trunc('hour', now());`);
+  check(numbers(1, 50).solved === 67 && numbers(1, 50).solved === 67, 'a script can not run the count up without end');
   sql(`update public.site_totals set hour = hour - interval '1 hour';`);
   check(numbers(1, 5).solved === 72, 'the next hour counts again');
   sql(`insert into public.shared_puzzles (fen, solution, category, side, created_at) values ('${fen(41)}', '["a1a8"]', 'blunder', 'w', '2026-12-23'), ('${fen(42)}', '["a1a8"]', 'blunder', 'w', '2026-12-20'), ('${fen(43)}', '["a1a8"]', 'master', 'w', '2026-12-23');`);
   check(numbers(1).shared === 1, 'shared counts the puzzles the site shows: from players\' games, since the clear');
-  check(['site_visitors', 'site_totals', 'rating_changes'].every((t) => [null, L].every((u) => refused(as(u, `select * from public.${t};`)) && refused(as(u, `delete from public.${t};`)) && refused(as(u, `insert into public.${t} default values;`)))), 'nobody reads or changes the tables directly');
+  check(['online_pages', 'site_totals', 'rating_changes'].every((t) => [null, L].every((u) => refused(as(u, `select * from public.${t};`)) && refused(as(u, `delete from public.${t};`)) && refused(as(u, `insert into public.${t} default values;`)))), 'nobody reads or changes the tables directly');
   check(refused(as(L, `select private.first_month_change('${L}');`)), 'or asks for one player\'s rating change');
 
   // Games of one player: n of them from `from` days before today, one an hour, all with one rating.
@@ -312,8 +323,9 @@ try {
   check(numbers(1).change === null, 'nor with 99');
   sql(`insert into public.rating_changes (user_id, points) select id, 15 from auth.users where id::text like '2%98';`);
   check(numbers(1).change === 15, 'with 100 there is, counting those who lost points');
+  numbers(3, 0, M);
   sql(as(L, 'select public.delete_my_account();'));
-  check(numbers(1).change === null && sql('select count(*) from public.rating_changes;') === '100', 'deleting an account takes its rating change along');
+  check(sql(`select count(*) from public.online_pages where user_id = '${L}';`) === '0' && numbers(1).online === 1 && numbers(1).change === null && sql('select count(*) from public.rating_changes;') === '100', 'deleting an account takes its rating change along, and takes it off the players online');
 } catch (e) { check(false, e.stack); } finally {
   try { asPg(bin('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']); } catch {}
   rmSync(dir, { recursive: true, force: true });

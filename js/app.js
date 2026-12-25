@@ -1873,7 +1873,7 @@ document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles. Then what friends have been up to, for Today.
 startAccount();
-safely('Community numbers', () => initCommunity($('t-community')));
+safely('Community numbers', () => initCommunity($('t-community'), { token: async () => (cloud.user ? cloud.token() : null) }));
 // Titles for Chess.com players (opponents, and the player whose games they are, which older
 // imports didn't save): refresh the lists
 // (once a week) and draw the current view again with the badges.

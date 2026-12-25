@@ -17,22 +17,29 @@ const STATE = JSON.stringify({ puzzles: { 'chesscom:a#1': { id: 'chesscom:a#1', 
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 const errors = [];
-async function open(viewport, { status = 200, answer = {}, state = STATE, dark = false } = {}) {
+async function open(viewport, { counts = true, session = false, status = 200, answer = {}, state = STATE, dark = false } = {}) {
   const phone = viewport.width < 600;
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: dark ? 'dark' : 'light', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   if (state) await ctx.addInitScript((s) => { if (!localStorage.getItem('tactics-trainer.v1')) localStorage.setItem('tactics-trainer.v1', s); }, state);
+  if (counts) await ctx.addInitScript(() => localStorage.setItem('tactics-trainer.count-here', '1'));
+  if (session) await ctx.addInitScript((s) => localStorage.setItem('tactics-trainer.session', s), JSON.stringify({ access_token: 'at-1', refresh_token: 'rt-1', expires_at: NOW + 3600000, user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@example.com' }, chess: [] }));
   const got = [];
   await ctx.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await ctx.route('https://*.supabase.co/rest/v1/rpc/site_numbers', (r) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (r.request().method() !== 'POST') return r.fulfill({ status: 204, headers: cors });
-    got.push(r.request().postDataJSON());
+    got.push({ ...r.request().postDataJSON(), auth: r.request().headers().authorization });
     return r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify({ online: 4, solved: 1204, shared: 86, change: null, ...answer }) });
+  });
+  const left = [];
+  await ctx.route('https://*.supabase.co/rest/v1/rpc/site_leave', (r) => {
+    if (r.request().method() === 'POST') left.push(r.request().postDataJSON());
+    return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
   });
   await ctx.route(/api\.chess\.com|lichess\.org/, (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  return { ctx, page, got };
+  return { ctx, page, got, left };
 }
 const line = (page) => page.$$eval('#t-community > span', (els) => els.map((e) => e.textContent).join(' | '));
 // Whether the line is on the screen, clear of the board and of everything above it.
@@ -66,8 +73,30 @@ try {
     await page.goto(`${URL_}#home`);
     await page.reload();
     await page.waitForSelector('#t-community > span');
-    check(got.at(-1).just_solved === 1 && got.at(-1).browser === got[0].browser, 'and goes up with the next call, from the same browser');
+    check(got.at(-1).just_solved === 1 && got.every((x) => !x.browser && !x.auth), 'and goes up with the next call; signed out, nobody is counted as online');
     check(await page.evaluate(() => localStorage.getItem('tactics-trainer.solves')) === '0', 'once');
+    await ctx.close();
+  }
+  { // A copy of the site on someone's own machine, like every other test here
+    const { ctx, page, got } = await open({ width: 1280, height: 860 }, { counts: false });
+    await page.goto(URL_);
+    await page.waitForSelector('#t-acts .btn');
+    await page.waitForTimeout(700);
+    check(!got.length && !await page.isVisible('#t-community'), 'a copy on someone\'s own machine never reaches the real numbers');
+    await ctx.close();
+  }
+  { // Signed in: online while the page is in view
+    const { ctx, page, got, left } = await open({ width: 1280, height: 860 }, { session: true });
+    await page.goto(URL_);
+    await page.waitForSelector('#t-community > span');
+    check(got.length === 1 && got[0].auth === 'Bearer at-1' && /^[0-9a-f-]{36}$/.test(got[0].browser), 'signed in, the account counts as online');
+    const view = (hidden) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await view(true);
+    for (let i = 0; i < 40 && !left.length; i++) await page.waitForTimeout(50);
+    check(left.length === 1 && left[0].browser === got[0].browser, 'and is taken off as soon as the page is left');
+    await view(false);
+    for (let i = 0; i < 40 && got.length < 2; i++) await page.waitForTimeout(50);
+    check(got.length === 2 && got[1].browser === got[0].browser, 'and back on as soon as it is in view again');
     await ctx.close();
   }
   for (const [name, status] of [['not turned on', 404], ['failing', 500]]) {
