@@ -43,6 +43,7 @@ import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initFeedback } from './feedback.js';
+import { initCommunity, countSolve } from './community.js';
 import { closeMenu, initMenus, markMenu } from './menu.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
@@ -1239,6 +1240,7 @@ function ratePuzzleTry(solved) {
 
 function recordPuzzle(p, correct) {
   notePractice(p);
+  if (correct) countSolve();
   if (!p.community) return store.record(p.id, correct);
   store.practicedToday();
   try { localStorage.setItem(COMMUNITY_KEY, JSON.stringify(recordCommunity(communityProgress(), p.id, correct))); } catch {}
@@ -1807,6 +1809,12 @@ const safely = (name, start) => { try { start(); } catch (err) { console.error(`
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
 safely('Clock strip', () => followTop());
 safely('Top bar', () => initTopBar(() => PAGE_NAMES[document.documentElement.dataset.page]));
+// After a touch, focus that a page moves by itself shows no frame (css/app.css). A key brings the frame back.
+safely('Touch', () => {
+  const root = document.documentElement;
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') root.dataset.touch = ''; else delete root.dataset.touch; }, { capture: true, passive: true });
+  addEventListener('keydown', () => { delete root.dataset.touch; }, true);
+});
 safely('Feedback', () => initFeedback({
   context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
   token: async () => (cloud.user ? cloud.token() : null),
@@ -1865,6 +1873,7 @@ document.documentElement.classList.add('ready');
 // Signed in: bring in changes from other devices. Linked accounts: turn games played since
 // the last visit into puzzles. Then what friends have been up to, for Today.
 startAccount();
+safely('Community numbers', () => initCommunity($('t-community')));
 // Titles for Chess.com players (opponents, and the player whose games they are, which older
 // imports didn't save): refresh the lists
 // (once a week) and draw the current view again with the badges.

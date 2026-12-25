@@ -12,6 +12,7 @@ import { miniBoardHtml } from './lounge.js';
 import { versus } from './titles.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { playSound } from './sound.js';
+import { countSolve } from './community.js';
 import { setWin, swingWin, showWinBar } from './winbar.js';
 import { yourPlay } from './your-play.js';
 import { findThreat, threatLook, threatList, toSpot, nextThreat, knownThreat, isThreatToo, holds, threatWords, wrongText, gameText, foeSide, mySide, overWin } from './threat.js';
@@ -251,6 +252,7 @@ function finish(c, mv, line) {
     board.el.parentElement.dataset.won = '';
     if (!p.spotted || s.day) store.updatePuzzle(p.id, { spotted: Date.now() });
     store.practicedToday();
+    countSolve();
   }
   if (s.day || !s.shown) day?.mark('threat', p.id, s.shown ? 0 : 1);
   swingWin('threats', p.playedWin, p.bestWin, { color: p.userColor });

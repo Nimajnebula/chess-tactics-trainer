@@ -16,7 +16,7 @@
   node test/e2e-learn-all.mjs   # Opening lessons of the other nine openings: every lesson to its end, every move on a phone
   node test/e2e-game.mjs        # a master game played through on the site: from Opening practice and Master games, back again, no connection, phones
   node test/e2e-phone.mjs       # every page at phone size: fits the screen, board and buttons without scrolling, on its side
-  node test/e2e-iphone.mjs      # what Ben's iPhone recording showed: page tops after a game, the bar's edge between lines, long names
+  node test/e2e-iphone.mjs      # what Ben's iPhone recordings showed: page tops after a game, the bar's edge between lines, long names, the clock on the home screen, one frame on a tapped setup
   node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
@@ -43,6 +43,7 @@
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/e2e-clock.mjs       # Clock management: rushed mistakes, time trouble, looking up older games, phones
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
+  node test/e2e-community.mjs   # Community numbers on Today: shown, counted, not turned on, phones (mocked database)
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
   node test/e2e-layout.mjs      # one layout: the board, the chance, the headline and the buttons in the same place on every practice page, through the daily session, phones
   node test/e2e-password.mjs    # the recovery key: shown with a new account, a new password with it, a new key from Settings, phones
