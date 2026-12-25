@@ -259,6 +259,17 @@ To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.
 
 To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`), paste `supabase/feedback.sql` and run it. Running it again is safe. Read the messages under **Table Editor → feedback**, newest at the bottom. Nobody can read them with the site's key, at most 100 an hour are accepted, and deleting an account deletes the messages sent from it.
 
+## Community numbers
+
+One line at the bottom of **Today**, labeled *Community stats* (*Community* on phones; `js/community.js`): puzzles solved, puzzles shared, players online and, later, how much players' ratings changed. The database counts (`supabase/community.sql`) and only ever gives out totals.
+
+- **Puzzles solved**: every puzzle solved without help on Puzzles, Your games, Survival and Spot the threat, and the first position, signed in or not. It starts with what was saved in accounts when the file was first run. Solving one again counts again. Endgames and master games are not in it.
+- **Shared**: the puzzles from players' own games in the shared table, since the clear of December 22, 2026.
+- **Online now**: browsers with the site open and in view in the last five minutes, signed in or not. It shows from two on, because a lone "1" is only ever you. Each browser makes up a random number for this; it is linked to no account and deleted about an hour after the last visit.
+- **Rating change**: shown once 100 players qualify (`private.players_needed()`). A player qualifies a month after joining, with practice on 4 days and 30 games at one speed on one site in that month, and 5 games at that speed in the 90 days before. The last 5 ratings before are compared with the last 5 of the month. Everyone who qualifies counts, up or down, and the line says what happened, not that the site caused it. On phones there is one row, so this part is left out.
+
+To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.sql`, `accounts.sql` and `connect.sql`), paste `supabase/community.sql` and run it. It must end with **ready**. Running it again is safe and keeps the count. Until it is run there is no line, and nothing else changes. The site's key is public, so at most 5000 solved puzzles and 5000 browsers are counted an hour; raise both in the file if the site gets that busy.
+
 ## Run it
 
 It is a static site, so any static host works (GitHub Pages included). To run it locally:
@@ -328,6 +339,7 @@ node test/e2e-share.mjs              # Share on a finished puzzle, and the link 
 node test/e2e-menu.mjs               # the Practice menu and the one under your name: mouse, keyboard, phones, every page in them
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces
 node test/e2e-feedback.mjs           # the Feedback button: sending, failing, phones (mocked database)
+node test/e2e-community.mjs          # the community numbers on Today: shown, counted, not turned on, phones (mocked database)
 node test/e2e-friends.mjs            # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database)
 node test/e2e-password.mjs           # the recovery key: shown with a new account, a new password with it, a new one from Settings
 node test/e2e-feel.mjs               # the first position to play, sliding pieces, sounds, arrows, the end of the set
@@ -359,6 +371,7 @@ node test/e2e-feel.mjs               # the first position to play, sliding piece
 | `js/daily.js` | Move of the day: interest score, daily pick, what is shared and the checks on shared rows |
 | `js/shared.js`, `js/config.js`, `supabase/setup.sql` | The shared puzzle table (Supabase REST) and its setup |
 | `js/feedback.js`, `supabase/feedback.sql` | The Feedback button and form, and the table messages go to |
+| `js/community.js`, `supabase/community.sql` | The community numbers at the bottom of Today, and who counts them |
 | `js/brilliant.js` | Finds the brilliant moves in your games |
 | `js/friends.js`, `js/friends-view.js`, `supabase/friends.sql` | The Friends page: its wording and checks, its screen, and who can see what |
 | `js/store.js` | Saved puzzles, analyzed games and review schedule |

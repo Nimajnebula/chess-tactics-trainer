@@ -23,6 +23,7 @@ import {
 } from './review.js';
 import { coachWords, coachTarget, arrowsAt } from './coach-links.js';
 import { playSound } from './sound.js';
+import { countSolve } from './community.js';
 import { coachFor, puzzleQuestion, exchangeBefore } from './coach.js';
 import { whatWorked, howLost, recordOf } from './what-worked.js';
 import { slipAt, slipText, openingPlan } from './opening-theory.js';
@@ -693,6 +694,7 @@ function solved(uci, msg) {
   if (win != null && low != null && low < win) swingWin('analysis', low, win, { color: s.p.userColor });
   notePractice(s.p);
   store.record(s.p.id, s.clean);
+  if (s.clean) countSolve();
   s.msg = s.clean ? `${msg} It rests for a week now.` : `${msg} Not on the first try, so it comes back soon.`;
   s.cls = 'ok';
   onPuzzles();

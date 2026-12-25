@@ -28,6 +28,7 @@ try {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => r.url().includes('/data/masters/') && asked.push(r.url().split('/').pop()));
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  await page.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
 
   // 1. Every event is a tab at the top of the page, next to the famous games; nothing big is downloaded yet.
   await page.goto(`${URL0}#masters`);
