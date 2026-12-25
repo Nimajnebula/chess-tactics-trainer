@@ -15,7 +15,8 @@ export const CLOCK = {
   from: 5, // mistakes are only looked for from this move on (skipMoves in js/analyzer.js)
   minMistakes: 5, // fewer say nothing about a habit
   often: 0.2, // a share of your mistakes worth a headline
-  dots: 150, // the newest mistakes drawn in the chart
+  dots: 150, // the newest mistakes the chart picks from
+  worst: 3, // the ones it marks
 };
 const MISTAKES = ['missed_win', 'blunder', 'positional'];
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -117,7 +118,8 @@ export function clockReport(games = [], puzzles = [], R = CLOCK) {
       x.n++;
       x.lefts.push(t.left);
       if (isPlayable(p) && p.solution?.length) x.ids.push(p.id);
-      dots.push({ id: p.id, kind, moveNo: (p.ply >> 1) + 1, share: Math.min(1, t.left / g.tm.b), ...t, san: p.playedSan, color: g.userColor, opponent: g.opponent, date: g.date || 0 });
+      dots.push({ id: p.id, kind, moveNo: (p.ply >> 1) + 1, share: Math.min(1, t.left / g.tm.b), ...t, san: p.playedSan, color: g.userColor, opponent: g.opponent, date: g.date || 0,
+        cost: Math.max(0, (p.bestWin ?? 0) - (p.playedWin ?? 0)), play: isPlayable(p) && !!p.solution?.length });
     }
     for (const [ply, san, why] of g.tm.e || []) {
       const t = moveTime(g.tm, ply);
@@ -142,6 +144,18 @@ export function clockReport(games = [], puzzles = [], R = CLOCK) {
     unused: calm.length >= 3 ? Math.round(100 * mean(calm.map((g) => Math.min(1, g.tm.l.at(-1) / g.tm.b)))) : null,
     flagged: losses.length - calm.length,
   };
+}
+
+// The few moments worth marking on the chart, in the order of their moves: the ones that cost the most
+// winning chances, rushed or in time trouble before the rest, and not on top of each other.
+export function worstMoments(dots, last = Infinity, n = CLOCK.worst) {
+  const out = [];
+  const list = dots.filter((d) => d.moveNo <= last).sort((a, b) => (a.kind === 'time') - (b.kind === 'time') || b.cost - a.cost || b.date - a.date);
+  for (const d of list) {
+    if (out.length === n) break;
+    if (!out.some((x) => Math.abs(x.moveNo - d.moveNo) < 4 && Math.abs(x.share - d.share) < 0.15)) out.push(d);
+  }
+  return out.sort((a, b) => a.moveNo - b.moveNo);
 }
 
 /* ---------- Words ---------- */

@@ -229,7 +229,7 @@ test('puzzles are attached to their game in move order', () => {
 
 test('explain: poor conversion is called out', () => {
   const [s] = openingStats([g('a', 'loss', 70), g('b', 'draw', 75), g('c', 'win', 65)]);
-  assert.match(explain(s).join(' '), /win 1 of 3, so converting good positions is costing you points/);
+  assert.match(explain(s).join(' '), /win 1 of 3, so converting good positions is costing you wins/);
 });
 test('explain: worse out of the opening in most games', () => {
   const [s] = openingStats([g('a', 'loss', 20), g('b', 'loss', 30), g('c', 'win', 50)]);

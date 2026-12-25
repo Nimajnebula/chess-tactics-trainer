@@ -167,7 +167,7 @@ test('Today says how many moves are waiting, and where they come from underneath
 
 test('Home stays hidden until the script fills it in, so nothing jumps, with a fallback reveal', () => {
   assert.match(app, /document\.documentElement\.classList\.add\('ready'\);/);
-  assert.match(css, /:root:not\(\.ready\) #view-home > :not\(\.head\), :root:not\(\.ready\) #t-stats, :root:not\(\.ready\) #view-home:not\(\[hidden\]\) ~ \.foot \{ visibility: hidden; animation: tt-reveal 0s 3s forwards; \}/);
+  assert.match(css, /:root:not\(\.ready\) #view-home > :not\(\.head\), :root:not\(\.ready\) #t-stats \{ visibility: hidden; animation: tt-reveal 0s 3s forwards; \}/);
   assert.match(css, /@keyframes tt-reveal \{ to \{ visibility: visible; \} \}/);
 });
 

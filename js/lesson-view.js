@@ -17,6 +17,7 @@ import { loadGames } from './master-games.js';
 import { STUDIES } from './opening-theory.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import { followHtml, lineHref, costWords } from './opening-practice.js';
+import { saveLast, dropLast } from './last.js';
 import { LESSON_STUDIES, lessonAt, learnHref, yourMoves, allDone, saveLesson, doneText, setupOf, pickSetup, planOf, nextLesson, foeOf } from './opening-lessons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,6 +126,17 @@ export function openLesson({ lesson, step }, loaded) {
 const setUp = (moves) => { const c = new Chess(); moves.forEach((m) => c.move(m)); return c; };
 const lastUci = () => t.chess.history({ verbose: true }).at(-1)?.lan ?? null;
 
+// For Continue on Practice: this lesson, or the one after it once this one is done.
+let kept = '';
+function keep(step) {
+  const { it } = t, over = step === lastStep(), main = it.side ? `${it.opening.id}.${it.lesson.id}` : null;
+  const plan = planOf(it.opening, setupOf(it.opening), data.db), next = over ? main || nextLesson(it.key, plan, { ...allDone(), [it.key]: 1 }) : null;
+  if (over && !next) return dropLast(kept);
+  const l = over ? lessonAt(next) : it, st = l.steps[over ? 0 : step];
+  kept = learnHref(l.key, over ? 0 : step);
+  saveLast({ kind: 'lesson', title: `${it.opening.name}: ${l.name}`, text: over || !step ? 'This lesson is next.' : `You left this lesson at move ${step + 1} of ${lastStep()}.`, href: kept, fen: st.fen, color: l.color, move: st.last });
+}
+
 // To a move of the lesson. They play first, then it is up to you. quiet: their move is there already.
 // found: with your answer on the board as well.
 function go(step, { quiet = false, found = false } = {}) {
@@ -133,6 +145,7 @@ function go(step, { quiet = false, found = false } = {}) {
   const mine = ++token;
   t.step = step; t.tried = null; t.win = null;
   history.replaceState(null, '', learnHref(it.key, step));
+  keep(step);
   if (step === lastStep()) {
     t.phase = 'end';
     t.chess = setUp(it.moves);

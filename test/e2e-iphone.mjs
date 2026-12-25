@@ -169,11 +169,11 @@ try {
   const dots = await p.$$eval('.gl .gg', (gs) => gs.map((g) => { const d = g.querySelector('.gg-turn')?.getBoundingClientRect(), r = g.getBoundingClientRect(); return !d || (d.left >= r.left && d.right <= r.right); }));
   check(dots.length === 3 && dots.every(Boolean), 'the red dot on the last move is not cut in half');
 
-  // The two numbers on an opening's card start on the same line, and so do the words under them.
+  // An opening is a row now, not a card with two numbers: its result is one line, beside the name and inside the screen.
   await p.goto(URL_ + '#openings');
-  await p.waitForSelector('.hl-nums');
-  const tops = await p.$eval('.hl-nums', (n) => [...n.querySelectorAll('.big, .meta')].map((e) => Math.round(e.getBoundingClientRect().top)));
-  check(tops[0] === tops[2] && tops[1] === tops[3], `the words under the two numbers line up (${tops})`);
+  await p.waitForSelector('#op-high .hl em');
+  const results = await p.$$eval('#op-high .hl', (rows) => rows.map((r) => { const e = r.querySelector('em').getBoundingClientRect(), n = r.querySelector('b').getBoundingClientRect(), box = r.getBoundingClientRect(); return [e.height < 30, e.left >= n.right, e.right <= box.right && e.top >= box.top && e.bottom <= box.bottom]; }));
+  check(results.length > 0 && results.every((r) => r.every(Boolean)), `each opening's result lines up beside its name (${JSON.stringify(results)})`);
 
   // Tapping a setup: the yellow frame says which one is picked, and there is no second one.
   await p.goto(URL_ + '#lines/learn/italian');

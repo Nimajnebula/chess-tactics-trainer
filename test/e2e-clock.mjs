@@ -79,17 +79,15 @@ try {
   await page.waitForSelector('.ck-dot');
   check(/^\d+ of your 45 big mistakes were rushed$/.test(await text('#ck-title')), `the headline names the habit: ${await text('#ck-title')}`);
   check(/left on average/.test(await text('#ck-sub')) && /30 games/.test(await text('#ck-sub')), 'the line under it says how much time was left');
-  check(await page.locator('.ck-dot').count() >= 35 && await page.locator('.ck-dot.trouble').count() > 0, 'the chart has the mistakes on it');
-  const counts = await page.$$eval('#ck-mistakes .wr-cost span', (x) => x.map((e) => parseInt(e.textContent, 10)));
+  check(await page.locator('.ck-dot').count() === 3 && await page.locator('#ck-worst .item').count() === 3, 'the chart marks the three worst moments, and a list says what they were');
+  const counts = await page.$$eval('#ck-mistakes .ck-n', (x) => x.map((e) => parseInt(e.textContent, 10)));
   check(counts.length === 3 && counts.reduce((a, b) => a + b) === 45, `every mistake is in one group: ${counts}`);
-  check(await page.locator('#clock .primary').count() === 1, 'one main button');
-  check(await page.locator('.ck-easy li').count() === 5 && /taking back, against/.test(await text('.ck-easy')), 'slow easy moves are listed');
+  check(await page.locator('#ck-mistakes button.item').count() === 3 && await page.locator('#clock .primary').count() === 0, 'every group is one row to practice');
+  check(await page.locator('.ck-easy li').count() === 5 && /Taking back, against/.test(await text('.ck-easy')), 'slow easy moves are listed');
   check(await page.locator('#view-clock .you-tabs a[aria-current=page]').textContent() === 'Clock' && await page.locator('nav a[data-view=you].on').count() === 1, 'it is a tab of You');
   await d.shot('desktop');
-  const at = await page.locator('.ck-dot.rushed').first().boundingBox();
-  await page.mouse.move(at.x + 5, at.y + 5);
-  check(/spent, .* on the clock/.test(await text('.ck-tip')) && await page.isVisible('.ck-tip'), `a mistake in the chart says how long it took: ${await text('.ck-tip')}`);
-  check(await page.$eval('.ck-tip', (t) => { const a = t.getBoundingClientRect(), b = t.parentElement.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }), 'the tip stays on the chart');
+  check(/against .*spent, .* on the clock/.test(await text('#ck-worst .item')), `a marked moment says how long it took: ${await text('#ck-worst .item')}`);
+  check((await page.$$eval('.ck-dot', (x) => x.map((e) => e.textContent))).join() === (await page.$$eval('.ck-no', (x) => x.map((e) => e.textContent))).join(), 'the numbers on the chart are the ones in the list');
   await page.selectOption('#ck-tc', 'bullet');
   check(/no games at this time control/.test(await text('#ck-sub')), 'a time control you never play says so');
   await page.selectOption('#ck-tc', 'all');
@@ -133,10 +131,9 @@ try {
   check(await p.page.$$eval('#view-clock .you-tabs a', (as) => as.length === 5 && as.every((a) => { const r = a.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })) && await p.fits(), 'the four tabs of You fit a phone');
   await p.page.keyboard.press('Escape');
   await p.shot('phone');
-  await p.page.locator('.ck-dot').last().scrollIntoViewIfNeeded();
-  const t = await p.page.locator('.ck-dot').last().boundingBox();
-  await p.page.touchscreen.tap(t.x + 5, t.y + 5);
-  check(await p.page.isVisible('.ck-tip') && await p.fits(), 'tapping a mistake shows it');
+  await p.page.locator('#ck-worst .item').last().tap();
+  await p.page.waitForSelector('#p-hint');
+  check(/Moments that cost you most/.test(await p.text('#f-set-name')), 'tapping a moment opens it on the board');
   await p.ctx.close();
   if (process.env.SHOTS) { const k = await open({ width: 1280, height: 860 }, state, { colorScheme: 'dark' }); await k.page.waitForSelector('.ck-dot'); await k.shot('dark'); await k.ctx.close(); }
 } catch (e) { check(false, e.message); }

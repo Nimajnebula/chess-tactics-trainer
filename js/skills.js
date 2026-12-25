@@ -86,13 +86,13 @@ const LINES = {
   tactics: (s) => `When your opponent slipped, you kept ${pc(s.you)} of what they gave you (typical: ${pc(s.peers)}), over ${plural(s.n, 'chance')}.`,
   safety: (s) => `${d1(100 * s.you)} of every 100 moves were serious slips (typical: ${d1(100 * s.peers)}).`,
   opening: (s) => `Your winning chances after move ${AT_MOVE} average ${Math.round(s.you)}% (typical: ${Math.round(s.peers)}%).`,
-  positional: (s) => `In balanced positions, a move costs you ${d1(s.you)} points of winning chances on average (typical: ${d1(s.peers)}).`,
-  converting: (s, k) => `You scored ${pc(s.you)} in the ${plural(k, 'game')} where you were winning (typical: ${pc(s.peers)}).`,
-  defense: (s, k) => `You scored ${pc(s.you)} in the ${plural(k, 'game')} where you were losing (typical: ${pc(s.peers)}).`,
+  positional: (s) => `In balanced positions, a move takes ${d1(s.you)}% off your winning chances on average (typical: ${d1(s.peers)}).`,
+  converting: (s, k) => `You turned ${pc(s.you)} of your winning positions into wins, a draw counting half (typical: ${pc(s.peers)}), in ${plural(k, 'game')}.`,
+  defense: (s, k) => `You saved ${pc(s.you)} of your losing positions, a draw counting half (typical: ${pc(s.peers)}), in ${plural(k, 'game')}.`,
 };
 function endgameLine(sks) {
   const avg = (i) => pc(sks.reduce((t, x) => t + x.end[i], 0) / sks.length);
-  return `You scored ${avg(0)} in ${plural(sks.length, 'endgame')} that were worth ${avg(1)} to you when they began.`;
+  return `You won ${avg(0)} of ${plural(sks.length, 'endgame')}, a draw counting half. From how they began, ${avg(1)} was expected.`;
 }
 function clockLine(sks) {
   const lead = Math.round((100 * sks.reduce((t, x) => t + x.clk, 0)) / sks.length);
@@ -180,7 +180,7 @@ export function trainingPlan(f, { solved = 0 } = {}) {
   }
   steps.push({ key: 'habit', text: f.advice });
   if (f.key === 'color') {
-    steps.push({ key: 'drill', text: `See which openings with ${f.color === 'w' ? 'White' : 'Black'} cost you the most points.`, action: { href: `#openings/${f.color}`, label: 'Your openings' } });
+    steps.push({ key: 'drill', text: `See which openings with ${f.color === 'w' ? 'White' : 'Black'} give you the worst results.`, action: { href: `#openings/${f.color}`, label: 'Your openings' } });
   } else if (a?.drill && !(a.drill.href === '#train' && ids.length)) {
     const why = {
       tactics: 'Then train the pattern in fresh positions from other players\' games.',

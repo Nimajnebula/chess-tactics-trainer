@@ -150,6 +150,18 @@ try {
   check(fill > 80, `the evaluation bar favors White (${fill}%)`);
   check(/^(\+|M)/.test(await page.textContent('#rv-bar-score')), 'the bar shows a plus score for White: ' + await page.textContent('#rv-bar-score'));
 
+  // A finger does the same on the board: left for the next move, right for the one before.
+  const cdp = await page.context().newCDPSession(page), here = await page.textContent('.rv-grade');
+  const sq = await page.$eval('#rv-board', (b) => { const e = [...b.querySelectorAll('[data-sq]')].filter((x) => !x.querySelector('.pc')).map((x) => x.getBoundingClientRect())[0]; return [e.left + e.width / 2, e.top + e.height / 2]; });
+  const swipe = async (dx) => {
+    for (const [type, x] of [['touchStart', 0], ['touchMove', dx / 2], ['touchMove', dx], ['touchEnd']]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x: sq[0] + x, y: sq[1] }] });
+    await page.waitForTimeout(150);
+  };
+  await swipe(-90);
+  check(/a missed chance/.test(await page.textContent('.rv-grade')), 'a swipe on the board goes to the next move of your game');
+  await swipe(90);
+  check(await page.textContent('.rv-grade') === here, 'and back');
+
   // Keyboard: the right arrow goes to 7. a3, the missed win.
   await page.keyboard.press('ArrowRight');
   check(/a missed chance/.test(await page.textContent('.rv-grade')) && /gave back/.test(await page.textContent('.rv-move')), '7. a3 is graded a miss: it gave back what 6...Bxd1 handed over');

@@ -48,6 +48,7 @@
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
   node test/e2e-layout.mjs      # one layout: the board, the chance, the headline and the buttons in the same place on every practice page, through the daily session, phones
   node test/e2e-password.mjs    # the recovery key: shown with a new account, a new password with it, a new key from Settings, phones
+  node test/e2e-simpler.mjs     # Continue on Practice, the opening search, swipes, the top bar and whole-row buttons on a phone
   node test/database.mjs        # the SQL files on a real PostgreSQL: who can see what, deleting an account (needs PostgreSQL)
   ```
 - Add tests for every new feature or fix. Never skip or delete a test to get green.

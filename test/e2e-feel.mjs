@@ -157,14 +157,14 @@ try {
     const nums = await text('.done-nums');
     check(/^\d{3,4}\?? [+−–-]?\d+ ?puzzle rating/.test(nums), 'the end says your rating and what the set did to it: ' + nums);
     check(/1 day ?in a row/.test(nums) && await page.locator('.week i').count() === 7 && await page.locator('.week i:last-child.on').count() === 1, 'your days in a row, and the week with today filled in');
-    check(await text('#done-body .btn.primary') === 'Try it once more' && await page.locator('.done-board .mini').count() === 1, 'and one of the moves that got away is on the board to try again');
+    check(/^Try the \S+ you missed$/.test(await text('#done-body .btn.primary')) && await page.locator('.done-board .mini').count() === 1, 'and one of the moves that got away is on the board to try again');
     await page.waitForTimeout(1300);
     check(await page.locator('.done-more .done-list li').count() === 6 && !await page.locator('.done-more[open]').count(), 'every move is in a list that starts closed: ' + await page.locator('.done-more .done-list li').count());
     check(await page.locator('.done-l .btn.primary').count() === 1, 'with one main button');
     await shot('done');
     await page.click('#done-body .btn.primary');
     await page.waitForSelector('#p-hint');
-    check(await page.evaluate(() => location.hash) === '#train', 'Try it once more opens it on the board');
+    check(await page.evaluate(() => location.hash) === '#train', 'the button opens it on the board');
     await page.click('#p-show');
     await page.waitForSelector('#p-next');
     check(await text('#p-next') === 'Back to today', 'and the way on is back to today');
