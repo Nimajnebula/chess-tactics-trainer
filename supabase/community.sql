@@ -3,14 +3,20 @@
 -- the Supabase SQL editor (after setup.sql, accounts.sql and connect.sql). Running it again is
 -- safe and keeps the count. The last line prints "ready".
 --
--- The site only ever gets totals. "Online" uses a random number each browser makes up. It is never
--- linked to an account, and it is deleted within about an hour of the last visit.
+-- The site only ever gets totals, never who is online.
 
-create table if not exists public.site_visitors (
-  id       uuid primary key,
-  seen_at  timestamptz not null default now()
+-- The signed-in accounts with the site open right now: one row for each open page, so someone with
+-- a phone and a computer counts once, and closing one of them does not take them off. A row goes
+-- when the page is closed or left, or two minutes after its last call.
+create table if not exists public.online_pages (
+  user_id  uuid not null references auth.users (id) on delete cascade,
+  page     uuid not null,
+  seen_at  timestamptz not null default now(),
+  primary key (user_id, page)
 );
-create index if not exists site_visitors_seen on public.site_visitors (seen_at);
+create index if not exists online_pages_seen on public.online_pages (seen_at);
+-- The first version counted browsers, signed in or not.
+drop table if exists public.site_visitors;
 
 -- One row: every puzzle solved so far, and how many of them in the current hour.
 create table if not exists public.site_totals (
@@ -29,10 +35,10 @@ create table if not exists public.rating_changes (
 );
 
 -- Only the function below reads or writes these.
-alter table public.site_visitors enable row level security;
+alter table public.online_pages enable row level security;
 alter table public.site_totals enable row level security;
 alter table public.rating_changes enable row level security;
-revoke all on public.site_visitors, public.site_totals, public.rating_changes from public, anon, authenticated;
+revoke all on public.online_pages, public.site_totals, public.rating_changes from public, anon, authenticated;
 
 -- The count starts with what players solved before it was kept, from the puzzles saved in accounts.
 insert into public.site_totals (solved)
@@ -84,8 +90,9 @@ $$;
 -- whether their rating went up or down.
 create or replace function private.players_needed() returns int language sql immutable set search_path = '' as $$ select 100 $$;
 
--- What the site calls every two minutes while a page is open, signed in or not: "this browser is
--- here, and solved this many since the last call". The answer is the numbers to show.
+-- What the site calls every minute while a page is in view, signed in or not: "this many puzzles were
+-- solved since the last call". The answer is the numbers to show. browser: a random number for the
+-- open page, sent only while a signed-in player is using it. Without a sign-in it counts for nothing.
 create or replace function public.site_numbers(browser uuid, just_solved int default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -94,14 +101,13 @@ declare
   next_player uuid;
   answer jsonb;
 begin
-  -- The site's key is public, so a script could call this too. No more than 5000 browsers and
-  -- 5000 solved puzzles are counted an hour: raise both when the site gets that busy.
-  delete from public.site_visitors where id in
-    (select id from public.site_visitors where seen_at < now() - interval '1 hour' limit 200 for update skip locked);
-  if browser is not null then
-    update public.site_visitors set seen_at = now() where id = browser;
-    if not found and (select count(*) from public.site_visitors) < 5000 then
-      insert into public.site_visitors (id) values (browser) on conflict do nothing;
+  delete from public.online_pages where (user_id, page) in
+    (select user_id, page from public.online_pages where seen_at < now() - interval '2 minutes' limit 200 for update skip locked);
+  if browser is not null and auth.uid() is not null then
+    update public.online_pages set seen_at = now() where user_id = auth.uid() and page = browser;
+    if not found and (select count(*) from public.online_pages where user_id = auth.uid()) < 20 then
+      -- From auth.users: a deleted account can still hold a sign-in for a while.
+      insert into public.online_pages (user_id, page) select id, browser from auth.users where id = auth.uid() on conflict do nothing;
     end if;
   end if;
 
@@ -117,6 +123,8 @@ begin
       on conflict (user_id) do update set points = excluded.points, checked_at = now();
   end if;
 
+  -- The site's key is public, so a script could call this too: no more than 5000 solved puzzles are
+  -- counted an hour. Raise it when the site gets that busy.
   if more > 0 then
     update public.site_totals set
       solved = solved + case when hour = this_hour then least(more, greatest(5000 - in_hour, 0)) else more end,
@@ -125,7 +133,7 @@ begin
   end if;
 
   select jsonb_build_object(
-    'online', (select count(*) from public.site_visitors where seen_at > now() - interval '5 minutes'),
+    'online', (select count(distinct user_id) from public.online_pages where seen_at > now() - interval '2 minutes'),
     'solved', (select solved from public.site_totals),
     -- The same puzzles the site shows: from players' own games, since the clear of December 22, 2026.
     'shared', (select count(*) from public.shared_puzzles where category <> 'master' and created_at >= '2026-12-22 05:00+00'),
@@ -135,7 +143,15 @@ begin
 end;
 $$;
 
+-- What a page calls when it is closed or left. It can only take off the player who calls it.
+create or replace function public.site_leave(browser uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.online_pages where user_id = auth.uid() and page = browser;
+$$;
+
 revoke all on function private.first_month_change(uuid), private.players_needed() from public, anon, authenticated;
+revoke all on function public.site_leave(uuid) from public, anon;
+grant execute on function public.site_leave(uuid) to authenticated;
 revoke all on function public.site_numbers(uuid, int) from public;
 grant execute on function public.site_numbers(uuid, int) to anon, authenticated;
 
