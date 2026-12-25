@@ -14,7 +14,8 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 
 const NOW = Date.now();
 const base = (i) => ({ id: `chesscom:g${i}#1`, gameId: `chesscom:g${i}`, site: 'Chess.com', date: NOW - i * 3600000, user: 'TestUser', opponent: `Rival${i}`, lastMove: null, themes: [], timeClass: 'blitz', box: 0, due: 0, attempts: 0, solved: 0, added: NOW });
-const mate = (i) => ({ ...base(i), userColor: 'w', ply: 12, moveNo: 7, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', solution: ['a1a8'], bestSan: 'Ra8#', playedSan: 'Kf2', category: 'missed_win', playedWin: 40, bestWin: 100, mate: 1 });
+const pawn = (i) => { const file = 1 + (i - 1) % 7; return `${file}P${7 - file || ''}`; }; // every game its own position: one saved twice is asked once a day
+const mate = (i) => ({ ...base(i), userColor: 'w', ply: 12, moveNo: 7, fen: `6k1/5ppp/8/8/8/${pawn(i)}/8/R5K1 w - - 0 1`, solution: ['a1a8'], bestSan: 'Ra8#', playedSan: 'Kf2', category: 'missed_win', playedWin: 40, bestWin: 100, mate: 1 });
 const danger = { ...base(9), userColor: 'b', ply: 27, moveNo: 14, fen: 'r1bqr1k1/pppn1ppp/8/3pB3/3P4/P1PB3Q/2P2PPP/R3K2R b KQ - 4 14', playedSan: 'Nxe5', refutationSan: 'Qxh7+', solution: ['d7f8'], bestSan: 'Nf8', bestWin: 77, playedWin: 57, category: 'positional', mate: null,
   threat: { uci: 'h3h7', pv: ['h3h7', 'g8f8', 'h7h8', 'f8e7', 'h8g7'], mate: null, left: 30, also: [] } };
 const list = [1, 2, 3].map(mate).concat(danger);

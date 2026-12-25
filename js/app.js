@@ -6,6 +6,7 @@ import { chessComGames, lichessGames, lichessGameCount, pgnGames, MAX_GAMES, loo
 import { GameQueue, Pace, analyzeMany, cfgFor, engineCount, clock, modeOf, MODES } from './batch.js';
 import * as store from './store.js';
 import { playable, filterPuzzles, sortPuzzles, pageOf, kindCounts, KINDS, libraryStats, playLabel, trainQueue, isSolved } from './library.js';
+import { upNext, noteShown, loadShown, saveShown, SHOWN_KEY } from './next-puzzle.js';
 import { initMasters, showMasters } from './masters-view.js';
 import { initEndgames, showEndgames } from './endgames-view.js';
 import { initGame, showGame } from './game-view.js';
@@ -590,7 +591,7 @@ const isStarter = () => source === 'mine' && !practicing && !onToday() && needsS
 const starters = () => starterQueue(levelList(), { rating: store.puzzleRating(), progress: communityProgress(), seed: SHUFFLE_SEED });
 const addGamesHref = () => (hasAccount() ? '#import' : '#account/link');
 // The one waiting on Train, for the pages that show a board while they have nothing of their own.
-const waitingPuzzle = () => (needsStarter(store.all()) ? starters()[0] || opener() : null);
+const waitingPuzzle = () => (needsStarter(store.all()) ? upNext(starters(), lately, { back: false }) || opener() : null);
 // Your own puzzles came in while one of these was on the board: they go first, unless you had started on it.
 function dropStarter({ over = false } = {}) {
   if (!cur?.starter || isStarter()) return;
@@ -785,6 +786,12 @@ function chooseList() {
   if (!picked) $('f-cat').value = set.left.length ? 'today' : 'all';
   pickName();
 }
+// What was on the board lately, so the next puzzle is never one you just had (js/next-puzzle.js).
+let lately = loadShown();
+function wasShown(p) {
+  const now = noteShown(lately, p);
+  if (now !== lately) saveShown(lately = now);
+}
 function queue() {
   if (practicing?.friends) return toFind(friendMoves());
   if (onToday()) return today().left.map(getPuzzle);
@@ -796,6 +803,7 @@ function queue() {
 }
 
 function nextPuzzle(id) {
+  if (cur) wasShown(cur.p);
   explorer.close();
   playout.stop();
   settle(false);
@@ -824,7 +832,8 @@ function nextPuzzle(id) {
       return;
     }
   }
-  let p = waiting ? null : id ? getPuzzle(id) : practicing?.friends ? friendsLeft()[0] : after || list.find((x) => x.id !== cur?.p.id) || list[0];
+  let p = waiting ? null : id ? getPuzzle(id) : practicing?.friends ? friendsLeft()[0] : after
+    || (onToday() ? list.find((x) => x.id !== cur?.p.id) || list[0] : upNext(list, lately, { now: cur?.p.id, back: !isLevel() && !starter }));
   if (!p && (isLevel() || starter)) {
     if (!level.rows && !level.error) return setSource('level');
     const failed = !level.rows;
@@ -1279,6 +1288,7 @@ function ratePuzzleTry(solved) {
 }
 
 function recordPuzzle(p, correct) {
+  wasShown(p);
   notePractice(p);
   if (correct) countSolve();
   if (!p.community) return store.record(p.id, correct);
@@ -1822,7 +1832,8 @@ $('b-clear').addEventListener('click', () => {
   store.clearAll();
   addBasics();
   // Importing the same games again may share their puzzles again.
-  try { [SHARED_IDS, NAMED_IDS].forEach((k) => localStorage.removeItem(k)); } catch {}
+  lately = [];
+  try { [SHARED_IDS, NAMED_IDS, SHOWN_KEY].forEach((k) => localStorage.removeItem(k)); } catch {}
   puzzlesReplaced('Cleared. Five basic puzzles are ready to try.');
 });
 $('b-undo').addEventListener('click', () => {

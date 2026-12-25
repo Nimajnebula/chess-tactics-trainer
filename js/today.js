@@ -3,6 +3,7 @@
 // The picking and the wording are pure, so they can be tested in Node; the set itself is saved in
 // this browser.
 import { dayKey } from './lounge.js';
+import { placeOf as position } from './next-puzzle.js';
 
 const KEY = 'tactics-trainer.today';
 const DAY = 86400000;
@@ -36,7 +37,20 @@ export function pickToday(list, { n = 5, now = Date.now() } = {}) {
   // Missed moves take at most half the set, so there is something new every day.
   const half = Math.ceil(n / 2);
   const order = [...back.slice(0, half), ...fresh, ...more, ...rested, ...told, ...back.slice(half)];
-  return order.slice(0, n).map((p) => p.id);
+  // A position saved from two games is one move to find: the second waits behind everything else.
+  const places = new Set(), once = [], twice = [];
+  for (const p of order) { const at = position(p.fen); (places.has(at) ? twice : once).push(p); places.add(at); }
+  return apart([...once, ...twice].slice(0, n)).map((p) => p.id);
+}
+// The same moves with two from one game not in a row, where the others allow it.
+function apart(list) {
+  const left = [...list], out = [];
+  while (left.length) {
+    const game = out.at(-1)?.gameId;
+    const i = game ? left.findIndex((p) => p.gameId !== game) : 0;
+    out.push(...left.splice(Math.max(i, 0), 1));
+  }
+  return out;
 }
 
 /* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed }, gain: { id: rating points },
