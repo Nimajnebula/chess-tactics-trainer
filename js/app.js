@@ -19,7 +19,7 @@ import { saveLast, lastThing } from './last.js';
 import { initTopBar } from './top-bar.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { missedPattern, patternText, week, setGain } from './set-end.js';
-import { todaySet, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName, word, lower } from './today.js';
+import { todaySet, GUEST_FROM, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, comesBack, placeOf, setName, word, lower } from './today.js';
 import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace, thenText } from './session.js';
 import { ENDGAMES, endgameById, nextUp, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
@@ -52,7 +52,7 @@ import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from
 import { toTop, stayHere } from './to-top.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, SHARED_SINCE, SHARE_KEY } from './shared.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, mayShare, SHARE_KEY, SHARE_CHUNK } from './shared.js';
 import { puzzleLink, readPuzzle, sentLine, sentDone, shareText } from './share-link.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
@@ -156,7 +156,7 @@ function route() {
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
   if (v === 'import') renderImport();
-  if (v === 'home') { renderHome(); shareBest(); }
+  if (v === 'home') { renderHome(); shareNew(); findGuest(); }
   if (v === 'done') renderDone();
   if (v === 'practice') { drawPractice(); whenWaiting('practice', drawPractice); }
   if (v === 'puzzles') { drawPuzzles(); renderDaily(); whenWaiting('puzzles', drawPuzzles); }
@@ -247,10 +247,25 @@ function badges() {
 // Today's moves: your own puzzles, a few a day (js/today.js). With none to play there, puzzles at
 // your level take their place; only the Today page picks those (spare), once their file is in.
 const dayExtra = () => (loadToday()?.extra || []).map((row) => levelPuzzle(row, communityProgress()));
+// One of the set comes from another player's game, so everyone's puzzles get seen. It is looked for
+// once a day, on the Today page, before the set is started.
+let guest = null; // { id, row }
+const guestOf = (row) => (row ? communityPuzzles([row], new Set(store.all().map((p) => p.fen)), communityProgress()) : []);
+const dayGuest = () => guestOf(loadToday()?.guest);
+function findGuest() {
+  const set = today();
+  if (guest || !shareCfg || set.guest || set.done || set.ids.length < GUEST_FROM || set.extra) return;
+  loadCommunity().then((list) => {
+    const p = nearLevel(list.filter((x) => !x.attempts && !x.solved), myTarget(), SHUFFLE_SEED)[0];
+    if (!p) return;
+    guest = { id: p.id, row: community.rows.find((r) => r.fen === p.fen) };
+    badges();
+  });
+}
 function today({ spare = false } = {}) {
   const kept = threatOfDay(); // the threat of the day gives its own move away
-  return todaySet([...playable(store.all()).filter((p) => p.id !== kept), ...dayExtra()], {
-    n: prefs().moves,
+  return todaySet([...playable(store.all()).filter((p) => p.id !== kept), ...dayExtra(), ...dayGuest()], {
+    n: prefs().moves, guest: spare ? guest : null,
     spare: spare && level.rows ? dayRows(level.rows, communityProgress(), store.puzzleRating(), prefs().moves, SHUFFLE_SEED, OPENER) : [],
   });
 }
@@ -392,8 +407,8 @@ function renderDone() {
   justDone = false;
   $('done-body').classList.toggle('fresh', fresh);
   if (fresh) playSound('finished');
-  const against = one?.p && !one.p.level && !isBasic(one.p) ? oppText(one.p) : '';
-  const back = missed.some((m) => m.p && !m.p.level) ? (missed.length === 1 ? ' It comes back tomorrow.' : ' They come back tomorrow.') : '';
+  const against = one?.p && !one.p.community && !isBasic(one.p) ? oppText(one.p) : '';
+  const back = missed.some((m) => m.p) ? ` ${comesBack(missed.map((m) => m.p).filter(Boolean))}` : '';
   const words = !one ? (found.size ? 'You found every one that got away.' : line)
     : `${missed.length === 1 ? 'One got away' : `${word(missed.length)} got away`}${against ? `, ${missed.length === 1 ? '' : 'the first '}against ${against.replace(/^vs /, '')}` : ''}.${back}`;
   const show = one?.board || (list.length ? [list.at(-1).fen, list.at(-1).userColor, list.at(-1).lastMove] : [new Chess().fen()]);
@@ -408,7 +423,7 @@ function renderDone() {
       <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p>
       <div class="acts">${cta}<a class="txt" href="#home">Done for today</a></div></div></div></div>
     <div class="done-board">${one && !one.href ? `<button type="button" class="ht-board" data-replay="${esc(one.id)}" aria-label="Try the move that got away once more">${mini}</button>` : one ? `<a class="ht-board" href="${one.href}" aria-label="Try it once more">${mini}</a>` : mini}</div>
-    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(doneName(set, p))} again"><b>${esc(doneName(set, p))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
+    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(doneName(set, p))} again"><b>${esc(doneName(set, p))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : p.community ? `${p.players?.[p.userColor]?.name || 'Another player'}'s game` : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
 }
 // A row plays its puzzle again, so one that got away never says its move.
 const doneName = (set, p) => (set.res[p.id] ? moveLabel(p, p.bestSan) : p.moveNo ? `Move ${p.moveNo}` : 'One to retry');
@@ -428,7 +443,7 @@ for (const id of ['done-body', 't-acts']) $(id).addEventListener('click', (e) =>
 /* ---------- Move of the day ---------- */
 // Everyone sees the same pick: the most interesting position players shared from their own
 // imported games (never the built-in master games), new each day at 7:00 AM Eastern. Only flashy or hard-to-spot
-// moves are featured (standout() in daily.js); on a day with none, the card says so instead.
+// moves are featured (standout() in daily.js); on a day with none, there is no card.
 const SHARED_IDS = 'tactics-trainer.shared-ids';
 const NAMED_IDS = 'tactics-trainer.named-ids'; // shared puzzles whose names were added later
 const DAILY_KEY = 'tactics-trainer.daily.v5'; // v5: the shared puzzles were cleared
@@ -492,21 +507,16 @@ function renderDaily() {
   scheduleRollover();
   const { puzzle: p, count } = dailyPick();
   shown = p;
-  const shareOn = localStorage.getItem(SHARE_KEY) === '1';
-  const shareBox = shareCfg && store.all().some(isOwn) ? !canShare() ? '<p class="meta"><a href="#account/link">Connect your chess account</a> to put your best moves in the running.</p>' : `<label class="check potw-share"><input type="checkbox" id="potw-share" ${shareOn ? 'checked' : ''}>
-          Put my best moves in the running for Move of the day <span class="meta">(the position, the answer, and both players' names and ratings: no game links or dates)</span></label>` : '';
-  // No standout move to show: the card only appears when you can put your own moves forward.
-  box.hidden = !p && !shareBox;
+  box.hidden = !p; // no standout move to show
   const row = (mini, text) => `${mini}<span><b class="potw-name">Move of the day</b><small>${text}</small></span>`;
   if (!p) {
-    box.innerHTML = shareBox ? `<div class="potw-card potw-empty"><div class="pr-row">${row('', 'No standout move today')}</div>${shareBox}</div>` : '';
+    box.innerHTML = '';
     return;
   }
   const mine = store.get(p.id);
   const how = mine?.solved ? '<em class="potw-done">Solved</em>' : mine?.attempts ? 'Not solved yet' : `${sideName(p.userColor)} to play${p.mate > 0 ? ` and mate in ${p.mate}` : ''}`;
   box.innerHTML = `<div class="potw-card">
       <button type="button" class="pr-row" data-solve title="${count ? `Picked from ${count} standout move${count === 1 ? '' : 's'} players have shared` : 'From a game a player shared'}">${row(miniBoardHtml(p.fen, p.userColor, p.lastMove), `${esc(dayLabel())}. ${how}`)}</button>
-      ${shareBox}
     </div>`;
 }
 
@@ -521,11 +531,6 @@ $('potw')?.addEventListener('click', (e) => {
   location.hash = '#train';
   nextPuzzle(p.id);
   $('board').scrollIntoView({ block: 'center', behavior: 'smooth' });
-});
-$('potw')?.addEventListener('change', (e) => {
-  if (e.target.id !== 'potw-share') return;
-  localStorage.setItem(SHARE_KEY, e.target.checked ? '1' : '0');
-  if (e.target.checked) shareBest();
 });
 
 /* ---------- Other players' puzzles ---------- */
@@ -593,7 +598,7 @@ function dropStarter({ over = false } = {}) {
 }
 const myTarget = () => levelTarget(store.puzzleRating());
 // A puzzle by id, from your collection, other players' or the ones at your level.
-const getPuzzle = (id) => (id == null ? null : store.get(id) || (sent?.p?.id === id && sent.p) || friendMoves().find((p) => p.id === id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id) || [opener(communityProgress())].find((p) => p.id === id) || dayExtra().find((p) => p.id === id));
+const getPuzzle = (id) => (id == null ? null : store.get(id) || (sent?.p?.id === id && sent.p) || friendMoves().find((p) => p.id === id) || communityList().find((p) => p.id === id) || levelList().find((p) => p.id === id) || [opener(communityProgress())].find((p) => p.id === id) || dayExtra().find((p) => p.id === id) || dayGuest().find((p) => p.id === id));
 
 // The words on the picker: which puzzles these are.
 function pickName() {
@@ -611,7 +616,7 @@ function setSource(v, { go = true } = {}) {
   if (!go) return;
   cur = null;
   if (source === 'community' && !community.rows) {
-    showLoading('Loading puzzles from other players…', 'Puzzles other players have shared from their games.');
+    showLoading('Loading puzzles from other players…', 'Positions from other players\' games.');
     loadCommunity().then(() => { if (source === 'community' && !$('view-train').hidden && !cur) nextPuzzle(); });
     return;
   }
@@ -630,32 +635,35 @@ function showLoading(title, text) {
   $('puzzle-card').innerHTML = `<div class="card"><h2>${title}</h2><p class="meta">${text}</p></div>`;
 }
 
-// With sharing on, send the most interesting puzzles not sent yet (a few at a time).
+// Every puzzle from your own games goes to the shared table with both players' names, for other
+// players to find: nothing to turn on. Only signed in with a connected chess account (supabase/connect.sql), so deleting the
+// account deletes them too. After an import, a background check, and each visit to Today.
 let sharing = false;
-// Only from your own games, so only with a connected chess account (supabase/connect.sql).
-const canShare = () => linkedSites(importAccounts()).length > 0;
-async function shareBest() {
-  if (!shareCfg || sharing || localStorage.getItem(SHARE_KEY) !== '1') return;
-  if (!canShare()) return;
-  let ids;
-  try { ids = new Set(JSON.parse(localStorage.getItem(SHARED_IDS)) || []); } catch { ids = new Set(); }
-  const list = toShare(playable(store.all()).filter((p) => p.added >= SHARED_SINCE && playedBy({ site: siteOf(p), user: p.user || store.game(p.gameId)?.user }, importAccounts())), ids);
+const canShare = () => !!cloud.user && linkedSites(importAccounts()).length > 0;
+const savedIds = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key)) || []); } catch { return new Set(); } };
+async function shareNew() {
+  if (!shareCfg || sharing || !canShare()) return;
+  const ids = savedIds(SHARED_IDS), choice = localStorage.getItem(SHARE_KEY);
+  const list = toShare(playable(store.all()).filter((p) => mayShare(p, choice) && playedBy({ site: siteOf(p), user: p.user || store.game(p.gameId)?.user }, importAccounts())), ids);
   sharing = true;
   try {
-    // Signed in, they go up under the account, so deleting it deletes them too.
-    if (list.length) await share(shareCfg, list, fetch, cloud.user ? await cloud.token() : null);
-    list.forEach((p) => ids.add(p.id));
-    localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
-    // Puzzles shared before names were kept: add the players' names to them.
-    let named;
-    try { named = new Set(JSON.parse(localStorage.getItem(NAMED_IDS)) || []); } catch { named = new Set(); }
-    // Only when the game says who played it: guessing could share another player's rating as yours.
-    const old = store.all().filter((p) => ids.has(p.id) && !named.has(p.id) && !list.includes(p) && (p.user || store.game(p.gameId)?.user)).slice(0, 20);
-    const done = await addNames(shareCfg, old.map((p) => ownCopy(p.fen, '') || p));
-    old.slice(0, done).forEach((p) => named.add(p.id));
-    list.forEach((p) => named.add(p.id));
-    localStorage.setItem(NAMED_IDS, JSON.stringify([...named]));
+    for (let i = 0; i < list.length && canShare(); i += SHARE_CHUNK) {
+      const some = list.slice(i, i + SHARE_CHUNK);
+      await share(shareCfg, some, fetch, await cloud.token());
+      some.forEach((p) => ids.add(p.id));
+      localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
+    }
+    await nameOld(ids, list);
   } catch (e) { console.warn(e); } finally { sharing = false; }
+}
+// Puzzles shared before names were kept: add the players' names to them.
+async function nameOld(ids, list) {
+  const named = savedIds(NAMED_IDS);
+  // Only when the game says who played it: guessing could share another player's rating as yours.
+  const old = store.all().filter((p) => ids.has(p.id) && !named.has(p.id) && !list.includes(p) && (p.user || store.game(p.gameId)?.user)).slice(0, 20);
+  const done = await addNames(shareCfg, old.map((p) => ownCopy(p.fen, '') || p));
+  [...old.slice(0, done), ...list].forEach((p) => named.add(p.id));
+  localStorage.setItem(NAMED_IDS, JSON.stringify([...named]));
 }
 
 /* ---------- A puzzle from a friend ---------- */
@@ -839,8 +847,8 @@ function nextPuzzle(id) {
     aboutOff();
     $('puzzle-card').innerHTML = `<div class="card"><h2>${community.error ? 'Could not load other players\' puzzles' : n ? 'All solved' : 'No puzzles from other players yet'}</h2>
       <p class="meta">${community.error ? 'Check your connection and try again in a moment.'
-        : n ? `You've solved all ${n} puzzles of this kind that other players have shared. Pick another kind, or try Survival.`
-        : 'Puzzles appear here once players share them: turn on sharing under Move of the day to add yours.'}</p>
+        : n ? `You've solved all ${n} puzzles of this kind from other players. Pick another kind, or try Survival.`
+        : 'They come here by themselves when players add their games.'}</p>
       <div class="row"><button type="button" class="btn primary" data-src-switch="level">Puzzles at my level</button><button type="button" class="txt" data-src-switch="mine">Back to your puzzles</button><a class="txt" href="#survival">Survival</a></div></div>`;
     trainBar();
     return;
@@ -1070,7 +1078,7 @@ function renderCard() {
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
-  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
+  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : p.source === 'community' ? `From ${esc(p.players?.[p.userColor]?.name || 'another player')}'s game. Find the best move.` : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt, beat: !master && !cur.starter && p.playedSan }))}</h2>
     ${done ? `${alt ? `<p>${esc(altLine(p, alt))}</p>` : ''}<p class="coach" aria-live="polite">${coachLine(p)}</p>${chancesHtml(p)}` : ''}
@@ -1629,6 +1637,7 @@ $('import-form').addEventListener('submit', async (e) => {
       <a class="btn${found ? '' : ' primary'}" href="#openings">See your openings</a>`;
     st.append(next);
     if (found) cur = null;
+    shareNew();
   } catch (err) {
     if (err.name === 'AbortError') head(`Stopped. ${found} new puzzle${found === 1 ? '' : 's'} kept from ${analysed} game${analysed === 1 ? '' : 's'}.`);
     else if (err.message === 'NOTHING_NEW') { head('Those games were already analyzed. Uncheck "Skip games already analyzed" to redo them.'); bar(1); }
@@ -1856,6 +1865,7 @@ safely('Account', () => initAccount({
     if (rating && !$('view-profile').hidden) renderPlay();
     if (rating && !$('view-ratings').hidden) renderRatings();
     badges();
+    if (!reset) shareNew();
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
 }));

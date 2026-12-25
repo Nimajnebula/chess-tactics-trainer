@@ -227,11 +227,11 @@ The Practice page shows a move of the day that every player sees. It comes only 
 
 A plain capture, a simple check or a one-move tactic is never featured. Each day at 7:00 AM Eastern Time (New York, daylight saving time included) every player gets the same new pick: the site picks the most interesting standout move (see `interest()`) that no earlier day has shown. Once every one has been shown, a new round starts. Positions shared after 7:00 AM join the running the next day.
 
-Players with a connected chess account tick "Put my best moves in the running for Move of the day" to share moves from their own games (the database refuses anyone else); standout moves are sent first. The position, the answer, both players' names, ratings and titles, the time control and the site are shared, so the puzzle can say who played it (ratings show once it is solved); dates and game links are not. The name columns came later: run `supabase/setup.sql` again on a table made before them. Until then the names travel as tags in the `themes` column (themes are always worked out again on reading, so nothing else uses it). Once it is run, players' browsers also fill in the names on puzzles they shared before names were kept (only on rows with no names). The pick favors positions shared with names. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
+Every puzzle from a player's own games is shared by itself, after an import, a background check and each visit to Today (`shareNew()` in `js/app.js`); there is nothing to turn on. It takes a connected chess account (the database refuses anyone else). Puzzles imported earlier go up the same way, except any from before December 22, 2026, and any a player imported while they had turned off the box there used to be. The position, the answer, both players' names, ratings and titles, the time control and the site are shared, so the player gets the credit (ratings show once the puzzle is solved); dates and game links are not. One puzzle of each day's set on Today comes from another player (`todaySet()` in `js/today.js`), and *Everyone* on Puzzles has them all. The name columns came later: run `supabase/setup.sql` again on a table made before them. Until then the names travel as tags in the `themes` column (themes are always worked out again on reading, so nothing else uses it). Once it is run, players' browsers also fill in the names on puzzles they shared before names were kept (only on rows with no names). The pick favors positions shared with names. Every shared row is checked in the browser (legal moves, sane values) before it is shown.
 
 The shared puzzles were cleared on December 22, 2026: `SHARED_SINCE` in `js/shared.js` leaves out everything shared before, and `supabase/clear-shared.sql` deletes those rows.
 
-Until a shared database is set up, or while nobody has shared a standout move, there is no move of the day. Players with games of their own see a short card with the share option instead.
+Until a shared database is set up, or while nobody has shared a standout move, there is no move of the day. 
 
 To turn on sharing (free Supabase project, about five minutes):
 
@@ -336,6 +336,7 @@ node test/e2e-finish.mjs             # Unfinished wins: play a winning position 
 node test/e2e-clock.mjs              # Clock management: rushed mistakes, time trouble, older games
 node test/e2e-threats.mjs            # Spot the threat: find the opponent's move, then your answer
 node test/e2e-lessons.mjs            # Why not?, Play it out, Your week, adding the site to a phone
+node test/e2e-sharing.mjs            # your puzzles go to other players by themselves, with the names, and one a day is another player's (mocked database), phones
 node test/e2e-share.mjs              # Share on a finished puzzle, and the link opened by a friend
 node test/e2e-menu.mjs               # the Practice menu and the one under your name: mouse, keyboard, phones, every page in them
 node test/e2e-looks.mjs              # Settings: site colors, boards and pieces

@@ -35,6 +35,10 @@ const gamesFile = (name) => packGames(new Map([...examples].filter(([key]) => fi
 const PGN = `[White "Alpha, Ana"]\n[Black "Beta, Bo"]\n[Result "1-0"]\n[Date "2024.05.01"]\n[Round "3.1"]\n[BroadcastName "Test Cup 2024"]\n\n` +
   '1. e4 { [%eval 0.2] } { A note } e5 { [%eval 0.2] } 2. Nf3 { [%eval 0.2] } Nc6 { [%eval 0.3] } 3. Bb5 { [%eval 0.2] } a6 { [%eval 0.3] } 4. Ba4 { [%eval 0.3] } Nf6 { [%eval 0.3] } 5. O-O { [%eval 0.2] } Nxe4 { [%eval 3.1] } 1-0';
 
+// A game whose opening has no name, then a short one, then one too long for a line.
+const QGD = `[White "Deac, Bogdan-Daniel"]\n[Black "Artemiev, Vladislav"]\n[Result "1/2-1/2"]\n[Date "2021.05.01"]\n[Round "8.1"]\n[BroadcastName "European Hybrid Qualification"]\n\n` +
+  '1. d4 { [%eval 0.0] } d5 { [%eval 0.2] } 2. c4 { [%eval 0.1] } e6 { [%eval 0.4] } 3. Nf3 { [%eval 0.1] } Nf6 { [%eval 0.2] } 4. Bg5 { [%eval 0.0] } Nbd7 { [%eval 0.9] } 5. Nc3 { [%eval 0.1] } Be7 { [%eval 0.1] } 6. e3 { [%eval 0.0] } O-O { [%eval 0.0] } 1/2-1/2';
+
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 async function open(viewport, more = {}) {
   const ctx = await browser.newContext({ viewport, ...more });
@@ -47,6 +51,7 @@ async function open(viewport, more = {}) {
   await page.route('**/data/openings/games/*.json', (r) => r.fulfill({ json: gamesFile(r.request().url().match(/(\w+)\.json/)[1]) }));
   await page.route('https://api.chess.com/**', (r) => r.fulfill({ json: { players: [] }, headers: { 'access-control-allow-origin': '*' } }));
   await page.route('https://lichess.org/**', (r) => {
+    if (r.request().url().includes('/api/study/roundqgd/')) return r.fulfill({ body: QGD, headers: { 'access-control-allow-origin': '*' } });
     if (!r.request().url().includes('/api/study/round123/')) return r.fulfill({ status: 404, body: '', headers: { 'access-control-allow-origin': '*' } });
     lichess.asked++;
     return r.fulfill({ status: lichess.status, body: lichess.status === 200 ? PGN : '', headers: { 'access-control-allow-origin': '*' } });
@@ -75,7 +80,7 @@ try {
   const ply = +(await at_(page)).split('/').pop();
   check(await on(page) === ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Nxe4'][ply - 1], 'at the position you were on');
   check(/Ana Alpha – Bo Beta/.test(await page.textContent('#gm-about')) && /1-0, Test Cup.*round 3/.test(await page.textContent('#gm-about')), 'it says who played, the result and where');
-  check(/Ruy Lopez/.test(await page.textContent('#gm-about')), 'and the name of the opening');
+  check(/Ruy Lopez/.test(await page.textContent('#gm-say .gm-name')), 'and the name of the opening, under the move');
   check(await page.locator('#gm-graph svg').count() === 1, 'with the winning chances as a graph');
 
   await page.click('#gm-list [data-ply="1"]');
@@ -89,7 +94,7 @@ try {
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   check(await head(page) === '2. Nf3', 'the right arrow key goes on');
   await page.keyboard.press('End');
-  check(await head(page) === '5... Nxe4' && /Ana Alpha/.test(await page.textContent('#gm-say p')), 'End goes to the last move and says who won');
+  check(await head(page) === '5... Nxe4' && /Ana Alpha/.test(await page.textContent('#gm-say p:last-child')), 'End goes to the last move and says who won');
   await page.keyboard.press('Home');
   check(await head(page) === 'The first move' && await page.isDisabled('[data-go=prev]'), 'Home goes to the first position');
   const box = await page.locator('#gm-graph').boundingBox();
@@ -169,6 +174,29 @@ try {
   check(fit.wide <= 390 && fit.next <= 0 && fit.bar > 380, `on a phone the board fills the width and Next move is above the menu: ${JSON.stringify(fit)}`);
   await phone.page.tap('[data-go=next]');
   check(await head(phone.page) === '4. Ba4' && await phone.page.evaluate(() => scrollY) === 0, 'stepping does not move the page');
+
+  // Ben's report: the gold button and the words moved with every change of the opening's name.
+  for (const [width, height] of [[1502, 730], [1280, 720], [1024, 768], [1440, 900], [1920, 1080], [390, 844]]) {
+    const { page: p, errors: bad } = await open({ width, height }, width < 861 ? { isMobile: true, hasTouch: true } : {});
+    await p.goto(`${URL_}#game/roundqgd/gameqgd1`);
+    await ready(p);
+    await p.waitForFunction(() => /%/.test(document.querySelector('.win-now[data-win=game]').innerText), null, { timeout: 20000 });
+    const spots = [], names = new Set();
+    const look = async () => spots.push(await p.evaluate(() => {
+      const at = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top + scrollY].map(Math.round).join(); };
+      return { button: at('#gm-say .btn'), headline: at('#gm-say .say'), chance: at('.win-now[data-win=game]'), 'the words after it': at('.win-now[data-win=game] span'), list: at('#gm-list'), foot: Math.round(document.querySelector('#gm-say .btn').getBoundingClientRect().bottom) };
+    }));
+    await look();
+    for (let i = 0; i < 12; i++) { await p.click('[data-go=next]'); await look(); names.add(await p.textContent('.gm-name')); }
+    await p.click('#gm-list [data-ply="1"]');
+    for (let i = 0; i < 10; i++) { const [a, b] = [['g8', 'f6'], ['g1', 'f3'], ['f6', 'g8'], ['f3', 'g1']][i % 4]; await move(p, '#gm-board', a, b); await look(); }
+    check(/^Your line: … /.test(await p.textContent('.gm-words p:last-child')), `${width}x${height}: of a long line of your own the last moves show`);
+    for (const k of ['button', 'headline', 'chance', 'the words after it', 'list']) { const v = [...new Set(spots.map((s) => s[k]))]; check(v.length === 1, `${width}x${height}: ${k} in one place through ${spots.length} positions: ${v.join(' ')}`); }
+    check(names.size > 3 && [...names].some((n) => n.length > 50), `${width}x${height}: while the opening's name changed ${names.size} times`);
+    check(Math.max(...spots.map((s) => s.foot)) <= height, `${width}x${height}: the whole button is on the first screen`);
+    check(!bad.length, `${width}x${height}: no page errors ${bad.join(' | ')}`);
+    await p.context().close();
+  }
   check(!phone.errors.length, `no page errors on a phone ${phone.errors.join(' | ')}`);
 } catch (e) {
   console.error(e); ok = false;

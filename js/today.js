@@ -1,4 +1,4 @@
-// Today's set: a few moves from your own games, picked once a day. Moves you missed come back the
+// Today's set: a few moves from your own games and one from another player's, picked once a day. Moves you missed come back the
 // next day, moves you found rest for at least a week, and the newest games go first.
 // The picking and the wording are pure, so they can be tested in Node; the set itself is saved in
 // this browser.
@@ -10,6 +10,7 @@ export const REST_DAYS = 7;
 const WEIGHT = { missed_win: 0, blunder: 1, positional: 2 };
 const PER_GAME = 2; // moves from one game, while there are others to choose from
 
+export const GUEST_FROM = 3; // sets this long hold one puzzle from another player's game
 const missed = (p) => p.attempts > 0 && !p.box;
 
 // The ids of today's moves, in the order they are played.
@@ -39,11 +40,12 @@ export function pickToday(list, { n = 5, now = Date.now() } = {}) {
 }
 
 /* ---------- The saved set: { day, ids, res: { id: 1 found, 0 missed }, gain: { id: rating points },
-   extra: [rows of js/level.js, for a day with nothing from your own games] } ---------- */
+   extra: [rows of js/level.js, for a day with nothing from your own games],
+   guest: the shared row (js/shared.js) of the one from another player } ---------- */
 export function loadToday(storage = globalThis.localStorage) {
   try {
     const s = JSON.parse(storage.getItem(KEY));
-    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {}, ...(s.gain && typeof s.gain === 'object' ? { gain: s.gain } : {}), ...(Array.isArray(s.extra) && s.extra.length ? { extra: s.extra } : {}) };
+    if (s && typeof s === 'object' && s.day && Array.isArray(s.ids)) return { day: s.day, ids: s.ids, res: s.res && typeof s.res === 'object' ? s.res : {}, ...(s.gain && typeof s.gain === 'object' ? { gain: s.gain } : {}), ...(Array.isArray(s.extra) && s.extra.length ? { extra: s.extra } : {}), ...(s.guest && typeof s.guest === 'object' ? { guest: s.guest } : {}) };
   } catch {}
   return null;
 }
@@ -54,16 +56,19 @@ const save = (s, storage) => { try { storage.setItem(KEY, JSON.stringify(s)); } 
 // finished new games or a bigger number of moves a day fill it up.
 // spare: rows of puzzles at your level, for when nothing from your own games is left to play. Once the
 // set has them, `list` must hold them too. Your own moves take their place as soon as there are any.
-export function todaySet(list, { n = 5, spare = [], now = Date.now(), storage = globalThis.localStorage } = {}) {
+// guest: { id, row }, a puzzle from another player's game. It takes one place in the middle of a set of
+// your own moves that you have not started; from then on `list` must hold it too.
+export function todaySet(list, { n = 5, spare = [], guest = null, now = Date.now(), storage = globalThis.localStorage } = {}) {
   const day = dayKey(now);
   const have = new Map(list.map((p) => [p.id, p]));
   const old = loadToday(storage);
-  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res, gain: old.gain, extra: old.extra } : { day, ids: [], res: {} };
+  let s = old?.day === day ? { day, ids: old.ids.filter((id) => have.has(id)), res: old.res, gain: old.gain, extra: old.extra, guest: old.guest } : { day, ids: [], res: {} };
   // Played today somewhere else (Analysis, Your puzzles): that counts too.
   for (const id of s.ids) {
     const p = have.get(id);
     if (!(id in s.res) && p.attempts > 0 && p.last && dayKey(p.last) === day) s.res = { ...s.res, [id]: p.box ? 1 : 0 };
   }
+  let guestId = s.guest ? s.ids.find((id) => { const p = have.get(id); return p.community && !p.level; }) : null;
   const done = s.ids.filter((id) => id in s.res);
   const finished = s.ids.length > 0 && done.length === s.ids.length;
   if (!finished) {
@@ -72,8 +77,15 @@ export function todaySet(list, { n = 5, spare = [], now = Date.now(), storage = 
     const fill = pickToday(list, { n: n + s.ids.length, now }).filter((id) => !s.ids.includes(id));
     s.ids = [...done, ...[...waiting, ...fill, ...level].slice(0, Math.max(0, n - done.length))];
     if (!s.ids.length && spare.length) { s.extra = spare.slice(0, n); s.ids = s.extra.map(rowId); }
+    const others = s.ids.filter((id) => have.get(id)?.community);
+    if (guest && !others.length && !done.length && n >= GUEST_FROM && s.ids.length && have.get(s.ids[0])?.category !== 'basic' && !s.extra) {
+      s.guest = guest.row;
+      s.ids = s.ids.slice(0, n - 1);
+      s.ids.splice(Math.ceil(s.ids.length / 2), 0, guest.id);
+      guestId = guest.id;
+    }
   }
-  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))), ...(s.gain ? { gain: s.gain } : {}), ...(s.extra?.some((r) => s.ids.includes(rowId(r))) ? { extra: s.extra } : {}) };
+  s = { day, ids: s.ids, res: Object.fromEntries(Object.entries(s.res).filter(([id]) => s.ids.includes(id))), ...(s.gain ? { gain: s.gain } : {}), ...(s.extra?.some((r) => s.ids.includes(rowId(r))) ? { extra: s.extra } : {}), ...(guestId && s.ids.includes(guestId) ? { guest: s.guest } : {}) };
   if (JSON.stringify(s) !== JSON.stringify(old)) save(s, storage);
   const left = s.ids.filter((id) => !(id in s.res));
   return { ...s, left, done: s.ids.length - left.length, found: s.ids.filter((id) => s.res[id] === 1).length, finished: s.ids.length > 0 && !left.length };
@@ -126,14 +138,25 @@ export function minutesText(minutes) {
 export function todayLine(puzzles, now = Date.now(), time = minutesText(puzzles.length * 1.2)) {
   if (puzzles.every((p) => p.category === 'basic')) return `Basic ones, for trying out the site. ${time}`;
   if (puzzles.every((p) => p.level)) return `Lichess puzzles near your level. ${time}`;
-  puzzles = puzzles.filter((p) => !p.level);
+  const others = puzzles.filter((p) => p.community && !p.level).length;
+  puzzles = puzzles.filter((p) => !p.community);
+  if (!puzzles.length) return `From another player's game. ${time}`;
   const games = new Set(puzzles.map((p) => p.gameId || p.id)).size;
   const oldest = Math.min(...puzzles.map((p) => p.date || 0));
   const since = !oldest ? '' : dayKey(oldest) === dayKey(now) ? ' today' : oldest >= now - 2 * DAY ? ' since yesterday' : oldest >= now - 7 * DAY ? ' this week' : '';
   const from = games === 1 ? `All from one game you played${since}.` : `From ${lower(games)} games you played${since}.`;
   const back = puzzles.filter(missed).length;
   const line = since ? from : games === 1 ? 'All from one of your games.' : `From ${lower(games)} of your games.`;
-  return `${line}${back ? ` ${word(back)} you missed before.` : ''} ${time}`;
+  return `${line}${back ? ` ${word(back)} you missed before.` : ''}${others ? ' One is from another player.' : ''} ${time}`;
+}
+
+// What happens to the ones that got away. A puzzle that isn't from your own games doesn't come back
+// by itself.
+export function comesBack(gone) {
+  const own = gone.filter((p) => !p.community && !p.level).length;
+  if (!own) return 'New ones are here tomorrow.';
+  if (own === gone.length) return `${own === 1 ? 'It comes' : 'They come'} back tomorrow.`;
+  return `${own === 1 ? 'Yours comes' : 'Yours come'} back tomorrow.`;
 }
 
 // When the set is finished: "Four of five.", then what happens to the ones that got away.
@@ -141,11 +164,9 @@ export function doneText(set, puzzles) {
   const n = set.ids.length;
   const gone = puzzles.filter((p) => set.res[p.id] === 0);
   // A day when nothing was found isn't scored: these are the ones to learn.
-  if (!set.found) return { head: n === 1 ? 'One to learn.' : `${word(n)} to learn.`, line: gone.every((p) => p.level) ? 'New ones are here tomorrow.' : `${n === 1 ? 'It comes' : 'They come'} back tomorrow.` };
+  if (!set.found && gone.length) return { head: `${word(n)} to learn.`, line: comesBack(gone) };
   const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${word(set.found)} of ${lower(n)}.`;
   // Never which move: the ones that got away are played again.
-  // A puzzle at your level that got away doesn't come back by itself.
-  const line = !gone.length ? 'Nothing got away. New ones are here tomorrow.'
-    : `${word(gone.length)} got away. ${gone.every((p) => p.level) ? 'New ones are here tomorrow.' : `${gone.length === 1 ? 'It comes' : 'They come'} back tomorrow.`}`;
+  const line = gone.length ? `${word(gone.length)} got away. ${comesBack(gone)}` : 'Nothing got away. New ones are here tomorrow.';
   return { head, line };
 }

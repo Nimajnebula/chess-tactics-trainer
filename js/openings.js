@@ -98,6 +98,12 @@ export function openingLabel(summary, level = 'family') {
   return summary.line?.length ? `Starts ${movesText(summary.line.slice(0, 2))}` : 'Unknown opening';
 }
 
+// Moves on one line, from half-move `from` on: of many only the last ones, so nothing under them moves.
+export const lastMoves = (sans, from = 0, most = 8) => {
+  const cut = Math.max(0, sans.length - most);
+  return `${cut ? '… ' : ''}${movesText(sans.slice(cut), from + cut)}`;
+};
+
 export function movesText(sans, startPly = 0) {
   return sans.map((s, i) => {
     const ply = startPly + i;
