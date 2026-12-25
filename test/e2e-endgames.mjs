@@ -28,7 +28,7 @@ try {
   // Gallery
   await page.goto(URL_ + '#endgames');
   await page.waitForSelector('.es-row');
-  check(await page.locator('nav a[data-view="practice"].on').count() === 1 && await page.locator('.menu a.on b').textContent() === 'Endgames', 'Endgames is in the Practice menu, and marked as open');
+  check(await page.textContent('#view-endgames .back') === 'Practice' && await page.getAttribute('#view-endgames .back', 'href') === '#practice' && await page.locator('nav a[data-view=practice].on').count() === 1, 'Endgames belongs to Practice');
   check(/Play out the endgame/.test(await page.textContent('#view-endgames h1')), 'page title');
   const cards = await page.locator('.es-row').count();
   check(cards >= 12, `endgame cards shown: ${cards}`);

@@ -267,18 +267,19 @@ test('a Lichess game is asked for by its id', async () => {
 });
 
 /* ---------- Practice ---------- */
-test('Practice is three short lists: your games, study, challenges', async () => {
+test('Practice has three ways in, Puzzles the rest, each with a board', async () => {
   globalThis.localStorage ??= store();
   const { practiceRows, rowHtml } = await import('../js/practice-view.js');
-  const rows = practiceRows({ puzzles: [] });
-  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map((c) => c.key)])), { games: ['mine', 'threats', 'finish'], study: ['openings', 'endgames', 'masters'], play: ['survival'] });
+  const { mine, ...rows } = practiceRows({ puzzles: [] });
+  assert.ok(mine.text && mine.cta);
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map((c) => c.key)])), { three: ['puzzles', 'openings', 'endgames'], games: ['threats', 'finish', 'library'], others: ['level', 'masters', 'survival'] });
   for (const c of Object.values(rows).flat()) { assert.match(c.href, /^#/); assert.match(c.board, /class="mini/); assert.ok(c.title && c.text); assert.match(rowHtml(c), /^<a class="pr-row"/); }
 });
 const spare = (o) => P({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', userColor: 'w', ...o });
 test('it counts the moves still to find', async () => {
   const { practiceRows } = await import('../js/practice-view.js');
-  assert.equal(practiceRows({ puzzles: [spare(), spare()] }).games[0].text, '2 to find');
-  assert.equal(practiceRows({ puzzles: [spare({ solved: 1, box: 5, attempts: 1 })] }).games[0].text, 'Every one found');
+  assert.equal(practiceRows({ puzzles: [spare(), spare()] }).three[0].text, '2 to find');
+  assert.equal(practiceRows({ puzzles: [spare({ solved: 1, box: 5, attempts: 1 })] }).three[0].text, 'Every one found');
 });
 test('at the top is one thing to do: find your games, then your own moves, then an endgame', async () => {
   const { practiceTop } = await import('../js/practice-view.js');

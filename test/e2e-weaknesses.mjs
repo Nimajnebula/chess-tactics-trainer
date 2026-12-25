@@ -90,9 +90,9 @@ try {
   check(await page.locator('#p-about .prompt').count() === 1 && !/caught up|\bdue\b/i.test(await page.textContent('#view-train')), 'back to all puzzles, with something to play');
 
   // The Tactics scorecard page, under You.
-  await page.goto('http://127.0.0.1:8767/#profile'); await page.click('#view-profile .you-tabs a[href="#scorecard"]');
+  await page.goto('http://127.0.0.1:8767/#profile'); await page.click('#yo-more a[href="#scorecard"]');
   await page.waitForSelector('#sc-first .item');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.textContent('#view-scorecard .you-tabs [aria-current]') === 'Tactics', 'the scorecard is the Tactics tab of You');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.getAttribute('#view-scorecard .back', 'href') === '#profile', 'Tactics belongs to You');
   check(/Knight forks/.test(await page.textContent('#sc-body table')), 'pattern table lists knight forks');
   check(/You found.*You missed.*Played on you/s.test(await page.textContent('#sc-body table')), 'the table says found, missed and played on you');
   check(await page.textContent('#sc-title') === 'You miss knight forks more than anything else' && /You had 10 chances at a tactic and took 6/.test(await page.textContent('#sc-sub')), 'Tactics starts with the answer');
@@ -102,9 +102,11 @@ try {
   check(await page.locator('#sc-body table.score button.sc-n[data-set]').count() >= 1, 'its numbers are practice buttons');
   check(await page.locator('#sc-body .item').count() === rows, 'every tactic is a row of its own too');
   check(await page.locator('#sc-first .item').count() >= 1 && /Knight forks.*You found 6 of 10/.test(await page.textContent('#sc-first .item >> nth=0')), 'work on these first leads with knight forks');
-  await page.selectOption('#sc-color', 'b');
-  check(/You had|No games match|named tactics/.test(await page.textContent('#view-scorecard')), 'scorecard color filter redraws');
-  await page.selectOption('#sc-color', 'all');
+  await page.click('#sc-numbers summary');
+  await page.click('#sc-side [data-side=b]');
+  check(await page.locator('#sc-side [aria-pressed=true]').textContent() === 'As Black' && !/6/.test(await page.textContent('#sc-table')), 'the numbers can be for one side only');
+  await page.click('#sc-side [data-side=all]');
+  check(/Knight forks/.test(await page.textContent('#sc-table')), 'and for both again');
   await page.waitForSelector('#sc-first [data-set]');
   await page.click('#sc-first [data-set] >> nth=0');
   await page.waitForFunction(() => location.hash === '#train');
@@ -137,11 +139,11 @@ try {
   check(/It let your opponent play Rxd5/.test(await page.textContent('#p-about .explain')), 'the answer shows the capture it allowed');
   await page.click('#f-set-clear');
 
-  await page.goto('http://127.0.0.1:8767/#practice'); await page.click('#me-link'); await page.click('.menu a[data-sub=how]');
+  await page.goto('http://127.0.0.1:8767/#profile'); await page.click('#yo-more a[href="#settings"]'); await page.click('#set-nav a[href="#how"]');
   await page.waitForSelector('#how-body h2');
   const how = await page.textContent('#how-body');
   check(/1\. Missed win/.test(how) && /at least 75% winning chances/.test(how), 'how page states the rules');
-  check(await page.$eval('.side a.on', (a) => a.id) === 'me-link', 'the corner with your name is marked, where the page belongs');
+  check(await page.$eval('.side a.on', (a) => a.dataset.view) === 'you', 'You is marked, where the page belongs');
   await page.screenshot({ path: '/tmp/how.png', fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 800 });

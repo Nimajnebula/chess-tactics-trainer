@@ -1,6 +1,6 @@
-// The You page: what costs you the most games, with the positions to fix it, then how your week went
-// and your ratings. Habits (#weaknesses) is the next tab: what keeps happening in your games, and how
-// you compare with players of your rating. Tactics, Openings and Clock are the others.
+// The You page: how your week went, what costs you the most games with the positions to fix it, and the
+// way to everything else about you. Habits (#weaknesses) is what keeps happening in your games, and how
+// you compare with players of your rating. Tactics, Clock and Ratings come after it, one row or swipe away.
 import * as store from './store.js';
 import { yourPlay } from './your-play.js';
 import { loadMotifs, saveMotifs, focusFor } from './weaknesses-view.js';
@@ -10,8 +10,10 @@ import { tally, winShare, wonText, notWonText } from './results.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { trendText, skillProfile, scaleText } from './skills.js';
-import { plain, ratingsHtml, sourceText } from './profile-view.js';
-import { ratingChartHtml, wireRatingChart } from './rating-view.js';
+import { plain, ratingsHtml } from './profile-view.js';
+import { ratingSectionHtml, ratingChartHtml, wireRatingChart } from './rating-view.js';
+import { isProvisional, ratingLabel } from './rating.js';
+import { whichNow, whichText } from './which.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { linkedSites } from './accounts.js';
 import { carryLine } from './carry-over-view.js';
@@ -22,15 +24,17 @@ import { onSwipe } from './swipe.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const TABS = [['profile', 'Overview'], ['weaknesses', 'Habits'], ['scorecard', 'Tactics'], ['openings', 'Openings'], ['clock', 'Clock']];
+const MORE = [['weaknesses', 'Habits'], ['scorecard', 'Tactics'], ['clock', 'Your clock'], ['ratings', 'Ratings']];
 const WEEKS = 6;
+const STEADY = 5; // percent of games won: less than this either way is the same as usual
 let practice = () => {};
 let sets = new Map();
 
-// The five tabs of You, on each of their pages.
-export function youTabs(view) {
-  const html = `<div class="you-tabs" role="navigation" aria-label="You">${TABS.map(([v, label]) => `<a href="#${v}"${v === view ? ' class="on" aria-current="page"' : ''}>${label}</a>`).join('')}</div>`;
-  document.querySelectorAll('[data-you-tabs]').forEach((el) => { el.innerHTML = html; });
+// At the end of each page under You, a row to the next one.
+export function nextPage(view) {
+  const at = MORE.findIndex(([v]) => v === view), next = at >= 0 && MORE[at + 1];
+  const box = $(`view-${view}`)?.querySelector('[data-you-next]');
+  if (box && next) box.innerHTML = rowsHtml([{ title: `Next: ${next[1]}`, href: `#${next[0]}` }], 'you-next');
 }
 
 // Of 100 games, how many you won in each of the last weeks, oldest first: [{ back, share, n }].
@@ -63,25 +67,63 @@ export function renderYou(arg, onPractice) {
   const rating = store.puzzleRating();
   const r = weekReport({ games, puzzles, rating, back });
 
-  // The one message: what costs the most, and the button that works on it.
-  const top = mostCostly(r, games, puzzles), all = tally(games);
-  if (top?.fix.length) sets.set('week', { title: top.cost.title, ids: top.fix.map((p) => p.id) });
-  $('pf-name').textContent = top ? `${top.cost.title} cost you the most` : !all.n ? 'You' : `You ${wonText(all, true)}`;
-  $('pf-lede').textContent = top ? costText(top) : 'No single mistake decided your games.';
-  $('pf-acts').innerHTML = top?.fix.length ? `<button type="button" class="btn primary" data-you="week">${top.fix.length === 1 ? 'Solve it' : `Solve these ${['', '', 'two', 'three'][top.fix.length]}`}</button>` : '<a class="btn primary" href="#practice">Practice</a>';
-  $('pf-boards').innerHTML = (top?.fix || []).map((p) => `<button type="button" class="pc-board" data-you="week" data-first="${esc(p.id)}" aria-label="Play the position from your game against ${esc(p.opponent || 'your opponent')}">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span>${esc(p.opponent || 'Your game')}</span></button>`).join('');
-
+  $('pf-name').textContent = weekAnswer(r);
+  $('pf-lede').textContent = weekWords(r);
   const shares = weeklyShares(games);
-  const chart = `<ol class="yo-weeks" aria-label="How many of your games you won, week by week">${shares.map((w) => `<li${w.back === back ? ' class="on"' : ''}><a href="#profile${w.back ? `/${w.back}` : ''}" aria-label="${esc(rangeText(w.range))}: ${w.share == null ? 'no games' : `${w.share}% of ${w.n} game${w.n === 1 ? '' : 's'} won`}"${w.back === back ? ' aria-current="true"' : ''}>
-      <i>${w.share == null ? '' : `<em style="height:${w.share}%"></em>`}</i><span>${w.back ? new Date(w.range.from).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '<u class="wide">This week</u><u class="slim">Now</u>'}</span></a></li>`).join('')}</ol>`;
+  $('pf-weeks').innerHTML = `<ol class="yo-weeks" aria-label="How many of your games you won, week by week">${shares.map((w) => `<li${w.back === back ? ' class="on"' : ''}><a href="#profile${w.back ? `/${w.back}` : ''}" aria-label="${esc(rangeText(w.range))}: ${w.share == null ? 'no games' : `${w.share}% of ${w.n} game${w.n === 1 ? '' : 's'} won`}"${w.back === back ? ' aria-current="true"' : ''}>
+      <i>${w.share == null ? '' : `<em style="height:${w.share}%"></em><b${w.share > 80 ? ' class="in"' : ''}>${w.share}%</b>`}</i><span>${w.back ? new Date(w.range.from).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '<u class="wide">This week</u><u class="slim">Now</u>'}</span></a></li>`).join('')}</ol><p class="yo-cap">Games you won each week</p>`;
+
+  // The one thing to work on: what costs the most, and the button that works on it.
+  const top = mostCostly(r, games, puzzles);
+  if (top?.fix.length) sets.set('week', { title: top.cost.title, ids: top.fix.map((p) => p.id) });
+  const boards = (top?.fix || []).map((p) => `<button type="button" class="pc-board" data-you="week" data-first="${esc(p.id)}" aria-label="Play the position from your game against ${esc(p.opponent || 'your opponent')}">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span>${esc(p.opponent || 'Your game')}</span></button>`).join('');
+  const better = r.better.filter((b) => b.key !== 'wins').map((b) => `<li><b>${esc(b.title)}</b> ${esc(b.text)}</li>`).join('');
+  $('yo-body').innerHTML = `<section class="yo-work" aria-labelledby="yo-work"><h2 id="yo-work">${top ? `${esc(top.cost.title)} cost you the most` : 'Nothing stands out'}</h2>
+      <p id="yo-cost">${esc(top ? costText(top) : 'No single mistake decided your games.')}</p>
+      ${boards ? `<div class="pr-boards" id="pf-boards">${boards}</div>` : ''}
+      <div class="acts" id="pf-acts">${top?.fix.length ? `<button type="button" class="btn primary" data-you="week">${top.fix.length === 1 ? 'Solve it' : `Solve these ${['', '', 'two', 'three'][top.fix.length]}`}</button>` : '<a class="btn primary" href="#practice">Practice</a>'}</div>
+      ${better ? `<h3>What got better</h3><ul class="yo-better">${better}</ul>` : ''}</section>`;
+  const habit = coreWeaknesses(games, puzzles, {}).core[0];
+  renderMore({ habit: habit ? habit.title : '' });
+}
+
+// "You're holding steady", "You're winning more than usual"; without a month to compare, just the wins.
+export function weekAnswer(r) {
+  if (!r.n) return r.back ? 'No games that week' : 'No games this week';
+  if (!r.compared || r.before == null) return `You ${wonText(r.record, true)}`;
+  const by = r.share - r.before;
+  return r.back ? (by >= STEADY ? 'You won more than usual' : by <= -STEADY ? 'You won less than usual' : 'You held steady')
+    : by >= STEADY ? "You're winning more than usual" : by <= -STEADY ? "You're winning less than usual" : "You're holding steady";
+}
+// "You won 10 of 20 games this week, lost 8 and drew 2. That's 50%, and it was 51% in the month before."
+export function weekWords(r) {
+  const when = r.back ? `from ${rangeText(r.range)}` : 'this week';
+  if (!r.n) return r.back ? `Nothing ${when}.` : 'Your next games turn up here.';
   const { wins, losses, draws } = r.record;
-  const line = !r.n ? (back ? 'No games that week.' : 'No games yet.') : `${losses || 'None'} lost${draws ? `, ${draws} drawn` : ''}.${r.before == null ? '' : ` You won ${r.share}% of your games, ${r.share > r.before ? `up from ${r.before}% in the month before` : r.share < r.before ? `down from ${r.before}% in the month before` : 'the same as the month before'}.`}`;
-  const better = r.better.map((b) => `<li><b>${esc(b.title)}</b> ${esc(b.text)}</li>`).join('');
-  $('yo-body').innerHTML = `
-    <div class="yo-two yo-top">
-      <section aria-labelledby="yo-week"><h2 id="yo-week">${back ? esc(rangeText(r.range)) : 'This week'}${r.share == null || !r.n ? '' : `<span class="sr">: </span><b class="yo-big">${wins} of ${r.n} won</b>`}</h2><p>${esc(line)}</p>${chart}${better ? `<ul class="yo-better">${better}</ul>` : ''}</section>
-      <section aria-labelledby="yo-ratings"><h2 id="yo-ratings">Your ratings</h2><p id="pf-sub">${esc(sourceText())}</p><div id="pf-ratings" class="nums">${ratingsHtml()}</div><div id="pf-chart">${ratingChartHtml(rating)}</div></section>
-    </div>`;
+  return `You won ${wins} of ${r.n} game${r.n === 1 ? '' : 's'} ${when}, ${losses ? `lost ${losses}` : 'lost none'}${draws ? ` and drew ${draws}` : ''}.${r.before == null ? '' : ` That's ${r.share}%, ${r.share === r.before ? 'the same as in the month before' : `and it was ${r.before}% in the month before`}.`}`;
+}
+
+// Everything else about you, one tap away. It is there without games too, because Settings is one of them.
+export function renderMore({ habit = '' } = {}) {
+  const rating = store.puzzleRating(), games = yourPlay().mine.length > 0, { site, time } = whichNow();
+  $('yo-more').innerHTML = `${games ? `<section aria-labelledby="yo-see"><h2 id="yo-see">See more</h2>${rowsHtml([
+      { title: 'Habits', text: habit || 'What keeps happening in your games', href: '#weaknesses' },
+      { title: 'Tactics', text: 'Forks, pins and mates: what you find and what you miss', href: '#scorecard' },
+      { title: 'Your clock', text: 'Where your time goes', href: '#clock' },
+      { title: 'Ratings', text: rating ? `Puzzle rating ${ratingLabel(rating)}` : 'Your games and your puzzles', href: '#ratings' }])}</section>` : ''}
+    <section aria-labelledby="yo-yours"><h2 id="yo-yours">Friends and settings</h2>${rowsHtml([
+      { title: 'Friends', text: 'Solve their best moves, and share yours', href: '#friends' },
+      ...(games ? [{ title: 'Which games count', text: whichText({ site, time }), href: '#which' }] : [{ title: 'Ratings', text: rating ? `Puzzle rating ${ratingLabel(rating)}` : 'Your games and your puzzles', href: '#ratings' }]),
+      { title: 'Settings', text: 'Account, sounds, board and pieces, feedback', href: '#settings' }])}</section>`;
+}
+
+// Ratings: your puzzle rating and how it moved, next to the ones the sites give you.
+export function renderRatings() {
+  const rating = store.puzzleRating(), html = ratingsHtml();
+  $('ra-title').textContent = rating ? `Your puzzle rating is ${ratingLabel(rating)}` : 'Ratings';
+  $('ra-sub').textContent = rating ? (isProvisional(rating) ? 'It is still settling, so expect it to move.' : 'It goes by your first try at each puzzle.') : 'Solve a few puzzles, and your rating starts here.';
+  $('pf-ratings').innerHTML = html;
+  $('pf-chart').innerHTML = rating ? `${ratingSectionHtml(rating)}${ratingChartHtml(rating)}` : `<div class="acts"><a class="btn primary" href="#puzzles">Practice puzzles</a></div>`;
   wireRatingChart($('pf-chart'));
 }
 
@@ -94,7 +136,7 @@ export function renderHabits(onPractice) {
   sets = new Map();
   const { games, puzzles } = yourPlay();
   markEmpty('weaknesses', !games.length);
-  if (!games.length) { $('ha-title').textContent = 'Habits'; $('ha-body').innerHTML = emptyHtml('weaknesses', { linked: linkedSites(store.accounts()).length > 0 }); return; }
+  if (!games.length) { $('ha-title').textContent = 'Habits'; $('ha-body').innerHTML = emptyHtml('weaknesses', { picked: !!yourPlay().mine.length, linked: linkedSites(store.accounts()).length > 0 }); return; }
   loadMotifs();
   const weak = coreWeaknesses(games, puzzles, {});
   const strong = coreStrengths(games, puzzles, {}, undefined, weak);
@@ -126,8 +168,8 @@ export function renderHabits(onPractice) {
 }
 
 export function wireYou() {
-  // Swipe to the next or the last of the five.
-  for (const [k, [view]] of TABS.entries()) onSwipe($(`view-${view}`), (way) => { const to = TABS[k + (way === 'next' ? 1 : -1)]; if (to) location.hash = `#${to[0]}`; });
+  // Swipe to the next of these pages, or back to the one before.
+  for (const [k, [view]] of MORE.entries()) onSwipe($(`view-${view}`), (way) => { const to = MORE[k + (way === 'next' ? 1 : -1)]; if (to) location.hash = `#${to[0]}`; });
   for (const id of ['view-profile', 'view-weaknesses']) $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-you]');
     const set = b && sets.get(b.dataset.you);

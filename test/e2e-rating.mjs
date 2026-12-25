@@ -83,11 +83,11 @@ try {
 
   // Today and You.
   await page.goto(URL_ + '#home');
-  await page.waitForSelector('#t-stats a[href="#profile"]');
+  await page.waitForSelector('#t-stats a[href="#ratings"]');
   check(/^\d{3,4}\?$/.test((await page.textContent('#t-stats a b')).trim()), `Today shows the rating: ${(await page.textContent('#t-stats a b')).trim()}`);
-  await page.goto(URL_ + '#profile');
+  await page.goto(URL_ + '#ratings');
   await page.waitForSelector('#pf-chart svg');
-  check(/Puzzles rated\s*2/.test(await page.textContent('.pf-rating')), 'Profile counts the rated puzzles');
+  check(/Puzzles rated\s*2/.test(await page.textContent('.pf-rating')), 'Ratings counts the rated puzzles');
   await page.locator('#pf-chart').scrollIntoViewIfNeeded();
   const box = await (await page.$('#pf-chart .rt-hit')).boundingBox();
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2);
@@ -101,7 +101,7 @@ try {
   // Phone: the section fits.
   await page.setViewportSize({ width: 360, height: 780 });
   await page.waitForTimeout(200);
-  check(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, 'Profile fits a 360px screen with the chart');
+  check(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, 'Ratings fits a 360px screen with the chart');
   check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
 } finally {
   await browser.close();

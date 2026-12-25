@@ -66,10 +66,10 @@ try {
 
   /* ---------- Picking ---------- */
   await page.goto(URL_ + '#practice');
-  await page.click('a[data-quad="openings"]');
+  await page.click('#pr-three a[data-quad="openings"]');
   await page.waitForSelector('.ol-card');
   check(await page.locator('.ol-card').count() === 10, 'without games of your own there are ten common openings to pick from');
-  check(await page.locator('.menu a.on b').textContent() === 'Opening practice', 'Opening practice is in the Practice menu');
+  check(await page.textContent('#view-lines .back') === 'Practice' && await page.getAttribute('#view-lines .back', 'href') === '#practice' && await page.locator('nav a[data-view=practice].on').count() === 1, 'Openings belongs to Practice');
   const credit = await page.textContent('#ol-gallery .mm-credit');
   check(/1,234 games \(2020 to 2026\)/.test(credit) && /rated 2300 or higher/.test(credit) && /CC BY-SA 4\.0/.test(credit), 'it says where the games come from, who counts as a master, and the license');
   await shot(page, 'pick');
@@ -176,7 +176,7 @@ try {
   await page.click('#i-go');
   await page.waitForFunction(() => /Done\./.test(document.getElementById('st-head')?.textContent || ''), null, { timeout: 120000 });
   await page.goto(URL_ + '#openings');
-  await page.click('#op-high .hl.fav');
+  await page.click('#op-list .op-row');
   await page.waitForSelector('.op-masters .mm');
   const op = (await page.textContent('.op-masters')).replace(/\s+/g, ' ');
   check(/You usually play 4\. Bc4, hardly ever played by masters\. They choose Ba4 \(85%\) or Bxc6 \(15%\)\./.test(op), 'Openings says where your usual line parts from the masters: ' + op.slice(0, 170));
@@ -185,7 +185,7 @@ try {
   await shot(page, 'openings-page');
   await page.goto(URL_ + '#lines');
   await page.waitForSelector('.ol-card');
-  check(/Your openings/.test(await page.textContent('#ol-gallery')) && /As White\. You won \d of 2/.test(await page.textContent('.ol-card')), 'your own openings come first');
+  check(await page.locator('#ol-gallery .ol-lists section').first().getAttribute('aria-label') === 'Your openings' && /As White\. You won \d of 2/.test(await page.textContent('.ol-card')), 'your own openings come first');
   check(/Best run: 2 of 2/.test(await page.textContent('.ol-card')), 'with your best run');
 
   /* ---------- A game ---------- */
@@ -223,8 +223,8 @@ try {
   await says(/You have an unsolved puzzle/);
   check(!/Ba4|Bxc6/.test(await panel()) && await page.locator('#ol-board .hint').count() === 0, 'and neither does practicing');
   await page.evaluate(() => { location.hash = '#openings'; });
-  await page.waitForSelector('#op-high .hl.fav');
-  await page.click('#op-high .hl.fav');
+  await page.waitForSelector('#op-list .op-row');
+  await page.click('#op-list .op-row');
   await page.waitForSelector('.op-masters .acts');
   check(!/Ba4|Bxc6/.test(await page.textContent('.op-masters')), 'nor the Openings page');
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

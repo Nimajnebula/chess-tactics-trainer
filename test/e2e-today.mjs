@@ -116,17 +116,20 @@ try {
   check(!/Clean game/.test(await text('.gl')) && await page.$eval('.gl-row .gg', (e) => e.offsetHeight) <= 60, 'no lost game is called clean, and the graphs are slim');
   check(/^Lost against Rival1/.test(await text('.gl-row')) && /7\. Kf2/.test(await text('.gl-row .gl-cost')), 'the row names the move that cost it: ' + await text('.gl-row'));
 
-  /* ---------- Practice: three lists ---------- */
+  /* ---------- Practice: three choices, and Puzzles behind the first ---------- */
   await page.goto(URL_ + '#practice');
   await page.waitForSelector('[data-quad]');
-  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'mine,threats,finish,openings,endgames,masters,survival', 'Practice is three short lists');
-  for (const [quad, view, menu] of [['mine', '#train', 'practice'], ['threats', '#threats', 'practice'], ['finish', '#finish', 'practice'], ['masters', '#masters', 'practice'], ['endgames', '#endgames', 'practice'], ['survival', '#survival', 'practice'], ['openings', '#lines', 'practice']]) {
-    await page.goto(URL_ + '#practice');
-    await page.click(`a[data-quad="${quad}"][href="${view}"]`);
-    await page.waitForFunction((v) => location.hash === v, view);
-    // The address changes a moment before the page is drawn.
-    await page.waitForSelector(`nav a[data-view="${menu}"].on`, { state: 'attached', timeout: 3000 }).catch(() => {});
-    check(await page.locator(`nav a[data-view="${menu}"].on`).count() === 1, `${quad} opens ${view}, with ${menu} marked in the menu`);
+  check(await page.$$eval('[data-quad]', (els) => els.map((e) => e.dataset.quad).join()) === 'puzzles,openings,endgames', 'Practice offers three things');
+  check(await page.locator('#view-practice .btn.primary:visible').count() === 1, 'under one thing to work on');
+  await page.goto(URL_ + '#puzzles');
+  await page.waitForSelector('#pz-games .item');
+  check(await page.$$eval('#view-puzzles .items .item-main b', (els) => els.map((e) => e.textContent).join()) === 'Spot the threat,Unfinished wins,Find a puzzle,At your level,Master games,Survival', 'Puzzles has the rest, in two short lists');
+  for (const [from, sel, to] of [['practice', '#pr-three a[href="#puzzles"]', 'puzzles'], ['practice', '#pr-three a[href="#lines"]', 'lines'], ['practice', '#pr-three a[href="#endgames"]', 'endgames'], ['puzzles', '#pz-start', 'train'], ['puzzles', '.pz-threats', 'threats'], ['puzzles', '.pz-finish', 'finish'], ['puzzles', '.pz-library', 'library'], ['puzzles', '.pz-level', 'train'], ['puzzles', '.pz-masters', 'masters'], ['puzzles', '.pz-survival', 'survival']]) {
+    await page.goto(URL_ + '#' + from);
+    await page.click(`#view-${from} ${sel}`);
+    await page.waitForSelector(`#view-${to}:not([hidden])`);
+    await page.waitForSelector('nav a[data-view=practice].on', { state: 'attached', timeout: 3000 }).catch(() => {});
+    check(await page.locator('nav a.on').count() === 1 && await page.locator('nav a[data-view=practice].on').count() === 1, `${from}: ${sel} opens ${to}, with Practice marked`);
   }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {

@@ -4,7 +4,7 @@
   ```sh
   node --test test/*.test.mjs   # unit tests (keep this above 100 passing)
   node test/e2e.mjs             # browser run (needs Playwright and Chrome)
-  node test/e2e-openings.mjs    # Opening results page in the browser
+  node test/e2e-openings.mjs    # Your openings: the list, and the page each opening has
   node test/e2e-weaknesses.mjs  # Weaknesses and How it works pages
   node test/e2e-daily.mjs       # Move of the day, mocked shared database
   node test/e2e-history.mjs     # big (up to 500 games) import in the browser
@@ -20,9 +20,9 @@
   node test/e2e-masters-library.mjs  # Master games page: games from top events
   node test/e2e-resilience.mjs  # fresh files after an update; one broken page can't blank the site
   node test/e2e-survival.mjs    # Other players switch on Train, and a Puzzle survival run (mocked shared database)
-  node test/e2e-profile.mjs     # You page, the Chess.com / Lichess switch
+  node test/e2e-profile.mjs     # You: how the week went, what to work on, the rows to everything else, and Which games count
   node test/e2e-board.mjs       # board: promotion choice, dragging, Train keyboard shortcuts
-  node test/e2e-rating.mjs      # your puzzle rating: Train, Today and the chart on You
+  node test/e2e-rating.mjs      # your puzzle rating: Train, Today and the chart on Ratings
   node test/e2e-level.mjs       # My level on Train: Lichess puzzles near your rating
   node test/e2e-starter.mjs     # a new visitor gets a real puzzle on Train, and a way on from every empty page
   node test/e2e-own-rating.mjs  # rating on You: another player's old games never count as yours
@@ -30,20 +30,20 @@
   node test/e2e-losing.mjs      # puzzles that stay losing are never shown
   node test/e2e-winbar.mjs      # the page as an evaluation bar: Train, a game on Games, phones
   node test/e2e-import.mjs      # Import: games from the linked accounts, the switch, another player
-  node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice
+  node test/e2e-today.mjs       # today's set from start to finish, Settings for training, Practice and Puzzles
   node test/e2e-session.mjs     # the daily session: moves, a threat, an endgame, Skip, no games yet, phones
   node test/e2e-start-over.mjs  # Start over: clear every puzzle, five basic ones, undo
   node test/e2e-feel.mjs        # the first position to play, sliding pieces, sounds, arrows, the end of the set, phones
   node test/e2e-lessons.mjs     # Why not?, Play it out, Your week, adding the site to a phone
   node test/e2e-finish.mjs      # Unfinished wins: the games collected, looking up older ones, playing one until it is won, phones
   node test/e2e-threats.mjs     # Spot the threat: the opponent's move, then yours, older puzzles looked up, phones
-  node test/e2e-menu.mjs        # the Practice menu and the one under your name: mouse, keyboard, phones, every page in them
+  node test/e2e-menu.mjs        # the four words, every page under them and the way back: mouse, keyboard, phones
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
   node test/e2e-carry-over.mjs  # Does practice carry over: before and since, too few games, the practice log
   node test/e2e-sharing.mjs     # your puzzles go to other players by themselves, with the names, and one a day is another player's (mocked database), phones
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/e2e-clock.mjs       # Clock management: rushed mistakes, time trouble, looking up older games, phones
-  node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
+  node test/e2e-feedback.mjs    # Feedback, in Settings: sending a message signed in or out, a failed send, phones
   node test/e2e-community.mjs   # Community numbers on Today: shown, counted, not turned on, phones (mocked database)
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
   node test/e2e-layout.mjs      # one layout: the board, the chance, the headline and the buttons in the same place on every practice page, through the daily session, phones

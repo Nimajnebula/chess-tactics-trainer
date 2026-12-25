@@ -40,7 +40,7 @@ async function open(accounts) {
   });
   await page.goto(URL_ + '#how');
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), state(accounts));
-  await page.goto(URL_ + '#profile');
+  await page.goto(URL_ + '#ratings');
   await page.reload();
   await page.waitForFunction(() => /1403/.test(document.querySelector('#pf-ratings')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
   return { page, calls: () => calls };
@@ -49,21 +49,24 @@ try {
   const a = await open({ chesscom: { user: 'TestUser', linkedAt: 1, checkedAt: Date.now() } });
   const card = await a.page.textContent('#pf-ratings');
   check(/1403blitz, Chess\.com/.test(card) && !/29\d\d/.test(card), 'linked: your own rating, not the streamer\'s: ' + card.replace(/\s+/g, ' ').trim());
-  check(/last 3 games/.test(await a.page.textContent('#pf-sub')), 'linked: only your 3 games count');
+  await a.page.goto(URL_ + '#weaknesses');
+  await a.page.waitForSelector('#ha-body > *');
+  check(/last 3 games/.test(await a.page.textContent('#ha-sub')), 'linked: only your 3 games count: ' + await a.page.textContent('#ha-sub'));
+  await a.page.goto(URL_ + '#ratings');
   const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.v1')));
   check(saved.games['chesscom:4'].user === 'Streamer' && saved.puzzles['chesscom:4#10'].user === 'Streamer', 'the streamer\'s game and its puzzle now carry their name');
   check(await a.page.locator('.pf-guess').count() === 0, 'linked: no note about whose games these are');
   const before = a.calls();
   await a.page.reload();
-  await a.page.waitForSelector('.yo-two');
+  await a.page.waitForSelector('#pf-ratings > *');
   await a.page.waitForTimeout(500);
   check(a.calls() === before, `the next visit asks Chess.com nothing (${before} requests the first time)`);
 
   const b = await open({});
   const card2 = await b.page.textContent('#pf-ratings');
   check(/1403blitz, Chess\.com/.test(card2) && !/29\d\d/.test(card2), 'not linked: the first import is yours, not the streamer\'s');
+  await b.page.goto(URL_ + '#profile');
   check(/Counting TestUser's Chess\.com games as yours/.test(await b.page.textContent('.pf-guess')), 'not linked: the page says whose games it counts');
-  check(await b.page.textContent('#me-link') === 'TestUser', 'not linked: your name');
   check(!errors.length, 'no page errors: ' + errors.join(' | '));
 } finally { await browser.close(); server.kill(); }
 console.log(ok ? '\nAll own-rating checks passed.' : '\nSome own-rating checks FAILED.');

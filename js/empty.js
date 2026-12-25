@@ -26,9 +26,12 @@ export const EMPTY = {
     rows: [['Rushed', 'Big mistakes you played too fast.'], ['Time trouble', 'The ones that came with little time left.'], ['Easy moves', 'Recaptures and forced moves that ate your clock.']] },
 };
 
+export const NONE_PICKED = '<section class="empty-page"><div><h2>None of the games you picked</h2><p>You have games, but none from the site and time control you picked.</p><div class="acts"><a class="btn primary" href="#which">Pick other games</a></div></div></section>';
 // linked: an account is linked already, so more games are what is missing. waiting: the puzzle that
 // Train has on the board meanwhile, shown in place of the example.
-export function emptyHtml(page, { linked = false, basics = false, waiting = null } = {}) {
+// picked: there are games, but none of the ones picked under Which games count.
+export function emptyHtml(page, { linked = false, basics = false, waiting = null, picked = false } = {}) {
+  if (picked) return NONE_PICKED;
   const e = EMPTY[page];
   return `<section class="empty-page"><div><h2>${esc(e.title)}</h2><p>${esc(e.text)}</p>
       <div class="acts"><a class="btn primary" href="${linked ? '#import' : '#account/link'}">Add my games</a>${waiting ? '<a class="txt" href="#train">Play this one</a>' : e.now ? `<a class="txt" href="${e.now[0]}">${e.now[1]}</a>` : ''}${basics ? '<button type="button" data-basics>Try five basic puzzles</button>' : ''}</div></div>

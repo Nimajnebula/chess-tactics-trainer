@@ -51,7 +51,7 @@ try {
   };
 
   // The Move of the day, solved with Kd7.
-  await page.goto(URL_ + '#practice');
+  await page.goto(URL_ + '#puzzles');
   await page.click('#potw [data-solve]');
   await page.waitForSelector('#puzzle-card .card');
   await move('c6', 'd7');

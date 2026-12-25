@@ -76,7 +76,7 @@ try {
   await page.goto(URL0 + '#settings');
   await page.waitForSelector('#acct-cloud a[href="#account/create"]');
   check(await page.isVisible('#acct-cloud a[href="#account/create"]') && await page.isHidden('#set-delete') && await page.isHidden('#set-pgn'), 'signed out, Settings offers an account, no PGN and no Delete account');
-  check(await page.textContent('#me-link') === 'Settings' && await page.locator('#me-link.on').count() === 1, 'Settings is in the top corner');
+  check(await page.getAttribute('#view-settings .back', 'href') === '#profile' && await page.locator('nav a[data-view=you].on').count() === 1, 'Settings belongs to You');
 
   /* ---------- Create an account, then prove which chess account is yours ---------- */
   await page.click('#acct-cloud a[href="#account/create"]');
@@ -217,8 +217,8 @@ try {
   check(true, 'Sync now brings it to the first device');
 
   // A rated puzzle on each device before either has synced: both count, and open pages show it.
-  await page.goto(URL0 + '#profile');
-  await two.page.goto(URL0 + '#profile');
+  await page.goto(URL0 + '#ratings');
+  await two.page.goto(URL0 + '#ratings');
   const rate = (pg, solved) => pg.evaluate(async (ok) => {
     const url = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;
     const store = await import(Object.entries(url).find(([k]) => k.endsWith('/store.js'))?.[0] || './js/store.js');

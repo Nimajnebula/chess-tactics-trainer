@@ -16,6 +16,7 @@ import { missedPattern, patternText } from './set-end.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const THREAT = { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4', side: 'b' };
+const LEVEL = { fen: 'r2q1rk1/ppp2ppp/2n1bn2/3p4/3P4/2PB1N2/PP3PPP/RNBQR1K1 w - - 4 10', side: 'w' };
 const UNFINISHED = { fen: '8/R7/3B2k1/1p5p/2p1r3/7P/6P1/5K2 w - - 0 39', color: 'w' };
 const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY))?.score || 0; } catch { return 0; } };
 
@@ -68,8 +69,9 @@ export function practiceTop({ puzzles = [], games = [], waiting = null, now = Da
     boards: [{ fen: eg.fen, userColor: sideToPlay(eg) }] };
 }
 
-// The lists under it: every way to practice, with a board from it and where you are.
-export function practiceRows({ puzzles = [], games = [], unfinished = [], threats = {}, waiting = null } = {}) {
+// Every way to practice, with a board from it and where you are. three: what Practice offers.
+// games and others: the Puzzles page, from your games and from other people's. mine: its button at the top.
+export function practiceRows({ puzzles = [], games = [], unfinished = [], threats = {}, waiting = null, rating = null } = {}) {
   const own = puzzles.filter((p) => !isBasic(p));
   const left = own.filter((p) => !isSolved(p));
   const first = sortPuzzles(left.length ? left : own)[0] || puzzles[0] || waiting;
@@ -79,20 +81,27 @@ export function practiceRows({ puzzles = [], games = [], unfinished = [], threat
   const top = openingStats(games).find((s) => s.line.length >= 2), opening = top || COMMON[0];
   const line = positionAfter(opening.line);
   const score = best();
+  const find = own.length ? toFind(left.length) : puzzles.length ? 'Five basic ones for now' : waiting ? 'One from Lichess for now' : 'From your games';
+  const firstBoard = first ? board(first) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   return {
+    mine: own.length ? { text: left.length ? `${left.length} move${left.length === 1 ? '' : 's'} you missed in your own games, the ones that cost you most first.` : 'You found every move you missed in your own games. The ones to see again come first.', cta: 'Start' }
+      : { text: puzzles.length ? 'Five basic ones, until the moves you miss in your own games come in.' : 'From Lichess for now. Once your games are in, the moves you missed come first.', cta: 'Start' },
+    three: [
+      { key: 'puzzles', title: 'Puzzles', text: find, href: '#puzzles', board: firstBoard },
+      { key: 'openings', title: 'Openings', text: top ? `You play the ${opening.name} most` : 'Learn one move by move', href: '#lines', board: miniBoardHtml(line.fen, opening.color, line.lastMove) },
+      { key: 'endgames', title: 'Endgames', text: eg ? `${eg.title} next` : `All ${t.total} done`, href: '#endgames', board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
+    ],
     games: [
-      { key: 'mine', title: 'Puzzles', text: own.length ? toFind(left.length) : puzzles.length ? 'Five basic ones for now' : waiting ? 'One from Lichess for now' : 'From your games', href: '#train',
-        board: first ? board(first) : miniBoardHtml('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') },
       { key: 'threats', title: 'Spot the threat', text: threats.left ? toFind(threats.left) : threats.next ? 'Every one spotted' : 'What is your opponent up to?', href: threats.left ? `#threats/${encodeURIComponent(threats.next.id)}` : '#threats',
         board: threats.next ? board(threats.next) : miniBoardHtml(THREAT.fen, THREAT.side) },
       { key: 'finish', title: 'Unfinished wins', text: open.length ? `${open.length} to win` : unfinished.length ? 'Every one won' : 'Games you were winning', href: '#finish', board: board(open[0] || unfinished[0] || UNFINISHED) },
+      { key: 'library', title: 'Find a puzzle', text: 'Search all of yours, or save them as a file', href: '#library', board: firstBoard },
     ],
-    study: [
-      { key: 'openings', title: 'Opening practice', text: opening.name, href: '#lines', board: miniBoardHtml(line.fen, opening.color, line.lastMove) },
-      { key: 'endgames', title: 'Endgames', text: eg ? `${eg.title} next` : `All ${t.total} done`, href: '#endgames', board: miniBoardHtml(showEg.fen, sideToPlay(showEg)) },
+    others: [
+      { key: 'level', title: 'At your level', text: rating ? `Fresh ones near ${rating}` : 'Fresh ones from Lichess', href: '#train/level', board: miniBoardHtml(LEVEL.fen, LEVEL.side) },
       { key: 'masters', title: 'Master games', text: m.game ? m.game.name || `${last(m.game.white)} against ${last(m.game.black)}` : 'Famous games', href: '#masters', board: m.game ? thumb(m.game) : '' },
+      { key: 'survival', title: 'Survival', text: score ? `Best run ${score}` : 'Three mistakes end it', href: '#survival', board: miniBoardHtml(OPENER) },
     ],
-    play: [{ key: 'survival', title: 'Survival', text: score ? `Best run ${score}` : 'Three mistakes end it', href: '#survival', board: miniBoardHtml(OPENER) }],
   };
 }
 
@@ -109,7 +118,7 @@ export function renderPractice(opts) {
   document.getElementById('pr-top').innerHTML = `<div><h1>${esc(top.title)}</h1><p>${esc(top.text)}</p>
       <div class="acts">${top.set ? `<button type="button" class="btn primary" data-top>${esc(top.cta)}</button>` : `<a class="btn primary" href="${top.href}">${esc(top.cta)}</a>`}${other ? (other.set ? `<button type="button" class="txt" data-other>${esc(other.title)}</button>` : `<a class="txt" href="${other.href}">${esc(other.cta)}</a>`) : top.more ? `<a class="txt" href="${top.more[0]}">${top.more[1]}</a>` : ''}</div></div>
     <div class="pr-boards">${top.boards.map((p) => (top.set ? `<button type="button" class="pc-board" data-top="${esc(p.id)}" aria-label="${esc(label(p))}">${board(p)}</button>` : board(p))).join('')}</div>`;
-  for (const [key, list] of Object.entries(rows)) document.getElementById(`pr-${key}`).innerHTML = list.map(rowHtml).join('');
+  document.getElementById('pr-three').innerHTML = rows.three.map(rowHtml).join('');
 }
 export function wirePractice(play) {
   document.getElementById('pr-top').addEventListener('click', (e) => {

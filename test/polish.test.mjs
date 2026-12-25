@@ -39,12 +39,11 @@ test('the board is bare squares: no frame, and no extra card around it', () => {
   assert.match(css.slice(css.lastIndexOf('Winning Side (Ben')), /\.walnut, \.setup-fig \.mini \{ margin: 0; padding: 0; border: 0; outline: 0;/);
 });
 
-test('four words and your own link are the whole menu, the same on a phone', () => {
+test('four words are the whole menu, the same on a phone', () => {
   const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
   assert.deepEqual([...nav.matchAll(/data-view="(\w+)"[^>]*>([\w ]+)</g)].map((m) => [m[1], m[2]]),
     [['home', 'Today'], ['practice', 'Practice'], ['analysis', 'Your games'], ['you', 'You']]);
-  assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me"/);
-  assert.doesNotMatch(html + app, /more-sheet|nav-more/);
+  assert.doesNotMatch(html + app, /more-sheet|nav-more|me-link|data-menu/);
 });
 
 test('on a phone the four words are along the bottom', () => {
@@ -77,56 +76,55 @@ test('the site is called Winning Side', () => {
   assert.doesNotMatch(html, /Tactics Trainer/);
 });
 
-const menu = (name) => {
-  const part = html.slice(html.indexOf(`<div class="menu" id="menu-${name}"`));
-  return [...part.slice(0, part.indexOf('\n</div>')).matchAll(/<a href="#(\w+)" data-sub="(\w+)"[^>]*><b>([^<]+)<\/b>(?: <span>([^<]+)<\/span>)?<\/a>/g)].map((m) => m.slice(1));
+const rowsOf = async () => {
+  globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  return (await import('../js/practice-view.js')).practiceRows({});
 };
-test('Practice opens a menu in three short lists, and your name one with the rest', () => {
-  assert.deepEqual(menu('practice').map((m) => m[2]), ['Puzzles', 'Spot the threat', 'Unfinished wins', 'Opening practice', 'Endgames', 'Master games', 'Survival', 'Move of the day']);
-  assert.deepEqual([...html.matchAll(/<section aria-labelledby="menu-\w+"><p id="menu-\w+">([^<]+)<\/p>/g)].map((m) => m[1]), ['Your games', 'Study', 'Challenges']);
-  assert.deepEqual(menu('me').map((m) => m[2]), ['Friends', 'Settings', 'How it works']);
-  for (const name of ['practice', 'me']) {
-    assert.match(html, new RegExp(`data-menu="${name}" role="button" aria-expanded="false" aria-controls="menu-${name}"`));
-    for (const [href, sub] of menu(name)) assert.equal(href, sub);
-  }
+test('Practice is three choices, and Puzzles has every other kind', async () => {
+  const r = await rowsOf();
+  assert.deepEqual(r.three.map((x) => x.title), ['Puzzles', 'Openings', 'Endgames']);
+  assert.deepEqual(r.games.map((x) => x.title), ['Spot the threat', 'Unfinished wins', 'Find a puzzle']);
+  assert.deepEqual(r.others.map((x) => x.title), ['At your level', 'Master games', 'Survival']);
 });
 
-test('no two pages have the same name, and each says in a few words what it is', () => {
-  const all = menu('practice');
-  const names = [...all, ...menu('me')].map((m) => m[2]).concat(['Today', 'Practice', 'Your games', 'You']);
+test('no two ways in have the same name, and each says in a few words what it is', async () => {
+  const r = await rowsOf(), all = [...r.three, ...r.games, ...r.others], names = [...all.map((x) => x.title), 'Today', 'Practice', 'Your games', 'You', 'Move of the day'];
   assert.equal(new Set(names).size, names.length);
-  assert.ok(!names.includes('Train') && !names.includes('Openings'));
-  assert.equal(new Set(all.map((m) => m[3])).size, all.length);
-  for (const m of all) assert.ok(m[3].length <= 34, m[3]);
+  for (const x of all) assert.ok(x.text.length > 3 && x.text.length <= 48, x.text);
 });
 
-test('every page in a menu exists, and is marked under the word that opens it', () => {
+test('every page they lead to exists, belongs to Practice and has a way back', async () => {
   const views = app.match(/const VIEWS = \[(.*?)\]/)[1];
   const section = app.slice(app.indexOf('const SECTION'), app.indexOf('const VIEWS'));
-  for (const [v] of menu('practice')) {
-    if (v === 'daily') continue; // a part of the Practice page
+  const r = await rowsOf();
+  for (const { href } of [...r.three, ...r.games, ...r.others]) {
+    const v = href.slice(1).split('/')[0];
     assert.ok(views.includes(`'${v}'`), v);
     assert.match(section, new RegExp(`\\b${v}: 'practice'`), v);
   }
-  for (const v of ['friends', 'how']) assert.match(section, new RegExp(`\\b${v}: 'settings'`), v);
-  assert.match(app, /daily: 'practice'/);
+  const back = { puzzles: 'practice', lines: 'practice', endgames: 'practice', masters: 'puzzles', threats: 'puzzles', finish: 'puzzles', library: 'puzzles', openings: 'lines', weaknesses: 'profile', scorecard: 'profile', clock: 'profile', ratings: 'profile', which: 'profile', friends: 'profile', settings: 'profile', how: 'settings', import: 'analysis' };
+  for (const [v, to] of Object.entries(back)) {
+    const at = html.indexOf(`id="view-${v}"`), head = html.slice(at, html.indexOf('<h1', at));
+    assert.match(head, new RegExp(`<a class="back" href="#${to}">`), v);
+  }
+  assert.match(app, /daily: 'puzzles'/);
 });
 
 test('the pages have no rows of tabs any more: the menu is the one way around', () => {
   assert.doesNotMatch(html + app + css, /subnav|submenu/);
 });
 
-test('Move of the day lives on Practice, not beside the board', () => {
-  const page = html.slice(html.indexOf('id="view-practice"'), html.indexOf('id="view-', html.indexOf('id="view-practice"') + 20));
-  assert.match(page, /<h2>Challenges<\/h2>[^]*id="potw"/);
+test('Move of the day lives on Puzzles, not beside the board', () => {
+  const page = html.slice(html.indexOf('id="view-puzzles"'), html.indexOf('id="view-', html.indexOf('id="view-puzzles"') + 20));
+  assert.match(page, /<h2>From other games<\/h2>[^]*id="potw"/);
   assert.equal(html.match(/id="potw"/g).length, 1);
 });
 
-test('You opens on an overview that says one thing to work on, with one main button', () => {
+test('You opens on how the week went, then one thing to work on, with one main button', () => {
   const js = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
-  assert.match(js, /pf-name'\)\.textContent = top \? `\$\{top\.cost\.title\} cost you the most`/);
-  assert.equal(js.match(/pf-acts'\)\.innerHTML/g).length, 1);
-  assert.equal(js.match(/btn primary/g).length, 2); // the same place: solve them, or practice when nothing cost you
+  assert.match(js, /pf-name'\)\.textContent = weekAnswer\(r\)/);
+  assert.match(js, /\$\{esc\(top\.cost\.title\)\} cost you the most/);
+  assert.equal(js.match(/id="pf-acts"/g).length, 1);
   assert.doesNotMatch(js, /<table/);
 });
 
@@ -136,10 +134,9 @@ test('text over the bar is drawn as the difference, so it reads on both colors',
   assert.match(look, /\[data-winbar\] :is\(\.side \.brand :is\(\.mark, span\), \.side nav,[^{]*\) \{ color: #fff; mix-blend-mode: difference; \}/);
 });
 
-test('the page you are on is the bold word, and underlined in yellow inside its menu', () => {
+test('the page you are on is the bold word', () => {
   const look = css.slice(css.lastIndexOf('Winning Side (Ben'));
-  assert.match(look, /nav a\.on, \.side \.me\.on \{ font-weight: 700; \}/);
-  assert.match(look, /\.menu a\.on b \{ box-shadow: 0 3px 0 var\(--signal\);/);
+  assert.match(look, /nav a\.on \{ font-weight: 700; \}/);
 });
 
 test('Train is the puzzle, the board and the evaluation: no strip of other puzzles', () => {
@@ -176,12 +173,10 @@ test('one card style: square corners', () => {
   assert.match(css, /border-radius: var\(--r\)/);
 });
 
-test('Today has no grid of links: every report is a tab of You', () => {
+test('Today has no grid of links: every report is a row on You', () => {
   assert.doesNotMatch(html + css + app, /home-links|hl-piece/);
-  for (const v of ['endgames', 'survival']) assert.match(html, new RegExp(`<a href="#${v}" data-sub="${v}"`), v);
   const you = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
-  for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']) assert.match(you, new RegExp(`\\['${v}', '\\w+'\\]`), v);
-  assert.match(html, /<a href="#masters" data-sub="masters"/);
+  for (const v of ['weaknesses', 'scorecard', 'clock', 'ratings']) assert.match(you, new RegExp(`\\['${v}', '[\\w ]+'\\]`), v);
 });
 
 test('Train keeps its switches in one picker and the rest of the puzzle behind Details', () => {

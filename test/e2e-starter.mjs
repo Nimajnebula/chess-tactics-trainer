@@ -24,7 +24,7 @@ async function open({ size = { width: 1280, height: 800 }, offline = false } = {
   await ctx.route(/supabase\.co|api\.chess\.com|lichess\.org/, (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
   if (offline) await ctx.route('**/data/level-puzzles.json', (r) => r.fulfill({ status: 500, body: '' }));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.stack));
   return page;
 }
 const card = '#puzzle-card .card[data-id]';
@@ -71,7 +71,7 @@ try {
 
   // 2. Back later: the built-in one is done, so a new one is on the board, on every page the same.
   await page.goto(`${URL_}#practice`); await page.reload();
-  await page.waitForSelector('[data-quad="mine"] .mini');
+  await page.waitForSelector('[data-quad="puzzles"] .mini');
   await page.goto(`${URL_}#train`); await page.reload();
   await page.waitForSelector(card);
   check(/^lichess:/.test(await idOf(page)) && await idOf(page) !== OPENER, 'on the next visit a new one is waiting');
@@ -111,7 +111,7 @@ try {
   // 6. The other pages.
   const tour = await open();
   await tour.goto(`${URL_}#practice`);
-  const quad = tour.locator('[data-quad="mine"]');
+  const quad = tour.locator('[data-quad="puzzles"]');
   check(await quad.locator('.mini').count() === 1 && await tour.locator('#pr-top a.btn.primary[href="#account/link"]').count() === 1, 'Practice shows a puzzle and asks for your games');
   const shown = await quad.locator('.mini').innerHTML();
   await shot(tour, 'practice');

@@ -51,7 +51,7 @@ try {
   await page.reload();
 
   // Nothing runs off the side of the screen on any page.
-  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'clock', 'masters', 'endgames', 'finish', 'lines', 'lines/w/e4_e5_Nf3_Nc6_Bb5', 'lines/see-b/e4_c5', 'game/m/opera/9', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
+  for (const v of ['home', 'train', 'practice', 'profile', 'week', 'puzzles', 'ratings', 'which', 'friends', 'library', 'scorecard', 'analysis', 'openings', 'weaknesses', 'clock', 'masters', 'endgames', 'finish', 'lines', 'lines/w/e4_e5_Nf3_Nc6_Bb5', 'lines/see-b/e4_c5', 'game/m/opera/9', 'threats', 'survival', 'import', 'account/create', 'account/link', 'account/import', 'settings', 'how']) {
     await page.goto(URL_ + '#' + v);
     await page.waitForTimeout(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -112,12 +112,13 @@ try {
   const op = await page.evaluate(() => { const s = document.getElementById('o-color'); return { w: s.getBoundingClientRect().width, sw: s.scrollWidth }; });
   check(op.w > 300, `"Playing as" spans the row (${Math.round(op.w)}px)`);
 
-  check(await page.$$eval('.op-filters .lb', (els) => els.length === 3 && els.every((e) => e.offsetWidth <= 1 && e.textContent.trim())), 'the labels of the three choices are there for screen readers only');
+  check(await page.$$eval('.op-filters .lb', (els) => els.length === 2 && els.every((e) => e.offsetWidth <= 1 && e.textContent.trim())), 'the labels of the two choices are there for screen readers only');
 
   // Page tops: short enough that the page itself starts in the top part of the screen (an iPhone with Safari's bars showing).
+  // The way back to the page above is one line of it.
   const line = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, ' ').trim());
   await page.setViewportSize({ width: 393, height: 659 });
-  for (const [view, most] of [['library', 180], ['scorecard', 260], ['openings', 250], ['analysis', 190], ['friends', 176], ['masters', 170], ['finish', 190], ['lines', 160], ['threats', 215], ['import', 170], ['how', 170]]) {
+  for (const [view, most] of [['puzzles', 260], ['library', 185], ['scorecard', 260], ['openings', 265], ['analysis', 190], ['friends', 206], ['masters', 185], ['finish', 206], ['lines', 160], ['threats', 215], ['import', 185], ['how', 185], ['which', 230], ['ratings', 260]]) {
     await page.goto(URL_ + '#' + view);
     await page.waitForSelector(`#view-${view} > .head`);
     await page.waitForTimeout(250);
@@ -132,11 +133,11 @@ try {
   check(await line('#view-lines .lede') === 'Learn an opening, then play your side.', 'a phone gets the short line');
   await page.goto(URL_ + '#scorecard');
   check((await line('#sc-title')).length > 0 && (await line('#sc-sub')).length > 0, 'Tactics says what it found: ' + await line('#sc-title'));
-  // Every choice can be read whole on a narrow phone, and the filters share a row.
+  // Every choice can be read whole on a narrow phone, and the three share a row.
   await page.setViewportSize({ width: 360, height: 780 });
-  const cut = await page.$$eval('#sc-color, #sc-tc', (els) => els.map((e) => { const c = e.cloneNode(true); c.style.cssText = 'width:auto;position:absolute;visibility:hidden'; e.after(c); const need = c.offsetWidth; c.remove(); return Math.round(e.offsetWidth - need); }));
-  check(cut.every((d) => d >= -1), `neither choice on Tactics score is cut off (${cut.join(', ')}px to spare)`);
-  check(await page.evaluate(() => document.getElementById('sc-color').getBoundingClientRect().top === document.getElementById('sc-tc').getBoundingClientRect().top), 'the two choices share a row');
+  await page.click('#sc-numbers summary');
+  const cut = await page.$$eval('#sc-side button', (els) => els.map((e) => ({ cut: e.scrollWidth > e.clientWidth + 1, right: e.getBoundingClientRect().right, top: e.getBoundingClientRect().top, h: e.offsetHeight })));
+  check(cut.length === 3 && cut.every((c) => !c.cut && c.right <= 360 && c.h >= 44 && c.top === cut[0].top), `the choice of side on Tactics is whole and in one row (${JSON.stringify(cut)})`);
   // A computer keeps the whole line and the numbers.
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(URL_ + '#lines');
@@ -210,8 +211,7 @@ try {
     await page.goto(URL_ + '#train'); await page.waitForSelector('#p-hint, #p-next');
     if (await page.locator('#p-next').count()) await page.click('#p-retry');
     await fits('Puzzles shows the board, whose move it is and the buttons', ['#board', '#puzzle-card h2', '#puzzle-card .status', '#p-hint', '#p-show']);
-    const seen = await page.evaluate(() => { const b = document.querySelector('#view-train .set-line .fb'); return getComputedStyle(b).color; });
-    check(seen === 'rgb(255, 255, 255)', `${width}x${height}: the feedback button beside the board can be seen (${seen})`);
+    check(await page.$$eval('#view-train .set-line button', (bs) => bs.filter((b) => b.offsetWidth && !b.closest('#f-pick, #f-set')).length) === 0, `${width}x${height}: the row above the board is for the puzzle, with no other buttons in it`);
     await page.goto(URL_ + '#endgames/queen-mate'); await page.waitForSelector('#eg-hint');
     await fits("today's endgame shows its place in the day, the board and its buttons", ['#eg-day', '#eg-board', '#eg-say .say', '#eg-hint', '#eg-again']);
     await page.goto(URL_ + '#endgames/two-rooks'); await page.waitForFunction(() => /rook/i.test(document.getElementById('eg-about').textContent));

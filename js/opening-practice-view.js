@@ -22,7 +22,7 @@ import { saveLast } from './last.js';
 import { setWin, waitWin, showWinBar } from './winbar.js';
 import { learnHref, readLearn, loadLessons, openings, lessonAt, openingOf, leadOf, allDone, setupOf, planOf } from './opening-lessons.js';
 import { initLesson, openLesson, closeLesson, lessonActive, lessonMove, learnHtml, showSetups } from './lesson-view.js';
-import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText } from './opening-practice.js';
+import { yourLines, otherLines, lineHref, readHref, stateOf, replyIn, answerTo, costWords, followHtml, newRun, tally, endWords, runsOf, saveRun, runText, openingHref } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -102,7 +102,7 @@ function openingRow(o) {
   const run = runsOf(o.color, o.line);
   const how = n ? `${n} of ${plan.length} lessons done` : run ? runText(run) : '';
   return { title: o.name, text: `As ${SIDE[o.color]}${o.games ? `. You won ${o.wins} of ${o.games}` : ''}${how ? `. ${how}` : ''}`, lead: miniBoardHtml(fen, o.color, lastMove), cls: 'ol-card',
-    href: learn ? learnHref(learn.id) : lineHref(o.color, o.line), label: `${learn ? 'Learn and practice' : 'Practice'} the ${o.name} as ${SIDE[o.color]}` };
+    href: o.key ? openingHref(o.key) : learn ? learnHref(learn.id) : lineHref(o.color, o.line), label: `${o.key ? 'Open' : learn ? 'Learn and practice' : 'Practice'} the ${o.name} as ${SIDE[o.color]}` };
 }
 // The lessons by name, so typing "Najdorf" finds it. They only show once you search.
 const lessonRows = () => openings.flatMap((o) => o.lessons.filter((l) => l.id !== 'basics').map((l) => {
@@ -114,12 +114,12 @@ const bare = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 export const matches = (row, q) => { const all = bare(`${row.title} ${row.text} ${row.more || ''}`); return bare(q).split(/\s+/).filter(Boolean).every((w) => all.includes(w)); };
 
 function renderGallery() {
-  const { games, puzzles } = yourPlay('all');
-  const yours = yourLines(data.book, openingStats(games, puzzles), 20);
+  const { games, puzzles } = yourPlay();
+  const stats = openingStats(games, puzzles), yours = yourLines(data.book, stats, 20);
   const top = yours.slice(0, FIRST).map(openingRow), rest = [...yours.slice(FIRST), ...otherLines(yours)].map(openingRow);
   $('ol-gallery').innerHTML = `${learnHtml(leadOf(yours, allDone()))}
-    <div class="yo-two ol-lists">${top.length ? `<section aria-label="Your openings"><h2>Your openings</h2>${rowsHtml(top)}</section>` : ''}
-    <section aria-label="${top.length ? 'More openings' : 'Openings to start with'}"><h2>${top.length ? 'More openings' : 'Openings to start with'}</h2>
+    <div class="yo-two ol-lists">${top.length ? `<section aria-label="Your openings"><h2>The ones you play</h2>${rowsHtml(top)}<p class="ol-every"><a class="txt u" href="#openings">${stats.length === 1 ? 'How it goes in your games' : `All ${stats.length} openings in your games`}</a></p></section>` : ''}
+    <section aria-label="${top.length ? 'Learn a new one' : 'Openings to start with'}"><h2>${top.length ? 'Learn a new one' : 'Openings to start with'}</h2>
       <label class="ol-find"><span class="sr">Find an opening</span><input type="search" id="ol-q" placeholder="Find an opening, like Najdorf" autocomplete="off" spellcheck="false"></label>
       <div id="ol-found"></div><p class="ol-free"><a class="txt u" href="${lineHref('w', [], true)}">Look around from the first move</a></p></section></div>${creditHtml(data.db)}`;
   const all = [...top, ...rest];

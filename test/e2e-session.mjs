@@ -100,7 +100,7 @@ async function wholeWay() {
   // Played again on its own, a step is an ordinary page.
   await page.goto(URL_ + `#endgames/${EASY}`);
   await page.waitForSelector('#eg-hint, #eg-again');
-  check(await page.isVisible('#view-endgames .back') && !(await page.isVisible('#eg-day')), 'after that the endgame is an ordinary one');
+  check(await page.isVisible('#view-endgames .desk .back') && !(await page.isVisible('#eg-day')), 'after that the endgame is an ordinary one');
   await ctx.close();
 }
 
