@@ -267,7 +267,7 @@ try {
   });
   await page.goto(URL0 + '#home'); await page.reload();
   for (let i = 0; i < 50 && sb.shared.length < 2; i++) await page.waitForTimeout(100);
-  check(sb.shared.length > 1 && sb.shared.slice(1).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
+  check(sb.shared.length > 1 && sb.shared.filter((r) => r.id !== 900).every((r) => r.owner === [...sb.users.values()][0].id), 'puzzles shared while signed in are noted as this account\'s');
   await page.goto(URL0 + '#settings/account');
   await page.click('#del-open');
   check(/1 saved game/.test(await page.textContent('#del-what')), 'the dialog says what goes: ' + await page.textContent('#del-what'));

@@ -65,7 +65,7 @@ export function howHtml(cfg = DEFAULTS, master = MASTER_DEFAULTS, intervals = IN
 <section aria-labelledby="h-order">
   <h2 id="h-order">Which puzzle you see next</h2>
   <p>There are no due dates. <b>Today</b> picks a few moves from your own games each day: the newest games first, and at most half of them moves you missed before. A move you miss comes back the next day; one you find rests for at least a week. Settings says how many a day. Then come one threat and one endgame.</p>
-  <p>One of the day's moves is from <b>another player's game</b>, and yours go to other players too: every puzzle from your games, with the kind of game and the site, but without either player's name, the date or a link. <i>Everyone</i> on Puzzles has them all. Deleting your account takes yours back out.</p>
+  <p>One of the day's moves is from <b>another player's game</b>. Yours go to other players too, without names, dates or links. Deleting your account takes them back.</p>
   <p>After that, or with another list picked on Puzzles, play as many as you like, whenever you like. There, you get new puzzles and ones you missed first, and missed wins come before blunders, then critical positional moves.</p>
   <p>Solve a puzzle cleanly (no wrong moves, no hint) and it moves further back in the line each time. Miss it, or use the hint, and it moves near the front so you see it again soon.</p>
 </section>
