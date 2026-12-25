@@ -46,6 +46,6 @@ test('Your games: a game that is not analyzed yet is one row with its button on 
   assert.match(phones, /\.gl-row \.gl-new \{ display: none; \}/);
 });
 test('what was just tapped is not underlined on a phone, but a link that always is stays so', () => {
-  const touch = phones.slice(phones.indexOf('@media (hover: none)'), phones.indexOf('@media (max-width: 860px)'));
-  assert.match(touch, /\.txt:not\(\.u\)[^{]*:hover[^{]*\{ text-decoration: none; \}/);
+  assert.match(css, /@media \(hover: hover\) \{ :is\(\.txt, button\.txt, [^{]*:hover \{[^}]*text-decoration: underline;/);
+  assert.match(css, /\.txt\.u[^{]*\{[^}]*text-decoration: underline/);
 });
