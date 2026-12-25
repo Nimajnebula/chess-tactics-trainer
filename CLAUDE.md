@@ -43,6 +43,7 @@
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/e2e-clock.mjs       # Clock management: rushed mistakes, time trouble, looking up older games, phones
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones
+  node test/e2e-community.mjs   # Community numbers on Today: shown, counted, not turned on, phones (mocked database)
   node test/e2e-friends.mjs     # Friends: ask, accept, solve a friend's brilliant move, remove (mocked database), phones
   node test/e2e-layout.mjs      # one layout: the board, the chance, the headline and the buttons in the same place on every practice page, through the daily session, phones
   node test/e2e-password.mjs    # the recovery key: shown with a new account, a new password with it, a new key from Settings, phones

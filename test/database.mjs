@@ -1,4 +1,4 @@
-// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql, recovery.sql and feedback.sql on a real, throwaway PostgreSQL (with a small
+// Runs supabase/setup.sql, accounts.sql, connect.sql, friends.sql, recovery.sql, feedback.sql and community.sql on a real, throwaway PostgreSQL (with a small
 // stand-in for Supabase's roles and auth.uid()) and checks who can see, claim and delete what.
 // Run: node test/database.mjs   (needs PostgreSQL 14 or newer installed; as root it runs as "postgres")
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -245,6 +245,75 @@ try {
   check(!!reset('jo@example.com', kept, 'fifth555').key, 'running the script again keeps the keys');
   sql(as(J, 'select public.delete_my_account();'));
   check(sql('select string_agg(user_id::text, \',\') from public.recovery_keys;') === K, 'deleting the account deletes its key');
+
+  /* ---------- community.sql: the totals at the bottom of Today ---------- */
+  sql('alter table auth.users add column created_at timestamptz default now(); delete from auth.users; delete from public.shared_puzzles; delete from public.user_puzzles;');
+  const [L, M, N, O] = ['b1', 'b2', 'b3', 'b4'].map((x) => `00000000-0000-4000-8000-0000000000${x}`);
+  sql(`insert into auth.users (id, created_at) values ('${L}', now() - interval '40 days'), ('${M}', now() - interval '40 days'), ('${N}', now() - interval '20 days'), ('${O}', now() - interval '40 days');
+    insert into public.chess_connections (user_id, site, username) values ('${L}', 'lichess', 'Lea'), ('${M}', 'chesscom', 'Max'), ('${N}', 'chesscom', 'Nia'), ('${O}', 'chesscom', 'Oz');`);
+  sql(as(L, `insert into public.user_puzzles (id, data) values ('a', '{"solved": 3}'), ('b', '{"solved": 1}'), ('c', '{"solved": 0}'), ('d', '{"solved": "9"}'), ('e', '{"solved": -5}'), ('f', '{"deleted": true}');`));
+  check(sql(file('community.sql')) === 'ready', 'community.sql runs, and says ready');
+  const web = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const numbers = (n, solved = 0, uid = null) => JSON.parse(sql(as(uid, `select public.site_numbers('${web(n)}', ${solved});`)));
+  const x1 = numbers(1);
+  check(JSON.stringify(x1) === JSON.stringify({ change: null, online: 1, shared: 0, solved: 4 }) || (x1.solved === 4 && x1.online === 1 && x1.shared === 0 && x1.change === null), `the count starts with what is saved in accounts: ${JSON.stringify(x1)}`);
+  check(numbers(1, 2).solved === 6 && numbers(2, 1, L).solved === 7, 'signed out or in, solved puzzles add up');
+  sql(file('community.sql'));
+  check(numbers(1).solved === 7, 'running the file again neither loses nor doubles the count');
+  check(numbers(1, -100).solved === 7 && numbers(1, 1000000).solved === 57, 'nobody can lower it, or add more than 50 at once');
+  check(numbers(1).online === 2 && numbers(2).online === 2, 'one browser is one player online, however often it calls');
+  sql(`update public.site_visitors set seen_at = now() - interval '6 minutes' where id = '${web(2)}';`);
+  check(numbers(1).online === 1, 'five minutes after the last call a player is not online');
+  sql(`update public.site_visitors set seen_at = now() - interval '2 hours' where id = '${web(2)}';`);
+  numbers(1);
+  check(sql('select count(*) from public.site_visitors;') === '1', 'and an hour later the browser is forgotten');
+  sql(`insert into public.site_visitors (id) select gen_random_uuid() from generate_series(1, 4999);`);
+  check(numbers(77).online === 5000 && sql('select count(*) from public.site_visitors;') === '5000', 'a script can not fill the table with made-up browsers');
+  sql(`delete from public.site_visitors; update public.site_totals set in_hour = 4990, hour = date_trunc('hour', now());`);
+  check(numbers(1, 50).solved === 67 && numbers(1, 50).solved === 67, 'or run the count up without end');
+  sql(`update public.site_totals set hour = hour - interval '1 hour';`);
+  check(numbers(1, 5).solved === 72, 'the next hour counts again');
+  sql(`insert into public.shared_puzzles (fen, solution, category, side, created_at) values ('${fen(41)}', '["a1a8"]', 'blunder', 'w', '2026-12-23'), ('${fen(42)}', '["a1a8"]', 'blunder', 'w', '2026-12-20'), ('${fen(43)}', '["a1a8"]', 'master', 'w', '2026-12-23');`);
+  check(numbers(1).shared === 1, 'shared counts the puzzles the site shows: from players\' games, since the clear');
+  check(['site_visitors', 'site_totals', 'rating_changes'].every((t) => [null, L].every((u) => refused(as(u, `select * from public.${t};`)) && refused(as(u, `delete from public.${t};`)) && refused(as(u, `insert into public.${t} default values;`)))), 'nobody reads or changes the tables directly');
+  check(refused(as(L, `select private.first_month_change('${L}');`)), 'or asks for one player\'s rating change');
+
+  // Games of one player: n of them from `from` days before today, one an hour, all with one rating.
+  const played = (uid, key, n, from, o) => sql(as(uid, `insert into public.user_games (id, data) select '${key}' || i, jsonb_build_object('date', floor(extract(epoch from now() - interval '${from} days') * 1000) + i * 3600000) || '${JSON.stringify(o)}' from generate_series(1, ${n}) i on conflict (user_id, id) do update set data = excluded.data;`));
+  const practiced = (uid, ...ago) => sql(as(uid, `insert into public.user_profiles (data) select jsonb_build_object('days', jsonb_agg(to_char(now() - n * interval '1 day', 'YYYY-MM-DD'))) from unnest(array[${ago}]) n on conflict (user_id) do update set data = excluded.data;`));
+  const change = (uid) => sql(`select private.first_month_change('${uid}');`);
+  const lea = { site: 'Lichess', user: 'lea', timeClass: 'blitz' };
+  played(L, 'before', 6, 45, { ...lea, myRating: 1500 });
+  played(L, 'during', 24, 38, { ...lea, myRating: 1900 });
+  played(L, 'late', 5, 20, { ...lea, myRating: 1540 });
+  practiced(L, 39, 38, 30, 20);
+  check(change(L) === '', '29 games in the first month are too few');
+  played(L, 'late', 6, 20, { ...lea, myRating: 1540 });
+  check(change(L) === '40', 'with 30 the last five before are compared with the last five of the month');
+  played(L, 'after', 9, 5, { ...lea, myRating: 2500 });
+  played(L, 'other', 40, 30, { ...lea, user: 'hikaru', myRating: 3200 });
+  played(L, 'rapid', 20, 30, { ...lea, timeClass: 'rapid', myRating: 2000 });
+  played(L, 'bad', 40, 30, { ...lea, myRating: 'x' }); played(L, 'worse', 5, 30, { ...lea, date: {} });
+  check(change(L) === '40', 'later games, other players, other speeds and damaged games change nothing');
+  practiced(L, 39, 38, 30, 60, 5);
+  check(change(L) === '', 'someone who hardly practiced that month does not count');
+  practiced(L, 39, 38, 30, 20);
+  for (const [uid, user] of [[M, 'max'], [N, 'nia']]) {
+    const g = { site: 'Chess.com', user, timeClass: 'rapid' };
+    played(uid, 'before', 5, 45, { ...g, myRating: 1000 }); played(uid, 'during', 30, 39, { ...g, myRating: 990 }); practiced(uid, 39, 38, 37, 36, 19, 18, 17, 16);
+  }
+  check(change(M) === '-10' && change(N) === '', 'a loss counts too, and a month that is not over does not');
+  sql('delete from public.rating_changes;');
+  for (let i = 0; i < 5; i++) numbers(1);
+  check(sql('select string_agg(coalesce(points::text, \'-\'), \',\' order by user_id) from public.rating_changes;') === '40,-10,-', 'each call looks at one more player, until all with a month here are done');
+  check(numbers(1).change === null, 'with two players there is no average to show');
+  sql(`insert into auth.users (id, created_at) select ('20000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, now() from generate_series(1, 98) i;
+    insert into public.rating_changes (user_id, points) select id, 15 from auth.users where id::text like '2%' and id::text not like '%98';`);
+  check(numbers(1).change === null, 'nor with 99');
+  sql(`insert into public.rating_changes (user_id, points) select id, 15 from auth.users where id::text like '2%98';`);
+  check(numbers(1).change === 15, 'with 100 there is, counting those who lost points');
+  sql(as(L, 'select public.delete_my_account();'));
+  check(numbers(1).change === null && sql('select count(*) from public.rating_changes;') === '100', 'deleting an account takes its rating change along');
 } catch (e) { check(false, e.stack); } finally {
   try { asPg(bin('pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']); } catch {}
   rmSync(dir, { recursive: true, force: true });

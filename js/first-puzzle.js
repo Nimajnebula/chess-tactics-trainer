@@ -7,6 +7,7 @@ import { getEngine } from './engine.js';
 import { uciToMove, winPct } from './analyzer.js';
 import { setWin, swingWin, showWinBar } from './winbar.js';
 import { playSound, muteHtml, drawMute } from './sound.js';
+import { countSolve } from './community.js';
 
 export const FIRST = { fen: 'r2qkbnr/ppp2ppp/2np4/4N3/2B1P3/2N4P/PPPP1PP1/R1BbK2R w KQkq - 0 7', last: 'h5d1', solution: ['c4f7', 'e8e7', 'c3d5'] };
 const TRY_MS = 2200;
@@ -65,6 +66,7 @@ export function mountFirst(box, { account = true } = {}) {
   }
   function finish() {
     over = true;
+    if (!helped) countSolve();
     board.set({ locked: true });
     say(helped === 'shown' ? 'shown' : 'done');
     playSound('solved');
