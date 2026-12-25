@@ -76,7 +76,7 @@ test('commonLine keeps the moves most games share', () => {
 });
 
 /* ---------- More cases ---------- */
-import { averageCurve, repeatedMistakes, firstMistake, movesText, AT_MOVE } from '../js/openings.js';
+import { averageCurve, repeatedMistakes, firstMistake, movesText, lastMoves, AT_MOVE } from '../js/openings.js';
 
 const URLS = [
   ['Sicilian-Defense', 'Sicilian Defense'],
@@ -129,6 +129,12 @@ test('lichess-style "?" opening tag is ignored', () => assert.equal(openingInfo(
 
 test('movesText numbers white and black moves', () => assert.equal(movesText(['e4', 'e5', 'Nf3']), '1. e4 e5 2. Nf3'));
 test('movesText from a black move', () => assert.equal(movesText(['e5', 'Nf3'], 1), '1... e5 2. Nf3'));
+const TEN = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7'.split(' ');
+test('lastMoves of a short line is the whole line', () => assert.equal(lastMoves(TEN.slice(0, 8)), '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6'));
+test('lastMoves of a long line is its end, with the right numbers', () => assert.equal(lastMoves(TEN), '… 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7'));
+test('lastMoves cut before a black move says so', () => assert.equal(lastMoves(TEN, 0, 3), '… 4... Nf6 5. O-O Be7'));
+test('lastMoves of a line that leaves a game counts from there', () => assert.equal(lastMoves(['Bc4', 'Bc5', 'c3'], 4, 2), '… 3... Bc5 4. c3'));
+test('lastMoves of nothing is empty', () => assert.equal(lastMoves([]), ''));
 test('movesText of nothing is empty', () => assert.equal(movesText([]), ''));
 
 test('averageCurve needs two games at a move when there are two or more', () => {

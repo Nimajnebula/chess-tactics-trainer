@@ -146,6 +146,23 @@ try {
   await says(/Your move/);
   check(/#lines\/w\/e4$/.test(page.url()) && await piece('e5') === 'bP', 'Practice from here starts from the position on the board');
 
+  // One move after another there, the headline and the buttons stay where they are, however long the table and the name.
+  const size = page.viewportSize();
+  for (const [width, height] of [[1502, 730], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(URL_ + '#lines/see-w/');
+    await page.reload();
+    await says(/What masters play here/);
+    const spots = [], rows = new Set();
+    for (const san of ['', 'e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O']) {
+      if (san) { await page.locator('#ol-panel button.mm-san', { hasText: new RegExp(`^${san}$`) }).click(); await page.waitForFunction((m) => document.querySelector('.ol-moves').textContent.endsWith(m), san); }
+      rows.add(await page.locator('#ol-panel .mm tbody tr').count());
+      spots.push(await page.evaluate(() => ['#ol-from', '#ol-say .say'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY)).join()));
+    }
+    check(new Set(spots).size === 1 && rows.size > 1, `${width}x${height}: looking around, the headline and the gold button stay in one place: ${[...new Set(spots)].join(' ')}`);
+  }
+  await page.setViewportSize(size);
+
   // Leaving in the middle of a reply does nothing to the next page.
   await page.goto(URL_ + '#lines/w/e4_e5_Nf3_Nc6_Bb5');
   await page.goto(URL_ + '#endgames');

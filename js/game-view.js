@@ -9,7 +9,7 @@ import { Line } from './explore.js';
 import { winPct } from './analyzer.js';
 import { scoreText, finalEval, whiteWin } from './review.js';
 import { graphHtml } from './game-graph.js';
-import { movesText } from './openings.js';
+import { movesText, lastMoves } from './openings.js';
 import { loadBook, bookAt } from './opening-book.js';
 import { resultText } from './study.js';
 import * as masters from './masters-view.js'; // whole, so a fault there can't stop this page
@@ -114,8 +114,9 @@ function sideOf(back) {
   return (learn?.lesson || learn?.opening)?.color || (/^(?:see-)?b$/.test(arg) ? 'b' : 'w');
 }
 
-function say(head, text = '', acts = '') {
-  $('gm-say').innerHTML = `<div class="card"><h2 class="say prompt" aria-live="polite">${esc(head)}</h2>${text ? `<p>${esc(text)}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+// name: the opening, on a line of its own that is there with or without one, so no step moves anything.
+function say(head, text = '', acts = '', name = null) {
+  $('gm-say').innerHTML = `<div class="card"><h2 class="say prompt" aria-live="polite">${esc(head)}</h2>${name == null ? text && `<p>${esc(text)}</p>` : `<div class="gm-words">${name && `<p class="gm-name" title="${esc(name)}">${esc(name)}</p>`}${text && `<p>${esc(text)}</p>`}</div>`}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 
 function open(want, own, { tags, sans, scores }, color) {
@@ -159,17 +160,16 @@ function render() {
   board.set({ chess: new Chess(fen), orientation: color, lastMove: line.last(), marks: {}, locked: false });
   rate(fen, ply, off);
 
-  const name = nameAt();
   $('gm-about').innerHTML = `<h2>${esc(about.white)} – ${esc(about.black)}</h2>
-    <p>${about.result === '*' ? '' : `${esc(about.result.replace('1/2-1/2', '½-½'))}, `}${esc(about.place)}</p>${name ? `<p>${esc(name)}</p>` : ''}`;
+    <p>${about.result === '*' ? '' : `${esc(about.result.replace('1/2-1/2', '½-½'))}, `}${esc(about.place)}</p>`;
   const last = off == null && ply === s.lans.length;
-  const text = off != null ? `Your line: ${movesText(line.moves.slice(off).map((m) => m.san), off)}`
+  const text = off != null ? `Your line: ${lastMoves(line.moves.slice(off).map((m) => m.san), off, 6)}`
     : last ? resultText(about.result, about.white, about.black) : ply ? '' : 'Go through the game, or play a move of your own.';
   const next = off != null ? '<button type="button" class="btn primary" data-go="game">Back to the game</button>'
     : `<button type="button" class="btn primary" data-go="${last ? 'first' : 'next'}">${last ? 'From the start' : 'Next move'}</button>`;
   // Drawn over, a button would lose the keyboard: it gets it back.
   const had = $('gm-say').contains(document.activeElement) ? document.activeElement.dataset.go : null;
-  say(ply ? movesText([line.moves[ply - 1].san], ply - 1) : 'The first move', text, `${next}<button type="button" class="txt" data-go="prev"${ply ? '' : ' disabled'}>Previous</button><button type="button" class="txt" data-go="flip">Flip board</button>`);
+  say(ply ? movesText([line.moves[ply - 1].san], ply - 1) : 'The first move', text, `${next}<button type="button" class="txt" data-go="prev"${ply ? '' : ' disabled'}>Previous</button><button type="button" class="txt" data-go="flip">Flip board</button>`, nameAt());
   if (had) ($('gm-say').querySelector(`[data-go="${had}"]:not(:disabled)`) || $('gm-say').querySelector('.btn')).focus();
 
   $('gm-graph').innerHTML = s.chances ? graphHtml({ values: s.chances, now: (off ?? ply) / s.lans.length, label: "White's winning chances through the game. Click to jump to a move." }) : '';
