@@ -77,10 +77,13 @@ test('it calls every two minutes, only while the page is looked at, and stops wh
   t.mock.timers.enable({ apis: ['setInterval'] });
   let time = 0, seen;
   const doc = { hidden: false, addEventListener: (_, fn) => { seen = fn; }, createElement: () => ({}) };
-  const box = { replaceChildren: (...x) => { box.text = x.map((e) => e.textContent); } };
+  const box = { replaceChildren: (...x) => { box.text = x.map((e) => e.innerHTML); } };
   const f = db(), turn = () => new Promise(setImmediate);
+  const none = {}; none.replaceChildren = (...x) => { none.text = x; };
+  await initCommunity(none, { cfg, doc, now: () => time, storage: store(), ...db(200, { online: 1, solved: 0, shared: 0, change: null }) });
+  assert.deepEqual(none.text, [], 'no label over nothing');
   await initCommunity(box, { cfg, doc, now: () => time, storage: store(), ...f });
-  assert.equal(box.text.length, 3);
+  assert.deepEqual(box.text, ['Community<em> stats</em>', '1,204<em> puzzles</em> solved', '86 shared', '4 online']);
   seen(); await turn();
   assert.equal(f.sent.length, 1, 'coming back at once does not call again');
   time = BEAT_MS; t.mock.timers.tick(BEAT_MS); await turn();

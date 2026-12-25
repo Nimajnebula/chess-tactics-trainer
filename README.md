@@ -261,7 +261,7 @@ To turn it on, open **SQL Editor** in the site's Supabase project (after `setup.
 
 ## Community numbers
 
-One line at the bottom of **Today** (`js/community.js`): puzzles solved, puzzles shared, players online and, later, how much players' ratings changed. The database counts (`supabase/community.sql`) and only ever gives out totals.
+One line at the bottom of **Today**, labeled *Community stats* (*Community* on phones; `js/community.js`): puzzles solved, puzzles shared, players online and, later, how much players' ratings changed. The database counts (`supabase/community.sql`) and only ever gives out totals.
 
 - **Puzzles solved**: every puzzle solved without help on Puzzles, Your games, Survival and Spot the threat, and the first position, signed in or not. It starts with what was saved in accounts when the file was first run. Solving one again counts again. Endgames and master games are not in it.
 - **Shared**: the puzzles from players' own games in the shared table, since the clear of December 22, 2026.

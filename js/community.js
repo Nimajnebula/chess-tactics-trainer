@@ -10,6 +10,7 @@ export const VISITOR_KEY = 'tactics-trainer.visitor';
 export const MAX_SENT = 50; // the most the database takes at once
 // Online shows from this many on: a lone "1 online" is only ever you.
 export const MIN_ONLINE = 2;
+export const LABEL = 'Community stats'; // over the numbers (in front of them on a phone), so nobody takes them for their own
 
 const waiting = (storage) => Math.max(0, Math.floor(+storage.getItem(SOLVES_KEY)) || 0);
 
@@ -82,7 +83,10 @@ export function initCommunity(box, { cfg = sharedConfig(), doc = document, now =
     try {
       const x = await callNumbers(cfg, more);
       if (!x) { off = true; return; }
-      box.replaceChildren(...numbersText(x).map((t) => Object.assign(doc.createElement('span'), { textContent: t })));
+      // Words a phone leaves out, to keep it all in one row. Only our own words and numbers are in here.
+      const el = (tag, text) => Object.assign(doc.createElement(tag), { innerHTML: text.replace(/ (puzzles?|stats)$| (puzzles?)(?= solved)/, '<em>$&</em>') });
+      const parts = numbersText(x).map((t) => el('span', t));
+      box.replaceChildren(...(parts.length ? [el('b', LABEL), ...parts] : []));
     } catch { /* no connection: the line stays as it is */ }
   };
   doc.addEventListener('visibilitychange', beat);

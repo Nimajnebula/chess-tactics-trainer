@@ -49,6 +49,7 @@ try {
     await page.goto(URL_);
     await page.waitForSelector('#t-community > span');
     check(await line(page) === '1,204 puzzles solved | 86 shared | 4 online', `one line at the bottom of Today: ${await line(page)}`);
+    check(await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return document.querySelector('#t-community > b').textContent === 'Community stats' && r('#t-community > b').bottom <= r('#t-community > span').top + 1 && Math.abs(r('#t-community > span').top - r('#t-community > span:last-child').top) < 2; }), 'in one row, under the label Community stats');
     const at = await clear(page);
     check(!at.over.length && at.bottom <= 860 && at.wide <= 0, `it covers nothing and fits the screen: ${JSON.stringify(at)}`);
     if (shots) await page.screenshot({ path: `${shots}/computer.png` });
@@ -85,9 +86,9 @@ try {
     const { high, shown, over, start } = await page.evaluate(() => {
       const c = document.querySelector('#t-community').getBoundingClientRect(), b = document.querySelector('#t-acts .btn').getBoundingClientRect();
       return { high: Math.round(c.height), over: c.bottom <= b.top, start: b.bottom <= innerHeight,
-        shown: [...document.querySelectorAll('#t-community > span')].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom <= c.bottom + 1 && r.right <= innerWidth; }).map((e) => e.textContent).join(' | ') };
+        shown: [...document.querySelectorAll('#t-community > *')].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom <= c.bottom + 1 && r.right <= innerWidth; }).map((e) => e.innerText.trim()).join(' | ') };
     });
-    check(high < 26 && shown === '12,040 puzzles solved | 86 shared | 4 online', `${w} wide: one row with all three counts: ${shown} (${high}px)`);
+    check(high < 26 && shown === 'Community | 12,040 solved | 86 shared | 4 online', `${w} wide: one row with the label and all three counts: ${shown} (${high}px)`);
     check(over && start, 'over the Start button, which stays on the screen');
     if (shots) await page.screenshot({ path: `${shots}/phone-${w}.png` });
     await ctx.close();
@@ -100,7 +101,7 @@ try {
     await page.goto(URL_);
     await page.waitForSelector('#t-community > span');
     const at = await clear(page);
-    check(await page.isVisible('#t-stats p') && !at.over.length && at.wide <= 0, `${w}x${h}: your own numbers come first: ${JSON.stringify(at)}`);
+    check(await page.isVisible('#t-stats p') && !at.over.length && at.bottom <= h && at.wide <= 0, `${w}x${h}: your own numbers come first: ${JSON.stringify(at)}`);
     if (shots) await page.screenshot({ path: `${shots}/stats-${w}.png` });
     await ctx.close();
   }
