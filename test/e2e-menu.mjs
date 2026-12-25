@@ -1,4 +1,5 @@
-// The Practice and You menus in a real browser: every page in them, the keyboard, clicks elsewhere, phones.
+// The four words and every page under them in a real browser: every page can be reached and left again, the
+// right word is marked, nothing opens over the page, the keyboard, phones.
 // Run: node test/e2e-menu.mjs   (needs playwright and Chrome; starts python's http.server on :8904)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -14,7 +15,7 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 const id = 'chesscom:look#13', date = Date.now() - 3600000;
 const STATE = JSON.stringify({
   puzzles: { [id]: { id, gameId: 'chesscom:look', site: 'Chess.com', date, user: 'Ben', opponent: 'Rival', userColor: 'w', ply: 12, moveNo: 18, fen: 'q3k3/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', solution: ['d5c7', 'e8d7', 'c7a8'], bestSan: 'Nc7+', playedSan: 'Nf4', lastMove: 'e7e8', category: 'missed_win', themes: [], playedWin: 30, bestWin: 98, mate: null, box: 0, due: 0, attempts: 0, solved: 0, added: date } },
-  games: { 'chesscom:look': { id: 'chesscom:look', site: 'Chess.com', user: 'Ben', opponent: 'Rival', result: 'loss', userColor: 'w', date, timeClass: 'blitz', found: [], curve: [[1, 50]] } },
+  games: { 'chesscom:look': { id: 'chesscom:look', site: 'Chess.com', user: 'Ben', opponent: 'Rival', result: 'loss', userColor: 'w', date, timeClass: 'blitz', found: [], opening: { name: 'Caro-Kann Defense' }, line: ['e4', 'c6', 'd4', 'd5'], at15: 50, curve: [[1, 50], [15, 50]] } },
   analysed: {}, lastImport: null, autoCheck: false,
 });
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
@@ -31,140 +32,104 @@ async function open(viewport, hash, opts = {}) {
   await page.goto(URL_ + hash);
   return { ctx, page };
 }
-const at = (page) => page.evaluate(() => ({ open: document.documentElement.dataset.menuOpen || null, shown: [...document.querySelectorAll('.menu:not([hidden])')].map((m) => m.id),
-  expanded: [...document.querySelectorAll('[data-menu]')].map((a) => a.getAttribute('aria-expanded')).join(), hash: location.hash, focus: document.activeElement?.textContent.trim().split('  ')[0] || '' }));
-const word = (page, name) => page.click(`.side [data-menu=${name}]`);
-const marked = (page) => page.$$eval('.menu a[aria-current=page]', (as) => as.map((a) => a.dataset.sub).join());
+// Every page: the word it belongs to, the page above it, and the link there that leads to it.
+const PAGES = [
+  ['puzzles', 'practice', 'practice', '#pr-three a[href="#puzzles"]'],
+  ['lines', 'practice', 'practice', '#pr-three a[href="#lines"]'],
+  ['endgames', 'practice', 'practice', '#pr-three a[href="#endgames"]'],
+  ['threats', 'practice', 'puzzles', '.pz-threats'],
+  ['finish', 'practice', 'puzzles', '.pz-finish'],
+  ['library', 'practice', 'puzzles', '.pz-library'],
+  ['masters', 'practice', 'puzzles', '.pz-masters'],
+  ['survival', 'practice', 'puzzles', '.pz-survival'],
+  ['openings', 'practice', 'lines', '.ol-every a'],
+  ['import', 'analysis', 'analysis', '#rv-ways a[href="#import"]'],
+  ['weaknesses', 'you', 'profile', '#yo-more a[href="#weaknesses"]'],
+  ['scorecard', 'you', 'profile', '#yo-more a[href="#scorecard"]'],
+  ['clock', 'you', 'profile', '#yo-more a[href="#clock"]'],
+  ['ratings', 'you', 'profile', '#yo-more a[href="#ratings"]'],
+  ['friends', 'you', 'profile', '#yo-more a[href="#friends"]'],
+  ['which', 'you', 'profile', '#yo-more a[href="#which"]'],
+  ['settings', 'you', 'profile', '#yo-more a[href="#settings"]'],
+  ['how', 'you', 'settings', '#set-nav a[href="#how"]'],
+];
+const WORDS = [['home', 'Today', 'home'], ['practice', 'Practice', 'practice'], ['analysis', 'Your games', 'analysis'], ['you', 'You', 'profile']];
+const shown = (page, v) => page.waitForSelector(`#view-${v}:not([hidden])`);
+const on = (page) => page.$$eval('.side a.on', (as) => as.map((a) => a.dataset.view).join());
 const SHOTS = process.env.SHOTS;
 
-try {
-  /* ---------- A computer ---------- */
-  const { page, ctx } = await open({ width: 1280, height: 800 }, '#home');
+async function walk(size, name) {
+  const { page, ctx } = await open(size, '#home');
   await page.waitForSelector('html.ready');
-  check((await at(page)).shown.length === 0, 'the menus start closed');
-  await word(page, 'practice');
-  let s = await at(page);
-  check(s.open === 'practice' && s.shown.join() === 'menu-practice' && s.expanded === 'true,false' && s.hash === '#home', 'Practice opens its menu and stays on the page');
-  const box = await page.$eval('#menu-practice', (m) => { const r = m.getBoundingClientRect(); return [r.left, r.top, r.width]; });
-  check(box.join() === '0,80,1280', `it is as wide as the page, right under the header (${box})`);
-  check(await page.$$eval('#menu-practice > section', (ds) => ds.length === 3 && ds.every((d) => new Set([...d.querySelectorAll('a:not([hidden])')].map((a) => Math.round(a.getBoundingClientRect().left))).size === 1)), 'its three lists are columns');
-  check(await page.isHidden('#menu-daily'), 'Move of the day is left out when there is none');
-  check(await page.isHidden('.menu-fb'), 'Feedback is in the header here, not twice');
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/practice.png` });
-  await word(page, 'me');
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/you.png` });
-  s = await at(page);
-  check(s.shown.join() === 'menu-me' && s.expanded === 'false,true', 'the menu under your name takes its place');
-  check(await page.$eval('#menu-site + div', (d) => [...d.querySelectorAll('a b')].map((b) => b.textContent).join()) === 'Friends,Settings,How it works', 'it has Friends, Settings and How it works');
-  await word(page, 'me');
-  check((await at(page)).open === null, 'a second click closes it');
-  await word(page, 'practice');
-  await page.mouse.click(640, 700);
-  check((await at(page)).open === null && (await at(page)).hash === '#home', 'a click on the page behind only closes it');
-
-  // Every page in both menus opens, is marked there, and marks its word.
-  for (const name of ['practice', 'me']) {
-    const subs = await page.$$eval(`#menu-${name} a:not([hidden])`, (as) => as.map((a) => a.dataset.sub));
-    check(subs.length === (name === 'practice' ? 7 : 3), `${name} lists ${subs.length} pages`);
-    for (const v of subs) {
-      await word(page, name);
-      await page.click(`#menu-${name} a[data-sub=${v}]`);
-      await page.waitForSelector(`#view-${v}:not([hidden])`);
-      const on = await page.$$eval('.side a.on', (as) => as.map((a) => a.dataset.view).join());
-      check((await at(page)).open === null && await marked(page) === v && on === (name === 'me' ? 'settings' : name), `${name}: ${v} opens, closes the menu and is marked (${on})`);
-    }
+  const tap = (sel) => (size.width < 860 ? page.locator(sel).first().tap() : page.locator(sel).first().click());
+  check(await page.$$eval('.side nav a', (as) => as.map((a) => a.textContent.trim()).join()) === WORDS.map((w) => w[1]).join(), `${name}: four words, and no more`);
+  check(await page.$$eval('.side > *', (els) => els.filter((e) => e.offsetWidth).length) === 2, `${name}: beside them only the site's name`);
+  for (const [word, , view] of WORDS) {
+    await tap(`.side nav a[data-view=${word}]`);
+    await shown(page, view);
+    check(await on(page) === word && await page.locator(`#view-${view} .back:visible`).count() === 0, `${name}: ${word} opens its page, which has nothing above it`);
   }
-  await word(page, 'practice');
-  await page.click('#menu-practice a[data-sub=endgames]');
-  await word(page, 'practice');
-  await page.click('#menu-practice a[data-sub=endgames]');
-  check((await at(page)).open === null, 'picking the page you are on closes the menu too');
+  for (const [view, word, above, sel] of PAGES) {
+    await page.goto(`${URL_}#${above}`);
+    await shown(page, above);
+    await tap(`#view-${above} ${sel}`);
+    await shown(page, view);
+    const back = page.locator(`#view-${view} .back:visible`).first();
+    const box = await back.boundingBox();
+    check(await on(page) === word && await back.getAttribute('href') === `#${above}` && box.height >= 44 && box.x >= 0, `${name}: ${above} leads to ${view}, with ${word} marked and a way back`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${view}.png` });
+    await back[size.width < 860 ? 'tap' : 'click']();
+    await shown(page, above);
+  }
+  check(true, `${name}: every way back works`);
+  // The page an opening has of its own.
+  await page.goto(`${URL_}#lines`);
+  await page.waitForSelector('#view-lines .ol-lists section[aria-label="Your openings"] a.item');
+  await tap('#view-lines .ol-lists section[aria-label="Your openings"] a.item');
+  await page.waitForSelector('#op-one .op');
+  check(await on(page) === 'practice' && await page.getAttribute('#view-openings .back', 'href') === '#lines', `${name}: an opening you play leads to its own page, and back to Openings`);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: which fits the screen`);
+  // At the end of a page about you, the next one.
+  for (const [from, to] of [['weaknesses', 'scorecard'], ['scorecard', 'clock'], ['clock', 'ratings']]) {
+    await page.goto(`${URL_}#${from}`);
+    await shown(page, from);
+    await tap(`#view-${from} .you-next a`);
+    await shown(page, to);
+    check(true, `${name}: ${from} ends with ${to}`);
+  }
+  await ctx.close();
+}
 
-  // The header stays readable: white on black while a menu is open.
-  await page.goto(URL_ + '#profile');
-  check(await page.$$eval('.you-tabs a:not(#x)', (as) => as.filter((a) => a.offsetWidth).map((a) => a.textContent).join()) === 'Overview,Habits,Tactics,Openings,Clock', 'You is one page with five tabs');
-  await word(page, 'practice');
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.side')).backgroundColor === 'rgb(8, 8, 11)' && [...document.querySelectorAll('.side nav a, .side .me')].every((a) => getComputedStyle(a).color === 'rgb(255, 255, 255)') && getComputedStyle(document.querySelector('nav')).mixBlendMode === 'normal'), 'the header is white on black while a menu is open: ' + await page.evaluate(() => [getComputedStyle(document.querySelector('.side')).backgroundColor, ...[...document.querySelectorAll('.side nav a, .side .me')].map((a) => a.textContent + getComputedStyle(a).color), getComputedStyle(document.querySelector('nav')).mixBlendMode].join(' ')));
-  await page.keyboard.press('Escape');
+try {
+  await Promise.all([walk({ width: 1280, height: 800 }, 'computer'), walk({ width: 390, height: 844 }, 'phone')]);
 
   /* ---------- The keyboard ---------- */
-  await page.goto(URL_ + '#train');
-  await page.focus('nav [data-menu=practice]');
+  const { page, ctx } = await open({ width: 1280, height: 800 }, '#endgames');
+  await page.waitForSelector('html.ready');
+  await page.focus('.side nav a[data-view=home]');
+  await page.keyboard.press('Tab');
+  check(await page.evaluate(() => document.activeElement.dataset.view) === 'practice' && await page.evaluate(() => { const a = document.activeElement, s = [getComputedStyle(a), getComputedStyle(a, '::before')]; return s.some((c) => c.outlineStyle === 'solid'); }), 'Tab goes from word to word, with a frame around the one you are on');
   await page.keyboard.press('Enter');
-  s = await at(page);
-  check(s.open === 'practice' && /^Puzzles/.test(s.focus), 'Enter opens the menu at its first page');
-  await page.keyboard.press('Escape');
-  s = await at(page);
-  check(s.open === null && s.focus === 'Practice', 'Escape closes it and goes back to the word');
-  for (const name of ['practice', 'me']) {
-    await page.focus(`.side [data-menu=${name}]`);
-    const ring = await page.$eval(`.side [data-menu=${name}]`, (a) => {
-      const text = document.createRange(); text.selectNodeContents(a);
-      const box = a.getBoundingClientRect(), b = getComputedStyle(a, '::before'), next = a.nextElementSibling || a.previousElementSibling, n = next.getBoundingClientRect();
-      return { left: -parseFloat(b.left), right: -parseFloat(b.right), line: b.outlineStyle, own: getComputedStyle(a).outlineStyle, start: Math.round(text.getBoundingClientRect().left - box.left), room: next === a.nextElementSibling ? n.left - box.right : box.left - n.right };
-    });
-    check((name === 'me' ? ring.own === 'solid' : ring.line === 'solid' && ring.own === 'none' && ring.left === ring.right && ring.left >= 8 && ring.start === 0 && ring.room > ring.left + 3), `the outline has even space around ${name} and its arrow: ${JSON.stringify(ring)}`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ring-${name}.png`, clip: { x: 0, y: 0, width: 900, height: 90 } });
-  }
-  await page.focus('nav [data-menu=practice]');
-  await page.keyboard.press('Space');
-  check((await at(page)).open === 'practice', 'Space opens it too');
-  await page.keyboard.press('Shift+Tab');
-  s = await at(page);
-  check(s.open === null && s.focus === 'Practice', 'going back from the first page closes it');
+  await shown(page, 'practice');
+  check(await page.locator('.side nav a[aria-current=page]').count() === 1, 'Enter opens it, and a screen reader hears which one is open');
+  await page.goto(`${URL_}#which`);
+  await page.focus('[data-which-time=blitz]');
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
-  check(/^Opening practice/.test((await at(page)).focus), 'Tab walks through the pages');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
-  s = await at(page);
-  check(s.open === null && s.focus === 'Your games', `after the last one it goes on to the next word (${s.focus})`);
-  await word(page, 'me');
-  await page.goBack().catch(() => {});
-  await page.waitForTimeout(200);
-  check((await at(page)).open === null, 'the back button closes the menu');
+  check(await page.evaluate(() => document.activeElement.dataset.whichTime) === 'blitz' && await page.getAttribute('[data-which-time=blitz]', 'aria-pressed') === 'true', 'a pick made with the keyboard keeps its place');
+  await page.goto(`${URL_}#week`);
+  await shown(page, 'profile');
+  check(true, 'the old address of Your week still works');
   await ctx.close();
 
-  /* ---------- Smaller windows ---------- */
-  for (const w of [1100, 870]) {
-    const t = await open({ width: w, height: 700 }, '#home');
-    await t.page.waitForSelector('html.ready');
-    for (const name of ['practice', 'me']) {
-      await word(t.page, name);
-      const r = await t.page.$eval(`#menu-${name}`, (m) => ({ bottom: m.getBoundingClientRect().bottom, over: [...m.querySelectorAll('b')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > b.closest('a, button').getBoundingClientRect().right + 1).length }));
-      check(r.bottom <= 700 && !r.over && await t.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} fits a ${w}px window (${Math.round(r.bottom)})`);
-    }
-    await t.ctx.close();
-  }
-
-  /* ---------- Phones ---------- */
+  /* ---------- The smallest phones, light and dark ---------- */
   for (const [w, h, dark] of [[390, 844, false], [320, 568, true]]) {
     const p = await open({ width: w, height: h }, '#practice', { dark });
     await p.page.waitForSelector('html.ready');
-    for (const name of ['practice', 'me']) {
-      await p.page.keyboard.press('Escape');
-      await word(p.page, name);
-      const r = await p.page.$eval(`#menu-${name}`, (m) => { const b = m.getBoundingClientRect(), bar = document.querySelector('nav').getBoundingClientRect(); const as = [...m.querySelectorAll('a, button')].filter((a) => a.getClientRects().length).map((a) => a.getBoundingClientRect());
-        return { top: b.top, gap: Math.round(bar.top - b.bottom), wide: as.every((a) => a.left >= 0 && a.right <= innerWidth && a.height >= 44), columns: new Set(as.map((a) => Math.round(a.left))).size }; });
-      check(r.top >= 40 && (name === 'me' ? r.top <= 80 && r.gap > 0 : Math.abs(r.gap) <= 1) && r.wide && r.columns === (name === 'me' ? 1 : 2), `${w}px: ${name === 'me' ? 'your menu opens under your name' : 'practice comes up over the bar, in two columns'}: ${JSON.stringify(r)}`);
-      check(await p.page.evaluate((n) => { const word = document.querySelector(`nav [data-menu=practice]`); const lum = (c) => c.match(/[\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0); return Math.abs(lum(getComputedStyle(word).color) - lum(getComputedStyle(word.closest('nav')).backgroundColor)) > 500; }, name), `${w}px: the bar can be read under it`);
-      if (SHOTS) await p.page.screenshot({ path: `${SHOTS}/${name}-${w}.png` });
-    }
-    await p.page.click('.menu a[data-sub=friends]');
-    await p.page.waitForSelector('#view-friends:not([hidden])');
-    check((await at(p.page)).open === null && await p.page.$eval('.side a.on', (a) => a.dataset.view) === 'settings', `${w}px: a tap opens the page and closes the menu`);
+    const words = await p.page.$$eval('.side nav a', (as) => as.map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.right, r.height]; }));
+    check(words.every(([l, r, tall]) => l >= 0 && r <= w && tall >= 44), `${w}px: every word is easy to tap`);
+    check(await p.page.evaluate(() => { const lum = (c) => c.match(/[\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0), a = document.querySelector('nav a'); return Math.abs(lum(getComputedStyle(a).color) - lum(getComputedStyle(a.closest('nav')).backgroundColor)) > 350; }), `${w}px: and easy to read, ${dark ? 'dark' : 'light'}`);
     await p.ctx.close();
   }
-  const online = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await online.route('https://*.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
-  await online.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  const f = await online.newPage();
-  await f.goto(URL_ + '#endgames');
-  await f.waitForSelector('html.ready');
-  await word(f, 'me');
-  check(await f.evaluate(() => { const at = (s) => document.querySelector(s).getBoundingClientRect(), a = at('.menu-fb b'), h = at('#menu-me a[data-sub=how] b'); return Math.abs(a.left - h.left) <= 1 && a.top > h.top; }), 'on a phone, Feedback is under How it works, on the same line down');
-  await f.click('.menu-fb');
-  check(await f.isVisible('#fb-dialog') && (await at(f)).open === null, 'on a phone, Feedback is in the menu under your name');
-  await online.close();
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {
   console.error(e); ok = false;

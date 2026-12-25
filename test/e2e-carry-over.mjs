@@ -71,9 +71,13 @@ try {
     await page.click('.co .how-calc summary');
     await shot(page, name);
     if (name === 'desktop') {
-      await page.selectOption('#sc-tc', 'rapid');
-      check(await page.locator('.co-row').count() === 0 && /Too early to tell/.test(await text(page, '.co-intro')), 'the time control filter narrows the games compared');
+      await page.goto(`${URL_}#which`);
+      await page.click('[data-which-time=rapid]');
+      await page.goto(`${URL_}#scorecard`);
+      await page.waitForFunction(() => /Too early to tell/.test(document.querySelector('.co-intro')?.textContent || ''));
+      check(await page.locator('.co-row').count() === 0 && /Too early to tell/.test(await text(page, '.co-intro')), 'picking a time control narrows the games compared');
       await shot(page, 'early');
+      await page.evaluate(() => localStorage.removeItem('tactics-trainer.time-pick'));
     }
     await page.goto(`${URL_}#weaknesses`);
     await page.waitForSelector('.co-line');

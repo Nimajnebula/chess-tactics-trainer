@@ -23,9 +23,7 @@ let practice = () => {};
 let report = null;
 
 function view() {
-  const { games: all, puzzles } = yourPlay();
-  const tc = $('ck-tc').value;
-  const games = tc === 'all' ? all : all.filter((g) => g.timeClass === tc);
+  const { games, puzzles } = yourPlay();
   const ids = new Set(games.map((g) => g.id));
   return { games, r: clockReport(games, puzzles.filter((p) => ids.has(p.gameId))) };
 }
@@ -40,18 +38,17 @@ function draw() {
   const { games, r } = view();
   report = r;
   $('ck-stats').innerHTML = '';
-  const none = !yourPlay().games.length;
+  const none = !games.length;
   markEmpty('clock', none);
   if (none) {
     $('ck-title').textContent = 'Clock';
     $('ck-sub').textContent = 'Where your time goes, and which mistakes were rushed.';
-    $('ck-body').innerHTML = emptyHtml('clock', { linked: linkedSites(store.accounts()).length > 0 });
+    $('ck-body').innerHTML = emptyHtml('clock', { picked: !!yourPlay().mine.length, linked: linkedSites(store.accounts()).length > 0 });
     return;
   }
   $('ck-title').textContent = r.n ? clockTitle(r) : 'Clock';
   if (!r.n) {
-    $('ck-sub').textContent = !games.length ? 'You have no games at this time control.'
-      : r.missing.length ? 'Your games were added before clock times were kept, so they are looked up here.'
+    $('ck-sub').textContent = r.missing.length ? 'Your games were added before clock times were kept, so they are looked up here.'
       : r.daily === games.length ? 'All of these are daily games. With days for every move, there is no clock to manage.'
       : 'None of these games came with clock times. Games from Chess.com and Lichess have them; a pasted PGN often doesn\'t.';
     $('ck-body').innerHTML = games.length && !r.missing.length ? '<div class="acts"><a class="btn primary" href="#import">Add games</a></div>' : '';
@@ -155,7 +152,6 @@ async function fill() {
 const lost = (n) => `The clock times of ${plural(n, 'game')} could not be looked up. They are tried again the next time you open the site.`;
 
 export function wireClock() {
-  $('ck-tc').addEventListener('change', () => renderClock());
   $('ck-body').addEventListener('click', (e) => {
     const k = e.target.closest('[data-set]')?.dataset.set;
     const id = e.target.closest('[data-worst]')?.dataset.worst;

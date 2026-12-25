@@ -76,13 +76,15 @@ test('All games saved while it was still the default does not count as a pick', 
   assert.equal(siteView(games, both), 'chesscom');
 }));
 
-test('the five tabs of You each have the switch, and all their parts read the choice', () => {
+test('every page that counts games says which ones, and reads the one choice', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.equal([...html.matchAll(/<div class="seg site-seg" role="group" aria-label="Which account" hidden><\/div>/g)].length, 5);
-  for (const f of ['you-view', 'openings-view', 'profile-view', 'scorecard-view', 'clock-view']) {
+  for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock', 'analysis']) {
+    const at = html.indexOf(`id="view-${v}"`);
+    assert.match(html.slice(at, html.indexOf('</header>', at)), /data-which-at/, v);
+  }
+  assert.doesNotMatch(html, /id="(ck|sc|o)-tc"|site-seg/);
+  for (const f of ['you-view', 'openings-view', 'profile-view', 'scorecard-view', 'clock-view', 'opening-practice-view']) {
     const js = readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8');
     assert.match(js, /yourPlay\(\)/, `${f} reads the choice and counts only your own games`);
   }
-  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /if \(YOU_VIEWS\.includes\(v\)\) siteSwitches\(\);/);
 });

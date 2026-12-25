@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feedbackRow, sendFeedback, deviceText, feedbackDialog, feedbackButton, MAX_MESSAGE } from '../js/feedback.js';
+import { feedbackRow, sendFeedback, deviceText, feedbackDialog, MAX_MESSAGE } from '../js/feedback.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const cfg = { url: 'https://db.test', key: 'sb_publishable_x' };
@@ -48,8 +48,12 @@ test('a refused message is an error, never a silent loss', async () => {
   await assert.rejects(sendFeedback(null, {}));
 });
 test('the form says what goes with the message, and has one main button', () => {
-  assert.match(feedbackDialog, /the page you are on, the position if you are on Puzzles, your browser and, if you are signed in, your account/);
+  assert.match(feedbackDialog, /the page you were on, the position if that was Puzzles, your browser and, if you are signed in, your account/);
   assert.equal(feedbackDialog.match(/class="primary"/g).length, 1);
-  assert.doesNotMatch(feedbackButton, /primary/);
-  assert.match(feedbackButton, /aria-label="Feedback"/);
+  assert.match(read('js/settings-view.js'), /<button type="button" class="set-fb" data-feedback><b>Send feedback<\/b>/);
+});
+test('Settings shows the row only where there is somewhere to send it, and no click elsewhere opens the form', () => {
+  assert.match(read('js/settings-view.js'), /dataset\.canWrite \? '<button/);
+  assert.match(read('js/feedback.js'), /if \(!cfg\) return;[^]*dataset\.canWrite = 'on'/);
+  assert.doesNotMatch(read('js/feedback.js'), /dataset\.feedback/); // <html data-feedback> would make every click one on the button
 });

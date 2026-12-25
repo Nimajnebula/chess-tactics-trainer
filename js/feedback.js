@@ -1,4 +1,4 @@
-// The Feedback button: a short message to whoever runs the site, from any page, signed in or not.
+// Send feedback, in Settings: a short message to whoever runs the site, signed in or not.
 // It goes into a table only the owner can read (supabase/feedback.sql), with what is needed to
 // find a problem again: the page, the position on the Train board and the browser. The form says so.
 import { sharedConfig } from './shared.js';
@@ -26,14 +26,12 @@ export async function sendFeedback(cfg, row, { fetchFn = fetch, token = null } =
   if (!res.ok) throw new Error(`Feedback: HTTP ${res.status}`);
 }
 
-export const feedbackButton = '<button type="button" class="fb txt" data-feedback aria-label="Feedback" title="Feedback"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5h16v11H11l-4.5 4v-4H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Feedback</span></button>';
-
 export const feedbackDialog = `<dialog id="fb-dialog" aria-labelledby="fb-h">
   <form id="fb-form" novalidate>
     <h2 id="fb-h">What should we fix or add?</h2>
     <label>Your message <textarea id="fb-text" rows="5" maxlength="${MAX_MESSAGE}" aria-describedby="fb-msg"></textarea></label>
     <label>Your name (optional) <input type="text" id="fb-name" maxlength="40" autocomplete="off" spellcheck="false"></label>
-    <p class="meta">Sent with it: the page you are on, the position if you are on Puzzles, your browser and, if you are signed in, your account.</p>
+    <p class="meta">Sent with it: the page you were on, the position if that was Puzzles, your browser and, if you are signed in, your account.</p>
     <p class="err" id="fb-msg" role="alert"></p>
     <div class="row"><button type="submit" class="primary" id="fb-send">Send</button><button type="button" id="fb-copy" hidden>Copy message</button><button type="button" data-fb-close>Cancel</button></div>
   </form>
@@ -44,13 +42,11 @@ export const feedbackDialog = `<dialog id="fb-dialog" aria-labelledby="fb-h">
   </div>
 </dialog>`;
 
-// context() -> { name, position }; token() resolves with the player's access token, or null.
+// context() -> { name, page, position }; token() resolves with the player's access token, or null.
 export function initFeedback({ context = () => ({}), token = async () => null, cfg = sharedConfig() } = {}) {
   if (!cfg) return; // a copy of the site without a database has nowhere to send it
   const $ = (id) => document.getElementById(id);
-  $('me-link').insertAdjacentHTML('beforebegin', feedbackButton);
-  $('menu-site').nextElementSibling.insertAdjacentHTML('beforeend', '<button type="button" class="menu-fb" data-feedback><b>Feedback</b> <span>Tell us what to fix</span></button>');
-  $('p-ticks').insertAdjacentHTML('beforebegin', feedbackButton);
+  document.documentElement.dataset.canWrite = 'on'; // Settings shows its row (js/settings-view.js)
   document.body.insertAdjacentHTML('beforeend', feedbackDialog);
   const box = $('fb-dialog');
   let named = false; // the name was typed, so it is not filled in again
@@ -78,7 +74,7 @@ export function initFeedback({ context = () => ({}), token = async () => null, c
     e.preventDefault();
     if ($('fb-send').disabled) return;
     if (!$('fb-text').value.trim()) { say('Write a message first.'); $('fb-text').focus(); return; }
-    const row = feedbackRow({ message: $('fb-text').value, name: $('fb-name').value, page: location.hash || '#home', position: context().position, device: deviceText() });
+    const row = feedbackRow({ message: $('fb-text').value, name: $('fb-name').value, page: context().page || location.hash || '#home', position: context().position, device: deviceText() });
     say('');
     $('fb-send').disabled = true;
     $('fb-send').textContent = 'Sending…';

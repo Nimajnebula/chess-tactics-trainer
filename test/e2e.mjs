@@ -353,19 +353,17 @@ try {
       const row = nav.length === 4 && onScreen && new Set(nav.map((n) => n.top)).size === 1;
       if (w > 860) check(row && nav.every((n) => n.top >= 0 && n.bottom <= 80), `${w}px ${v}: the header has its four words in one row`);
       else check(row && nav[0].bottom > h - 80, `${w}px ${v}: the four words are along the bottom`);
-      const settings = await page.$eval('#me-link', (a) => a.classList.contains('on'));
-      check(nav.filter((n) => n.on).length === (['account', 'how'].includes(v) ? 0 : 1) && settings === ['account', 'how'].includes(v), `${w}px ${v}: exactly one page marked as current`);
+      check(nav.filter((n) => n.on).length === 1, `${w}px ${v}: exactly one of the four is marked as current`);
       check(await page.locator(`#view-${v} h1`).count() === 1, `${w}px ${v}: page header in place`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px ${v}: no sideways scroll`);
     }
   }
   // Every other page is one click from one of the pages in the menu.
   await page.setViewportSize({ width: 1400, height: 860 });
-  for (const [from, sel, to] of [['practice', 'a[data-quad=mine]', 'train'], ['practice', 'a[href="#library"]', 'library'], ['practice', 'a[data-quad=survival]', 'survival'], ['profile', '.you-tabs a[href="#scorecard"]', 'scorecard'], ['profile', '.you-tabs a[href="#clock"]', 'clock'],
-    ['library', '.menu a[data-sub=masters]', 'masters'], ['analysis', '.head-r a', 'import'], ['profile', '.you-tabs a[href="#openings"]', 'openings'], ['home', '.menu a[data-sub=settings]', 'settings'], ['home', '.menu a[data-sub=how]', 'how'], ['home', '.menu a[data-sub=friends]', 'friends']]) {
+  for (const [from, sel, to] of [['practice', 'a[href="#puzzles"]', 'puzzles'], ['puzzles', '#pz-start', 'train'], ['puzzles', 'a[href="#library"]', 'library'], ['puzzles', 'a[href="#survival"]', 'survival'], ['puzzles', 'a[href="#masters"]', 'masters'], ['profile', 'a[href="#scorecard"]', 'scorecard'], ['profile', 'a[href="#clock"]', 'clock'],
+    ['analysis', '.head-r a', 'import'], ['lines', '.ol-every a', 'openings'], ['profile', 'a[href="#settings"]', 'settings'], ['settings', 'a[href="#how"]', 'how'], ['profile', 'a[href="#friends"]', 'friends']]) {
     await page.goto(`http://127.0.0.1:8765/#${from}`);
-    if (sel.startsWith('.menu')) await page.click(`[data-menu=${to === 'masters' ? 'practice' : 'me'}]`);
-    await page.click(sel.startsWith('.menu') ? sel : `#view-${from} ${sel}`);
+    await page.click(`#view-${from} ${sel}`);
     await page.waitForSelector(`#view-${to}:not([hidden])`);
     check(true, `${from} leads to ${to}`);
   }
@@ -428,15 +426,15 @@ try {
   const nextLabel = await page.getAttribute('#home-train .ht-board', 'aria-label');
   check(/to play/.test(nextLabel), 'Today shows the next puzzle: ' + nextLabel);
   check(!(await page.textContent('#view-home')).includes(Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('tactics-trainer.v1'))).puzzles)[0].bestSan), 'Today does not give away an answer');
-  check(await page.$eval('#potw', (e) => !!e.closest('#view-practice')), 'Move of the day sits on Practice');
-  const links = await page.$$eval('.side nav a, .menu a, .you-tabs a', (as) => as.map((a) => a.getAttribute('href')));
-  check(['#profile', '#scorecard', '#openings', '#analysis', '#masters', '#endgames'].every((h) => links.includes(h)), 'the menu links to every report');
+  check(await page.$eval('#potw', (e) => !!e.closest('#view-puzzles')), 'Move of the day sits on Puzzles');
+  const links = await page.$$eval('.side a', (as) => as.map((a) => a.getAttribute('href')));
+  check(['#home', '#practice', '#analysis', '#profile'].every((h) => links.includes(h)) && await page.locator('.side nav a').count() === 4, 'the header is four words: ' + links.join());
   await page.setViewportSize({ width: 1440, height: 900 });
   const first = await page.evaluate(() => ['.ht-board', '#t-acts .btn', '#t-stats'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().bottom)));
   check(first.every((b) => b <= 900) && first[1] <= first[0], `Today fits one screen at 1440x900, with Start beside the board (${first.join(', ')}px)`);
   await page.click('#t-acts a.btn.primary');
   await page.waitForSelector('#puzzle-card .card');
-  check(await page.evaluate(() => location.hash) === '#train' && await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'train', 'Start opens Puzzles');
+  check(await page.evaluate(() => location.hash) === '#train' && await page.isVisible('#view-train'), 'Start opens the first puzzle');
   check(/ of (one|two|three|four|five)$/.test(await page.textContent('#f-name')) && await page.locator('#p-ticks .ticks i').count() >= 1, 'beside the board it says which of today\'s moves this is: ' + await page.textContent('#f-name'));
   check(!/\bdue\b|caught up/i.test(await page.textContent('#view-train')), 'Train page never says due or caught up');
   const boardBottom = await page.$eval('#board', (b) => b.getBoundingClientRect().bottom + scrollY);

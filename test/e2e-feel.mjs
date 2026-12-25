@@ -123,9 +123,10 @@ try {
     await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .pc') && !document.querySelector('#board [data-arrow]'));
     check(true, 'a move in the text goes to its place on the board, and the arrows go');
 
-    check(await page.locator('.side [data-mute]').isVisible() && !await page.locator('.set-line [data-mute]').isVisible(), 'one speaker button, in the top bar');
-    await page.click('.side [data-mute]');
-    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'false', 'it turns the sounds off');
+    const muted = () => page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.prefs') || '{}').sound === 'off');
+    check(await page.locator('[data-mute]').count() === 0, 'no speaker button in the way: sounds are in Settings');
+    await page.keyboard.press('m');
+    check(await muted(), 'M turns the sounds off');
     await page.waitForTimeout(100);
     const quiet = await page.evaluate(() => window.tones);
     await page.click('#p-next');
@@ -135,9 +136,9 @@ try {
     check(await page.evaluate(() => window.tones) === quiet, 'and then a solved puzzle makes none');
     await page.reload();
     await page.waitForSelector('#p-hint');
-    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'false', 'they stay off the next time');
+    check(await muted(), 'they stay off the next time');
     await page.keyboard.press('m');
-    check(await page.getAttribute('.side [data-mute]', 'aria-pressed') === 'true', 'M turns them back on');
+    check(!await muted(), 'M turns them back on');
     await page.goto(`${URL_}#settings/training`);
     await page.waitForSelector('[data-pref="sound"]');
     check(await page.locator('[data-pref="sound"] button, button[data-pref="sound"]').count() >= 2, 'Settings has the same choice');
@@ -171,9 +172,9 @@ try {
 
     /* ---------- You ---------- */
     await page.goto(`${URL_}#profile`);
-    await page.waitForSelector('#pf-chart svg');
-    const box = await page.locator('#pf-chart').boundingBox();
-    check(box.y < 800 && box.x > 400, `the rating graph is beside your week (${Math.round(box.x)}, ${Math.round(box.y)})`);
+    await page.waitForSelector('.yo-weeks');
+    const box = await page.locator('.yo-weeks').boundingBox();
+    check(box.y < 400 && box.x > 400, `the weeks are beside the words about this one (${Math.round(box.x)}, ${Math.round(box.y)})`);
     await page.waitForTimeout(700);
     await shot('you');
     await ctx.close();
@@ -216,7 +217,7 @@ try {
   {
     const { ctx, page, tap, shot } = await open(PHONE, state, '#train', { phone: true });
     await page.waitForSelector('#board [data-sq="d5"] .pc');
-    check(await page.locator('.set-line [data-mute]').isVisible(), 'on a phone Train has the speaker button too');
+    check(await page.locator('#view-train [data-mute]').count() === 0, 'nor on a phone, where the row above the board is for the puzzle');
     await tap('d5', 'c7');
     await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .pc'));
     await page.waitForTimeout(400);

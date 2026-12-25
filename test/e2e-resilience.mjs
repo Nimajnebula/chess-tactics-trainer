@@ -43,9 +43,9 @@ try {
   check(await page2.isVisible('#view-home') && len2 > homeLen * 0.8, `home is still drawn (${len2} of ${homeLen} characters)`);
   check(logged.some((t) => /Could not start Masters/.test(t)), 'the failure is logged by name');
   await page2.click('nav a[data-view="practice"]');
-  await page2.click('.menu a[href="#endgames"]');
+  await page2.click('#pr-three a[href="#endgames"]');
   await page2.waitForSelector('#view-endgames:not([hidden]) .es-row, #view-endgames:not([hidden]) [data-eg]');
-  check(true, 'another page still opens from the menu');
+  check(true, 'another page still opens from Practice');
 
   // 3. An update while the site is open (as from a phone's home screen): it reloads by itself once
   // back at it, but never on a page with a board in play, and only once for each update.

@@ -298,24 +298,28 @@ try {
   await fresh.reload();
   await fresh.waitForSelector('.gl-row');
   check(/against Foe1/.test(await fresh.textContent('.gl-row')) && await fresh.locator('.gl li').count() === 3, 'a linked Lichess account lists its games by itself: ' + (await fresh.textContent('.gl-row')).trim());
-  check(await fresh.locator('#rv-site').count() === 0 && await fresh.isHidden('#rv-user'), 'with one account there is no switch, and no username to type');
+  check(await fresh.locator('#view-analysis .which').count() === 0 && await fresh.isHidden('#rv-user'), 'with one account every game counts, so nothing is said about it, and no username to type');
   await fresh.click('.rv-other summary');
   check(await fresh.isVisible('#rv-user'), 'another player can still be looked up');
 
-  // Both linked: the same switch as You, opening on Chess.com.
+  // Both linked: it opens on Chess.com and says so; the line leads to the one place to change it.
   await fresh.evaluate(() => { const s = JSON.parse(localStorage.getItem('tactics-trainer.v1')); s.accounts.chesscom = { user: 'TestUser', linkedAt: 1 }; localStorage.setItem('tactics-trainer.v1', JSON.stringify(s)); });
   await fresh.reload();
   await fresh.waitForSelector('.gl-row');
-  const pressed = () => fresh.getAttribute('#rv-site [aria-pressed="true"]', 'data-site');
-  check(await pressed() === 'chesscom' && /against (GM )?Rival/.test(await fresh.textContent('.gl-row')), 'with both linked it opens on Chess.com');
-  await fresh.click('#rv-site [data-site="all"]');
+  const counted = async () => (await fresh.textContent('#view-analysis .which-at')).trim();
+  const pick = async (site) => { await fresh.goto('http://127.0.0.1:8768/#which'); await fresh.click(`[data-which-site="${site}"]`); await fresh.goto('http://127.0.0.1:8768/#analysis'); };
+  check(/^Chess\.com games only/.test(await counted()) && /against (GM )?Rival/.test(await fresh.textContent('.gl-row')), 'with both linked it opens on Chess.com');
+  await fresh.click('#view-analysis .which');
+  await fresh.waitForSelector('#view-which:not([hidden]) [data-which-site="all"]');
+  await pick('all');
   await fresh.waitForFunction(() => document.querySelectorAll('.gl li').length === 4);
-  check(true, 'All games mixes both accounts');
-  await fresh.click('#rv-site [data-site="lichess"]');
+  check(true, 'picking both sites mixes both accounts');
+  check(await counted() === '', 'and then nothing is said about it');
+  await pick('lichess');
   await fresh.waitForFunction(() => /Foe1/.test(document.querySelector('.gl-row').textContent));
   await fresh.goto('http://127.0.0.1:8768/#home');
   await fresh.goto('http://127.0.0.1:8768/#analysis');
-  check(await pressed() === 'lichess', 'the pick is remembered');
+  check(/^Lichess games only/.test(await counted()), 'the pick is remembered');
   lichessDown = true;
   await fresh.reload();
   await fresh.waitForSelector('#rv-recent .err');

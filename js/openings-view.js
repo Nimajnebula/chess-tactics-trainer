@@ -1,6 +1,6 @@
 // The Openings screen: results by opening, winning chances after move 15, and why.
 import * as store from './store.js';
-import { emptyHtml, markEmpty } from './empty.js';
+import { emptyHtml, markEmpty, NONE_PICKED } from './empty.js';
 import { linkedSites } from './accounts.js';
 import { isOwn } from './basics.js';
 import { yourPlay } from './your-play.js';
@@ -16,7 +16,8 @@ import { loadBook } from './opening-book.js';
 import { mastersHtml, creditHtml, askedPositions, isAsked } from './master-table.js';
 import { rowsHtml } from './rows.js';
 import { wonText } from './results.js';
-import { startLine, lineHref, partsAt, partsText } from './opening-practice.js';
+import { startLine, lineHref, openingHref, partsAt, partsText, runsOf, runText } from './opening-practice.js';
+import { allDone, learnHref, lessonAt, loadLessons, openingOf, planOf, setupOf } from './opening-lessons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,21 +40,26 @@ export function gameRecord(g, summary) {
 }
 
 let practice = () => {};
-let open = new Set();
-let showAll = false; // the full list stays folded until asked for
 
-export function renderOpenings(onPractice) {
+// arg: 'w' or 'b' for one side, or the key of one opening, which gets a page of its own.
+let one = null; // the key of the opening whose page is open
+export function renderOpenings(onPractice, arg) {
   if (onPractice) practice = onPractice;
+  if (arg !== undefined) one = arg && !['w', 'b'].includes(arg) ? arg : null;
+  $('view-openings').toggleAttribute('data-one', !!one);
+  $('op-one').hidden = !one;
+  $('op-high').hidden = $('op-list').hidden = !!one;
+  if (one) return renderOne();
   // Only your own games and their puzzles: another player's imported games don't count.
-  const { games, puzzles } = yourPlay();
-  const opts = { color: $('o-color').value, level: $('o-level').value, timeClass: $('o-tc').value };
+  const { mine, games, puzzles } = yourPlay();
+  const opts = { color: $('o-color').value, level: $('o-level').value };
   const stats = openingStats(games, puzzles, opts);
   if (!stats.length) {
     $('op-high').innerHTML = '';
     tellPage('Openings', 'Which ones win, and which cost you.');
     const older = !games.length && store.all().some(isOwn);
     markEmpty('openings', !games.length && !older);
-    if (!games.length && !older) { $('op-list').innerHTML = emptyHtml('openings', { linked: linkedSites(store.accounts()).length > 0 }); return; }
+    if (!games.length && !older) { $('op-list').innerHTML = emptyHtml('openings', { picked: !!mine.length, linked: linkedSites(store.accounts()).length > 0 }); return; }
     $('op-list').innerHTML = `<p class="empty">${games.length
       ? 'No games match these filters.'
       : 'Your puzzles were made before the opening report existed. <a href="#import">Import your games again</a> (keep "Skip games already analyzed" on) and each game is checked once more to fill this page in.'}</p>`;
@@ -61,21 +67,10 @@ export function renderOpenings(onPractice) {
   }
   markEmpty('openings', false);
   renderHighlights(stats);
-  if (!showAll) {
-    $('op-list').innerHTML = `<div class="acts op-all-row"><button type="button" id="op-all">Show all ${stats.length} opening${stats.length === 1 ? '' : 's'}</button></div>`;
-    return;
-  }
-  shown = stats;
-  $('op-list').innerHTML = `<div class="op-list-top"><h2>All your openings</h2><button type="button" class="txt u" id="op-fewer">Show fewer</button></div>${stats.map(renderOpening).join('')}`;
-  for (const d of $('op-list').querySelectorAll('details')) {
-    if (open.has(d.dataset.key)) d.open = true;
-    d.addEventListener('toggle', () => { d.open ? open.add(d.dataset.key) : open.delete(d.dataset.key); if (d.open) opened(d); });
-    if (d.open) opened(d);
-  }
+  $('op-list').innerHTML = `<h2>All your openings</h2>${rowsHtml(stats.map((s) => ({ title: s.name, text: `As ${sideName(s.color)}`, end: `${s.wins} of ${s.n} won`, lead: thumb(s), href: openingHref(s.key), cls: 'op-row' })))}`;
 }
 
 const tellPage = (title, text) => { $('op-title').textContent = title; $('op-sub').textContent = text; };
-const played = (s) => `As ${sideName(s.color)}, ${s.n} game${s.n === 1 ? '' : 's'}`;
 
 function wdl(s) {
   const seg = (k, n) => (n ? `<i class="${k}" style="flex-grow:${n}"></i>` : '');
@@ -86,24 +81,24 @@ function wdl(s) {
 const thumb = (s) => { const { fen, lastMove } = positionAfter(s.line); return miniBoardHtml(fen, s.color, lastMove); };
 const meter = (pct, lbl) => `<span class="meter ${tone(pct)}" title="${lbl}"><i style="width:${pct ?? 0}%"></i></span>`;
 
-// The answer first, then the three openings it is about. A row opens that opening in the full list.
+// The answer first, then the three openings it is about. A row opens that opening's page.
 function renderHighlights(stats) {
   const h = highlights(stats), { title, text } = openingsAnswer(h);
   tellPage(title, text);
+  if (stats.length < 4) { $('op-high').innerHTML = ''; return; } // the whole list is as short
   const rows = [['fav', 'You play it most', h.favorite], ['best', 'Your best results', h.best], ['worst', 'Your worst results', h.worst]]
     .filter(([kind, , s]) => s && (kind === 'fav' || s !== h.favorite));
-  $('op-high').innerHTML = rowsHtml(rows.map(([kind, what, s]) => ({ title: s.name, text: `${what}. As ${sideName(s.color)}`, end: `${s.wins} of ${s.n} won`, lead: thumb(s), data: { open: s.key }, cls: `hl ${kind}`, label: `${what}: ${s.name}, ${wonText(s)}. Show details` })));
+  $('op-high').innerHTML = rowsHtml(rows.map(([kind, what, s]) => ({ title: s.name, text: `${what}. As ${sideName(s.color)}`, end: `${s.wins} of ${s.n} won`, lead: thumb(s), href: openingHref(s.key), cls: `hl ${kind}`, label: `${what}: ${s.name}, ${wonText(s)}. Open it` })));
 }
 
-let shown = []; // the openings in the list, to fill in what masters play once one is open
-function opened(d) {
+// The chart, and what masters play, which is only fetched here.
+function opened(d, s) {
   wireChart(d);
   const box = d.querySelector('.op-masters');
-  const s = shown.find((x) => x.key === d.dataset.key);
   if (!box || !s || box.dataset.full) return;
   box.dataset.full = '1';
   Promise.all([loadMasters(), loadBook()]).then(([db, book]) => { box.innerHTML = opMastersHtml(db, book, s); })
-    .catch((e) => { console.warn(e); delete box.dataset.full; box.innerHTML = '<p class="meta">The master games did not load. Close this opening and open it again.</p>'; });
+    .catch((e) => { console.warn(e); delete box.dataset.full; box.innerHTML = '<p class="meta">The master games did not load. Open this page again.</p>'; });
 }
 
 // Your usual line next to what masters play: where you part from them, else where the opening begins.
@@ -119,18 +114,14 @@ export function opMastersHtml(db, book, s, asked = askedPositions()) {
         ${creditHtml(db)}`;
 }
 
-function renderOpening(s) {
+// How it goes in your games: the results, why, the mistakes, what masters play and every game.
+function reportHtml(s) {
   const why = explain(s).map((t) => `<li>${esc(t)}</li>`).join('');
   const repeats = repeatedMistakes(s.games).filter((ps) => isPlayable(ps[0]));
   const firsts = s.games.map(firstMistake).filter(Boolean).filter((p) => p.moveNo <= 20 && isPlayable(p));
   const shown = new Set();
   const mistakes = [...repeats.map((ps) => ps[0]), ...firsts].filter((p) => !shown.has(p.id) && shown.add(p.id)).slice(0, 5);
-  return `<details class="op" data-key="${esc(s.key)}">
-    <summary>
-      <span class="op-name">${thumb(s)}<span><b>${esc(s.name)}</b><small>${played(s)}</small></span></span>
-      <span class="op-score"><b>${s.wins} of ${s.n} won</b></span>
-    </summary>
-    <div class="op-body">
+  return `<div class="op-body">
       <div class="op-facts">
         <div class="op-wdl">${wdl(s)}</div>
         <div class="op-15"><p>${s.at15 == null ? `No game reached move ${AT_MOVE}` : `Winning chances after move ${AT_MOVE}: <b class="${tone(s.at15)}">${s.at15}%</b>`}</p>${s.at15 == null ? '' : meter(s.at15, `Winning chances after move ${AT_MOVE}`)}</div>
@@ -161,8 +152,45 @@ function renderOpening(s) {
           <td data-l="What decided it">${esc(decided(g))}</td>
         </tr>`).join('')}</tbody></table>
       </div>
-    </div>
-  </details>`;
+    </div>`;
+}
+
+// The page of one opening you play: the next lesson or a way to play it, then how it goes in your games.
+function renderOne() {
+  const { mine, games, puzzles } = yourPlay();
+  const find = (gs) => ['family', 'variation'].map((level) => openingStats(gs, puzzles, { level }).find((x) => x.key === one)).find(Boolean);
+  const s = find(games), [color, name] = one.split('|');
+  markEmpty('openings', false);
+  tellPage(s?.name || name || 'Openings', '');
+  $('op-one').innerHTML = '';
+  if (!s) {
+    $('op-one').innerHTML = find(mine) ? NONE_PICKED : `<p class="empty">You have no games with this opening${color === 'b' ? ' as Black' : color === 'w' ? ' as White' : ''}. <a href="#lines">All openings</a></p>`;
+    return;
+  }
+  document.title = `${s.name} | Winning Side`;
+  $('op-sub').textContent = `You ${wonText(s, true)} with it as ${sideName(s.color)}.${s.at15 == null ? '' : s.at15 < 45 ? ' You are often behind by move 15.' : s.at15 >= 55 ? ' You usually come out of the opening better.' : ''}`;
+  $('op-one').innerHTML = `<div class="op-ways"><div>${thumb(s)}</div><div id="op-ways"></div></div><h2>How it goes in your games</h2><div class="op">${reportHtml(s)}</div>`;
+  opened($('op-one').querySelector('.op'), s);
+  ways(s);
+}
+// The lessons and the lines come in after the page: their files are only fetched here.
+async function ways(s) {
+  const key = one;
+  let book = null, learn = null;
+  try { [book] = await Promise.all([loadBook(), loadLessons()]); learn = openingOf(s); } catch (e) { console.warn(e); }
+  const box = $('op-ways');
+  if (one !== key || !box) return;
+  const start = book ? startLine(book, s.name, s.line) : s.line.slice(0, 6), rows = [];
+  let go = ['Practice it', lineHref(s.color, start)];
+  if (learn) {
+    const done = allDone(), plan = planOf(learn, setupOf(learn)), n = plan.filter((x) => done[x.key]).length, next = plan.find((x) => !done[x.key]);
+    if (next) go = [`${n ? 'Next' : 'First'} lesson: ${lessonAt(next.key).lesson.name}`, learnHref(next.key)];
+    rows.push({ title: 'Lessons', text: n ? `${n} of ${plan.length} done` : `${plan.length} short ones`, href: learnHref(learn.id) });
+  }
+  const run = runsOf(s.color, start);
+  rows.push({ title: 'Play it against master replies', text: run ? runText(run) : 'You play your side, they answer like masters do', href: lineHref(s.color, start) },
+    { title: 'Look around', text: 'Try any move, and see what masters play and in which games', href: lineHref(s.color, start, true) });
+  box.innerHTML = `<p class="acts"><a class="btn primary" href="${go[1]}">${esc(go[0])}</a></p>${rowsHtml(rows)}`;
 }
 
 // What strong players teach about this opening: your plan, the well-known mistakes, and whose studies it is from.
@@ -256,19 +284,9 @@ function wireChart(d) {
 }
 
 export function wireOpenings() {
-  for (const id of ['o-color', 'o-level', 'o-tc']) $(id).addEventListener('change', () => renderOpenings());
-  $('op-list').addEventListener('click', (e) => {
+  for (const id of ['o-color', 'o-level']) $(id).addEventListener('change', () => renderOpenings());
+  $('op-one').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]')?.dataset.go;
     if (go) practice(go);
-    if (e.target.closest('#op-all')) { showAll = true; renderOpenings(); }
-    if (e.target.closest('#op-fewer')) { showAll = false; renderOpenings(); $('view-openings').scrollIntoView({ block: 'start' }); }
   });
-  // One of the three at the top opens that opening's details in the full list.
-  const openTile = (e) => {
-    const key = e.target.closest('[data-open]')?.dataset.open;
-    if (!key) return;
-    showAll = true; open.add(key); renderOpenings();
-    [...$('op-list').querySelectorAll('details.op')].find((d) => d.dataset.key === key)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  };
-  $('op-high').addEventListener('click', openTile);
 }

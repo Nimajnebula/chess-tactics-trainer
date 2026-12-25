@@ -84,10 +84,10 @@ try {
   await page.waitForTimeout(250);
   check(await page.evaluate(() => document.documentElement.hasAttribute('data-reviewing') && document.querySelector('.side .brand').getBoundingClientRect().height === 0), 'and the game is still open when you come back');
 
-  // A long name ends in …, inside the screen.
+  // The top line is the site's name alone, and the way back sits under it, inside the screen.
   await page.goto(URL_ + '#library');
-  const me = await page.evaluate(() => { const e = document.getElementById('me-link'); e.textContent = 'a_very_long_username_here'; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { right: r.right, clipped: e.scrollWidth > e.clientWidth, dots: cs.textOverflow, display: cs.display, h: r.height, wide: document.documentElement.scrollWidth }; });
-  check(me.right <= 393 - 19 && me.clipped && me.dots === 'ellipsis' && me.display === 'block' && me.h >= 44 && me.wide <= 393, `a long name ends in … (${JSON.stringify(me)})`);
+  const head = await page.evaluate(() => { const b = document.querySelector('#view-library .back').getBoundingClientRect(); return { items: [...document.querySelectorAll('.side > *')].filter((e) => e.matches('nav') === false && e.offsetWidth).length, top: b.top >= document.querySelector('.side .brand').getBoundingClientRect().bottom, in: b.left >= 0 && b.right <= innerWidth, h: b.height, wide: document.documentElement.scrollWidth }; });
+  check(head.items === 1 && head.top && head.in && head.h >= 44 && head.wide <= 393, `the way back is easy to tap under the site's name (${JSON.stringify(head)})`);
 
   // Tactics from the end of a puzzle: Details closes with the next one, and the words fade out above the buttons.
   await page.goto(URL_ + '#train');
@@ -144,9 +144,9 @@ try {
     }
     return seen.size;
   };
-  for (const v of ['profile', 'scorecard', 'openings', 'lines', 'settings', 'analysis']) {
+  for (const v of ['profile', 'puzzles', 'scorecard', 'openings', 'lines', 'settings', 'analysis']) {
     await p.goto(URL_ + '#' + v);
-    await p.waitForTimeout(400);
+    await p.waitForTimeout(1000); // js/to-top.js sends a short page back to its top until then
     const n = [];
     // Further down than js/to-top.js still corrects.
     for (const y of [120, 210, 333]) { await p.evaluate((to) => scrollTo(0, to), y); n.push(await colors()); }
@@ -158,11 +158,6 @@ try {
   await p.waitForSelector('#pf-boards .pc-board');
   const under3 = await p.$$eval('#pf-boards .pc-board', (bs) => bs.map((b) => { const s = b.querySelector('span'), r = s.getBoundingClientRect(), m = b.getBoundingClientRect(); return { in: r.right <= m.right, dots: getComputedStyle(s).textOverflow, long: s.scrollWidth > s.clientWidth }; }));
   check(under3.length === 3 && under3.every((x) => x.in && x.dots === 'ellipsis') && under3.some((x) => x.long), `long names under the boards end in … (${JSON.stringify(under3)})`);
-  // Ben's own name fits in the bar.
-  const own = await p.evaluate(async () => { const e = document.getElementById('me-link'); e.textContent = 'nimajnebula125'; if (!document.querySelector('.side .fb')) e.insertAdjacentHTML('beforebegin', (await import('./js/feedback.js')).feedbackButton); // it needs the database
-    return [e.scrollWidth, e.clientWidth, Math.round(e.getBoundingClientRect().right)]; });
-  check(own[0] <= own[1] && own[2] <= 373, `a name of 14 letters is whole in the bar (${own})`);
-
   // A dot on the last move is a whole dot.
   await p.goto(URL_ + '#analysis');
   await p.waitForSelector('.gg-turn');
@@ -171,8 +166,8 @@ try {
 
   // An opening is a row now, not a card with two numbers: its result is one line, beside the name and inside the screen.
   await p.goto(URL_ + '#openings');
-  await p.waitForSelector('#op-high .hl em');
-  const results = await p.$$eval('#op-high .hl', (rows) => rows.map((r) => { const e = r.querySelector('em').getBoundingClientRect(), n = r.querySelector('b').getBoundingClientRect(), box = r.getBoundingClientRect(); return [e.height < 30, e.left >= n.right, e.right <= box.right && e.top >= box.top && e.bottom <= box.bottom]; }));
+  await p.waitForSelector('#op-list .op-row em');
+  const results = await p.$$eval('#op-list .op-row', (rows) => rows.map((r) => { const e = r.querySelector('em').getBoundingClientRect(), n = r.querySelector('b').getBoundingClientRect(), box = r.getBoundingClientRect(); return [e.height < 30, e.left >= n.right, e.right <= box.right && e.top >= box.top && e.bottom <= box.bottom]; }));
   check(results.length > 0 && results.every((r) => r.every(Boolean)), `each opening's result lines up beside its name (${JSON.stringify(results)})`);
 
   // Tapping a setup: the yellow frame says which one is picked, and there is no second one.

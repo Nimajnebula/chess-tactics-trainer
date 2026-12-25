@@ -72,7 +72,7 @@ try {
   check(!/Rival5/.test(await text('#fs-body')), 'a game you won is not there');
   check((await saved(page, 'chesscom:g4')).lead?.fen.includes(' w '), 'the position found is kept with the game');
   check(/Finish what you started/.test(await text('#view-finish h1')) && /lost on time/.test(await text('#fs-body')), 'the page says how each one ended');
-  check(await page.locator('.menu a.on b').textContent() === 'Unfinished wins' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is in the Practice menu');
+  check(await page.textContent('#view-finish .back') === 'Puzzles' && await page.getAttribute('#view-finish .back', 'href') === '#puzzles' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is one of the Puzzles');
   await d.shot('list-desktop');
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('.fs-item').length === 4);
@@ -116,10 +116,10 @@ try {
   await page.waitForSelector('.fs-item.done');
   check(await page.locator('.fs-item.done').count() === 2 && /Won in 2 moves/.test(await text('#fs-body')), 'won ones move to their own list');
 
-  await page.goto(URL_ + '#practice');
-  await page.waitForSelector('[data-quad=finish]');
-  check(/2 to win/.test(await page.locator('[data-quad=finish][href="#finish"]').textContent()), 'Practice says how many are left');
-  await d.shot('practice-desktop');
+  await page.goto(URL_ + '#puzzles');
+  await page.waitForSelector('.pz-finish');
+  check(/2 to win/.test(await page.locator('.pz-finish[href="#finish"]').textContent()), 'Puzzles says how many are left');
+  await d.shot('puzzles-desktop');
   await page.goto(URL_ + '#finish/nothing-here');
   check(await page.isVisible('#fs-list') && !await page.isVisible('#fs-play'), 'an unknown game opens the list');
   await d.ctx.close();
