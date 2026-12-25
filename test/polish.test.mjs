@@ -54,8 +54,8 @@ test('on a phone the four words are along the bottom', () => {
 
 test('the Analysis page explains what you get before you pick a game', () => {
   const js = readFileSync(new URL('../js/review-view.js', import.meta.url), 'utf8');
-  assert.match(js, /<section class="how rv-intro"/);
-  assert.match(js, /Every move graded/);
+  assert.match(js, /See what decided each game/);
+  assert.match(js, /sampleGameHtml\(\)/);
 });
 
 test('American spelling in the page text', () => {
@@ -158,7 +158,7 @@ test('the first visit shows its steps, and Analysis its title, without a label r
 test('Today says how many moves are waiting, and where they come from underneath', () => {
   assert.match(html, /<h1 id="t-title">/);
   assert.match(html, /<p class="lede" id="t-sub">/);
-  assert.match(app, /title = todayTitle\(set, me\(\)\);/);
+  assert.match(app, /title = todayTitle\(set, me\(\), /);
   assert.match(app, /line = todayLine\(/);
 });
 
@@ -184,7 +184,7 @@ test('Train keeps its switches in one picker and the rest of the puzzle behind D
   const pick = train.slice(train.indexOf('<details class="pick" id="f-pick">'), train.indexOf('</details>'));
   for (const id of ['f-name', 'f-src', 'f-cat']) assert.match(pick, new RegExp(`id="${id}"`));
   assert.match(pick, /href="#library"/);
-  assert.match(train, /<button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details<\/button>/);
+  assert.match(train, /<button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">More<\/button>/);
   const card = app.slice(app.indexOf("$('puzzle-card').innerHTML = `<div class=\"card cat-"), app.indexOf("$('p-about').innerHTML"));
   assert.doesNotMatch(card, /siteLinks|playersHtml|ratingLine|class="count"/);
 });

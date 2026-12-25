@@ -197,7 +197,7 @@ test('puzzles at your level fill the day only when nothing of your own is left',
 });
 test('one at your level that got away is not promised for tomorrow', () => {
   const p = { ...levelPuzzle(FILE[0]), bestSan: 'Qh7#' };
-  assert.equal(doneText({ ids: [p.id], res: { [p.id]: 0 }, found: 0 }, [p]).line, 'Qh7# got away. New ones are here tomorrow.');
+  assert.equal(doneText({ ids: [p.id], res: { [p.id]: 0 }, found: 0 }, [p]).line, 'New ones are here tomorrow.');
 });
 test('a move whose threat you just spotted waits behind the others', () => {
   const list = [own('a', { spotted: NOW - DAY, date: NOW }), own('b'), own('c')];

@@ -15,6 +15,7 @@ import { ownGamesOnly, importAccounts } from './connect.js';
 import { nameView, bySite } from './sites.js';
 import { byTime, timeView } from './which.js';
 import { dayText } from './lounge.js';
+import { sampleGameHtml } from './sample.js';
 import { costly, costWords, dotAt, fromRecord, graphHtml } from './game-graph.js';
 import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
@@ -86,8 +87,15 @@ export function initReview({ onChange } = {}) {
 
 // Called by the router whenever the Analysis page opens.
 let titlesAsked = false;
-export function showReview(id = null) {
-  if (id) { history.replaceState(null, '', '#analysis'); if (rv?.game.id !== id) { openStored(id); return; } picking = false; }
+// ply: open it right after this move (from a puzzle), instead of at the start.
+export function showReview(id = null, ply = null) {
+  const at = /^\d+$/.test(ply ?? '') ? +ply : null;
+  if (id) {
+    history.replaceState(null, '', '#analysis');
+    if (rv?.game.id !== id) { openStored(id, at); return; }
+    picking = false;
+    if (at != null) { if (rv.solving) stopSolving(); rv.explore = null; rv.ply = Math.min(rv.moves.length, at); }
+  }
   // Load Chess.com's titled-player lists once (saved for a week), then redraw with the badges.
   if (!titlesAsked) {
     titlesAsked = true;
@@ -136,15 +144,6 @@ async function download(site, user) {
 const depthHtml = () => `<label>Analysis <select id="rv-depth">${DEPTH_NAMES.map(([k, label]) => `<option value="${k}"${k === depthPick ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 
 // For someone new, beside the form: what an analysis gives you.
-const introHtml = `<section class="how rv-intro" aria-labelledby="rv-intro-h">
-    <h2 id="rv-intro-h">What you'll get</h2>
-    <ol>
-      <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
-      <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
-      <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
-      <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on Today.</span></li>
-    </ol>
-  </section>`;
 
 function renderPick() {
   const names = myNames();
@@ -154,8 +153,11 @@ function renderPick() {
   const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || (view === 'lichess' ? 'lichess' : 'chesscom');
   const changed = chosen !== src;
   src = chosen;
+  // Nothing here yet, and nobody else's games to look up: what a game gives you, and the way there.
+  const bare = ownGamesOnly() && !view && !loadReviews().length;
   $('rv-pick').innerHTML = `<div id="rv-recent"></div>
-    ${ownGamesOnly() ? view ? '' : '<p class="rv-link">To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>'
+    ${bare ? `<section class="empty-page"><div><h2>See what decided each game</h2><p class="rv-link">Every game becomes one line, with the move that cost you. To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>
+      <div class="acts"><a class="btn primary" href="#account/link">Add my games</a></div></div>${sampleGameHtml()}</section>` : ownGamesOnly() ? view ? '' : '<p class="rv-link">To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>'
       : view || store.games().length ? '' : `<p class="rv-link">To see your own games here each time, <a href="#account/link">link Chess.com or Lichess</a>.</p>`}
     <div class="rv-pick${view ? ' known' : ''}">${ownGamesOnly() ? '' : `<details class="rv-other" id="rv-other"${!view || otherOpen ? ' open' : ''}>
       <summary>${view ? 'Analyze another player\'s game or a PGN' : 'Find a game'}</summary>
@@ -174,7 +176,7 @@ function renderPick() {
         <p class="meta" id="rv-msg" aria-live="polite"></p>
       </form>
     </details>`}
-    ${view || loadReviews().length ? '' : introHtml}</div>
+    ${bare || view || loadReviews().length ? '' : sampleGameHtml()}</div>
     <div id="rv-saved"></div>`;
   renderMine();
 }
@@ -228,6 +230,7 @@ function renderMine() {
 const analyzed = (g) => !!findReview(g.id, depthChoice());
 const speed = (g) => (g.timeClass ? g.timeClass[0].toUpperCase() + g.timeClass.slice(1) : '');
 const whenText = (g) => [speed(g), dayText(g.date)].filter(Boolean).join(', ');
+const sideText = (g) => (g.userColor ? `As ${g.userColor === 'b' ? 'Black' : 'White'}` : '');
 const openingName = (g) => g.opening?.name || decodeURIComponent((g.opening?.url || '').split('/').at(-1) || '').replace(/-?\d+\..*$/, '').replace(/-/g, ' ').trim();
 // How it ended, in words: "by checkmate", "on time". Chess.com and Lichess name these differently.
 const HOW = { checkmated: 'by checkmate', mate: 'by checkmate', timeout: 'on time', outoftime: 'on time', stalemate: 'by stalemate', repetition: 'by repetition', agreed: 'by agreement', insufficient: 'with too few pieces to win', '50move': 'by the 50-move rule', timevsinsufficient: 'on time, with too few pieces to win' };
@@ -278,7 +281,7 @@ function rowHtml(g, i) {
   const known = !!store.game(g.id) || !!findReview(g.id, 0);
   const p = costly(playable(store.all().filter((x) => x.gameId === g.id)));
   const { values, turn } = graphOf(g, p);
-  const graph = graphHtml({ values, turn });
+  const graph = graphHtml({ values, turn, color: g.userColor });
   const res = { win: 'Won', loss: 'Lost', draw: 'Drew' }[resultOf(g)];
   const cost = opening === g.id ? '<b>Opening…</b>' : !known ? 'Not analyzed yet'
     : resultOf(g) === 'win' ? `<span class="gl-good">${workedText(workedIn(g)[0], g.userColor)}</span>${p ? ` <small>But ${esc(moveText(p))} ${costWords(p)}</small>` : ''}`
@@ -286,17 +289,17 @@ function rowHtml(g, i) {
     : resultOf(g) === 'loss' ? howLost(store.game(g.id) || g) : 'No single move cost you much';
   return `<li><button type="button" class="gl-row ${resultOf(g) || ''}" data-recent="${i}">
     <span class="gl-res">${res || 'Open'}</span>
-    <span class="gl-who"><b><span class="sr">against </span>${versusName(g)}</b>${esc(whenText(g))}</span>
+    <span class="gl-who"><b><span class="sr">against </span>${versusName(g)}</b>${esc([sideText(g), whenText(g)].filter(Boolean).join('. '))}</span>
     ${graph || `<span class="gg none">${known ? '' : '<span class="wide">Analyze this game</span><span class="slim">Analyze</span>'}</span>`}
     <span class="gl-cost${known || opening === g.id ? '' : ' gl-new'}">${cost}</span>
   </button></li>`;
 }
 
 // Opening a game that is saved without its moves: they are asked for from its site first.
-async function openStored(id) {
+async function openStored(id, ply = null) {
   const g = recent.find((x) => x.id === id) || store.game(id);
   const kept = loadReviews().find((r) => r.id === id);
-  if (kept) return openGame(kept.game, kept, { atTurn: true });
+  if (kept) return openGame(kept.game, kept, { atTurn: true, ply });
   picking = true;
   opening = id;
   openError = '';
@@ -308,7 +311,7 @@ async function openStored(id) {
     if (opening !== id) return;
     opening = null;
     if ($('view-analysis').hidden) return;
-    openGame(full, null, { atTurn: true });
+    openGame(full, null, { atTurn: true, ply });
   } catch (err) {
     if (opening !== id) return;
     opening = null;
@@ -388,7 +391,7 @@ function pickClick(e) {
 function depthChoice() { return DEPTHS[depthPick] || DEPTHS.standard; }
 
 // atTurn: once the grades are in, go to the move that cost the most (from the games list).
-export async function openGame(game, saved = null, { atTurn = false } = {}) {
+export async function openGame(game, saved = null, { atTurn = false, ply = null } = {}) {
   abort?.abort();
   const depth = saved?.depth || depthChoice();
   const { moves, fens, headers } = gameMoves(game.pgn);
@@ -396,7 +399,7 @@ export async function openGame(game, saved = null, { atTurn = false } = {}) {
   rv = {
     game, moves, fens, headers, depth,
     evals: cached ? cached.evals : [],
-    graded: [], puzzles: [], ply: 0, orient: game.userColor, showBest: true,
+    graded: [], puzzles: [], ply: Math.min(moves.length, ply || 0), orient: game.userColor, showBest: true,
     explore: null, solving: null, running: !cached, atTurn, coach: new Map(), openings: [], lines: null,
   };
   picking = false;
@@ -962,16 +965,18 @@ function renderPanel(cur) {
   // Lichess's performance rating: the opponent's rating, +500 for a win, -500 for a loss.
   const perf = gamePerformance(rv.headers, game);
   const hasPerf = perf.w != null || perf.b != null;
-  // The other way of counting accuracy, next to the one on top.
+  // The other way of counting accuracy waits with the other numbers, so a game has one score.
   const one = (v) => (v == null ? '–' : v.toFixed(1));
   const byLichess = ['w', 'b'].some((c) => accs[c].source !== 'formula' && accs[c].lichess != null);
   const byChesscom = ['w', 'b'].some((c) => accs[c].source === 'formula' && accs[c].value != null) && [white, black].some((p) => p.s.accuracy != null);
-  const table = shown.length || hasCpl || hasPerf ? `<table class="rv-counts"><thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead><tbody>${
+  const head = `<thead><tr><th></th><th>${named(white, 'w')}</th><th>${named(black, 'b')}</th></tr></thead>`;
+  const table = shown.length ? `<table class="rv-counts">${head}<tbody>${
+    shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}</tbody></table>` : '';
+  const more = hasCpl || hasPerf || byLichess || byChesscom ? `<details class="rv-more"${rv.moreOpen ? ' open' : ''}><summary>More numbers</summary><table class="rv-counts">${head}<tbody>${
     hasCpl ? `<tr class="rv-cpl" title="${cplFrom}"><th>Centipawn loss</th><td>${cpl('w') ?? '–'}</td><td>${cpl('b') ?? '–'}</td></tr>` : ''}${
     hasPerf ? `<tr class="rv-cpl rv-perf" title="Lichess's performance rating for one game: the opponent's rating, plus 500 for a win, minus 500 for a loss, the same for a draw"><th>Performance rating</th><td>${perf.w ?? '–'}</td><td>${perf.b ?? '–'}</td></tr>` : ''}${
-    shown.map((k) => `<tr><th><span class="rv-mark g-${k}">${GRADES[k].mark}</span>${GRADES[k].label}</th><td>${white.s.counts[k]}</td><td>${black.s.counts[k]}</td></tr>`).join('')}${
     byLichess ? `<tr class="rv-cpl"><th>Accuracy by Lichess's formula</th><td>${one(accs.w.lichess)}</td><td>${one(accs.b.lichess)}</td></tr>` : ''}${
-    byChesscom ? `<tr class="rv-cpl"><th>Chess.com-style accuracy estimate</th><td>${one(white.s.accuracy)}</td><td>${one(black.s.accuracy)}</td></tr>` : ''}</tbody></table>` : '';
+    byChesscom ? `<tr class="rv-cpl"><th>Chess.com-style accuracy estimate</th><td>${one(white.s.accuracy)}</td><td>${one(black.s.accuracy)}</td></tr>` : ''}</tbody></table></details>` : '';
 
   const puzzles = rv.puzzles.length ? `<div class="rv-puzzles"><h2>Puzzles from this game</h2><ul>${rv.puzzles.map((p) => {
     const st = store.get(p.id);
@@ -1003,7 +1008,7 @@ function renderPanel(cur) {
         ${nextBest ? `<p>Engine line from here: ${esc(nextBest)}</p>` : ''}
         <p>${from}.${game.url ? ` <a href="${esc(game.url)}" target="_blank" rel="noopener">Open it there</a>` : ''}</p>
       </div></section>
-    <section><h2>Move by move</h2>${table}</section>`;
+    ${table || more ? `<section><h2>Move by move</h2>${table}${more}</section>` : ''}`;
   $('rv-graphbox').innerHTML = reviewGraph();
   // Played-vs-best arrows for a graded mistake, when asked.
   if (rv.showPlayed && g?.bestUci && !rv.explore && !rv.solving) {
@@ -1021,7 +1026,7 @@ function reviewGraph() {
   if (rv.evals.filter(Boolean).length < rv.fens.length) return '';
   const p = costly(rv.puzzles);
   const { values, turn } = reviewValues(rv.evals, rv.fens, p?.ply);
-  return graphHtml({ values, turn, id: 'rv-graph', now: rv.ply / Math.max(1, rv.fens.length - 1), label: "White's winning chances through the game. Click to jump to a move." });
+  return graphHtml({ values, turn, id: 'rv-graph', now: rv.ply / Math.max(1, rv.fens.length - 1), color: rv.game.userColor, label: `${rv.game.userColor ? 'Your' : "White's"} winning chances through the game. Click to jump to a move.` });
 }
 
 // Under the mouse, as on Lichess: the move, how it was graded and Stockfish's score after it.
@@ -1036,7 +1041,7 @@ function graphTip(e) {
   const last = rv.fens.length - 1;
   const k = Math.max(0, Math.min(last, Math.round(((e.clientX - r.left) / r.width) * last)));
   const ev = rv.evals[k], turn = rv.fens[k].split(' ')[1], g = k ? rv.graded[k - 1] : null;
-  const dot = dotAt([0, whiteWin(ev, turn)], 0);
+  const dot = dotAt([0, winFor(rv.game.userColor, whiteWin(ev, turn))], 0);
   at.style.left = `${(k / last) * 100}%`;
   at.style.top = `${dot.y}%`;
   const name = g ? `${g.moveNo}${g.color === 'b' ? '\u2026' : '.'} ${g.san}` : 'Start';
@@ -1052,6 +1057,7 @@ function panelClick(e) {
   const master = t.closest('[data-master]');
   if (master) return boardMove(master.dataset.master);
   // The fold with the masters' moves stays the way you left it from move to move.
+  if (t.closest('.rv-more > summary')) { rv.moreOpen = !t.closest('.rv-more').open; return; }
   if (t.closest('.mm-box > summary')) { rv.mmOpen = !t.closest('.mm-box').open; return; }
   const ply = t.closest('[data-ply]');
   if (ply) return goPly(+ply.dataset.ply);

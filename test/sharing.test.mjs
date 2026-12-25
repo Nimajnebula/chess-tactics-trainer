@@ -80,7 +80,7 @@ test('the words count it apart from your games', () => {
 });
 test('only your own moves come back after a miss', () => {
   const miss = (...ps) => doneText({ ids: ps.map((p) => p.id), found: 0, res: Object.fromEntries(ps.map((p) => [p.id, 0])) }, ps).line;
-  assert.equal(miss(other), 'Qh7# got away. New ones are here tomorrow.');
-  assert.equal(miss(own('a'), other), 'Two got away. Yours comes back tomorrow.');
-  assert.equal(miss(own('a'), own('b'), other), 'Three got away. Yours come back tomorrow.');
+  assert.equal(miss(other), 'New ones are here tomorrow.');
+  assert.equal(miss(own('a'), other), 'Yours comes back tomorrow.');
+  assert.equal(miss(own('a'), own('b'), other), 'Yours come back tomorrow.');
 });

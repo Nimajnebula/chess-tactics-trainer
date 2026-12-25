@@ -51,7 +51,8 @@ async function open(viewport, hash, state = null, { sheet = false, noCopy = fals
     await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .bK'), null, { timeout: 15000 });
     await page.waitForTimeout(500);
     await tap('c7', 'a8');
-    await page.waitForSelector('.p-share:visible');
+    await page.waitForSelector('.p-share', { state: 'attached' });
+    await page.click('#p-details'); // Share and Again wait under More
   };
   const text = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
   const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
@@ -106,7 +107,7 @@ try {
     if (name === 'phone') check(/Can you find the best move\?/.test(s.text), 'phone: Share opens the phone\'s own share sheet');
     await page.click('#puzzle-card .acts .btn.primary');
     await page.waitForSelector('#view-account:not([hidden])');
-    check(true, `${name}: Find my moves leads to the first step`);
+    check(true, `${name}: Add my games leads to the first step`);
     await ctx.close();
   }
   // A player with puzzles of their own.
@@ -133,7 +134,8 @@ try {
     await page.waitForSelector('#p-show');
     check(/A friend sent you this one/.test(await text('#puzzle-card')), 'a puzzle from My level can be sent, and names nobody');
     await page.click('#p-show');
-    await page.waitForSelector('.p-share:visible', { timeout: 20000 });
+    await page.waitForSelector('.p-share', { state: 'attached', timeout: 20000 });
+    await page.click('#p-details');
     check((await text('#puzzle-card')).includes(p.bestSan), 'and shows its answer');
     await ctx.close();
   }

@@ -119,10 +119,12 @@ export const placeOf = (k, n) => `${NTH[k] ?? k} of ${lower(n)}`;
 export const setName = (n) => `Today's ${lower(n)}`;
 
 // The headline on Today.
-export function todayTitle(set, name = '') {
+// more: how many steps come after the moves (a threat, an endgame), so the count is the whole session.
+export function todayTitle(set, name = '', more = 0) {
   const who = name ? `, ${name}` : '';
   if (set.finished) return `That's today done${who}`;
-  const k = set.left.length;
+  const k = set.left.length + more;
+  if (more) return set.done ? `${word(k)} left today${who}` : `${word(k)} to solve today${who}`;
   return set.done ? `${word(k)} left to find${who}` : `${word(k)} move${k === 1 ? '' : 's'} to find${who}`;
 }
 
@@ -148,17 +150,23 @@ export function todayLine(puzzles, now = Date.now(), time = minutesText(puzzles.
   return `${line}${back ? ` ${word(back)} you missed before.` : ''}${others ? ' One is from another player.' : ''} ${time}`;
 }
 
+// What happens to the ones that got away. A puzzle that isn't from your own games doesn't come back
+// by itself.
+export function comesBack(gone) {
+  const own = gone.filter((p) => !p.community && !p.level).length;
+  if (!own) return 'New ones are here tomorrow.';
+  if (own === gone.length) return `${own === 1 ? 'It comes' : 'They come'} back tomorrow.`;
+  return `${own === 1 ? 'Yours comes' : 'Yours come'} back tomorrow.`;
+}
+
 // When the set is finished: "Four of five.", then what happens to the ones that got away.
 export function doneText(set, puzzles) {
   const n = set.ids.length;
   const gone = puzzles.filter((p) => set.res[p.id] === 0);
-  const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${set.found ? word(set.found) : 'None'} of ${lower(n)}.`;
-  const names = gone.map((p) => p.bestSan).filter(Boolean);
-  // A puzzle that isn't from your own games doesn't come back by itself.
-  const line = gone.length && gone.every((p) => p.community) ? `${gone.length === 1 ? names[0] || 'One' : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]}` : word(gone.length)} got away. New ones are here tomorrow.`
-    : !gone.length ? 'Nothing got away. New ones are here tomorrow.'
-    : gone.length === 1 ? `${names[0] || 'One'} got away. It comes back tomorrow.`
-    : gone.length === 2 && names.length === 2 && !gone.some((p) => p.community) ? `${names[0]} and ${names[1]} got away. They come back tomorrow.`
-    : `${word(gone.length)} got away. ${!gone.some((p) => p.community) ? 'They come' : gone.filter((p) => !p.community).length === 1 ? 'Yours comes' : 'Yours come'} back tomorrow.`;
+  // A day when nothing was found isn't scored: these are the ones to learn.
+  if (!set.found && gone.length) return { head: `${word(n)} to learn.`, line: comesBack(gone) };
+  const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${word(set.found)} of ${lower(n)}.`;
+  // Never which move: the ones that got away are played again.
+  const line = gone.length ? `${word(gone.length)} got away. ${comesBack(gone)}` : 'Nothing got away. New ones are here tomorrow.';
   return { head, line };
 }

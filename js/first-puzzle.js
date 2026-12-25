@@ -23,7 +23,7 @@ export function firstStep(fen, step, uci) {
 }
 
 const WORDS = {
-  start: ['White can mate in two', 'Black just took your queen. You are White, and it is your move.'],
+  start: ['Turn your own mistakes into puzzles', 'Winning Side finds the moves you missed in your Chess.com and Lichess games. This is what one feels like: you are White, and there is a mate in two.'],
   next: ['That\'s it. One more', 'The king had only one square to go to. Now finish it.'],
   done: ['Checkmate', 'You gave up the queen and mated with three small pieces. Somewhere in your own games there is a move like that, and Winning Side finds it.'],
   shown: ['That was the mate', 'It is easy to miss in a real game. Somewhere in your own games there is a move like that, and Winning Side finds it.'],
@@ -46,8 +46,8 @@ export function mountFirst(box, { account = true } = {}) {
 
   function acts() {
     $('fp-acts').innerHTML = over
-      ? `<a class="btn primary" href="#account/link">Find mine</a><button type="button" class="txt" data-fp="again">Play it again</button>${account ? '<a class="txt" href="#account/sign-in">Sign in</a>' : ''}`
-      : `<button type="button" class="txt" data-fp="hint">Hint</button><button type="button" class="txt" data-fp="show">Show me</button><a class="txt" href="#account/link">Skip to my games</a>${account ? '<a class="txt" href="#account/sign-in">Sign in</a>' : ''}${muteHtml}`;
+      ? `<a class="btn primary" href="#account/link">Add my games</a><button type="button" class="txt" data-fp="again">Play it again</button>${account ? '<a class="txt" href="#account/sign-in">Sign in</a>' : ''}`
+      : `<button type="button" class="txt" data-fp="hint">Hint</button><button type="button" class="txt" data-fp="show">Show me</button><a class="txt" href="#account/link">Add my games</a>${account ? '<a class="txt" href="#account/sign-in">Sign in</a>' : ''}${muteHtml}`;
     drawMute(box);
   }
   function start() {
@@ -132,7 +132,7 @@ export function mountFirst(box, { account = true } = {}) {
     const next = FIRST.solution[step];
     if (act === 'hint') {
       board.set({ marks: { [next.slice(0, 2)]: 'hint' } });
-      say(step ? 'next' : 'start', 'Move the highlighted piece.');
+      say(step ? 'next' : 'start', 'Move the highlighted piece. There is a mate in two.');
       return;
     }
     helped = 'shown';

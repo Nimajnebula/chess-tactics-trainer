@@ -39,10 +39,12 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
-  // How high your color stands, in percent of the window, and which color it is.
+  // How high your color stands, in percent of the window, and which color it is. --nudge, the few
+  // pixels the edge steps aside for words, is left out; it is never more than 110.
   const bar = () => page.evaluate(() => {
-    const i = document.querySelector('.winbar i'), r = i.getBoundingClientRect();
-    return { h: Math.round((100 * (innerHeight - (r.top + scrollY))) / innerHeight), w: Math.round((100 * r.width) / innerWidth), color: getComputedStyle(i).backgroundColor === 'rgb(255, 255, 255)' ? 'white' : 'black' };
+    const i = document.querySelector('.winbar i'), r = i.getBoundingClientRect(), by = parseFloat(getComputedStyle(i).marginTop) || 0;
+    if (Math.abs(by) > 111) throw new Error(`the edge moved ${by}px`);
+    return { h: Math.round((100 * (innerHeight - (r.top - by + scrollY))) / innerHeight), w: Math.round((100 * r.width) / innerWidth), color: getComputedStyle(i).backgroundColor === 'rgb(255, 255, 255)' ? 'white' : 'black' };
   });
   const TOP = () => page.evaluate(() => Math.round(100 - (100 * (innerWidth > 860 ? 96 : 48)) / innerHeight)); // the edge stops under the header
   const num = (p = 'train') => page.evaluate((k) => { const e = document.querySelector(`[data-win="${k}"]`); return e.hidden ? null : parseInt(e.textContent, 10); }, p);
@@ -84,7 +86,10 @@ try {
           const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 1);
           const e = seen('[data-win=train], .wcs')[0]; if (!e) return [];
           const l = e.getBoundingClientRect();
-          return seen('#p-more, #puzzle-card .card > :not(.wcs), #p-facts > *, .set-line > *, #board').filter((e) => { const r = e.getBoundingClientRect(); return r.left < l.right - 1 && r.right > l.left + 1 && r.top < l.bottom - 1 && r.bottom > l.top + 1; }).map((e) => `${tag}: ${e.id || e.className}`);
+          // On a phone the buttons stay at the bottom and the words scroll under them: at the end nothing is under them.
+          const acts = document.querySelector('#puzzle-card .acts');
+          if (acts && getComputedStyle(acts).position === 'sticky') { scrollTo(0, document.body.scrollHeight); const a = acts.getBoundingClientRect().top, b = e.getBoundingClientRect().bottom; scrollTo(0, 0); acts.toggleAttribute('data-clear', b <= a + 1); }
+          return seen('#p-more, #puzzle-card .card > :not(.wcs, [data-clear]), #p-facts > *, .set-line > *, #board').filter((e) => { const r = e.getBoundingClientRect(); return r.left < l.right - 1 && r.right > l.left + 1 && r.top < l.bottom - 1 && r.bottom > l.top + 1; }).map((e) => `${tag}: ${e.id || e.className}`);
         }, `${width}x${height} ${open ? 'open' : 'closed'}`));
       }
     }
@@ -131,13 +136,13 @@ try {
 
   // The rest of the puzzle waits behind Details, and stays open once you open it.
   const about = () => page.evaluate(() => [document.querySelector('#p-about').offsetParent !== null, document.querySelector('#p-details').textContent, document.querySelector('#p-details').getAttribute('aria-expanded')].join());
-  check(await about() === 'false,Details,false', 'the details of a puzzle start closed');
+  check(await about() === 'false,More,false', 'the details of a puzzle start closed');
   check(await page.locator('#puzzle-card .coach').count() === 0, 'nothing is explained before the puzzle is solved');
   await move('b5', 'c7');
   await page.waitForSelector('#p-next');
   check(await page.locator('#board .sq.good[data-sq="c7"]').count() === 1 && await page.$eval('#board .sq.good', (e) => getComputedStyle(e, '::after').backgroundImage.includes('svg')), 'solved: a check mark sits on the square');
   check(await page.$eval('.walnut:has(#board)', (e) => 'won' in e.dataset), 'and a ring opens around the board');
-  check(await about() === 'false,Details,false' && (await page.$$('#p-more .rv-nav button:visible')).length === 2, 'solved, there are two arrows and Details');
+  check(await about() === 'false,More,false' && (await page.$$('#p-more :is(a, button):visible')).length === 1, 'solved, the rest waits under More');
   check(await page.textContent('#puzzle-card .say') === 'Nc7+ wins', 'the big line names the move: ' + await page.textContent('#puzzle-card .say'));
   check(/Kd2\s*23%/.test(await page.textContent('.wcs')) && /Rival/.test(await page.textContent('#p-facts')), 'under it what each move was worth, and above it which game: ' + await page.textContent('.wcs'));
   { const line = await page.textContent('#puzzle-card .status'); check(/comes back|first try/.test(line), 'and one line says whether it comes back: ' + line); }
@@ -145,7 +150,7 @@ try {
   check(/^Nc7\+ forks the king on \w\d and the (rook|queen) on \w\d/.test(await page.textContent('#puzzle-card .coach')), 'solved, the coach says why it is the best move: ' + await page.textContent('#puzzle-card .coach'));
   if (process.env.SHOT_COACH) await page.screenshot({ path: process.env.SHOT_COACH });
   await page.click('#p-details');
-  check(await about() === 'true,Hide details,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
+  check(await about() === 'true,Less,true' && await page.isVisible('#p-ex-tools .ex-line'), 'Details opens the explanation and the analysis');
   check(await num() > 60 && near((await bar()).h, await num()), `the right move keeps the win: ${await num()}`);
   check(await page.$eval('#p-pgn', (e) => getComputedStyle(e).color === getComputedStyle(e.parentElement).color), 'Copy PGN can be read on the bar');
   // Stepping through the line on the analysis board moves it too.

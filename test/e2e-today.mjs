@@ -44,7 +44,7 @@ try {
   /* ---------- Today ---------- */
   await page.goto(URL_);
   await page.waitForSelector('#t-acts .btn');
-  check(await text('#t-title') === 'Five moves to find, TestUser', 'the site opens on today: ' + await text('#t-title'));
+  check(await text('#t-title') === 'Six to solve today, TestUser', 'the site opens on today: ' + await text('#t-title'));
   check(/^From five games you played/.test(await text('#t-sub')), 'and says where they come from: ' + await text('#t-sub'));
   check(await page.locator('.side nav a').count() === 4 && (await text('.side nav')).replace(/ /g, '') === 'TodayPracticeYourgamesYou', 'four words in the menu');
   await page.click('#t-acts .btn');
@@ -59,7 +59,7 @@ try {
   check(await text('#puzzle-card .say') === 'Ra8 is checkmate', 'the big line names the move you found: ' + await text('#puzzle-card .say'));
   // Leave halfway: Today keeps the place.
   await page.goto(URL_ + '#home');
-  check(await text('#t-title') === 'Four left to find, TestUser' && await text('#t-acts .btn') === 'Carry on', 'halfway, Today says what is left: ' + await text('#t-title'));
+  check(await text('#t-title') === 'Five left today, TestUser' && await text('#t-acts .btn') === 'Carry on', 'halfway, Today says what is left: ' + await text('#t-title'));
   await page.reload();
   await page.click('#t-acts .btn');
   await page.waitForSelector('#p-hint');
@@ -81,11 +81,11 @@ try {
   /* ---------- How it went ---------- */
   await page.waitForSelector('#view-done:not([hidden])');
   check(/^Four of five$/.test(await text('#done-body h1')), 'the end of the set: ' + await text('#done-body h1'));
-  check(/That's today done\. One got away, against Rival\d\./.test(await text('#done-body')) && /^Try the \S+ you missed$/.test(await text('#done-body .btn.primary')), 'it says which one got away, with a way to try it again');
+  check(/That's today done\. One got away, against Rival\d\./.test(await text('#done-body')) && /^Retry the puzzle you missed$/.test(await text('#done-body .btn.primary')), 'it says which one got away, with a way to try it again');
   check(await page.locator('.done-list li').count() === 6 && await page.locator('.done-list .found').count() === 4, 'every move of the set is listed, four of them found, and the skipped endgame');
   await page.goto(URL_ + '#home');
   check(/^That's today done/.test(await text('#t-title')), 'Today is done: ' + await text('#t-title'));
-  check(/^Try the \S+ you missed$/.test(await text('#t-acts .btn.primary')), 'and names one thing to do next: ' + await text('#t-acts .btn.primary'));
+  check(/^Retry the puzzle you missed$/.test(await text('#t-acts .btn.primary')), 'and names one thing to do next: ' + await text('#t-acts .btn.primary'));
   await page.reload();
   check(/^That's today done/.test(await text('#t-title')), 'and stays done after a reload');
 

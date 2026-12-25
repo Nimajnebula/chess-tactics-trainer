@@ -1,6 +1,7 @@
 // A whole game as one graph, drawn the way Lichess draws its own: White's winning chances after
-// every move, joined by straight lines, white above the middle and black below it. Always from
-// White's side, whichever color you had. Nothing is smoothed. Pure, so it can be tested in Node.
+// every move, joined by straight lines. In a game of yours you are on top: the line goes up when
+// things go your way, whichever color you had, and the part above the middle has your color.
+// Without a color it is White on top. Nothing is smoothed. Pure, so it can be tested in Node.
 
 export const COSTLY = 10; // points of winning chances a move has to lose to be the costly one
 
@@ -70,9 +71,11 @@ export function dotAt(values, turn) {
 
 // now: how far through the game you are (0 to 1), for going through it move by move.
 // With an id the graph also has room for a label under the mouse.
-export function graphHtml({ values, turn = null, now = null, label = "White's winning chances through the game", id = '' }) {
-  const d = outlines(values);
+export function graphHtml({ values, turn = null, now = null, color = null, label = `${color ? 'Your' : "White's"} winning chances through the game`, id = '' }) {
+  const mine = color === 'b' ? values.map((v) => 100 - v) : values;
+  const d = outlines(mine);
   if (!d) return '';
-  const dot = dotAt(values, turn);
-  return `<span class="gg"${id ? ` id="${id}"` : ''} role="img" aria-label="${label}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="gg-w" d="${d.white}"/><path class="gg-b" d="${d.black}"/><path class="gg-line" d="${d.line}"/></svg><i class="gg-mid"></i>${now == null ? '' : `<i class="gg-now" style="left:${f(now * 100)}%"></i>`}${dot ? `<i class="gg-turn" style="left:clamp(9px,${f(dot.x)}%,calc(100% - 9px));top:${f(dot.y)}%"></i>` : ''}${id ? '<i class="gg-at" hidden></i><span class="gg-tip" hidden></span>' : ''}</span>`;
+  const dot = dotAt(mine, turn);
+  const [up, down] = color === 'b' ? ['gg-b', 'gg-w'] : ['gg-w', 'gg-b'];
+  return `<span class="gg"${id ? ` id="${id}"` : ''} role="img" aria-label="${label}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="${up}" d="${d.white}"/><path class="${down}" d="${d.black}"/><path class="gg-line" d="${d.line}"/></svg><i class="gg-mid"></i>${now == null ? '' : `<i class="gg-now" style="left:${f(now * 100)}%"></i>`}${dot ? `<i class="gg-turn" style="left:clamp(9px,${f(dot.x)}%,calc(100% - 9px));top:${f(dot.y)}%"></i>` : ''}${id ? '<i class="gg-at" hidden></i><span class="gg-tip" hidden></span>' : ''}</span>`;
 }

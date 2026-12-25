@@ -148,8 +148,8 @@ try {
 
   // Analysis: the picker is one column; reviewing, the board comes right under the title.
   await page.goto(URL_ + '#analysis');
-  await page.waitForSelector('.rv-pick');
-  const cols = await page.evaluate(() => new Set([...document.querySelectorAll('.rv-pick > *')].filter((e) => e.offsetWidth).map((e) => Math.round(e.getBoundingClientRect().left))).size);
+  await page.waitForSelector('#rv-pick .sample');
+  const cols = await page.evaluate(() => new Set([...document.querySelectorAll('#rv-pick .empty-page > *')].filter((e) => e.offsetWidth).map((e) => Math.round(e.getBoundingClientRect().left))).size);
   check(cols === 1, 'the Analysis picker is one column on a phone');
   // The import above already said who you are: your games are listed without typing a name.
   await page.waitForSelector('[data-recent="0"]');
@@ -209,7 +209,7 @@ try {
     await page.goto(URL_ + '#home'); await page.waitForSelector('#t-acts .btn');
     await fits('Today shows its board and Start', ['#home-train .mini', '#t-acts .btn']);
     await page.goto(URL_ + '#train'); await page.waitForSelector('#p-hint, #p-next');
-    if (await page.locator('#p-next').count()) await page.click('#p-retry');
+    if (await page.locator('#p-next').count()) await page.keyboard.press('r');
     await fits('Puzzles shows the board, whose move it is and the buttons', ['#board', '#puzzle-card h2', '#puzzle-card .status', '#p-hint', '#p-show']);
     check(await page.$$eval('#view-train .set-line button', (bs) => bs.filter((b) => b.offsetWidth && !b.closest('#f-pick, #f-set')).length) === 0, `${width}x${height}: the row above the board is for the puzzle, with no other buttons in it`);
     await page.goto(URL_ + '#endgames/queen-mate'); await page.waitForSelector('#eg-hint');

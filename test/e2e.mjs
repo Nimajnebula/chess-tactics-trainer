@@ -75,7 +75,9 @@ try {
   check(await page.textContent('#p-about .pz-players .tc') === 'Blitz · 3+2', 'once solved, the time control shows: ' + await page.textContent('#p-about .pz-players .tc'));
 
   // Once solved, the board becomes an analysis board: an evaluation bar, and the line to step through.
-  check(await page.isVisible('#p-ex-bar') && await page.isVisible('#p-ex-tools'), 'after solving, the evaluation bar and analysis tools show');
+  check(await page.isVisible('#p-ex-bar') && await page.isHidden('#p-ex-tools'), 'after solving, the evaluation bar shows, and the analysis tools wait under More');
+  await page.click('#p-details');
+  check(await page.isVisible('#p-ex-tools'), 'More opens them');
   await page.waitForFunction(() => document.querySelector('#p-ex-bar b')?.textContent === '1-0', null, { timeout: 10000 });
   check(true, 'the bar reads 1-0 on the checkmate');
   const exMoves = await page.locator('#p-ex-tools .ex-line .ex-mv').allTextContents();
@@ -88,7 +90,6 @@ try {
   check(/Best line/.test(await page.textContent('#p-ex-tools .ex-best')) && await page.locator('#p-ex-tools .ex-lines li').count() === 1 && /M1\s+Nd5#/.test(await page.textContent('#p-ex-tools .ex-lines li')), 'it shows the best line, with its score: ' + await page.textContent('#p-ex-tools .ex-best'));
   check(await page.getAttribute('#p-ex-tools [data-lines="1"]', 'aria-pressed') === 'true', 'one engine line is the default');
   // Up to five engine lines.
-  await page.click('#p-details');
   await page.click('#p-ex-tools [data-lines="3"]');
   await page.waitForFunction(() => document.querySelectorAll('#p-ex-tools .ex-lines li').length === 3, null, { timeout: 30000 });
   const three = await page.locator('#p-ex-tools .ex-lines li').allTextContents();
@@ -418,7 +419,7 @@ try {
   await page.reload();
   await page.waitForSelector('#home-train .ht-board');
   check(await page.isVisible('#view-home') && await page.$eval('nav a.on', (a) => a.dataset.view) === 'home', 'the site opens on Today');
-  check(/^(One|Two|Three|Four|Five) (moves?|left) to find, TestUser$/.test(await page.textContent('#t-title')), 'Today says how many moves are waiting: ' + await page.textContent('#t-title'));
+  check(/^(One|Two|Three|Four|Five|Six|Seven) (moves? to find|left to find|to solve today|left today), TestUser$/.test(await page.textContent('#t-title')), 'Today says how many moves are waiting: ' + await page.textContent('#t-title'));
   check(/About .* minutes?\./.test(await page.textContent('#t-sub')), 'and where they come from: ' + await page.textContent('#t-sub'));
   check(/^(Start|Carry on)$/.test(await page.textContent('#t-acts .btn')) && await page.locator('#view-home .btn').count() === 1, 'there is one main button: ' + await page.textContent('#t-acts .btn'));
   check(/puzzle rating/.test(await page.textContent('#t-stats')) && await page.locator('#t-stats > p').count() <= 2, 'under it only the days in a row and the rating');

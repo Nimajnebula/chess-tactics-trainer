@@ -26,7 +26,7 @@
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=146f38ab">
+<link rel="stylesheet" href="css/app.css?v=b0b9a609">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -96,7 +96,7 @@
       <aside class="more">
         <div id="p-more" aria-label="About this puzzle" role="group" hidden>
           <div id="p-tools"></div>
-          <button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">Details</button>
+          <button type="button" id="p-details" aria-expanded="false" aria-controls="p-about">More</button>
           <div id="p-about"></div>
         </div>
       </aside>
@@ -344,7 +344,7 @@
     <header class="head hero">
       <div>
         <h1>Where your games turned</h1>
-        <p class="lede"><span class="wide">White's advantage is above the middle, Black's below. </span>The red dot is the move that cost you.</p>
+        <p class="lede"><span class="wide">The line goes up when you are doing better. </span>The red dot is the move that cost you.</p>
         <p class="which-at" data-which-at></p>
       </div>
       <p class="head-r"><span class="wide">New games arrive by themselves. </span><a href="#import">Add games</a></p>
@@ -682,7 +682,7 @@
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=1f6c2cad",
+  "./js/app.js": "./js/app.js?v=0f0a24cb",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
@@ -708,11 +708,11 @@
   "./js/feedback.js": "./js/feedback.js?v=95a52249",
   "./js/finish-view.js": "./js/finish-view.js?v=a62e28e8",
   "./js/finish.js": "./js/finish.js?v=7783dd51",
-  "./js/first-puzzle.js": "./js/first-puzzle.js?v=7b270b4b",
+  "./js/first-puzzle.js": "./js/first-puzzle.js?v=3a4a003a",
   "./js/fresh.js": "./js/fresh.js?v=18f57176",
   "./js/friends-view.js": "./js/friends-view.js?v=6da25459",
   "./js/friends.js": "./js/friends.js?v=ead361b0",
-  "./js/game-graph.js": "./js/game-graph.js?v=72efd2c3",
+  "./js/game-graph.js": "./js/game-graph.js?v=73b72695",
   "./js/game-view.js": "./js/game-view.js?v=72bce326",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
   "./js/how.js": "./js/how.js?v=a18567d6",
@@ -747,27 +747,28 @@
   "./js/opening-practice-view.js": "./js/opening-practice-view.js?v=2cd8a64b",
   "./js/opening-practice.js": "./js/opening-practice.js?v=96d9cc8b",
   "./js/opening-theory.js": "./js/opening-theory.js?v=84136ef8",
-  "./js/openings-view.js": "./js/openings-view.js?v=5b7bae26",
-  "./js/openings.js": "./js/openings.js?v=66d94311",
+  "./js/openings-view.js": "./js/openings-view.js?v=a08e0dca",
+  "./js/openings.js": "./js/openings.js?v=72738fb9",
   "./js/players.js": "./js/players.js?v=0351552c",
   "./js/playout-view.js": "./js/playout-view.js?v=c09f3d9f",
   "./js/playout.js": "./js/playout.js?v=44f98409",
   "./js/practice-log.js": "./js/practice-log.js?v=e7c67f89",
-  "./js/practice-view.js": "./js/practice-view.js?v=a92736da",
+  "./js/practice-view.js": "./js/practice-view.js?v=9b34f345",
   "./js/prefs.js": "./js/prefs.js?v=8a99a493",
-  "./js/profile-view.js": "./js/profile-view.js?v=b3aea89e",
+  "./js/profile-view.js": "./js/profile-view.js?v=4c68341a",
   "./js/profile.js": "./js/profile.js?v=077dcc30",
   "./js/punish.js": "./js/punish.js?v=5ebe71b4",
   "./js/puzzles-view.js": "./js/puzzles-view.js?v=ea373684",
   "./js/rating-view.js": "./js/rating-view.js?v=9ee24ecb",
   "./js/rating.js": "./js/rating.js?v=4eb22f7f",
   "./js/results.js": "./js/results.js?v=b93c7b00",
-  "./js/review-view.js": "./js/review-view.js?v=b43be0c1",
+  "./js/review-view.js": "./js/review-view.js?v=5819ec14",
   "./js/review.js": "./js/review.js?v=5c9dee4e",
   "./js/rows.js": "./js/rows.js?v=36cbed20",
+  "./js/sample.js": "./js/sample.js?v=b8a3b8c0",
   "./js/scorecard-view.js": "./js/scorecard-view.js?v=3f6cda2a",
   "./js/scorecard.js": "./js/scorecard.js?v=e5345c0d",
-  "./js/session.js": "./js/session.js?v=c534521c",
+  "./js/session.js": "./js/session.js?v=d8b96e04",
   "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
   "./js/settings-view.js": "./js/settings-view.js?v=fc76cf74",
   "./js/share-link.js": "./js/share-link.js?v=da2798a4",
@@ -791,7 +792,7 @@
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/to-top.js": "./js/to-top.js?v=793510a2",
-  "./js/today.js": "./js/today.js?v=93726e9f",
+  "./js/today.js": "./js/today.js?v=2cae1ab8",
   "./js/top-bar.js": "./js/top-bar.js?v=64c9b791",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
@@ -800,12 +801,12 @@
   "./js/week.js": "./js/week.js?v=3687caba",
   "./js/what-worked.js": "./js/what-worked.js?v=c368c1fc",
   "./js/which.js": "./js/which.js?v=0bb50d41",
-  "./js/winbar.js": "./js/winbar.js?v=79dc4db7",
+  "./js/winbar.js": "./js/winbar.js?v=97fbb6cb",
   "./js/you-view.js": "./js/you-view.js?v=4b879a7a",
   "./js/your-play.js": "./js/your-play.js?v=a9e20827"
  }
 }
 </script>
-<script type="module" src="js/app.js?v=1f6c2cad"></script>
+<script type="module" src="js/app.js?v=0f0a24cb"></script>
 </body>
 </html>

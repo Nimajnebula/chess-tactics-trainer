@@ -19,8 +19,8 @@ import { saveLast, lastThing } from './last.js';
 import { initTopBar } from './top-bar.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { missedPattern, patternText, week, setGain } from './set-end.js';
-import { todaySet, GUEST_FROM, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName, word, lower } from './today.js';
-import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace } from './session.js';
+import { todaySet, GUEST_FROM, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, comesBack, placeOf, setName, word, lower } from './today.js';
+import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace, thenText } from './session.js';
 import { ENDGAMES, endgameById, nextUp, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
@@ -139,7 +139,8 @@ function route() {
   if (v === 'endgames') showEndgames(arg);
   if (v === 'lines') showLines(arg, rest);
   if (v === 'game') showGame(location.hash, from);
-  if (v === 'analysis') showReview(arg && decodeURIComponent(arg));
+  // #analysis/<game>/<ply> opens the game right after that move: "See the game" on a puzzle.
+  if (v === 'analysis') showReview(arg && decodeURIComponent(arg), rest);
   // #openings/w or #openings/b is the list for one color (a link from Habits), and #openings/<key> one opening.
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
   if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); }, arg ? decodeURIComponent(arg) : '');
@@ -319,15 +320,19 @@ function renderHome() {
   const left = set.left.map(getPuzzle);
   const next = step?.kind === 'moves' ? left[0] : step?.kind === 'threat' ? store.get(step.id) : null;
   const eg = step?.kind === 'endgame' ? endgameById(step.id) : null;
-  const time = step && timeText(day.steps);
+  const time = step && [step.kind === 'moves' ? thenText(day.steps) : '', timeText(day.steps)].filter(Boolean).join(' ');
   const start = day.started ? 'Carry on' : 'Start';
   let title = 'Today', line = '', acts = '';
   if (waiting) { /* a moment later the puzzles are in */ }
   else if (step?.kind === 'moves') {
-    title = todayTitle(set, me());
+    title = todayTitle(set, me(), day.steps.filter((x) => x.kind !== 'moves' && !x.over).length);
     line = todayLine(left, Date.now(), time);
-    if (left.every((p) => p.level)) line = all.length ? `You have found every move from your games for now, so these are Lichess puzzles near your level. ${time}` : `Lichess puzzles near your level, until your own games are in. ${time}`;
-    acts = go('#train', start, ' data-day-start') + (all.length ? other : `${btn('#account/link', 'Find my moves')}${BASICS_BTN}`);
+    // Someone new hears what this is first.
+    if (!all.length && !day.started && !linkedSites(store.accounts()).length) {
+      title = 'Turn your own mistakes into puzzles';
+      line = `Winning Side finds the moves you missed in your Chess.com and Lichess games. Until yours are in, here are ${lower(left.length)} from Lichess. ${time}`;
+    } else if (left.every((p) => p.level)) line = all.length ? `You have found every move from your games for now, so these are Lichess puzzles near your level. ${time}` : `Lichess puzzles near your level, until your own games are in. ${time}`;
+    acts = go('#train', start, ' data-day-start') + (all.length ? other : `${btn('#account/link', 'Add my games')}${BASICS_BTN}`);
   } else if (next) {
     title = stepTitle(step, me());
     line = `From ${next.opponent ? `your game against ${oppText(next)}` : 'one of your games'}. ${time}`;
@@ -335,14 +340,14 @@ function renderHome() {
   } else if (eg) {
     title = stepTitle(step, me());
     line = `${eg.title}. ${goalText(eg)}. ${time}`;
-    acts = go(stepHref(step), start) + (all.length ? other : btn('#account/link', 'Find my moves'));
+    acts = go(stepHref(step), start) + (all.length ? other : btn('#account/link', 'Add my games'));
   } else {
     const { head, line: more } = set.ids.length ? doneText(set, set.ids.map(getPuzzle)) : { head: '', line: 'A new one is here tomorrow.' };
     title = todayTitle({ finished: true }, me());
     line = `${head} ${more}`.trim();
-    const one = missedToday(set, day)[0], pattern = one ? null : missedPattern(all);
+    const missed = missedToday(set, day), one = missed[0], pattern = one ? null : missedPattern(all);
     donePattern = pattern;
-    acts = nextButton(one, pattern) + btn('#done', 'How it went');
+    acts = nextButton(one, pattern, missed.length === 1) + btn('#done', 'How it went');
   }
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
@@ -377,8 +382,8 @@ function missedToday(set, day) {
 }
 // The one thing to do after today: the move that got away, else the kind of move that keeps getting
 // away, else an endgame. Its button says which.
-function nextButton(one, pattern) {
-  if (one?.id) return `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Try ${one.p.bestSan ? `the ${esc(one.p.bestSan)} you missed` : 'the one you missed'}</button>`;
+function nextButton(one, pattern, alone) {
+  if (one?.id) return `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Retry ${alone ? 'the puzzle' : 'a puzzle'} you missed</button>`;
   if (one) return `<a class="btn primary" href="${one.href}">${one.eg ? 'Try the endgame again' : 'Spot the threat you missed'}</a>`;
   if (pattern) return `<button type="button" class="btn primary" data-pattern>Practice ${esc(pattern.name.toLowerCase())}</button>`;
   const eg = nextUp();
@@ -403,22 +408,25 @@ function renderDone() {
   $('done-body').classList.toggle('fresh', fresh);
   if (fresh) playSound('finished');
   const against = one?.p && !one.p.community && !isBasic(one.p) ? oppText(one.p) : '';
+  const back = missed.some((m) => m.p) ? ` ${comesBack(missed.map((m) => m.p).filter(Boolean))}` : '';
   const words = !one ? (found.size ? 'You found every one that got away.' : line)
-    : `${missed.length === 1 ? 'One got away' : `${word(missed.length)} got away`}${against ? `, ${missed.length === 1 ? '' : 'the first '}against ${against.replace(/^vs /, '')}` : ''}.`;
+    : `${missed.length === 1 ? 'One got away' : `${word(missed.length)} got away`}${against ? `, ${missed.length === 1 ? '' : 'the first '}against ${against.replace(/^vs /, '')}` : ''}.${back}`;
   const show = one?.board || (list.length ? [list.at(-1).fen, list.at(-1).userColor, list.at(-1).lastMove] : [new Chess().fen()]);
-  const cta = nextButton(one, pattern);
+  const cta = nextButton(one, pattern, missed.length === 1);
   const rows = list.length + day.steps.filter((x) => x.kind !== 'moves').length;
   const mini = miniBoardHtml(show[0], show[1], show[2] ?? null, { coords: true });
   $('done-body').innerHTML = `<div class="done-l"><div class="say-col"><div class="card">
       <h1 class="say">${esc(head.replace(/\.$/, '')) || 'That\'s today done'}</h1><p class="lede">${head ? 'That\'s today done. ' : ''}${esc(words)}</p>
       ${pattern ? `<p class="lede done-pattern">${esc(patternText(pattern))}</p>` : ''}
-      <div class="nums done-nums">${rating ? `<p><b>${ratingLabel(rating)}${gain != null ? ` <span>${diffLabel(gain)}</span>` : ''}</b>puzzle rating</p>` : ''}
+      <div class="nums done-nums">${rating ? `<p><b>${ratingLabel(rating)}${gain > 0 ? ` <span>${diffLabel(gain)}</span>` : ''}</b>puzzle rating</p>` : ''}
         ${days ? `<p><b>${days} day${days === 1 ? '' : 's'}</b>in a row</p>` : ''}</div>
       <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p>
       <div class="acts">${cta}<a class="txt" href="#home">Done for today</a></div></div></div></div>
     <div class="done-board">${one && !one.href ? `<button type="button" class="ht-board" data-replay="${esc(one.id)}" aria-label="Try the move that got away once more">${mini}</button>` : one ? `<a class="ht-board" href="${one.href}" aria-label="Try it once more">${mini}</a>` : mini}</div>
-    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : p.community ? `${p.players?.[p.userColor]?.name || 'Another player'}'s game` : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
+    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(doneName(set, p))} again"><b>${esc(doneName(set, p))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : p.community ? `${p.players?.[p.userColor]?.name || 'Another player'}'s game` : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
 }
+// A row plays its puzzle again, so one that got away never says its move.
+const doneName = (set, p) => (set.res[p.id] ? moveLabel(p, p.bestSan) : p.moveNo ? `Move ${p.moveNo}` : 'One to retry');
 // The threat and the endgame, under the moves.
 function stepRow(x) {
   const p = x.kind === 'threat' && store.get(x.id);
@@ -971,7 +979,6 @@ function chancesHtml(p) {
 }
 function doneLine(p, { master, cls, alt }) {
   const out = [];
-  if (alt) out.push(`${p.bestSan} was the move we had, and yours is just as good.`);
   if (p.sent) return [...out, sentDone(p)].filter(Boolean).join(' ');
   if (p.friend) return [...out, friendDone(p)].join(' ');
   if (p.level) return out.join(' ') || (cur.clean ? 'Found on the first try.' : 'Not on the first try.');
@@ -1012,9 +1019,17 @@ function coachMore(p) {
   if (!c?.short || (c.short.best === c.best && c.short.played === c.played)) return '';
   return coachWords(c, p.fen, { full: true });
 }
+// What was wrong with the move you played, when the coach has nothing to say about it.
+function yoursLine(p) {
+  if (!isOwn(p) || p.community || p.category === 'brilliant' || !p.playedSan || p.bestWin == null || p.playedWin == null || p.bestWin - p.playedWin < 5) return '';
+  return `Your ${p.playedSan} took your chance from ${p.bestWin}% to ${p.playedWin}%${p.refutationSan ? `, because of ${p.refutationSan}` : ''}.`;
+}
 function coachLine(p) {
   const c = coached.get(p.id);
-  if (c) return coachWords(c, p.fen);
+  if (c) {
+    const said = coachWords(c, p.fen);
+    return !(c.short || c).played && yoursLine(p) ? `${said} ${esc(yoursLine(p))}` : said;
+  }
   // Until Stockfish has answered: what was saved with the puzzle.
   const out = [];
   const idea = ideaOf(p);
@@ -1031,6 +1046,8 @@ function factsHtml(p, master) {
 }
 const speedName = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
+// First what matters: a move of yours that is as good is said before the reason.
+const altLine = (p, alt) => (alt ? `${p.bestSan} was the move we had, and yours is just as good.` : '');
 const nextLabel = () => (retrying ? 'Back to today' : practicing?.friends && !friendsLeft().length ? 'Back to friends' : onToday() && today().finished ? nextWords(session().step) : 'Next puzzle');
 function renderCard() {
   if (playout.active) return playout.render();
@@ -1064,11 +1081,11 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : p.source === 'community' ? `From ${esc(p.players?.[p.userColor]?.name || 'another player')}'s game. Find the best move.` : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt, beat: !master && !cur.starter && p.playedSan }))}</h2>
+    ${done ? `${alt ? `<p>${esc(altLine(p, alt))}</p>` : ''}<p class="coach" aria-live="polite">${coachLine(p)}</p>${chancesHtml(p)}` : ''}
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>
-    ${done ? `<p class="coach" aria-live="polite">${coachLine(p)}</p>${chancesHtml(p)}` : ''}
     ${done && cur.change ? `<p class="gain">Puzzle rating <b>${ratingLabel(store.puzzleRating())}</b> <span>${diffLabel(cur.change.diff)}</span></p>` : ''}
     <div class="acts">
-      ${done ? `${isGuest() ? '<a class="btn primary" href="#account/link">Find my moves</a>' : `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${nextLabel()}</button>`}${canPlayOut(cur.chess) ? '<button type="button" id="p-out" class="txt">Play it out</button>' : ''}${!master && store.game(p.gameId) ? `<a class="txt" href="#analysis/${encodeURIComponent(p.gameId)}">See the game</a>` : ''}`
+      ${done ? `${isGuest() ? '<a class="btn primary" href="#account/link">Add my games</a>' : `<button type="button" id="p-next" class="btn primary" aria-keyshortcuts="N" title="Shortcut: N">${nextLabel()}</button>`}${!master && store.game(p.gameId) ? `<a class="txt" href="#analysis/${encodeURIComponent(p.gameId)}${Number.isInteger(p.ply) ? `/${p.ply + 1}` : ''}">See the game</a>` : ''}`
              : cur.why ? '<button type="button" id="p-back" class="btn primary" aria-keyshortcuts="R" title="Shortcut: R">Try again</button>'
              : (cur.wrong ? '<button type="button" id="p-why" class="txt">Why not?</button>' : '') + '<button type="button" id="p-hint" class="txt" aria-keyshortcuts="H" title="Shortcut: H">Hint</button><button type="button" id="p-show" class="txt">Show me</button>' + (cur.starter || (!isGuest() && queue().length > 1) || (!cur.clean && !isGuest()) ? '<button type="button" id="p-skip" class="txt">Skip</button>' : '')}
     </div>
@@ -1078,7 +1095,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
   setLine();
   // Once it is over: its moves, again, share, and everything else about it behind Details.
   $('p-more').hidden = !done;
-  $('p-tools').innerHTML = done ? '<button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button><button type="button" class="txt p-share">Share</button>' : '';
+  $('p-tools').innerHTML = done ? (canPlayOut(cur.chess) ? '<button type="button" id="p-out" class="txt">Play it out</button>' : '') + '<button type="button" id="p-retry" class="txt" aria-keyshortcuts="R" title="Shortcut: R">Again</button><button type="button" class="txt p-share">Share</button>' : '';
   $('p-about').innerHTML = `${done ? `<p class="coach-full">${coachMore(p)}</p>` : ''}${explain}
     ${story}
     ${done ? '' : `<p class="prompt">${master ? master.prompt : 'Find the best move.'}${userMoves > 1 ? ` (${userMoves} moves)` : ''}${isBasic(p) ? '' : ` <span class="mv">Move ${p.moveNo}</span>`}</p>`}
@@ -1094,7 +1111,7 @@ ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><sp
 function showDetails(open) {
   $('p-more').classList.toggle('open', open);
   $('p-details').setAttribute('aria-expanded', String(open));
-  $('p-details').textContent = open ? 'Hide details' : 'Details';
+  $('p-details').textContent = open ? 'Less' : 'More';
 }
 $('p-details').addEventListener('click', () => showDetails(!$('p-more').classList.contains('open')));
 

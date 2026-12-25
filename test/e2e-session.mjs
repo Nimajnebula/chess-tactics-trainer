@@ -49,10 +49,10 @@ const skipTo = (id) => ({ 'endgames.v1': JSON.stringify({ strength: 'strong', do
 
 async function wholeWay() {
   const { ctx, page, text, tap, marks, title } = await open({ more: { ...THREE, ...skipTo(EASY) } });
-  await title('^Three moves to find, TestUser$');
+  await title('^Five to solve today, TestUser$');
   check(await text('#t-path') === 'MovesThreatEndgame', 'Today shows the three steps: ' + await text('#t-path'));
   check(await marks() === 'now - - - -', 'three moves, a threat and an endgame: ' + await marks());
-  check(/About \w+ minutes\.$/.test(await text('#t-sub')), 'and how long it all takes: ' + await text('#t-sub'));
+  check(/Then a threat and an endgame\. About \w+ minutes\.$/.test(await text('#t-sub')), 'what comes after them, and how long it all takes: ' + await text('#t-sub'));
   check(await page.locator('#view-home .btn.primary').count() === 1, 'with one main button');
   await page.click('#t-acts .btn');
   for (let k = 0; k < 3; k++) {
@@ -107,7 +107,7 @@ async function wholeWay() {
 async function skipping() {
   // Train was left on puzzles at your level: Start still plays today's moves.
   const { ctx, page, text, tap, title } = await open({ state: stateOf([1, 2, 3, 4, 5, 6].map(mate).concat(danger(9, true))), more: { ...THREE, 'train-source': 'level' } });
-  await title('^Three moves');
+  await title('^\\w+ to solve today');
   await page.click('#t-acts .btn');
   await page.waitForSelector('#p-hint');
   check(/First of three/.test(await text('#f-name')) && /^chesscom:/.test(await page.getAttribute('#puzzle-card .card', 'data-id')), 'Start plays today\'s moves even with Train on My level: ' + await text('#f-name'));
@@ -138,8 +138,8 @@ async function olderPuzzles() {
 
 async function noGames() {
   const { ctx, page, text, marks, title, fits } = await open({ state: null, width: 390, height: 844 });
-  await title('^Five moves to find$');
-  check(/Lichess puzzles near your level/.test(await text('#t-sub')), 'without games: ' + await text('#t-sub'));
+  await title('^Turn your own mistakes into puzzles$');
+  check(/here are five from Lichess/.test(await text('#t-sub')), 'without games: ' + await text('#t-sub'));
   check(await text('#t-path') === 'MovesEndgame' && await marks() === 'now - - - - -', 'five moves, then an endgame');
   check(await page.isVisible('#t-acts a[href="#account/link"]') && await text('#t-acts .btn') === 'Start', 'playing comes first, with your own games one click away');
   const btn = await page.locator('#t-acts .btn').boundingBox();
@@ -162,7 +162,7 @@ async function noGames() {
   check(await fits() && await page.evaluate(() => { const a = document.querySelector('#eg-day').getBoundingClientRect(), b = document.querySelector('#eg-board').getBoundingClientRect(); return a.top >= 0 && a.bottom <= b.top + 1; }), 'on a phone the steps sit above the board');
   await page.click('[data-day-skip]');
   await page.waitForSelector('#view-done:not([hidden]) h1');
-  check(/^None of five$/.test(await text('#done-body h1')) && /Five got away/.test(await text('#done-body')) && await page.locator('.done-list li').count() === 6, 'and the end: ' + await text('#done-body .lede'));
+  check(/^Five to learn$/.test(await text('#done-body h1')) && /Five got away/.test(await text('#done-body')) && await page.locator('.done-list li').count() === 6, 'and the end: ' + await text('#done-body .lede'));
   check(await fits(), 'which fits the phone');
   await ctx.close();
 }
