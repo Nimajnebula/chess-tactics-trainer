@@ -371,6 +371,11 @@ try {
   await late.reload();
   await late.waitForSelector('#sync-toast a[href="#account/link"]');
   check(sb.log.filter((x) => /connect_chesscom/.test(x.path)).length === n0, 'but never before the player says the code is saved');
+  await late.click('#sync-toast [data-closes="connect"]');
+  await late.reload();
+  await late.waitForSelector('html.ready');
+  await late.waitForTimeout(2500);
+  check(await late.locator('#sync-toast').count() === 0, 'the reminder to connect, once closed, does not come back');
 
   check(!old.errors.length, 'no page errors for them: ' + old.errors.join(' | '));
   check(!one.errors.length && !two.errors.length, 'no page errors: ' + [...one.errors, ...two.errors].join(' | '));

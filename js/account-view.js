@@ -5,6 +5,7 @@
 // puzzles join the collection.
 
 import * as store from './store.js';
+import { isClosed, setClosed } from './closed.js';
 import { SITES, cleanUsername, linkedSites, dueSites, syncAccounts, summaryText, agoText } from './accounts.js';
 import { lookupPlayer, chessComGames, lichessGames } from './importers.js';
 import { getEngines } from './engine.js';
@@ -97,7 +98,11 @@ export function initAccount(opts = {}) {
   $('acct-check').addEventListener('click', () => runSync({ force: true, loud: true }));
   $('acct-stop').addEventListener('click', stopSync);
   document.body.addEventListener('click', (e) => {
-    if (e.target.closest('[data-toast-close]')) toast(null);
+    if (!e.target.closest('[data-toast-close]')) return;
+    // Closed with the ×, it stays closed. A note about a check that is done has nothing more to say.
+    const about = e.target.closest('[data-closes]')?.dataset.closes;
+    if (about === 'connect' || (about === 'check' && running)) setClosed(about, true);
+    toast(null);
   });
 }
 
@@ -715,7 +720,7 @@ export async function startAccount() {
   let waiting = false;
   try { waiting = !!proving && !!localStorage.getItem(WAIT_KEY); } catch {}
   if (cloud.user && waiting) { startRecheck(); await lookAgain(); }
-  else if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true });
+  else if (cloud.user && cloud.code && !cloud.connections.length && $('view-account').hidden && !isClosed('connect')) toast('To keep adding games, connect your Chess.com or Lichess account.', { connect: true, about: 'connect' });
   renderAccount();
   hooks.onReady();
   await fillNames();
@@ -758,7 +763,9 @@ export async function runSync({ force = false, loud = false, first = 0 } = {}) {
   const started = Date.now();
   const names = dueSites(accounts, started, force).map((s) => SITES[s].name).join(' and ');
   setStatus(`Checking ${names} for new games…`);
-  if (loud) toast(`Checking ${names} for new games…`);
+  if (loud) setClosed('check', false); // asked for by hand
+  const note = (text, opts) => toast(isClosed('check') ? null : text, { ...opts, about: 'check' });
+  if (loud) note(`Checking ${names} for new games…`);
   const saves = store.holdSaves();
   let analysed = 0, puzzles = 0, total = 0;
   check = { state: 'running', done: 0, total: 0, puzzles: 0, found: [], text: '' };
@@ -785,7 +792,7 @@ export async function runSync({ force = false, loud = false, first = 0 } = {}) {
           const text = `Analyzing your new games: ${analysed} of ${total} done, ${puzzles} new puzzle${puzzles === 1 ? '' : 's'}.`;
           check = { ...check, done: analysed, total, puzzles };
           setStatus(text);
-          toast(text);
+          note(text);
           renderSetup();
         };
         progress();
@@ -811,9 +818,10 @@ export async function runSync({ force = false, loud = false, first = 0 } = {}) {
     const text = summaryText(result, puzzles);
     setStatus(text, result.errors.length ? 'err' : '');
     check = { ...check, state: 'done', done: analysed, puzzles, text, error: result.errors.length > 0 && !result.checked.length };
-    if (puzzles) toast(`${text}`, { train: true });
-    else if (loud || result.errors.length) toast(text);
-    else toast(null);
+    if (puzzles) note(text, { train: true });
+    else if (loud || result.errors.length) note(text);
+    else note(null);
+    if (!result.errors.length) setClosed('check', false); // the next new games get a note of their own
     return { ...result, puzzles };
   } catch (err) {
     const text = err?.name === 'AbortError'
@@ -821,7 +829,7 @@ export async function runSync({ force = false, loud = false, first = 0 } = {}) {
       : `The check stopped: ${err?.message || err}`;
     setStatus(text, err?.name === 'AbortError' ? '' : 'err');
     check = { ...check, state: 'done', done: analysed, puzzles, text, error: err?.name !== 'AbortError' };
-    toast(analysed ? text : null);
+    note(analysed ? text : null);
     return null;
   } finally {
     saves.release();
@@ -841,7 +849,7 @@ function setStatus(text, cls = '') {
 }
 
 // A small note in the corner while a check runs on another page. null hides it.
-function toast(text, { train = false, connect = false } = {}) {
+function toast(text, { train = false, connect = false, about = '' } = {}) {
   let el = $('sync-toast');
   // The import step already shows all of this.
   if (!text || (step === 'import' && !$('view-account').hidden)) { el?.remove(); return; }
@@ -853,5 +861,5 @@ function toast(text, { train = false, connect = false } = {}) {
     document.body.append(el);
   }
   el.innerHTML = `<span>${esc(text)}</span>${train ? ' <a href="#train" data-toast-close>Solve them</a>' : ''}${connect ? ' <a href="#account/link" data-toast-close>Connect</a>' : ''}
-    <button type="button" data-toast-close aria-label="Close">×</button>`;
+    <button type="button" data-toast-close${about ? ` data-closes="${about}"` : ''} aria-label="Close">×</button>`;
 }
