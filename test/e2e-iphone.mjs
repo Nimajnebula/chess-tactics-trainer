@@ -193,6 +193,52 @@ try {
   check(await p.evaluate(() => { const c = getComputedStyle(document.querySelector('.winbar i')); return c.transform === 'none' && c.translate === 'none'; }), 'the edge of the bar moves without a layer of its own');
   await app.close();
 
+  // The clock on a real iPhone: the notch is 0px there, and the phone fills the area above the page only when it finds,
+  // 4px below the top, a fixed box of the page's whole width, more than 10px high, with a plain color.
+  for (const colorScheme of ['light', 'dark']) {
+    const real = await browser.newContext({ viewport: { width: 393, height: 793 }, isMobile: true, hasTouch: true, colorScheme, reducedMotion: 'reduce' });
+    await real.addInitScript((s) => { if (!localStorage.getItem('tactics-trainer.v1')) localStorage.setItem('tactics-trainer.v1', s); }, JSON.stringify({ puzzles: { hold: puzzles.hold }, analysed: {}, games, autoCheck: false }));
+    await real.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
+    const q = await real.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    const top = () => q.evaluate(() => {
+      const box = document.querySelector('.clock'); box.style.pointerEvents = 'auto'; // the phone looks past pointer-events
+      const hit = document.elementFromPoint(innerWidth / 2, 4)?.closest('.clock, .top-bar'); box.style.pointerEvents = '';
+      if (!hit) return null;
+      const r = hit.getBoundingClientRect(), cs = getComputedStyle(hit);
+      return { fixed: cs.position === 'fixed', wide: r.width >= innerWidth, high: r.height > 10, solid: /^rgb\(/.test(cs.backgroundColor), color: cs.backgroundColor };
+    });
+    // The page's own color under the box, and any words the box would cover before you scroll.
+    const covered = () => q.evaluate(() => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange(), out = [];
+      for (let n; (n = walk.nextNode());) { if (!n.data.trim() || !n.parentElement.checkVisibility() || n.parentElement.closest('.sr, .top-bar')) continue; range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1 && r.top + r.height * 0.2 < 12 && r.bottom > 0) out.push(n.data.trim().slice(0, 20)); }
+      return out;
+    });
+    const say = [];
+    const look = async (name) => {
+      await q.evaluate(() => scrollTo(0, 0));
+      const start = await top(), words = await covered();
+      await q.evaluate(() => scrollTo(0, 400));
+      await q.waitForTimeout(80);
+      const later = await top();
+      for (const t of [start, later]) if (!t || !t.fixed || !t.wide || !t.high || !t.solid) say.push(`${name}: ${JSON.stringify(t)}`);
+      if (words.length) say.push(`${name} covers ${words}`);
+      return start?.color;
+    };
+    for (const v of ['home', 'profile', 'scorecard', 'openings', 'lines', 'settings', 'analysis', 'endgames', 'library', 'practice']) { await q.goto(URL_ + '#' + v); await q.waitForTimeout(250); await look(v); }
+    // A finished puzzle, played as Black, with everything about it open: Ben's screenshot.
+    await q.goto(URL_ + '#train');
+    await q.waitForSelector('#p-show');
+    await q.click('#p-show');
+    await q.waitForSelector('#p-next');
+    await q.click('#p-details');
+    const color = await look('train');
+    const want = await q.evaluate(() => getComputedStyle(document.querySelector('.winbar')).backgroundColor);
+    check(!say.length, `${colorScheme}: the phone finds a plain box along the top of all 11 pages, over no words${say.length ? ': ' + say.join('; ') : ''}`);
+    check(color === want, `${colorScheme}: beside a board it has the color the page starts with (${color}, ${want})`);
+    await real.close();
+  }
+
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
   await browser.close();
