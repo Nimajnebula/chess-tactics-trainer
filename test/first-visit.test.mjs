@@ -8,7 +8,7 @@ import { theme, setTheme, THEME_KEY, THEMES } from '../js/theme.js';
 import { syncAccounts, playerOn } from '../js/accounts.js';
 import { nameChoices, nameView, setSiteView } from '../js/sites.js';
 import { Cloud } from '../js/cloud.js';
-import { share, fetchAllShared, SHARE_KEY } from '../js/shared.js';
+import { share, fetchAllShared } from '../js/shared.js';
 import { fakeSupabase } from './fake-supabase.mjs';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
@@ -138,20 +138,19 @@ test('signed out, a share carries no sign-in', async () => {
 });
 test('another device still open after the account is deleted stops sharing', async () => {
   const sb = fakeSupabase(), a = await device(sb), other = await device(sb);
-  other.storage.setItem(SHARE_KEY, '1');
   await a.deleteAccount();
   await assert.rejects(other.token({ force: true }));
   assert.equal(other.user, null);
-  assert.equal(other.storage.getItem(SHARE_KEY), null);
+  await assert.rejects(other.token(), /Not signed in/);
+  assert.match(readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), /const canShare = \(\) => !!cloud\.user && /, 'and only a signed-in player shares');
 });
 test('a lost connection does not turn sharing off', async () => {
   const sb = fakeSupabase(), c = await device(sb);
-  c.storage.setItem(SHARE_KEY, '1');
   c.fetch = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(c.token({ force: true }));
-  assert.equal(c.storage.getItem(SHARE_KEY), '1');
+  assert.ok(c.user);
 });
-test('the dialog says what happens to shared puzzles', () => assert.match(html, /puzzles you shared with other players while signed in are deleted too/));
+test('the dialog says what happens to shared puzzles', () => assert.match(html, /puzzles other players got from your games while you were signed in are deleted too/));
 test('nobody can read or write who shared a puzzle', () => {
   const sql = readFileSync(new URL('../supabase/accounts.sql', import.meta.url), 'utf8');
   assert.match(sql, /alter table public\.shared_puzzle_owners enable row level security/);

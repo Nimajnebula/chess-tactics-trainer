@@ -1,7 +1,7 @@
 // Browser test for the move of the day on the Home page: nothing without the shared database,
 // nothing when only dull or master moves were shared, then a pretend shared database (Supabase's REST API, mocked here)
 // that picks from positions players shared from their own games (never master games) and
-// receives a player's best puzzles.
+// receives a player's own puzzles by itself.
 // Run: node test/e2e-daily.mjs   (needs playwright and Chrome; starts python's http.server on :8795)
 import { chromium } from 'playwright';
 import { dayKey, dayLabel } from '../js/daily.js';
@@ -70,18 +70,20 @@ try {
     asked = req.url();
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows) });
   });
-  // Only a master game and dull moves were shared: nothing is featured, but you can put yours forward.
+  // Only a master game and dull moves were shared: nothing is featured.
   const dull = { ...shared, fen: MATE, solution: ['a1a8'], category: 'blunder', themes: [], best_win: 100, played_win: 10, created_at: new Date(now - 2 * 86400000).toISOString() };
   const capture = { ...shared, fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5'], themes: [], best_win: 95, played_win: 20, created_at: new Date(now - 2 * 86400000).toISOString() };
   rows = [masterRow, dull, capture];
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.goto(URL0 + '#puzzles');
   await page.reload();
-  await page.waitForSelector('#potw .potw-card');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(900);
   const t1 = (await page.textContent('#potw')).replace(/\s+/g, ' ');
-  check(/No standout move today/.test(t1) && !(await page.$('#potw [data-solve]')), 'a master game, a mate in one and a plain capture are never featured: ' + t1.slice(0, 120));
-  check(!(await page.$('#potw-share')) && !!(await page.$('#potw a[href="#account/link"]')), 'sharing asks for a connected chess account first');
+  check(!!asked && await page.isHidden('#potw') && !(await page.$('#potw [data-solve]')), 'a master game, a mate in one and a plain capture are never featured: ' + t1.slice(0, 120));
+  await page.goto(URL0 + '#home');
+  await page.waitForTimeout(400);
+  check(posted.length === 0, 'without a connected chess account nothing is shared');
+  await page.goto(URL0 + '#puzzles');
   await page.evaluate(() => {
     localStorage.setItem('tactics-trainer.session', JSON.stringify({ access_token: 'mine', refresh_token: 'r', expires_at: Date.now() + 36e5, user: { id: 'u1', email: 'a@example.com' }, chess: [{ site: 'lichess', user: 'Me' }], code: 'WS-1' }));
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
@@ -91,8 +93,6 @@ try {
     localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));
   });
   await page.reload();
-  await page.waitForSelector('#potw-share');
-  check(true, 'with one connected, the share option is there');
   check(!/SecretRival/.test(t1), 'your own games are not featured');
   check(/category=neq\.master/.test(asked), 'asks the database for players\' games only');
   check(/created_at=gte\.2026-12-22T05/.test(asked) && /created_at=lt\./.test(asked), 'asks for everything shared since the clear-out and before today');
@@ -111,7 +111,6 @@ try {
   const savedPick = await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.daily.v5')));
   const todayKey = dayKey();
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
-  check(posted.length === 0, 'shares nothing before opting in');
 
   // The link goes right to it, on Puzzles.
   await page.goto(URL0 + '#home');
@@ -139,18 +138,19 @@ try {
   await page.waitForSelector('#potw .potw-card');
   check(/Solved/.test(await page.textContent('#potw')), 'the card on Puzzles says solved');
 
-  // 3. Opting in shares the best puzzle, with the players' names but no game link.
-  await page.check('#potw-share');
+  // 3. Your puzzles are shared by themselves, with no box to tick, with the players' names but no game link.
+  check(!(await page.$('#potw input')), 'there is no box to tick');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.shared-ids') || '[]').length === 1);
-  check(posted.length === 1 && posted[0].fen === FORK, 'opting in shares the best puzzle, none from before the clear-out and none from another player\'s game');
+  check(posted.length === 1 && posted[0].fen === FORK, 'your puzzle is shared, none from before the clear-out and none from another player\'s game');
   check(tokens[0] === 'Bearer mine', 'under the account that connected it');
-  check(JSON.stringify(posted).includes('SecretRival'), 'the players\' names are sent with it');
+  check(posted[0].white === 'Me' && posted[0].black === 'SecretRival', 'the players\' names are sent with it');
   check(!JSON.stringify(posted).includes('lichess.org'), 'no game link is sent');
+  await page.goto(URL0 + '#home');
   await page.reload();
-  await page.waitForSelector('#potw-share');
-  await page.waitForTimeout(500);
+  await page.waitForSelector('#t-title');
+  await page.waitForTimeout(700);
   check(posted.length === 1, 'nothing is sent twice');
-  check(await page.isChecked('#potw-share'), 'the choice is remembered');
+  await page.goto(URL0 + '#puzzles');
 
   // 3b. A move of the day shared before names were kept, solved before as well: your own copy
   // of the position names the players, and the saved puzzle picks the names up.

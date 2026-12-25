@@ -477,7 +477,6 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .potw { margin: -8px 0 28px; }
 .potw-card { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; align-items: center; padding: 18px; }
 .potw-done { font-weight: 600; color: var(--good); }
-.potw-share { font-size: var(--t-xs); align-items: flex-start; }
 @media (max-width: 640px) { .potw-card { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 14px; } }
 /* ---------- Puzzles page, lounge style: thumbnails, move swing, learned dots ---------- */
 .stat.learned b { color: var(--warn); }
@@ -778,10 +777,6 @@ input::placeholder, textarea::placeholder { color: var(--field); }
 
 /* ---------- Move of the day ---------- */
 .panel .potw-card { grid-template-columns: 104px minmax(0, 1fr); align-items: start; padding: 16px; gap: 18px; border-radius: 20px; }
-label.check.potw-share { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 2px 10px; margin-top: 6px; padding-top: 10px;
-  border-top: 1px solid var(--line); font-size: var(--t-xs); font-weight: 600; }
-label.check.potw-share input { margin-top: 2px; }
-label.check.potw-share .meta { grid-column: 2; font-size: var(--t-xs); font-weight: 400; }
 
 /* ---------- Puzzles ---------- */
 .tab { border-color: var(--line); }
@@ -1158,8 +1153,6 @@ td.nm small { display: block; font: var(--t-xs)/1.4 "Zalando Sans", sans-serif; 
 }
 /* Your play: the Chess.com / Lichess switch under the tabs */
 .site-seg { margin: 2px 0 14px; }
-/* Move of the day with no standout move to show: just the text and the share option */
-.potw-card.potw-empty, .panel .potw-card.potw-empty { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- Board: dragging and the promotion choice ---------- */
 .board { position: relative; }
@@ -1727,7 +1720,7 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .pr-all { margin: 0; border-top: 1px solid var(--line); }
 .pr-more { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 48px 0 0; }
 .pr-more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-underline-offset: 5px; }
-#potw { margin: 0; padding: 0; background: none; } #potw .potw-card { display: block; height: auto; padding: 0; background: none; } #potw .potw-share { border: 0; padding-top: 0; font-size: var(--t-s); }
+#potw { margin: 0; padding: 0; background: none; } #potw .potw-card { display: block; height: auto; padding: 0; background: none; }
 
 /* ---------- You: what costs you the most, and its positions ---------- */
 #view-profile > .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 60px; }

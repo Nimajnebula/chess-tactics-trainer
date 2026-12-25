@@ -26,7 +26,7 @@
     { const px = () => document.documentElement.style.setProperty('--px', `${1 / (devicePixelRatio || 1)}px`); px(); addEventListener('resize', px); } // one screen pixel, for sharp boards</script>
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zalando-sans-expanded.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=d9fa58c6">
+<link rel="stylesheet" href="css/app.css?v=c1336e7a">
 </head>
 <body>
 <div class="winbar" aria-hidden="true"><i></i></div>
@@ -647,7 +647,7 @@
       <section id="set-delete" aria-labelledby="set-delete-h" data-group="account" hidden>
         <h2 id="set-delete-h">Delete account</h2>
         <div>
-          <p>Erases your account, everything saved in it and the puzzles you shared with other players while signed in, for good. Your games on Chess.com and Lichess are not touched.</p>
+          <p>Erases your account, everything saved in it and the puzzles other players got from your games while you were signed in, for good. Your games on Chess.com and Lichess are not touched.</p>
           <div class="row"><button type="button" id="del-open" class="danger">Delete my account</button></div>
         </div>
       </section>
@@ -656,7 +656,7 @@
       <form id="del-form" novalidate>
         <h2 id="del-h">Delete your account?</h2>
         <p id="del-what"></p>
-        <p>This cannot be undone. If you might want your puzzles later, cancel and copy a backup first. The puzzles you shared with other players while signed in are deleted too; any you shared while signed out stay, because nothing says whose they are.</p>
+        <p>This cannot be undone. If you might want your puzzles later, cancel and copy a backup first. The puzzles other players got from your games while you were signed in are deleted too; any shared while signed out stay, because nothing says whose they are.</p>
         <label>Type <b>delete</b> to confirm <input type="text" id="del-word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="del-error"></label>
         <p class="err" id="del-error" role="alert"></p>
         <div class="row"><button type="submit" id="del-go" class="danger">Delete my account</button><button type="button" id="del-cancel">Cancel</button></div>
@@ -677,11 +677,11 @@
 <script type="importmap">
 {
  "imports": {
-  "./js/account-view.js": "./js/account-view.js?v=8e1c9fbe",
+  "./js/account-view.js": "./js/account-view.js?v=e97fb1b2",
   "./js/accounts.js": "./js/accounts.js?v=7e1b1a5e",
   "./js/analyzer.js": "./js/analyzer.js?v=71992c87",
   "./js/app-install.js": "./js/app-install.js?v=af81746c",
-  "./js/app.js": "./js/app.js?v=b4b0ac4b",
+  "./js/app.js": "./js/app.js?v=1f6c2cad",
   "./js/basics.js": "./js/basics.js?v=8aa15ca7",
   "./js/batch.js": "./js/batch.js?v=56982b81",
   "./js/board.js": "./js/board.js?v=0d393bcf",
@@ -690,13 +690,13 @@
   "./js/carry-over.js": "./js/carry-over.js?v=cb84d458",
   "./js/clock-view.js": "./js/clock-view.js?v=e63359c4",
   "./js/clock.js": "./js/clock.js?v=a7318fe2",
-  "./js/cloud.js": "./js/cloud.js?v=b3c0bef3",
+  "./js/cloud.js": "./js/cloud.js?v=09bfbc5c",
   "./js/coach-links.js": "./js/coach-links.js?v=93ad4f9b",
   "./js/coach.js": "./js/coach.js?v=fa584306",
   "./js/community.js": "./js/community.js?v=f8f54ead",
   "./js/config.js": "./js/config.js?v=cb4ac0c8",
   "./js/connect.js": "./js/connect.js?v=225c7430",
-  "./js/daily.js": "./js/daily.js?v=a8fb4762",
+  "./js/daily.js": "./js/daily.js?v=ea67be83",
   "./js/difficulty.js": "./js/difficulty.js?v=2b3915e5",
   "./js/empty.js": "./js/empty.js?v=a420fea8",
   "./js/endgames-view.js": "./js/endgames-view.js?v=414f8c6e",
@@ -714,7 +714,7 @@
   "./js/game-graph.js": "./js/game-graph.js?v=72efd2c3",
   "./js/game-view.js": "./js/game-view.js?v=9d383c65",
   "./js/glide.js": "./js/glide.js?v=75fd8285",
-  "./js/how.js": "./js/how.js?v=6c2a96ea",
+  "./js/how.js": "./js/how.js?v=a18567d6",
   "./js/importers.js": "./js/importers.js?v=2f4d5b26",
   "./js/last.js": "./js/last.js?v=80a4e677",
   "./js/lesson-texts.js": "./js/lesson-texts.js?v=c074a8d1",
@@ -770,7 +770,7 @@
   "./js/set-end.js": "./js/set-end.js?v=f87f9d73",
   "./js/settings-view.js": "./js/settings-view.js?v=fc76cf74",
   "./js/share-link.js": "./js/share-link.js?v=da2798a4",
-  "./js/shared.js": "./js/shared.js?v=b9172538",
+  "./js/shared.js": "./js/shared.js?v=e978332c",
   "./js/sites.js": "./js/sites.js?v=f872631c",
   "./js/skill-peers.js": "./js/skill-peers.js?v=d1d88f5c",
   "./js/skill-score.js": "./js/skill-score.js?v=649c6701",
@@ -790,7 +790,7 @@
   "./js/threat.js": "./js/threat.js?v=3ed740c9",
   "./js/titles.js": "./js/titles.js?v=b90abc00",
   "./js/to-top.js": "./js/to-top.js?v=793510a2",
-  "./js/today.js": "./js/today.js?v=9496a953",
+  "./js/today.js": "./js/today.js?v=93726e9f",
   "./js/top-bar.js": "./js/top-bar.js?v=64c9b791",
   "./js/uci.js": "./js/uci.js?v=e8c36fc0",
   "./js/vendor/chess.js": "./js/vendor/chess.js?v=76c7c34f",
@@ -805,6 +805,6 @@
  }
 }
 </script>
-<script type="module" src="js/app.js?v=b4b0ac4b"></script>
+<script type="module" src="js/app.js?v=1f6c2cad"></script>
 </body>
 </html>
