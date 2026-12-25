@@ -89,7 +89,7 @@ test('the bar sits behind the page, is hidden from screen readers and respects r
 
 test('your color rises from the bottom of the page as high as your chance', () => {
   assert.match(css, /--edge: max\(calc\(\(100 - var\(--mine\)\) \* 1vh\), 96px\);/);
-  assert.match(css, /\.winbar i \{[^}]*translateY\(var\(--edge\)\)/);
+  assert.match(css, /\.winbar i \{[^}]*inset: var\(--edge\) 0 0/);
   assert.match(css, /\[data-side=w\] \.winbar i \{ background: var\(--side-w\); \}/);
   assert.match(css, /\[data-side=b\] \.winbar i \{ background: var\(--side-b\); \}/);
 });

@@ -103,7 +103,7 @@ function renderHighlights(stats) {
     ${same(h.best) ? '' : tile('best', 'You do best with', h.best, limit)}
     ${same(h.worst) ? '' : tile('worst', 'You do worst with', h.worst, limit)}
   </div>
-  <p class="meta">Click a card for the details. Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
+  <p class="meta">Pick a card for the details. Score counts a win as 1 and a draw as ½. Winning chances come from Stockfish's evaluation after both sides have played ${AT_MOVE} moves, on the same scale Lichess uses: 50% is level.</p>`;
 }
 
 let shown = []; // the openings in the list, to fill in what masters play once one is open

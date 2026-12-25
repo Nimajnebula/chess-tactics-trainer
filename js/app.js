@@ -1802,6 +1802,12 @@ document.addEventListener('click', (e) => {
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
 safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
 safely('Clock strip', () => followTop());
+// After a touch, focus that a page moves by itself shows no frame (css/app.css). A key brings the frame back.
+safely('Touch', () => {
+  const root = document.documentElement;
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') root.dataset.touch = ''; else delete root.dataset.touch; }, { capture: true, passive: true });
+  addEventListener('keydown', () => { delete root.dataset.touch; }, true);
+});
 safely('Feedback', () => initFeedback({
   context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
   token: async () => (cloud.user ? cloud.token() : null),

@@ -74,5 +74,5 @@ export function graphHtml({ values, turn = null, now = null, label = "White's wi
   const d = outlines(values);
   if (!d) return '';
   const dot = dotAt(values, turn);
-  return `<span class="gg"${id ? ` id="${id}"` : ''} role="img" aria-label="${label}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="gg-w" d="${d.white}"/><path class="gg-b" d="${d.black}"/><path class="gg-line" d="${d.line}"/></svg><i class="gg-mid"></i>${now == null ? '' : `<i class="gg-now" style="left:${f(now * 100)}%"></i>`}${dot ? `<i class="gg-turn" style="left:${f(dot.x)}%;top:${f(dot.y)}%"></i>` : ''}${id ? '<i class="gg-at" hidden></i><span class="gg-tip" hidden></span>' : ''}</span>`;
+  return `<span class="gg"${id ? ` id="${id}"` : ''} role="img" aria-label="${label}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="gg-w" d="${d.white}"/><path class="gg-b" d="${d.black}"/><path class="gg-line" d="${d.line}"/></svg><i class="gg-mid"></i>${now == null ? '' : `<i class="gg-now" style="left:${f(now * 100)}%"></i>`}${dot ? `<i class="gg-turn" style="left:clamp(9px,${f(dot.x)}%,calc(100% - 9px));top:${f(dot.y)}%"></i>` : ''}${id ? '<i class="gg-at" hidden></i><span class="gg-tip" hidden></span>' : ''}</span>`;
 }
