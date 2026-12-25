@@ -49,7 +49,7 @@ export function practiceTop({ puzzles = [], games = [], waiting = null, now = Da
   const own = puzzles.filter((p) => !isBasic(p));
   if (!own.length) {
     return { title: 'Your own games come next', text: `Winning Side finds the moves you missed and turns them into puzzles.${waiting ? ' Until then there is always one from Lichess.' : ''}`,
-      cta: 'Find my moves', href: '#account/link', ...(waiting ? { more: ['#train', 'Play this one'] } : {}), boards: [waiting || puzzles[0]].filter(Boolean) };
+      cta: 'Add my games', href: '#account/link', ...(waiting ? { more: ['#train', 'Play this one'] } : {}), boards: [waiting || puzzles[0]].filter(Boolean) };
   }
   const { costs, fix, record } = weekReport({ games, puzzles, now });
   if (costs[0] && fix.length) {

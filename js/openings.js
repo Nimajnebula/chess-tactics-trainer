@@ -218,6 +218,19 @@ export function repeatedMistakes(games) {
 }
 
 // Plain-language findings for one opening group. Returns an array of sentences (HTML-safe text only).
+// One sentence that answers "how does this opening treat me?", before any of the numbers.
+export function verdict(s) {
+  const kinds = s.games.filter((g) => g.result === 'loss').map((g) => lossReason(g).kind), n = (k) => kinds.filter((x) => x === k).length;
+  const won = s.wins / s.n;
+  if (s.n < 3) return `Only ${plural(s.n, 'game')} so far. Play it a few more times to see a pattern.`;
+  if (s.n15 && s.behind15 > s.n15 / 2) return won >= 0.5 ? 'You start out worse, but you win anyway.' : 'The trouble starts in the opening itself.';
+  if (won >= 0.6) return 'This one works for you. Keep playing it.';
+  if (n('early') > kinds.length / 2) return 'An early mistake is what usually costs you.';
+  if (s.n15 && s.ahead15 > s.n15 / 2 && won < 0.5) return 'You get good positions, then let them go.';
+  if (n('later') > kinds.length / 2) return 'You come out fine. The mistakes come later in the game.';
+  return won >= 0.45 ? 'You hold your own here.' : 'You lose more than you win here, for different reasons.';
+}
+
 export function explain(s) {
   const out = [];
   if (s.n15) {

@@ -73,10 +73,11 @@ async function trainPage(viewport, name) {
   await page.waitForFunction(() => document.querySelector('#board [data-sq="d7"] .bK'), null, { timeout: 15000 });
   await page.waitForTimeout(500);
   await tap('c7', 'a8');
-  await page.waitForSelector('#p-out', { timeout: 45000 });
+  await page.waitForSelector('#p-out', { state: 'attached', timeout: 45000 });
   check(true, `${name}: a wrong try and its lesson leave the puzzle solvable`);
 
   /* ---------- Play it out ---------- */
+  await page.click('#p-details'); // Play it out waits under More
   await page.click('#p-out');
   await says('.po-turn', 'to move');
   check(/Now hold it/.test(await text('#puzzle-card')) && await page.locator('#po-stop').count() === 1, `${name}: Play it out sets a goal and can be stopped`);
@@ -89,7 +90,7 @@ async function trainPage(viewport, name) {
   await says('.po-turn', 'move 1|to move');
   check(await page.locator('#board [data-sq="g1"] .wK').count() === 1, `${name}: a move can be taken back`);
   await page.click('#po-stop');
-  await page.waitForSelector('#p-out');
+  await page.waitForSelector('#p-out', { state: 'attached' });
   check(await page.locator('#p-next').count() === 1, `${name}: Stop goes back to the solved puzzle`);
   check(await fits(page), `${name}: nothing sticks out of the page`);
   await ctx.close();
@@ -103,7 +104,8 @@ async function wonOut() {
   const { ctx, page, tap, says, text } = await open(DESK, '#train', JSON.stringify(one));
   await page.waitForSelector('#p-hint');
   await tap('f6', 'f7');
-  await page.waitForSelector('#p-out', { timeout: 45000 });
+  await page.waitForSelector('#p-out', { state: 'attached', timeout: 45000 });
+  await page.click('#p-details'); // Play it out waits under More
   await page.click('#p-out');
   await says('.po-turn', 'to move');
   check(/Now win it/.test(await text('#puzzle-card')), 'a winning position has to be won');

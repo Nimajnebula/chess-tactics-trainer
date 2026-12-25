@@ -20,7 +20,7 @@ import { initTopBar } from './top-bar.js';
 import { emptyHtml, markEmpty } from './empty.js';
 import { missedPattern, patternText, week, setGain } from './set-end.js';
 import { todaySet, loadToday, markToday, noteGain, todayTitle, todayLine, doneText, placeOf, setName, word, lower } from './today.js';
-import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace } from './session.js';
+import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, timeText, pathHtml, stepPlace, thenText } from './session.js';
 import { ENDGAMES, endgameById, nextUp, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
@@ -330,9 +330,9 @@ function renderHome() {
     const { head, line: more } = set.ids.length ? doneText(set, set.ids.map(getPuzzle)) : { head: '', line: 'A new one is here tomorrow.' };
     title = todayTitle({ finished: true }, me());
     line = `${head} ${more}`.trim();
-    const one = missedToday(set, day)[0], pattern = one ? null : missedPattern(all);
+    const missed = missedToday(set, day), one = missed[0], pattern = one ? null : missedPattern(all);
     donePattern = pattern;
-    acts = nextButton(one, pattern) + btn('#done', 'How it went');
+    acts = nextButton(one, pattern, missed.length === 1) + btn('#done', 'How it went');
   }
   $('t-title').textContent = title;
   $('t-sub').textContent = line;
@@ -367,8 +367,8 @@ function missedToday(set, day) {
 }
 // The one thing to do after today: the move that got away, else the kind of move that keeps getting
 // away, else an endgame. Its button says which.
-function nextButton(one, pattern) {
-  if (one?.id) return `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Try ${one.p.bestSan ? `the ${esc(one.p.bestSan)} you missed` : 'the one you missed'}</button>`;
+function nextButton(one, pattern, alone) {
+  if (one?.id) return `<button type="button" class="btn primary" data-replay="${esc(one.id)}">Retry ${alone ? 'the puzzle' : 'a puzzle'} you missed</button>`;
   if (one) return `<a class="btn primary" href="${one.href}">${one.eg ? 'Try the endgame again' : 'Spot the threat you missed'}</a>`;
   if (pattern) return `<button type="button" class="btn primary" data-pattern>Practice ${esc(pattern.name.toLowerCase())}</button>`;
   const eg = nextUp();
@@ -397,7 +397,7 @@ function renderDone() {
   const words = !one ? (found.size ? 'You found every one that got away.' : line)
     : `${missed.length === 1 ? 'One got away' : `${word(missed.length)} got away`}${against ? `, ${missed.length === 1 ? '' : 'the first '}against ${against.replace(/^vs /, '')}` : ''}.${back}`;
   const show = one?.board || (list.length ? [list.at(-1).fen, list.at(-1).userColor, list.at(-1).lastMove] : [new Chess().fen()]);
-  const cta = nextButton(one, pattern);
+  const cta = nextButton(one, pattern, missed.length === 1);
   const rows = list.length + day.steps.filter((x) => x.kind !== 'moves').length;
   const mini = miniBoardHtml(show[0], show[1], show[2] ?? null, { coords: true });
   $('done-body').innerHTML = `<div class="done-l"><div class="say-col"><div class="card">
@@ -408,8 +408,10 @@ function renderDone() {
       <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p>
       <div class="acts">${cta}<a class="txt" href="#home">Done for today</a></div></div></div></div>
     <div class="done-board">${one && !one.href ? `<button type="button" class="ht-board" data-replay="${esc(one.id)}" aria-label="Try the move that got away once more">${mini}</button>` : one ? `<a class="ht-board" href="${one.href}" aria-label="Try it once more">${mini}</a>` : mini}</div>
-    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
+    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(doneName(set, p))} again"><b>${esc(doneName(set, p))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
 }
+// A row plays its puzzle again, so one that got away never says its move.
+const doneName = (set, p) => (set.res[p.id] ? moveLabel(p, p.bestSan) : p.moveNo ? `Move ${p.moveNo}` : 'One to retry');
 // The threat and the endgame, under the moves.
 function stepRow(x) {
   const p = x.kind === 'threat' && store.get(x.id);

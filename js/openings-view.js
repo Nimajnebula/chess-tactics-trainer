@@ -6,7 +6,7 @@ import { isOwn } from './basics.js';
 import { yourPlay } from './your-play.js';
 import { miniBoardHtml, positionAfter, tone } from './lounge.js';
 import { versus, titleBadge, opponentTitle } from './titles.js';
-import { AT_MOVE, openingStats, explain, highlights, openingsAnswer, recordText, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
+import { AT_MOVE, openingStats, explain, verdict, highlights, openingsAnswer, recordText, repeatedMistakes, firstMistake, lossReason, movesText, userResult, openingInfo } from './openings.js';
 import { ratings, pgnRatings } from './importers.js';
 import { isSolved } from './library.js';
 import { planFor, slipsFor, studyCredit } from './opening-theory.js';
@@ -122,12 +122,13 @@ function reportHtml(s) {
   const shown = new Set();
   const mistakes = [...repeats.map((ps) => ps[0]), ...firsts].filter((p) => !shown.has(p.id) && shown.add(p.id)).slice(0, 5);
   return `<div class="op-body">
+      <p class="op-say">${esc(verdict(s))}</p>
       <div class="op-facts">
-        <div class="op-wdl">${wdl(s)}</div>
+        <div class="op-wdl"><p>Your results</p>${wdl(s)}</div>
         <div class="op-15"><p>${s.at15 == null ? `No game reached move ${AT_MOVE}` : `Winning chances after move ${AT_MOVE}: <b class="${tone(s.at15)}">${s.at15}%</b>`}</p>${s.at15 == null ? '' : meter(s.at15, `Winning chances after move ${AT_MOVE}`)}</div>
       </div>
       <div>
-        <div class="op-why"><h3>Why</h3>
+        <div class="op-why"><h3>What decides it</h3>
         <ul class="why">${why}</ul></div>
         ${s.line.length >= 2 ? `<p class="meta">Your usual line: <span class="line">${esc(movesText(s.line, 0))}</span></p>` : ''}
         ${repeats.length ? `<p class="repeat">${repeats.slice(0, 2).map((ps) => `You played <b>${esc(moveLabel(ps[0], ps[0].playedSan))}</b> in ${ps.length} games here and it was a mistake each time. Practice it below to find the better move.`).join(' ')}</p>` : ''}

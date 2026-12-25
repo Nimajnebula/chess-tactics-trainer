@@ -74,17 +74,18 @@ try {
   const accs = await page.locator('.rv-acc b').allTextContents();
   check(accs.length === 2 && accs.every((a) => /^\d+(\.\d)?$/.test(a)), 'both players get an accuracy: ' + accs.join(', '));
   const shown = await page.locator('.rv-acc').allTextContents();
-  check(/71\.0/.test(shown[0]) && /Accuracy, from Chess\.com/.test(await page.textContent('.rv-accs')) && /Accuracy by Lichess's formula\s*\d/.test(await page.textContent('.rv-counts')) && !/ACPL/.test(shown.join(' ')) && /64\.4/.test(shown[1]),
-    'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula beside it: ' + shown.join(' | ').replace(/\s+/g, ' '));
+  check(/71\.0/.test(shown[0]) && /Accuracy, from Chess\.com/.test(await page.textContent('.rv-accs')) && /Accuracy by Lichess's formula\s*\d/.test(await page.textContent('.rv-more')) && await page.locator('.rv-more[open]').count() === 0 && !/ACPL/.test(shown.join(' ')) && /64\.4/.test(shown[1]),
+    'Chess.com\'s own accuracy is shown, labeled, with Lichess\'s formula folded away under More numbers: ' + shown.join(' | ').replace(/\s+/g, ' '));
   check(await page.locator('.rv-title abbr.ttl-gm').count() === 1 && /against GM\s*Rival/.test(await page.textContent('.rv-title')), 'the game title shows "GM Rival"');
   check(await page.locator('.rv-acc.b abbr.ttl-gm').count() === 1 && await page.locator('.rv-acc.w abbr').count() === 0, 'the accuracy tile shows the GM badge for Rival only');
-  check(await page.locator('.rv-counts thead abbr.ttl-gm').count() === 1, 'the breakdown\'s player names show the title too');
-  const firstRow = page.locator('.rv-counts tbody tr').first();
+  check(await page.locator('.rv-counts thead').first().locator('abbr.ttl-gm').count() === 1, 'the breakdown\'s player names show the title too');
+  check(await page.locator('.rv-counts tbody tr').first().locator('.rv-mark').count() === 1, 'the breakdown starts with the moves');
+  await page.click('.rv-more > summary');
+  const firstRow = page.locator('.rv-more tbody tr').first();
   const cells = await firstRow.locator('th, td').allTextContents();
-  check(cells[0] === 'Centipawn loss' && /^\d+$/.test(cells[1]) && /^\d+$/.test(cells[2]), 'Centipawn Loss is the first row under the player names: ' + cells.join(' | '));
-  const perfCells = await page.locator('.rv-counts tbody tr').nth(1).locator('th, td').allTextContents();
+  check(cells[0] === 'Centipawn loss' && /^\d+$/.test(cells[1]) && /^\d+$/.test(cells[2]), 'More numbers starts with the centipawn loss: ' + cells.join(' | '));
+  const perfCells = await page.locator('.rv-more tbody tr').nth(1).locator('th, td').allTextContents();
   check(perfCells.join(' | ') === 'Performance rating | 1120 | 2000', 'Performance rating comes next, Lichess\'s way (1620 - 500 for the loss, 1500 + 500 for the win): ' + perfCells.join(' | '));
-  check(await page.locator('.rv-counts tbody tr').nth(2).locator('.rv-mark').count() === 1, 'the move breakdown starts right after it');
   check(await page.locator('.rv-acc').count() === 2 && !/Centipawn/.test(await page.locator('.rv-accs').textContent()), 'the accuracy tiles no longer hold the centipawn loss');
   check(await page.locator('.rv-acc[data-source="chesscom"]').count() === 2, 'both tiles use Chess.com\'s numbers');
   check(await page.locator('#rv-graph .gg-w, #rv-graph .gg-b, #rv-graph .gg-line').count() === 3 && await page.locator('#rv-graph .gg-turn').count() === 1, 'the graph of the game is drawn, with a dot at the move that cost it');
@@ -223,7 +224,7 @@ try {
   await page.click('#rv-load');
   await page.waitForSelector('.rv-puzzles, .rv-none', { state: 'attached', timeout: 60000 });
   check(await page.evaluate(() => document.querySelector('#rv-bar').classList.contains('flip')), 'playing Black, the board and bar are flipped');
-  const pasted = await page.textContent('.rv-accs') + await page.textContent('.rv-counts');
+  const pasted = await page.textContent('.rv-accs') + await page.textContent('.rv-more');
   check(await page.locator('.rv-acc[data-source="formula"]').count() === 2 && /Accuracy, by Lichess's formula/.test(pasted) && /Chess\.com-style accuracy estimate\s*\d/.test(pasted),
     'a pasted game shows Lichess\'s formula and the Chess.com-style estimate: ' + pasted.replace(/\s+/g, ' '));
   check(await page.locator('.rv-mv.g-book').count() === 5, 'the moves in Chess.com\'s opening link, and the ones in the opening book, are book moves');

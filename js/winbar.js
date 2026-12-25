@@ -165,6 +165,8 @@ function nudge() {
   }
   for (const s of section.querySelectorAll('button svg')) if (s.checkVisibility()) add(s.getBoundingClientRect(), s, blocks);
   const top = narrow ? 48 : 96;
+  // A bar with a chance on it stays whole too.
+  for (const bar of section.querySelectorAll('.wc > div')) if (bar.checkVisibility()) { const r = bar.getBoundingClientRect(); lines.push([r.top - 2, r.bottom + 2]); }
   root.style.setProperty('--nudge', `${clearOfBlocks(edge, { lines, blocks: [...blocks.values()], others: [...beside.values()] }, narrow ? 60 : 110, top)}px`);
 }
 // Soon after the words change, and at least four times a second while they keep changing (a counter

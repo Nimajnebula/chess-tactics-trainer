@@ -15,6 +15,7 @@ import { ownGamesOnly, importAccounts } from './connect.js';
 import { nameView, bySite } from './sites.js';
 import { byTime, timeView } from './which.js';
 import { dayText } from './lounge.js';
+import { sampleGameHtml } from './sample.js';
 import { costly, costWords, dotAt, fromRecord, graphHtml } from './game-graph.js';
 import { isSolved, playable } from './library.js';
 import { titleBadge, playerTitle, versus, refreshTitled } from './titles.js';
@@ -143,15 +144,6 @@ async function download(site, user) {
 const depthHtml = () => `<label>Analysis <select id="rv-depth">${DEPTH_NAMES.map(([k, label]) => `<option value="${k}"${k === depthPick ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 
 // For someone new, beside the form: what an analysis gives you.
-const introHtml = `<section class="how rv-intro" aria-labelledby="rv-intro-h">
-    <h2 id="rv-intro-h">What you'll get</h2>
-    <ol>
-      <li><b>Every move graded</b><span><i class="rv-mark g-best">★</i> <i class="rv-mark g-inaccuracy">?!</i> <i class="rv-mark g-mistake">?</i> <i class="rv-mark g-blunder">??</i> Best, inaccuracy, mistake and blunder, with an evaluation bar.</span></li>
-      <li><b>The better move on the board</b><span>A green arrow shows what Stockfish preferred; a red one shows what was played.</span></li>
-      <li><b>Accuracy for both players</b><span>And a graph of the whole game you can click through.</span></li>
-      <li><b>Your mistakes become puzzles</b><span>Solve them right there, or later on Today.</span></li>
-    </ol>
-  </section>`;
 
 function renderPick() {
   const names = myNames();
@@ -161,8 +153,11 @@ function renderPick() {
   const chosen = document.querySelector('input[name=rv-src]:checked')?.value || src || (view === 'lichess' ? 'lichess' : 'chesscom');
   const changed = chosen !== src;
   src = chosen;
+  // Nothing here yet, and nobody else's games to look up: what a game gives you, and the way there.
+  const bare = ownGamesOnly() && !view && !loadReviews().length;
   $('rv-pick').innerHTML = `<div id="rv-recent"></div>
-    ${ownGamesOnly() ? view ? '' : '<p class="rv-link">To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>'
+    ${bare ? `<section class="empty-page"><div><h2>See what decided each game</h2><p class="rv-link">Every game becomes one line, with the move that cost you. To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>
+      <div class="acts"><a class="btn primary" href="#account/link">Add my games</a></div></div>${sampleGameHtml()}</section>` : ownGamesOnly() ? view ? '' : '<p class="rv-link">To see your own games here each time, <a href="#account/link">connect Chess.com or Lichess</a>.</p>'
       : view || store.games().length ? '' : `<p class="rv-link">To see your own games here each time, <a href="#account/link">link Chess.com or Lichess</a>.</p>`}
     <div class="rv-pick${view ? ' known' : ''}">${ownGamesOnly() ? '' : `<details class="rv-other" id="rv-other"${!view || otherOpen ? ' open' : ''}>
       <summary>${view ? 'Analyze another player\'s game or a PGN' : 'Find a game'}</summary>
@@ -181,7 +176,7 @@ function renderPick() {
         <p class="meta" id="rv-msg" aria-live="polite"></p>
       </form>
     </details>`}
-    ${view || loadReviews().length ? '' : introHtml}</div>
+    ${bare || view || loadReviews().length ? '' : sampleGameHtml()}</div>
     <div id="rv-saved"></div>`;
   renderMine();
 }

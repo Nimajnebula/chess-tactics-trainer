@@ -95,11 +95,11 @@ try {
   await page.click('#p-show');
   await page.waitForSelector('#p-next');
   await page.click('#p-details');
-  check(await page.textContent('#p-details') === 'Hide details', 'Details is open');
+  check(await page.textContent('#p-details') === 'Less', 'More is open');
   check(await page.evaluate(() => { const a = getComputedStyle(document.querySelector('#puzzle-card .acts'), '::before'); return a.maskImage.includes('gradient') && a.height === '16px'; }), 'the words fade out above the buttons');
   await page.click('#p-next');
   await page.waitForSelector('#p-show');
-  check(await page.textContent('#p-details') === 'Details', 'the next puzzle starts with Details closed');
+  check(await page.textContent('#p-details') === 'More', 'the next puzzle starts with More closed');
 
   // Nothing about a keyboard on a phone.
   await page.goto(URL_ + '#settings/training');

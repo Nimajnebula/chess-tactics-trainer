@@ -64,7 +64,7 @@ try {
   {
     const { ctx, page, tap, text, shot } = await open(DESK, null);
     await page.waitForSelector('#fp-board [data-sq="c4"]');
-    check(await text('#fp-title') === 'White can mate in two' && await page.locator('input').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length) === 0, 'a first visit opens on a position, with nothing to fill in');
+    check(await text('#fp-title') === 'Turn your own mistakes into puzzles' && /Chess\.com and Lichess/.test(await text('#fp-sub')) && await page.locator('input').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length) === 0, 'a first visit says what the site does and opens on a position, with nothing to fill in');
     check(!/\d/.test(await text('.win-now[data-win="first"]')), 'and does not say how good the position is: ' + await text('.win-now[data-win="first"]'));
     check(await page.locator('#fp-board .bd-arrows').count() === 0, 'nor point at anything');
     await shot('first');
@@ -85,7 +85,7 @@ try {
     await page.waitForTimeout(900);
     await shot('first-done');
     await page.click('[data-fp="again"]');
-    check(await text('#fp-title') === 'White can mate in two', 'it can be played again');
+    check(await text('#fp-title') === 'Turn your own mistakes into puzzles' && /mate in two/.test(await text('#fp-sub')), 'it can be played again');
     await page.click('[data-fp="show"]');
     await page.waitForFunction(() => document.getElementById('fp-title').textContent === 'That was the mate', null, { timeout: 5000 });
     check(true, 'and shown');
@@ -156,9 +156,9 @@ try {
     await page.click('[data-day-skip=endgame]');
     await page.waitForSelector('.done-nums');
     const nums = await text('.done-nums');
-    check(/^\d{3,4}\?? [+−–-]?\d+ ?puzzle rating/.test(nums), 'the end says your rating and what the set did to it: ' + nums);
+    check(/^\d{3,4}\??( \+\d+)? ?puzzle rating/.test(nums), 'the end says your rating, and what the set added to it if it did: ' + nums);
     check(/1 day ?in a row/.test(nums) && await page.locator('.week i').count() === 7 && await page.locator('.week i:last-child.on').count() === 1, 'your days in a row, and the week with today filled in');
-    check(/^Try the \S+ you missed$/.test(await text('#done-body .btn.primary')) && await page.locator('.done-board .mini').count() === 1, 'and one of the moves that got away is on the board to try again');
+    check(/^Retry (a|the) puzzle you missed$/.test(await text('#done-body .btn.primary')) && await page.locator('.done-board .mini').count() === 1, 'and one of the moves that got away is on the board to try again');
     await page.waitForTimeout(1300);
     check(await page.locator('.done-more .done-list li').count() === 6 && !await page.locator('.done-more[open]').count(), 'every move is in a list that starts closed: ' + await page.locator('.done-more .done-list li').count());
     check(await page.locator('.done-l .btn.primary').count() === 1, 'with one main button');

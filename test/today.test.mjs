@@ -132,6 +132,9 @@ test('the headline counts what is left', () => {
   assert.equal(todayTitle(SET(['a'])), 'One move to find');
   assert.equal(todayTitle(SET(['a', 'b', 'c'], { a: 1 }), 'Ann'), 'Two left to find, Ann');
   assert.equal(todayTitle(SET(['a'], { a: 0 }), 'Ann'), 'That\'s today done, Ann');
+  // With a threat and an endgame to come, they count too.
+  assert.equal(todayTitle(SET(['a', 'b', 'c', 'd', 'e']), 'Ann', 2), 'Seven to solve today, Ann');
+  assert.equal(todayTitle(SET(['a', 'b', 'c'], { a: 1 }), 'Ann', 2), 'Four left today, Ann');
 });
 test('the line under it says where the moves are from', () => {
   assert.equal(todayLine([P({ gameId: 'x' }), P({ gameId: 'x' })], NOW), 'All from one game you played today. About two minutes.');
@@ -144,13 +147,13 @@ test('it says how many you missed before, and when they are the basic ones', () 
   assert.match(todayLine([P(MISSED), P()], NOW), /One you missed before\./);
   assert.match(todayLine([P({ category: 'basic' })], NOW), /^Basic ones/);
 });
-test('the end of the set names what got away', () => {
+test('the end of the set says how many got away, and never which moves', () => {
   const [a, b, c] = [P({ bestSan: 'Kxf7' }), P({ bestSan: 'Rd8' }), P()];
   const ids = [a.id, b.id, c.id];
   assert.deepEqual(doneText(SET(ids, { [a.id]: 1, [b.id]: 1, [c.id]: 1 }), [a, b, c]), { head: 'All three.', line: 'Nothing got away. New ones are here tomorrow.' });
-  assert.deepEqual(doneText(SET(ids, { [a.id]: 0, [b.id]: 1, [c.id]: 1 }), [a, b, c]), { head: 'Two of three.', line: 'Kxf7 got away. It comes back tomorrow.' });
-  assert.equal(doneText(SET(ids, { [a.id]: 0, [b.id]: 0, [c.id]: 1 }), [a, b, c]).line, 'Kxf7 and Rd8 got away. They come back tomorrow.');
-  assert.deepEqual(doneText(SET(ids, { [a.id]: 0, [b.id]: 0, [c.id]: 0 }), [a, b, c]), { head: 'None of three.', line: 'Three got away. They come back tomorrow.' });
+  assert.deepEqual(doneText(SET(ids, { [a.id]: 0, [b.id]: 1, [c.id]: 1 }), [a, b, c]), { head: 'Two of three.', line: 'One got away. It comes back tomorrow.' });
+  assert.equal(doneText(SET(ids, { [a.id]: 0, [b.id]: 0, [c.id]: 1 }), [a, b, c]).line, 'Two got away. They come back tomorrow.');
+  assert.deepEqual(doneText(SET(ids, { [a.id]: 0, [b.id]: 0, [c.id]: 0 }), [a, b, c]), { head: 'Three to learn.', line: 'They come back tomorrow.' });
 });
 test('small numbers are words', () => {
   assert.equal(placeOf(2, 5), 'Second of five');
@@ -283,7 +286,7 @@ test('it counts the moves still to find', async () => {
 });
 test('at the top is one thing to do: find your games, then your own moves, then an endgame', async () => {
   const { practiceTop } = await import('../js/practice-view.js');
-  assert.equal(practiceTop({}).cta, 'Find my moves');
+  assert.equal(practiceTop({}).cta, 'Add my games');
   const own = practiceTop({ puzzles: [spare(), spare()] });
   assert.match(own.title, /^2 moves still to find$/);
   assert.equal(own.set.ids.length, 2);

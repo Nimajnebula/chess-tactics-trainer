@@ -143,12 +143,9 @@ export function doneText(set, puzzles) {
   // A day when nothing was found isn't scored: these are the ones to learn.
   if (!set.found) return { head: n === 1 ? 'One to learn.' : `${word(n)} to learn.`, line: gone.every((p) => p.level) ? 'New ones are here tomorrow.' : `${n === 1 ? 'It comes' : 'They come'} back tomorrow.` };
   const head = set.found === n ? (n === 1 ? 'Found it.' : `All ${lower(n)}.`) : `${word(set.found)} of ${lower(n)}.`;
-  const names = gone.map((p) => p.bestSan).filter(Boolean);
+  // Never which move: the ones that got away are played again.
   // A puzzle at your level that got away doesn't come back by itself.
-  const line = gone.length && gone.every((p) => p.level) ? `${gone.length === 1 ? names[0] || 'One' : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]}` : word(gone.length)} got away. New ones are here tomorrow.`
-    : !gone.length ? 'Nothing got away. New ones are here tomorrow.'
-    : gone.length === 1 ? `${names[0] || 'One'} got away. It comes back tomorrow.`
-    : gone.length === 2 && names.length === 2 ? `${names[0]} and ${names[1]} got away. They come back tomorrow.`
-    : `${word(gone.length)} got away. They come back tomorrow.`;
+  const line = !gone.length ? 'Nothing got away. New ones are here tomorrow.'
+    : `${word(gone.length)} got away. ${gone.every((p) => p.level) ? 'New ones are here tomorrow.' : `${gone.length === 1 ? 'It comes' : 'They come'} back tomorrow.`}`;
   return { head, line };
 }
