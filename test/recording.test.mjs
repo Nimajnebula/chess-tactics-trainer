@@ -43,8 +43,10 @@ test('numbers are never set in the font\'s table figures: they have a slashed ze
   assert.doesNotMatch(css, /tabular-nums/);
 });
 
-test('the strip behind the clock is as high as the notch and lies under the menu', () => {
-  assert.match(css, /body::before \{[^}]*position: fixed; z-index: 14; inset: 0 0 auto; height: var\(--notch\)/);
+test('an iPhone fills the clock area only for a real box along the top, more than 10px high, in a plain color', () => {
+  assert.match(css, /\.clock \{ display: block; position: fixed; z-index: 14; inset: 0 0 auto; height: max\(12px, var\(--notch\)\); background-color: var\(--side-b\)/);
+  assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /<body>\n<div class="clock" aria-hidden="true"><\/div>/); // in the page itself: a ::before isn't seen
+  assert.doesNotMatch(css, /\.clock[^{]*\{[^}]*(gradient|backdrop-filter|opacity)/);
 });
 
 test('the dot of the costly move keeps inside the graph', () => {

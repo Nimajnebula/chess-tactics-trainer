@@ -2445,6 +2445,7 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
    notch and the home indicator take. --play is a board's side: what is left of the screen once the
    words and the buttons have theirs. */
 html { -webkit-tap-highlight-color: transparent; }
+.clock { display: none; }
 body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 button, a, summary, select, label { touch-action: manipulation; }
 .board { -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -2467,10 +2468,13 @@ button, a, summary, select, label { touch-action: manipulation; }
   :root:not([data-winbar], [data-page=done]) .app { background: var(--bg); }
   [data-page=done] body { background: linear-gradient(to bottom, var(--side-b) calc(52px + var(--notch)), var(--side-w) 0) no-repeat, var(--side-w); }
 
-  /* On the home screen the page runs on behind the clock: a strip in the color of the page's top keeps the words out from under it. */
-  body::before { content: ""; position: fixed; z-index: 14; inset: 0 0 auto; height: var(--notch); background: var(--side-b); pointer-events: none; }
-  :root:not([data-winbar]):is([data-page=home], [data-page=train]) body::before { background: var(--bg); }
-  [data-winbar][data-side=b] body::before { background: var(--side-w); }
+  /* Behind the clock. From the home screen (and in Safari) an iPhone keeps the page below the clock, says the notch is 0px
+     high, and still lets what you scroll away show through up there. It only fills that area with one color when a fixed
+     box in the page lies along the very top: a real element, the whole width, more than 10px high, with a plain color. So
+     this one is 12px high, in the color the page starts with. Where the notch does have a height it covers that. */
+  .clock { display: block; position: fixed; z-index: 14; inset: 0 0 auto; height: max(12px, var(--notch)); background-color: var(--side-b); pointer-events: none; }
+  :root:not([data-winbar]):is([data-page=home], [data-page=train]) .clock { background-color: var(--bg); }
+  [data-winbar][data-side=b] .clock { background-color: var(--side-w); }
 
   /* The menu: four equal words, above the home indicator. */
   .side, .side:is([data-x], *) { min-height: calc(52px + var(--notch)); padding: var(--notch) 20px 0; }
