@@ -24,27 +24,29 @@ import { daySession, markStep, threatOfDay, stepHref, nextWords, stepTitle, time
 import { ENDGAMES, endgameById, nextUp, resultOf, goalText, sideToPlay } from './endgames.js';
 import { prefs, setPref, segHtml, CHOICES } from './prefs.js';
 import { startThinking, timeLeft } from './thinking.js';
-import { setSiteView, siteSwitchHtml, nameChoices, nameView, SITE_VIEWS } from './sites.js';
+import { setSiteView, nameChoices, nameView, SITE_VIEWS } from './sites.js';
 import { notePractice } from './carry-over-view.js';
 import { renderScorecard, wireScorecard } from './scorecard-view.js';
 import { howHtml } from './how.js';
 import { initReview, showReview } from './review-view.js';
 import { coachFor, puzzleQuestion, tacticShow } from './coach.js';
 import { coachWords, coachTarget, arrowsAt } from './coach-links.js';
-import { initSound, playSound, drawMute, muteHtml } from './sound.js';
+import { initSound, playSound, drawMute } from './sound.js';
 import { loadBook, bookBest } from './opening-book.js';
 import { mountExplorer } from './explore.js';
 import { punishment } from './punish.js';
 import { canPlayOut } from './playout.js';
 import { mountPlayout } from './playout-view.js';
-import { renderYou, renderHabits, wireYou, youTabs } from './you-view.js';
+import { renderYou, renderHabits, renderMore, renderRatings, nextPage, wireYou } from './you-view.js';
 import { settingsGroup, wireSettings } from './settings-view.js';
 import { renderClock, wireClock } from './clock-view.js';
 import { initFriends, showFriends, loadFriends, friendMoves, friendsNews } from './friends-view.js';
 import { foundLine, doneLine as friendDone, toFind } from './friends.js';
 import { initFeedback } from './feedback.js';
 import { initCommunity, countSolve } from './community.js';
-import { closeMenu, initMenus, markMenu } from './menu.js';
+import { renderPuzzles } from './puzzles-view.js';
+import { renderWhich, wireWhich, whichLinkHtml, whichNow, whichText } from './which.js';
+import { rowsHtml } from './rows.js';
 import { initInstall, renderInstall } from './app-install.js';
 import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from './winbar.js';
 import { toTop, stayHere } from './to-top.js';
@@ -87,21 +89,24 @@ const moveLabel = (p, san) => `${p.moveNo}${p.userColor === 'w' ? '.' : '...'} $
 /* ---------- Views ---------- */
 // Seven pages in the header; every other page belongs to one of them.
 // Pages that are a part of another one now: their old addresses open it at that part.
-const PARTS = { daily: 'practice' };
+const PARTS = { daily: 'puzzles' };
 const PART_AT = { daily: 'potw' };
-const YOU_VIEWS = ['profile', 'weaknesses', 'scorecard', 'openings', 'clock'];
-const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', game: 'practice', how: 'settings', friends: 'settings', account: 'settings', import: 'analysis',
+const YOU_VIEWS = ['profile', 'weaknesses', 'scorecard', 'clock', 'ratings', 'friends', 'which', 'settings', 'how', 'account'];
+// The pages that count your games. They count the ones picked under Which games count.
+const COUNTS = ['profile', 'weaknesses', 'scorecard', 'openings', 'clock', 'ratings'];
+const SECTION = { done: 'home', train: 'practice', library: 'practice', threats: 'practice', finish: 'practice', survival: 'practice', endgames: 'practice', masters: 'practice', lines: 'practice', game: 'practice', puzzles: 'practice', openings: 'practice', import: 'analysis',
   ...Object.fromEntries(YOU_VIEWS.map((v) => [v, 'you'])) };
-const VIEWS = ['home', 'train', 'done', 'practice', 'weaknesses', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'clock', 'friends', 'settings', 'how', 'account'];
+const VIEWS = ['home', 'train', 'done', 'practice', 'puzzles', 'weaknesses', 'scorecard', 'survival', 'import', 'analysis', 'masters', 'endgames', 'finish', 'lines', 'game', 'threats', 'library', 'openings', 'profile', 'clock', 'ratings', 'which', 'friends', 'settings', 'how', 'account'];
 // What the browser's tab and history say, so two open pages can be told apart.
 const PAGE_NAMES = {
-  home: 'Today', train: 'Puzzles', done: 'Your session', practice: 'Practice', survival: 'Survival', import: 'Add games', analysis: 'Your games',
-  masters: 'Master games', game: 'A master game', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Opening practice', threats: 'Spot the threat', library: 'Browse puzzles',
-  profile: 'You', weaknesses: 'Habits', scorecard: 'Tactics', openings: 'Openings', clock: 'Clock', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
+  home: 'Today', train: 'A puzzle', puzzles: 'Puzzles', done: 'Your session', practice: 'Practice', survival: 'Survival', import: 'Add games', analysis: 'Your games',
+  masters: 'Master games', game: 'A master game', endgames: 'Endgames', finish: 'Unfinished wins', lines: 'Openings', threats: 'Spot the threat', library: 'Find a puzzle',
+  profile: 'You', weaknesses: 'Habits', scorecard: 'Tactics', openings: 'Your openings', clock: 'Your clock', ratings: 'Ratings', which: 'Which games count', friends: 'Friends', settings: 'Settings', how: 'How it works', account: 'Get started',
 };
 // A new page opens at its top: without this, a game picked halfway down the Masters or Endgames
 // list opened with its board scrolled off a phone screen.
 let lastHash = null;
+let cameFrom = ''; // the page before Settings, for a message about it
 function route() {
   // A first visit starts with a puzzle to play (js/first-puzzle.js). #account on its own (the menu) leads to Settings once
   // there is an account or a linked username to manage.
@@ -109,6 +114,7 @@ function route() {
   if (location.hash === '#account' && hasAccount()) history.replaceState(null, '', '#settings');
   const moved = location.hash !== lastHash, from = lastHash;
   if (lastHash !== null && moved) toTop();
+  if (moved && lastHash !== null && !/^#(settings|profile|how)/.test(lastHash)) cameFrom = lastHash || '#home';
   lastHash = location.hash;
   let [name, arg, rest] = location.hash.slice(1).split('/');
   if (name === 'week') { location.replace(`#profile${arg ? `/${arg}` : ''}`); return; } // Your week is the top of You now
@@ -127,10 +133,6 @@ function route() {
     a.classList.toggle('on', a.dataset.view === section);
     if (a.dataset.view === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  markMenu(part === 'daily' ? part : v === 'account' ? 'settings' : v);
-  closeMenu();
-  $('me-link').textContent = me() || 'Settings';
-  $('me-link').setAttribute('aria-label', me() ? `Settings, ${me()}` : 'Settings');
   $('f-pick').open = false;
   if (v === 'library') { renderLibrary(); whenWaiting('library', renderLibrary); }
   if (v === 'masters') showMasters(arg);
@@ -139,27 +141,31 @@ function route() {
   if (v === 'game') showGame(location.hash, from);
   // #analysis/<game>/<ply> opens the game right after that move: "See the game" on a puzzle.
   if (v === 'analysis') showReview(arg && decodeURIComponent(arg), rest);
-  // #openings/w or #openings/b opens the page for one color (a link from Strengths & weaknesses).
+  // #openings/w or #openings/b is the list for one color (a link from Habits), and #openings/<key> one opening.
   if (v === 'openings' && ['w', 'b'].includes(arg)) $('o-color').value = arg;
-  if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); });
+  if (v === 'openings') renderOpenings((id) => { location.hash = '#train'; nextPuzzle(id); }, arg ? decodeURIComponent(arg) : '');
   if (v === 'profile') renderPlay(arg);
   if (v === 'weaknesses') renderHabits(practiceSet);
   if (v === 'clock') renderClock(practiceSet);
-  youTabs(v);
+  if (v === 'ratings') renderRatings();
+  if (v === 'which') renderWhich();
+  nextPage(v);
   if (v === 'friends') showFriends();
-  if (YOU_VIEWS.includes(v)) siteSwitches();
+  if (COUNTS.includes(v) || v === 'analysis') document.querySelectorAll('[data-which-at]').forEach((el) => { el.innerHTML = whichLinkHtml({ latest: v === 'analysis' }); });
+  if (v === 'analysis') $('rv-ways').innerHTML = rowsHtml([{ title: 'Add games', text: 'Check for new ones, or add a file', href: '#import' }, ...(((w) => (w.mine.length || w.sites.length ? [{ title: 'Which games count', text: whichText(w), href: '#which' }] : []))(whichNow({ latest: true })))]);
   if (v === 'scorecard') renderScorecard(practiceSet);
   if (v === 'survival') showSurvival();
   if (v === 'import') renderImport();
   if (v === 'home') { renderHome(); shareBest(); }
   if (v === 'done') renderDone();
-  if (v === 'practice') { drawPractice(); renderDaily(); whenWaiting('practice', drawPractice); }
+  if (v === 'practice') { drawPractice(); whenWaiting('practice', drawPractice); }
+  if (v === 'puzzles') { drawPuzzles(); renderDaily(); whenWaiting('puzzles', drawPuzzles); }
   if (v === 'account') showSetup(arg);
   if (v === 'settings') settingsGroup(arg);
   if (v === 'settings') { renderAccount(); renderTheme(); renderTraining(); renderInstall({ signedIn: !!cloud.user }); }
   if (v === 'how' && !$('how-body').innerHTML) $('how-body').innerHTML = howHtml();
   if (fromFriend) openSent(arg);
-  else if (v === 'train') { dropStarter({ over: true }); if (!cur) nextPuzzle(); }
+  else if (v === 'train') { dropStarter({ over: true }); if (SOURCES.includes(arg)) playFrom(arg); else if (!cur) nextPuzzle(); }
   const playing = v === 'account' && !!$('fp-board');
   document.documentElement.toggleAttribute('data-first', playing);
   if (v === 'finish') showFinish(arg); // like Masters and Endgames, it shows its own bar once a position is open
@@ -170,7 +176,17 @@ function route() {
   if (part && moved) $(PART_AT[part])?.scrollIntoView();
 }
 addEventListener('hashchange', route);
-const drawPractice = () => renderPractice({ puzzles: playable(store.all()), games: yourPlay('all').games, unfinished: finishList().list, threats: threatsNow(), waiting: waitingPuzzle(), last: lastThing() });
+const waysNow = () => ({ puzzles: playable(store.all()), games: yourPlay().games, unfinished: finishList().list, threats: threatsNow(), waiting: waitingPuzzle(), last: lastThing(), rating: store.puzzleRating() && Math.round(store.puzzleRating().r) });
+const drawPractice = () => renderPractice(waysNow());
+const drawPuzzles = () => renderPuzzles(waysNow());
+// #train/mine and #train/level: the buttons on Puzzles say which ones to play.
+function playFrom(src) {
+  history.replaceState(null, '', '#train');
+  lastHash = '#train';
+  if (cur && source === src && !practicing && !onDay) return;
+  endPractice();
+  setSource(src);
+}
 // Once the built-in puzzle has been played, the one waiting on Train is known after the download.
 function whenWaiting(view, draw) {
   if (level.rows || !needsStarter(store.all()) || starters()[0]) return;
@@ -180,20 +196,8 @@ function whenWaiting(view, draw) {
 // You: the headline, then the overview. Without games there is only what the page will show.
 function renderPlay(back) {
   if (renderProfile()) renderYou(back, practiceSet);
+  else renderMore();
 }
-// You: a switch between Chess.com and Lichess, shown when your games come from both, plus
-// All games when both accounts are linked. One choice for its five tabs; picking one draws the page again.
-function siteSwitches() {
-  const html = siteSwitchHtml(ownGames(store.games(), store.accounts(), store.analysedAt), store.accounts());
-  document.querySelectorAll('.site-seg:not(#rv-site)').forEach((el) => { el.innerHTML = html; el.hidden = !html; });
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('.site-seg button[data-site]');
-  if (!b) return;
-  setSiteView(b.dataset.site);
-  route();
-});
-
 // Settings: light, dark, or whatever the device uses; then the site's colors, the board and the pieces.
 function renderTheme() {
   $('theme-seg').innerHTML = THEMES.map(([k, label]) => `<button type="button" data-theme-pick="${k}" aria-pressed="${k === theme()}">${label}</button>`).join('');
@@ -335,7 +339,7 @@ function renderHome() {
   $('t-path').innerHTML = step && !waiting && day.steps.length > 1 ? pathHtml(day, { labels: true }) : '';
   $('t-acts').innerHTML = acts;
   const rating = store.puzzleRating(), news = friendsNews();
-  $('t-stats').innerHTML = `${s.streak ? `<p><b>${s.streak} day${s.streak === 1 ? '' : 's'}</b>in a row</p>` : ''}${rating ? `<p><a href="#profile"><b>${ratingLabel(rating)}</b>puzzle rating</a></p>` : ''}${news ? `<p><a href="#friends"><b>${news.n}</b>${news.text}</a></p>` : ''}`;
+  $('t-stats').innerHTML = `${s.streak ? `<p><b>${s.streak} day${s.streak === 1 ? '' : 's'}</b>in a row</p>` : ''}${rating ? `<p><a href="#ratings"><b>${ratingLabel(rating)}</b>puzzle rating</a></p>` : ''}${news ? `<p><a href="#friends"><b>${news.n}</b>${news.text}</a></p>` : ''}`;
   const show = next || (day.finished ? getPuzzle(set.ids.at(-1)) : null);
   const openTo = (href, label, html, more = '') => `<a class="ht-board" href="${href}"${more} aria-label="${esc(label)}">${html}</a>`;
   $('home-train').innerHTML = waiting ? `<div class="ht-board">${miniBoardHtml(new Chess().fen(), 'w', null, { coords: true })}</div>`
@@ -478,7 +482,7 @@ let rollover = null;
 function scheduleRollover() {
   clearTimeout(rollover);
   const wait = Math.min(nextDayStart() - Date.now() + 2000, 2 ** 31 - 1);
-  rollover = setTimeout(() => { if (!$('view-practice').hidden) renderDaily(); else scheduleRollover(); }, wait);
+  rollover = setTimeout(() => { if (!$('view-puzzles').hidden) renderDaily(); else scheduleRollover(); }, wait);
 }
 function renderDaily() {
   const box = $('potw');
@@ -848,8 +852,8 @@ function nextPuzzle(id) {
     aboutOff();
     $('puzzle-card').innerHTML = `<div class="card"><h2>${allSolved ? 'All solved' : 'Nothing here yet'}</h2>
       <p class="meta">${allSolved
-        ? `You've solved all ${total} of your puzzles. They are under Solved in <a href="#library">Browse puzzles</a> if you want to play one again, or import more games for new ones.`
-        : 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Browse puzzles</a>, or import more games.'}</p>
+        ? `You've solved all ${total} of your puzzles. They are under Solved in <a href="#library">Find a puzzle</a> if you want to play one again, or import more games for new ones.`
+        : 'No puzzles of this kind left to solve. Pick another kind, see the solved ones in <a href="#library">Find a puzzle</a>, or import more games.'}</p>
       <div class="acts"><a class="btn primary" href="#import">Add games</a><button type="button" class="txt" data-src-switch="level">Puzzles at my level</button><a class="txt" href="#masters">Master games</a></div></div>`;
     trainBar();
     return;
@@ -1185,7 +1189,7 @@ function ratingLine() {
     : rated ? 'Your first try counts: solve it without a hint.'
     : done ? `Not rated: you had played it before. ${rates}`
     : 'Not rated: you have played it before.';
-  return `<p class="pr-line"><a href="#profile">Puzzle rating</a> ${what} <span class="meta">${note}</span></p>`;
+  return `<p class="pr-line"><a href="#ratings">Puzzle rating</a> ${what} <span class="meta">${note}</span></p>`;
 }
 
 // Keyboard on Train, as on Lichess: H shows a hint, N (or Enter) the next puzzle once this one is
@@ -1821,7 +1825,7 @@ document.addEventListener('click', (e) => {
 // One page that fails to start must not blank the whole site (it once did, when a browser
 // mixed a cached old file with a new page): log it and start the rest.
 const safely = (name, start) => { try { start(); } catch (err) { console.error(`Could not start ${name}:`, err); } };
-safely('Sound', () => { $('me-link').insertAdjacentHTML('beforebegin', muteHtml); $('p-ticks').insertAdjacentHTML('beforebegin', muteHtml); initSound(); });
+safely('Sound', () => initSound());
 safely('Clock strip', () => followTop());
 safely('Top bar', () => initTopBar(() => PAGE_NAMES[document.documentElement.dataset.page]));
 // After a touch, focus that a page moves by itself shows no frame (css/app.css). A key brings the frame back.
@@ -1831,14 +1835,14 @@ safely('Touch', () => {
   addEventListener('keydown', () => { delete root.dataset.touch; }, true);
 });
 safely('Feedback', () => initFeedback({
-  context: () => ({ name: me(), position: $('view-train').hidden ? null : cur?.p.fen }),
+  context: () => ({ name: me(), page: cameFrom, position: cameFrom.startsWith('#train') ? cur?.p.fen : null }),
   token: async () => (cloud.user ? cloud.token() : null),
 }));
 safely('Account', () => initAccount({
   isBusy: () => !!abort,
   onReady: loadFriends, // signed in and synced: what friends have been up to, for Today
   // Old games just learned who played them: the open Your play page counts again.
-  onNames: () => { if ([...YOU_VIEWS, 'scorecard'].some((v) => !$(`view-${v}`).hidden)) route(); },
+  onNames: () => { if ([...COUNTS, 'lines'].some((v) => !$(`view-${v}`).hidden)) route(); },
   // New puzzles from a background check: update the counts, and fill an empty Train page.
   // After a sync or sign-out the puzzle on the board may be gone: pick again unless one is in play.
   onPuzzles: ({ reset = false, synced = false, rating = false } = {}) => {
@@ -1848,6 +1852,7 @@ safely('Account', () => initAccount({
     // Another device moved your puzzle rating: the pages that show it say the new one.
     if (rating && !$('view-home').hidden) renderHome();
     if (rating && !$('view-profile').hidden) renderPlay();
+    if (rating && !$('view-ratings').hidden) renderRatings();
     badges();
     if (!cur && !$('view-train').hidden) nextPuzzle();
   },
@@ -1857,7 +1862,7 @@ store.fixOldClear();
 store.onOtherTab(() => {
   if (cur && !getPuzzle(cur.p.id)) cur = null;
   dropStarter();
-  if (['home', 'done', 'practice', 'finish', 'lines', 'threats', 'library', 'scorecard', 'settings', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
+  if (['home', 'done', 'practice', 'puzzles', 'finish', 'lines', 'openings', 'threats', 'library', ...YOU_VIEWS].some((v) => !$(`view-${v}`).hidden)) return route();
   badges();
   if (!cur && !$('view-train').hidden) nextPuzzle();
 });
@@ -1877,8 +1882,7 @@ safely('Practice', () => wirePractice(practiceSet));
 safely('Settings', wireSettings);
 safely('Your clock', wireClock);
 safely('Friends', () => initFriends({ progress: communityProgress, onSolve: solveFriends, onNews: badges }));
-// Move of the day is only there when players have shared one.
-safely('Menus', () => initMenus({ before: () => { $('menu-daily').hidden = !dailyPick().puzzle; } }));
+safely('Which games count', wireWhich);
 safely('Home screen', () => initInstall(() => ({ signedIn: !!cloud.user })));
 safely('Updates', () => initFresh({ page: () => document.documentElement.dataset.page, isBusy: () => !!abort || isChecking() }));
 catchReturn();

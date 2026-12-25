@@ -131,15 +131,15 @@ async function wonOut() {
 async function week() {
   const { ctx, page, text, go, shot } = await open(DESK, '#week');
   await page.waitForSelector('#view-profile [data-you=week]');
-  check(/^This week: \d+ of \d+ won$/.test(await text('#yo-week')), `You shows how many games you won this week: ${await text('#yo-week')}`);
-  check(/You won \d+% of your games, up from \d+% in the month before/.test(await text('#yo-body')), 'it compares with the month before');
+  check(/^You're (winning more than usual|winning less than usual|holding steady)$/.test(await text('#pf-name')), 'You starts with how your week goes: ' + await text('#pf-name'));
+  check(/^You won \d+ of \d+ games this week, .*\. That's \d+%, .*in the month before\.$/.test(await text('#pf-lede')), 'then the games behind it, next to the month before: ' + await text('#pf-lede'));
   check(/47%/.test(await text('.yo-better')), 'and says what got better: ' + await text('.yo-better'));
   check(await page.locator('.yo-weeks li').count() === 6 && await page.locator('.yo-weeks li.on').count() === 1, 'the last six weeks are bars, one of them picked');
-  check(/^Missing knight forks cost you the most$/.test(await text('#pf-name')) && /^The main reason in .*games? you (lost|drew|lost or drew) this week\.$/.test(await text('#pf-lede')), 'it leads with the mistake that cost the most, and how much: ' + await text('#pf-lede'));
-  check(await page.locator('#view-profile .you-tabs [aria-current]').textContent() === 'Overview', 'its tab is the current one');
+  check(/^Missing knight forks cost you the most$/.test(await text('#yo-work')) && /^The main reason in .*games? you (lost|drew|lost or drew) this week\.$/.test(await text('#yo-cost')), 'then the mistake that cost the most, and how much: ' + await text('#yo-cost'));
   await shot('desktop-week');
-  await go('#week/1', '#yo-week');
-  check(!/This week:/.test(await text('#yo-week')), 'the week before has its own page: ' + await text('#yo-week'));
+  await go('#week/1', '#yo-work');
+  await page.waitForFunction(() => !/this week/.test(document.querySelector('#pf-lede').textContent));
+  check(await page.locator('.yo-weeks li').nth(4).getAttribute('class') === 'on', 'the week before has its own page: ' + await text('#pf-lede'));
   await go('#profile', '#view-profile [data-you=week]');
   await page.locator('#pf-acts .btn[data-you=week]').click();
   await page.waitForSelector('#p-hint');
@@ -160,18 +160,18 @@ async function menus() {
   await d.ctx.close();
 
   const p = await open(PHONE, '#masters');
-  await p.go('#profile', '#yo-week');
+  await p.go('#profile', '#yo-work');
   check(await fits(p.page), 'You fits a phone');
   await p.shot('phone-week');
-  // The speaker button has to stand out from the page behind it.
+  // The words along the bottom have to stand out from the bar behind them.
   await p.go('#practice', '#view-practice:not([hidden]) .pr-row');
   await p.page.waitForTimeout(300);
   const gap = await p.page.evaluate(() => {
     const rgb = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-    const a = rgb(getComputedStyle(document.querySelector('.side .mute')).color), b = rgb(getComputedStyle(document.body).backgroundColor);
-    return Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    const words = [...document.querySelectorAll('.side nav a')].map((a) => rgb(getComputedStyle(a).color)), b = rgb(getComputedStyle(document.querySelector('.side nav')).backgroundColor);
+    return Math.min(...words.map((w) => Math.max(...w.map((v, i) => Math.abs(v - b[i])))));
   });
-  check(gap > 120, `the speaker button is easy to see on a phone (${gap})`);
+  check(gap > 120, `the four words are easy to read on a phone (${gap})`);
   await p.go('#settings/account', '#set-app');
   check(/opens full screen/i.test(await p.text('#set-app')), 'Settings says how to add the site to a phone');
   const m = await p.page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());

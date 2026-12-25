@@ -108,7 +108,7 @@ try {
       await c.route(/supabase\.co|chess\.com|lichess\.org|googleapis/, (r) => r.fulfill({ status: 404, body: '' }));
       const w = await c.newPage();
       w.on('pageerror', (e) => errors.push(e.message));
-      for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '.pr-lists .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings/look', '.look-board']]) {
+      for (const [hash, sel] of [['#train', '#board'], ['#home', '#home-train .mini'], ['#practice', '#pr-three .mini'], ['#puzzles', '#pz-games .mini'], ['#masters', '#m-games .mini:not(.mwait)'], ['#settings/look', '.look-board']]) {
         await w.goto(URL_ + hash);
         await w.waitForSelector(`${sel} :is(.sq, .ms)`);
         await w.waitForTimeout(150);

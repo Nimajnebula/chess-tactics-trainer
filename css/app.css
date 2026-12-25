@@ -1158,7 +1158,6 @@ td.nm small { display: block; font: var(--t-xs)/1.4 "Zalando Sans", sans-serif; 
 }
 /* Your play: the Chess.com / Lichess switch under the tabs */
 .site-seg { margin: 2px 0 14px; }
-.site-seg small { margin-left: 4px; font-weight: 500; opacity: .7; }
 /* Move of the day with no standout move to show: just the text and the share option */
 .potw-card.potw-empty, .panel .potw-card.potw-empty { grid-template-columns: minmax(0, 1fr); }
 
@@ -1413,7 +1412,7 @@ h3 { font-weight: 650; }
 /* Text straight on the bar is white, drawn as the difference from what is behind it: black over
    the white side, white over the black one, and it changes exactly where the edge crosses a
    letter. Nothing between these elements and the page may start a stacking context. */
-[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .side .me, .side .mute, .win-now, .community, #t-title, #t-sub, .path, #fp-title, #fp-sub, .first .acts > .txt, .set-line .mute, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-tools .txt, #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
+[data-winbar] :is(.side .brand :is(.mark, span), .side nav, .win-now, .community, #t-title, #t-sub, .path, #fp-title, #fp-sub, .first .acts > .txt, #t-stats, .today .acts > .txt, #puzzle-card .card > :is(h2, p), #puzzle-card .acts > .txt, #p-facts > *, #p-about > :not(.pz-players), #p-tools .txt, #p-details, #p-ex-tools > :not(.rv-nav), .rv-nav > button, .ticks, .set-note, .pick > summary, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-say .row > button:not(.primary), .rv-progress) { color: #fff; mix-blend-mode: difference; }
 [data-winbar] :is(.win-now, .community, #t-stats, #puzzle-card .card > p, #p-facts > *, #p-about > :not(.pz-players), #p-ex-tools > :not(.rv-nav), .set-note, #rv-head > *, .rv-say :is(.rv-move, .rv-solve) > :is(p, h2, .card-top, ul), .rv-progress) :is(a, b, em, i, span, small, h2, h3, li, div, td, th, button, .meta, .chip, .tag) { color: inherit; }
 
 /* ---------- Header ---------- */
@@ -1422,17 +1421,16 @@ h3 { font-weight: 650; }
 .brand .mark { flex: none; color: inherit; }
 .brand span, .brand:hover span { display: block; font: 600 var(--t-m)/1 var(--head-font); letter-spacing: -.02em; color: inherit; }
 nav { display: flex; flex: 1; flex-flow: row; justify-content: flex-start; gap: 32px; margin: 0; padding: 0; border: 0; overflow: visible; width: auto; }
-nav a, nav a.on, nav a:hover, .side .me { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: 500 var(--t-m)/1 var(--body-font); letter-spacing: 0; text-transform: none; text-decoration: none; }
-nav a.on, .side .me.on { font-weight: 700; }
-@media (hover: hover) { nav a:hover, .side .me:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; } }
+nav a, nav a.on, nav a:hover { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: 500 var(--t-m)/1 var(--body-font); letter-spacing: 0; text-transform: none; text-decoration: none; }
+nav a.on { font-weight: 700; }
+@media (hover: hover) { nav a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; } }
 nav a::after, nav a:hover::after, nav a.on::after { display: none; }
-.side .me { max-width: 14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-winbar] :is(nav a, .side .me) { color: #fff; }
+[data-winbar] nav a { color: #fff; }
 main { max-width: none; margin: 0; padding: 32px var(--pad) 40px; }
 
 /* Pages without a bar of their own open with a black field: the header, the title and its line. */
 :root:not([data-winbar], [data-page=home], [data-page=train], [data-page=done]) .side { background: var(--side-b); color-scheme: dark; }
-:root:not([data-winbar], [data-page=home], [data-page=train], [data-page=done]) .side :is(a, span, .mark, .mute) { color: #fff; }
+:root:not([data-winbar], [data-page=home], [data-page=train], [data-page=done]) .side :is(a, span, .mark) { color: #fff; }
 main > section > .head { display: flex; align-items: flex-end; gap: 24px 40px; margin: -32px calc(-1 * var(--pad)) 32px; padding: 16px var(--pad) 30px; background: var(--side-b); color: #fff; color-scheme: dark; --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); --bg: var(--side-b); --card: var(--n-card); --soft: var(--n-soft); --line: var(--n-line); }
 main > section > .head .lede { margin-top: 14px; max-width: 62ch; }
 .head-r { flex: none; margin: 0; }
@@ -1598,8 +1596,8 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 
 /* ---------- Today's set, finished ---------- */
 [data-page=done] :is(body, .app) { background: var(--side-b); color-scheme: dark; } [data-page=done] :is(.side, .done) { color: #fff; --ink: #fff; --ink2: var(--n-ink2); --muted: var(--n-muted); }
-[data-page=done] :is(.brand, .side .mute, .done .txt) { color: #fff; }
-[data-page=done] :is(nav a, .side .me) { color: #fff; }
+[data-page=done] :is(.brand, .done .txt) { color: #fff; }
+[data-page=done] nav a { color: #fff; }
 .done-board .ht-board:is(*, #x) { padding: 0; border: 0 !important; background: none; } .done-l p { max-width: 27em; color: #fff; } .done-l .card { padding: 0; background: none; }
 .done-more > summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; } .done-more[open] { padding-bottom: 24px; } .done-more .done-list { margin-top: 8px; }
 .done-list li { display: block; margin: 0; padding: 0; background: none; }
@@ -1808,8 +1806,6 @@ main :is(section, div, ul, li, article, details, summary, button, a, form, field
 .mute.txt { justify-content: center; flex: none; width: 44px; min-width: 44px; padding: 0; }
 .mute path { stroke: none; } .mute :is(.on, .off) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .mute[aria-pressed=true] .off, .mute[aria-pressed=false] .on { display: none; }
-.side .mute { margin-right: -24px; }
-#view-train .set-line .mute, .first .mute.txt { display: none; }
 
 /* ---------- The coach's moves are buttons ---------- */
 button.cm, [data-winbar] button.cm, #view-analysis button.cm { display: inline; min-height: 0; padding: 0; border: 0 !important; background: none !important; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
@@ -1879,7 +1875,6 @@ button.cm.show { white-space: nowrap; }
 .app-steps { margin: 12px 0; padding-left: 1.3em; } .app-steps li { margin: 6px 0; padding: 0; background: none; } #app-how p { margin: 0 0 12px; }
 
 /* The speaker takes the header's own color: an older rule left it pale on a white page. */
-.side .mute.txt { color: var(--ink); } :is([data-winbar], [data-page=done]) .side .mute.txt { color: #fff; }
 
 /* ---------- What masters play here ---------- */
 .mm { width: 100%; margin: 0; border: 0; border-collapse: collapse; background: none; box-shadow: none; font-size: var(--t-m); }
@@ -1971,7 +1966,6 @@ button.mm-san, button.mm-san:hover, #view-analysis button.mm-san { min-width: 44
   h1 { font-size: var(--t-2xl); } h2, .settings h2, .pf-h, .pf-rating .pf-h { font-size: var(--t-xl); }
   .side, .side:is([data-x], *) { justify-content: space-between; gap: 12px; }
   .brand { margin: 0; } .brand span, .brand:hover span { font-size: var(--t-m); }
-  .side .me { max-width: 9em; font-size: var(--t-m); }
   .side nav { position: fixed; z-index: 20; inset: auto 0 0 0; display: flex; gap: 0; background: light-dark(var(--paper), var(--side-b)); color-scheme: light dark; border-top: 1px solid var(--line); }
   :root .side nav { color-scheme: light dark; } [data-theme=light] .side nav { color-scheme: light; } [data-theme=dark] .side nav { color-scheme: dark; }
   :root .side nav { mix-blend-mode: normal !important; }
@@ -2027,8 +2021,7 @@ button.mm-san, button.mm-san:hover, #view-analysis button.mm-san { min-width: 44
 
   /* The first visit: the headline, the board, then what to do. */
   [data-first] #setup-body { display: flex; flex-direction: column; } [data-first] main { padding: 8px 20px 96px; }
-  .side .mute { margin: 0 -8px 0 auto; }
-  #view-train .set-line .mute { display: inline-flex; margin: 0 -8px 0 auto; } .set-line #p-ticks { margin-left: 0; }
+  .set-line #p-ticks { margin-left: 0; }
   .setup-mode { display: grid !important; grid-template-columns: 1fr 1fr; } .setup-mode button { padding: 0 6px; white-space: nowrap; }
   .empty-page { grid-template-columns: minmax(0, 1fr); padding-top: 4px; } .empty-page > div > p { margin: 10px 0 22px; } .empty-page .btn { flex: 1 0 100%; }
   /* A finished puzzle: the explanation comes first, and Next puzzle stays in reach above the pages. */
@@ -2085,23 +2078,11 @@ button.mm-san, button.mm-san:hover, #view-analysis button.mm-san { min-width: 44
   .fr { grid-template-columns: minmax(0, 1fr); gap: 44px; } .fr > * { display: contents; } #fr-mine { order: 1; }
   .fr-own { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .fr-form button { justify-self: stretch; }
 }
-/* ---------- Feedback: the button in the header (and beside the board on a phone), and its form ---------- */
-.fb.txt { flex: none; color: var(--ink); font-weight: 500; }
-.fb svg, #view-train .set-line .fb { display: none; }
-:is([data-winbar], [data-page=done]) .side .fb.txt { color: #fff; mix-blend-mode: difference; }
-:root:not([data-winbar], [data-page=home], [data-page=train], [data-page=done]) .side .fb.txt { color: #fff; }
+/* ---------- Send feedback: its form ---------- */
 #fb-dialog textarea { font: 400 var(--t-m)/1.45 var(--body-font); resize: vertical; }
 #fb-dialog h2:focus { outline: none; }
 #fb-msg:empty { display: none; }
 @media (max-width: 1180px) {
-  .fb.txt { justify-content: center; width: 44px; min-width: 44px; }
-  .fb svg { display: block; } .fb span { display: none; }
-  .side .fb { margin-right: -24px; }
-}
-@media (max-width: 860px) {
-  .side .fb { margin: 0 -12px 0 0; }
-  #view-train .set-line .fb { display: inline-flex; order: -1; margin: 0 0 0 auto; } #view-train .set-line .fb + .mute, #view-train .set-line .mute { order: -2; margin-left: 0; }
-  [data-winbar] #view-train .set-line .fb.txt { color: #fff; mix-blend-mode: difference; }
 }
 
 /* ---------- Puzzle survival: laid out like Train, on the same bar ---------- */
@@ -2362,47 +2343,11 @@ main > #view-endgames > .head { display: grid; grid-template-columns: minmax(0, 
   .pick > summary { white-space: nowrap; } .day-at > span { display: none; }
 }
 
-/* ---------- The Practice and You menus ----------
-   Two words in the menu open a list of pages (js/menu.js): under the header on a computer, over the
-   bar at the bottom on a phone. While one is open the header is plain black and the page is dimmed. */
-nav a[data-menu]::after, nav a[data-menu]:hover::after, nav a[data-menu].on::after { content: ""; display: block; position: static; width: 7px; height: 7px; margin: -4px 0 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; border-radius: 0; background: none; transform: rotate(45deg); }
-nav a[data-menu][aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
-[data-menu-open] nav a.on:not([aria-expanded=true]) { font-weight: 500; } nav a[aria-expanded=true] { font-weight: 700; }
-.menu-dim { display: none; position: fixed; inset: 0; z-index: 25; background: rgb(8 8 11 / .55); }
-[data-menu-open] .menu-dim { display: block; }
 .app { position: relative; }
-.menu { position: absolute; z-index: 30; top: 80px; left: 0; right: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr); padding: 10px var(--pad) 14px; background: var(--card); color: var(--ink); }
-.menu > p { margin: 0; padding: 26px 24px 26px 0; font: 500 var(--t-m)/1.4 var(--body-font); color: var(--muted); }
-.menu > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 24px; padding: 16px 0; }
-@media (min-width: 861px) { #menu-you > div, #menu-practice:has(#menu-daily[hidden]) > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.menu > div:last-child { border-top: 1px solid var(--line); } .menu > p:nth-of-type(2) { border-top: 1px solid var(--line); }
-.menu :is(a, .menu-fb) { display: block; min-height: 64px; padding: 8px 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none; color: var(--ink); font: 400 var(--t-s)/1.35 var(--body-font); text-align: left; text-decoration: none; cursor: pointer; }
-.menu b { font: 600 var(--t-m)/1.3 var(--head-font); letter-spacing: -.01em; } .menu span { display: block; margin-top: 5px; color: var(--muted); }
-@media (hover: hover) { .menu :is(a, .menu-fb):hover b { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; } }
-.menu a.on b { box-shadow: 0 3px 0 var(--signal); text-decoration: none; }
-.menu > div > .menu-fb { display: none; } /* a computer has it in the header, on every page */
 @media (min-width: 861px) {
-  :root[data-menu-open] .side { z-index: 30; background: var(--side-b) !important; }
-  :root[data-menu-open] .side :is(nav, .me, .mute, .fb, .mark, .brand span) { color: #fff !important; mix-blend-mode: normal !important; }
-  :root[data-menu-open] .side nav a { color: #fff !important; }
-  /* The keyboard's outline: the same space on both sides of the word and its arrow. */
+  /* The keyboard's outline: the same space on both sides of the word. */
   nav a:focus-visible { outline: 0; box-shadow: none; }
   nav a:focus-visible::before { content: ""; position: absolute; inset: 0 -11px; outline: 3px solid currentColor; }
-}
-@media (min-width: 861px) and (max-width: 1180px) {
-  .menu { grid-template-columns: minmax(0, 1fr); } .menu > p { padding: 18px 0 0; } .menu > div { padding: 6px 0 12px; gap: 8px 18px; } .menu > div:last-child { border-top: 0; }
-  .menu b { font-size: var(--t-s); } .menu :is(a, .menu-fb) { font-size: var(--t-s); }
-}
-@media (max-width: 860px) {
-  nav a[data-menu]::after, nav a[data-menu]:hover::after, nav a[data-menu].on::after { display: none; }
-  .menu { position: fixed; top: auto; grid-template-columns: minmax(0, 1fr); padding: 6px 20px 12px; overflow-y: auto; overscroll-behavior: contain; background: light-dark(var(--paper), var(--side-b)); }
-  .menu > p, .menu > p:nth-of-type(2) { padding: 14px 0 2px; border: 0; font-size: var(--t-s); } .menu > div, .menu > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; padding: 0; border: 0; }
-  .menu > div > .menu-fb { display: block; align-self: start; } .menu > div > .menu-fb { min-height: 48px; } .menu :is(a, .menu-fb) { min-height: 58px; padding: 7px 0; line-height: 1.3; } .menu b { font: 700 var(--t-m)/1.3 var(--body-font); letter-spacing: 0; } .menu span { margin-top: 1px; }
-  /* The bar takes the color of the list above it, and the mark goes to the word that is open. */
-  :root[data-menu-open][data-page] .side nav { z-index: 40; background: light-dark(var(--paper), var(--side-b)); border-color: var(--line); }
-  :root[data-menu-open][data-page] .side nav a { color: light-dark(var(--side-b), #fff) !important; }
-  :root[data-menu-open][data-page] .side nav a.on:not([aria-expanded=true]) { font-weight: 500; box-shadow: none; }
-  :root[data-menu-open][data-page] .side nav a[aria-expanded=true] { font-weight: 700; box-shadow: inset 0 3px 0 light-dark(var(--side-b), #fff); }
 }
 
 /* A long line for a computer and a short one for a phone. */
@@ -2497,8 +2442,6 @@ button, a, summary, select, label { touch-action: manipulation; }
   .side, .side:is([data-x], *) { min-height: calc(52px + var(--notch)); padding: var(--notch) 20px 0; }
   .side nav { padding: 0 0 env(safe-area-inset-bottom, 0px); }
   :root[data-page] .side nav a, nav a, nav a.on, nav a:hover { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0; white-space: nowrap; }
-  .menu { bottom: calc(var(--tabs) + 1px); max-height: calc(100svh - var(--tabs) - var(--notch) - 44px); }
-  .menu :is(a, .menu-fb) { font-size: var(--t-s); }
   .toast { bottom: calc(var(--tabs) + 10px); }
   main, :root:is([data-page=home], [data-page=train]) main, [data-reviewing] main, [data-first] main { padding-bottom: calc(var(--tabs) + 32px); }
 
@@ -2520,8 +2463,6 @@ button, a, summary, select, label { touch-action: manipulation; }
   .op-filters label:is(*, #x) { gap: 0; }
 
   /* A long name ends in …, inside the screen. */
-  .side .me { display: block; flex: 0 1 auto; min-width: 0; font-size: var(--t-s); line-height: 44px; }
-  .side:is(*, #x) { gap: 0; } .side .mute { margin: 0 0 0 auto; } .side .fb { margin: 0 -4px 0 -8px; }
   /* Your games: one that isn't analyzed yet is a single row with its button. */
   .gl-row:has(.gl-new) { grid-template-columns: 58px minmax(0, 1fr) auto; } .gl-row .gl-new { display: none; }
   .gl-row:has(.gl-new) .gg { grid-column: auto; height: 44px; padding: 0 16px; }
@@ -2643,9 +2584,6 @@ button, a, summary, select, label { touch-action: manipulation; }
 }
 
 /* ---------- You: one page, five tabs ---------- */
-.you-tabs { display: flex; flex: none; gap: 36px; margin: -32px 0 44px; padding: 0; border-bottom: 1px solid var(--line); }
-.you-tabs a { display: inline-flex; align-items: center; min-height: 60px; color: var(--ink); font-weight: 500; text-decoration: none; } .you-tabs a.on { font-weight: 700; } @media (hover: hover) { .you-tabs a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; } }
-.you-tabs a.on { box-shadow: inset 0 -3px 0 var(--ink); }
 /* The tabs stay where they are from one page of You to the next. */
 @media (min-width: 861px) {
   #view-profile > .head { min-height: 361px; } :is(#view-weaknesses, #view-scorecard, #view-openings, #view-clock) > .head { min-height: 361px; align-items: end; }
@@ -2675,18 +2613,9 @@ button, a, summary, select, label { touch-action: manipulation; }
 .set-nav a:is(*, .on, :hover) { display: block; min-height: 0; padding: 14px 16px; margin-left: -16px; font: 400 var(--t-m)/1.4 var(--body-font); text-decoration: none; white-space: normal; }
 .set-nav a.on { background: var(--soft); } .set-nav :is(b, span) { display: block; overflow-wrap: anywhere; } .set-nav b { font-size: var(--t-m); font-weight: 600; } .set-nav span { color: var(--muted); }
 #look-now { width: 280px; margin-bottom: 28px; }
-/* ---------- The menus: three short lists, and the corner ---------- */
-#menu-practice { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; padding-block: 24px 28px; }
-#menu-practice section > p, #menu-me > p { margin: 0 0 6px; color: var(--muted); font: 500 var(--t-m)/1.4 var(--body-font); }
-#menu-practice a { min-height: 60px; }
-#menu-me { left: auto; right: 0; display: block; width: 260px; padding: 12px var(--pad) 16px 28px; }
-#menu-me > div { display: block; padding: 0; border: 0 !important; } #menu-me :is(a, .menu-fb) { display: flex; align-items: center; min-height: 48px; } #menu-me span { display: none; }
 @media (max-width: 860px) {
-  .you-tabs { gap: 0; justify-content: space-between; margin: -10px 0 32px; }
-  .you-tabs a { min-height: 56px; font-size: var(--t-m); }
   .yo-two { grid-template-columns: minmax(0, 1fr); gap: 44px; } .yo-two + .yo-two { margin-top: 48px; }
   .yo-weeks { gap: 6px; } .yo-weeks i { height: 120px; } .yo-weeks span { font-size: var(--t-s); letter-spacing: -.03em; }
-  .you-tabs a { font-size: var(--t-s); }
   .settings { margin: 0; } .set-nav { float: none; width: auto; }
   #view-settings[data-group=""] .settings { display: none; } #view-settings:not([data-group=""]) .set-nav { display: none; }
   .set-nav a:is(*, .on, :hover) { position: relative; margin: 0; padding: 14px 32px 14px 0; background: none; border-bottom: 1px solid var(--line); }
@@ -2694,12 +2623,8 @@ button, a, summary, select, label { touch-action: manipulation; }
   .set-all { display: none; } .set-one { display: inline; } #view-settings h1:has(.set-back) { display: flex; align-items: center; gap: 8px; }
   .set-back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -14px; } .set-back::before { content: ""; width: 12px; height: 12px; border: solid #fff; border-width: 0 0 3px 3px; transform: rotate(45deg); }
   .settings > section > h2:first-child { font-size: var(--t-l); } #look-now { width: 100%; max-width: 220px; }
-  #menu-practice { grid-template-columns: minmax(0, 1fr); padding: 14px 20px 12px; } #menu-practice section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; } #menu-practice section > p { grid-column: 1 / -1; margin: 8px 0 0; }
-  #menu-practice a { min-height: 44px; display: flex; align-items: center; } #menu-practice a span { display: none; }
-  #menu-me { top: 60px; bottom: auto; right: 0; width: 220px; padding: 8px 20px 12px; }
 }
 .settings { display: flex; flex-direction: column; } #set-app { order: 1; } #set-delete { order: 2; }
-@media (min-width: 861px) { .side .me::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .side .me[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); } }
 
 /* Opening lessons on tablets and phones. */
 @media (max-width: 1180px) { .ll-in .es-head { grid-column: 1; } }
@@ -2752,7 +2677,6 @@ button.sc-n:is(*, #x), button.sc-n:is(*, #x):hover { min-width: 44px; min-height
 .top-bar { display: none; }
 @media (max-width: 860px) {
   .top-bar:not([hidden]) { display: flex; position: fixed; z-index: 14; top: 0; left: 0; right: 0; align-items: flex-end; height: calc(44px + var(--notch)); padding: 0 20px 11px; background: var(--side-b); color: #fff; font: 600 var(--t-m)/1.3 var(--body-font); }
-  :root[data-menu-open] .top-bar { display: none; }
   html { scroll-padding-top: calc(52px + var(--notch)); }
   .item { gap: 14px; } .item > .mini { --mini: 60px; }
   .ol-lists { margin-top: 36px; }
@@ -2760,3 +2684,35 @@ button.sc-n:is(*, #x), button.sc-n:is(*, #x):hover { min-width: 44px; min-height
   #t-acts > .btn, .done .acts > .btn { white-space: normal; line-height: 1.2; }
   .sc-table :is(th, td):not(:first-child) { width: 4.6em; }
 }
+
+/* ---------- Four tabs, and a way back on every page under them ---------- */
+.head .back, .sv .back, .ll-hero .back { display: inline-flex; align-items: center; min-height: 44px; margin: -14px 0 6px; color: inherit; font-weight: 600; text-decoration: none; }
+.head .back::before, .sv .back::before { content: "\2190"; margin-right: 8px; }
+.head .acts { margin-top: 24px; }
+#view-survival:not([data-sv=intro]) .back { display: none; }
+.which-at { margin: 14px 0 0; } .which-at:empty { display: none; }
+.which { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 5px; }
+.pr-pick { padding-top: 48px; } .pr-pick h2 { margin: 0 0 14px; font-size: var(--t-xl); }
+#pr-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 56px; }
+#pz-others .items { margin-bottom: 0; } #potw .potw-card .pr-row { border-top: 0; } #view-puzzles #potw { border-bottom: 1px solid var(--line); }
+#pf-weeks { flex: 0 1 560px; min-width: 0; margin-left: auto; } #view-profile > .head > div:first-child { flex: 1 1 0; min-width: 0; }
+.yo-weeks b { position: absolute; inset: 6px 0 auto; font: 600 var(--t-s)/1.2 var(--body-font); text-align: center; color: #fff; } .yo-weeks b.in { color: var(--side-b); }
+.yo-cap { margin: 10px 0 0; color: var(--muted); font-size: var(--t-s); }
+#view-profile { --gap: 72px; }
+#yo-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); margin-top: 56px; } #yo-more h2 { margin: 0 0 8px; }
+.yo-work .pr-boards { max-width: 620px; margin: 24px 0; } .yo-work .acts { margin-top: 24px; } .yo-work h3 { margin: 32px 0 4px; } .yo-work .yo-better { margin-top: 0; }
+.you-next { margin-top: 48px; }
+.op-ways { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 28px 56px; margin-bottom: 48px; } .op-ways .mini { --mini: 280px; } #op-ways .acts { margin-bottom: 24px; } #op-ways .items { margin: 0; }
+#op-one > .op { border: 0; padding: 0; background: none; } #op-one > h2 { margin: 0 0 16px; }
+.item[aria-pressed]::after { display: none; } .item[aria-pressed=true]::after { content: "\2713"; display: block; width: auto; height: auto; margin: 0; border: 0; transform: none; font-weight: 700; }
+#view-ratings .pf-rating > h3, #view-ratings .rt-hero > b { display: none; } #view-ratings #pf-chart { margin-top: 32px; }
+button.set-fb:is(*, #x), button.set-fb:is(*, #x):hover { display: block; width: calc(100% + 16px); min-height: 0; margin-left: -16px; padding: 14px 16px; border: 0; background: none; color: var(--ink); font: 400 var(--t-m)/1.4 var(--body-font); text-align: left; }
+@media (max-width: 860px) {
+  .head .back { margin: -12px 0 -4px; } .sv .back { margin: -8px 0 -4px; } .head .acts { margin-top: 16px; } .head .acts .btn { flex: 1 1 auto; }
+  .pr-pick { padding-top: 28px; } #pr-three { grid-template-columns: minmax(0, 1fr); }
+  #view-profile > .head { display: block; } #pf-weeks { margin-top: 20px; }
+  #yo-more { grid-template-columns: minmax(0, 1fr); margin-top: 44px; }
+  .op-ways { grid-template-columns: minmax(0, 1fr); } .op-ways > div:first-child { display: none; }
+  button.set-fb:is(*, #x), button.set-fb:is(*, #x):hover { width: 100%; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
+}
+#view-openings[data-one] .op-filters.op-filters { display: none; } #view-openings[data-one] #op-sub { display: block; }

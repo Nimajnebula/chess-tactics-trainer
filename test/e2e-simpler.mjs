@@ -90,17 +90,18 @@ try {
 
   /* ---------- A phone ---------- */
   const phone = await open({ width: 390, height: 700 }, true);
-  await go(phone, '#profile');
+  await go(phone, '#weaknesses');
   await swipe(phone, [300, 500], [120, 505]);
-  check(await hash(phone) === '#weaknesses', 'a swipe to the left opens the next tab of You');
+  check(await hash(phone) === '#scorecard', 'a swipe to the left on Habits opens the next page about you, Tactics');
   await swipe(phone, [100, 500], [300, 505]);
-  check(await hash(phone) === '#profile', 'and to the right the last one');
+  check(await hash(phone) === '#weaknesses', 'and to the right the last one');
   await swipe(phone, [100, 500], [300, 505]);
-  check(await hash(phone) === '#profile', 'before the first tab there is nothing');
+  check(await hash(phone) === '#weaknesses', 'before the first there is nothing');
   await swipe(phone, [200, 600], [190, 300]);
-  check(await hash(phone) === '#profile', 'scrolling is no swipe: ' + await hash(phone));
+  check(await hash(phone) === '#weaknesses', 'scrolling is no swipe: ' + await hash(phone));
 
-  for (const [view, name] of [['weaknesses', 'Habits'], ['how', 'How it works'], ['practice', 'Practice']]) {
+  await phone.evaluate(() => scrollTo(0, 0));
+  for (const [view, name] of [['weaknesses', 'Habits'], ['how', 'How it works'], ['puzzles', 'Puzzles']]) {
     await go(phone, `#${view}`);
     await phone.waitForTimeout(1000); // the page goes to its top a few times on a phone
     check(await phone.isHidden('.top-bar'), `${name}: at the top the title is enough`);

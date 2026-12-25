@@ -12,7 +12,8 @@ import * as store from './store.js';
 import { notePractice } from './carry-over-view.js';
 import { SITES, playerOn, ownGames, displayName } from './accounts.js';
 import { ownGamesOnly, importAccounts } from './connect.js';
-import { SITE_VIEWS, nameChoices, nameView, bySite } from './sites.js';
+import { nameView, bySite } from './sites.js';
+import { byTime, timeView } from './which.js';
 import { dayText } from './lounge.js';
 import { costly, costWords, dotAt, fromRecord, graphHtml } from './game-graph.js';
 import { isSolved, playable } from './library.js';
@@ -190,19 +191,18 @@ function renderPick() {
 const ROWS = 12;
 function myGames(view) {
   const mine = ownGames(store.games().filter((g) => !String(g.id).startsWith('master:')), store.accounts(), store.analysedAt);
-  const saved = bySite(mine, view || 'all');
+  const saved = byTime(bySite(mine, view || 'all'), timeView());
   const names = myNames();
-  const fresh = Object.keys(SITES).filter((x) => names[x] && (view === 'all' || view === x)).flatMap((x) => latest[x]?.games || []);
+  const fresh = Object.keys(SITES).filter((x) => names[x] && (view === 'all' || view === x)).flatMap((x) => byTime(latest[x]?.games || [], timeView()));
   const by = new Map(saved.map((g) => [g.id, g]));
   for (const g of fresh) by.set(g.id, by.has(g.id) ? { ...by.get(g.id), ...g } : g);
   return [...by.values()].sort((a, b) => (b.date || 0) - (a.date || 0));
 }
 
-// The list of games: a switch for your accounts, then a row for each game with its graph.
+// The list of games: a row for each game with its graph.
 function renderMine() {
   const names = myNames();
   const accounts = store.accounts();
-  const choices = nameChoices(names, accounts);
   const view = nameView(names, accounts);
   const box = $('rv-recent');
   if (!box) return;
@@ -215,13 +215,13 @@ function renderMine() {
   const back = focus && ['data-site', 'data-recent', 'id'].map((a) => focus.getAttribute(a) && `[${a}="${CSS.escape(focus.getAttribute(a))}"]`).find(Boolean);
   if (!view && !other && !recent.length) box.innerHTML = '';
   else {
-    const seg = !other && choices.length > 1 ? `<div class="seg site-seg" id="rv-site" role="group" aria-label="Which account">${SITE_VIEWS.filter(([k]) => choices.includes(k)).map(([k, label]) => `<button type="button" data-site="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>` : '';
     const rows = recent.slice(0, Math.max(ROWS, showRows));
-    box.innerHTML = `${other || seg ? `<div class="rv-bar-top">${other ? `<h2>${esc(other)}'s recent games</h2><button type="button" class="txt" data-mine>Back to your games</button>` : seg}</div>` : ''}
+    box.innerHTML = `${other ? `<div class="rv-bar-top"><h2>${esc(other)}'s recent games</h2><button type="button" class="txt" data-mine>Back to your games</button></div>` : ''}
       ${errors.map((e) => `<p class="err" role="alert">${esc(e)}</p>`).join('')}
       ${rows.length ? `<ul class="gl">${rows.map((g, i) => rowHtml(g, i)).join('')}</ul>${recent.length > rows.length ? `<p class="gl-more"><button type="button" class="txt" data-more>Show more games</button> <span class="meta">${rows.length} of ${recent.length}</span></p>` : ''}`
         : loading ? `<p class="rv-wait" role="status">Getting your latest games from ${sites.map((s) => SITES[s].name).join(' and ')}…</p>`
-        : errors.length ? '' : `<p class="empty">No standard chess games found for ${sites.map((s) => `${esc(names[s])} on ${SITES[s].name}`).join(' or ')} yet. Play one and it shows up here.</p>`}
+        : errors.length ? '' : timeView() !== 'all' ? '<p class="empty">No games at the time control you picked. <a href="#which">Pick other games</a>.</p>'
+        : `<p class="empty">No standard chess games found for ${sites.map((s) => `${esc(names[s])} on ${SITES[s].name}`).join(' or ')} yet. Play one and it shows up here.</p>`}
       ${view && !other && (rows.length || !loading) ? `<div class="rv-tools">${depthHtml()}<button type="button" class="txt" data-refresh${loading ? ' disabled' : ''}>${loading ? 'Checking for new games…' : 'Check for new games'}</button></div>` : ''}`;
     if (back) box.querySelector(back)?.focus();
   }

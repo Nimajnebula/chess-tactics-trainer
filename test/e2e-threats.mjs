@@ -55,7 +55,7 @@ async function desktop() {
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('tactics-trainer.no-threat')).join()) === 'chesscom:g3#27', 'and is not looked at again');
   check((await saved(page, 'chesscom:g1#27')).threat.uci === 'h3h7', 'the threat is kept with the puzzle');
   check(!/Blunder|Missed|%/i.test(await text('#th-body')), 'the list gives nothing away about a position');
-  check(await text('.menu a.on b') === 'Spot the threat' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is in the Practice menu');
+  check(await page.textContent('#view-threats .back') === 'Puzzles' && await page.getAttribute('#view-threats .back', 'href') === '#puzzles' && await page.locator('nav a[data-view=practice].on').count() === 1, 'it is one of the Puzzles');
   await d.shot('list-desktop');
 
   // First the opponent's move.
@@ -112,12 +112,12 @@ async function desktop() {
   await page.waitForSelector('#th-body .fs-item.done');
   check(await page.locator('#th-body .fs-item.done').count() === 1, 'the spotted one moves to its own list');
 
-  await page.goto(URL_ + '#practice');
-  await page.waitForSelector('[data-quad=threats]');
-  check(/1 to find/.test(await text('[data-quad=threats]')), 'Practice says how many are left');
-  await page.locator('[data-quad=threats]').scrollIntoViewIfNeeded();
-  await d.shot('practice-desktop');
-  await page.click('a[data-quad=threats]');
+  await page.goto(URL_ + '#puzzles');
+  await page.waitForSelector('.pz-threats');
+  check(/1 to find/.test(await text('.pz-threats')), 'Puzzles says how many are left');
+  await page.locator('.pz-threats').scrollIntoViewIfNeeded();
+  await d.shot('puzzles-desktop');
+  await page.click('.pz-threats');
   await says('What is White threatening');
   check(true, 'and opens the next one');
   await page.goto(URL_ + '#threats/nothing-here');

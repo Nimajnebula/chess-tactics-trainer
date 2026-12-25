@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document ??= { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { dataset: {}, style: { setProperty() {} } } };
-const { weeklyShares, youTabs, mostCostly, costText } = await import('../js/you-view.js');
+const { weeklyShares, nextPage, weekAnswer, weekWords, mostCostly, costText } = await import('../js/you-view.js');
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const html = read('index.html'), app = read('js/app.js');
 const NOW = new Date(2026, 11, 24, 15).getTime(), DAY = 86400000;
@@ -22,16 +22,30 @@ test('the weeks follow on from each other', () => {
   const w = weeklyShares([], NOW);
   for (let i = 1; i < w.length; i++) assert.equal(w[i - 1].range.to, w[i].range.from);
 });
-test('the five tabs are links, and the page you are on is marked once', () => {
-  const box = {}, was = document.querySelectorAll;
-  document.querySelectorAll = () => [box];
+test('each page under You ends with a row to the next one, and the last has none', () => {
+  const was = document.getElementById;
   try {
-    for (const v of ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']) {
-      youTabs(v);
-      assert.deepEqual([...box.innerHTML.matchAll(/href="#(\w+)"/g)].map((m) => m[1]), ['profile', 'weaknesses', 'scorecard', 'openings', 'clock']);
-      assert.deepEqual([...box.innerHTML.matchAll(/href="#(\w+)" class="on" aria-current="page"/g)].map((m) => m[1]), [v]);
+    for (const [v, next] of [['weaknesses', 'scorecard'], ['scorecard', 'clock'], ['clock', 'ratings'], ['ratings', null], ['profile', null]]) {
+      const box = { innerHTML: '' };
+      document.getElementById = () => ({ querySelector: () => box });
+      nextPage(v);
+      assert.equal(box.innerHTML.match(/href="#(\w+)"/)?.[1] ?? null, next, v);
     }
-  } finally { document.querySelectorAll = was; }
+  } finally { document.getElementById = was; }
+});
+const week = (o) => ({ n: 20, back: 0, compared: true, share: 50, before: 51, record: { n: 20, wins: 10, losses: 8, draws: 2 }, range: { from: NOW - 7 * DAY, to: NOW }, ...o });
+test('You answers how it is going in words', () => {
+  assert.equal(weekAnswer(week()), "You're holding steady");
+  assert.equal(weekAnswer(week({ before: 40 })), "You're winning more than usual");
+  assert.equal(weekAnswer(week({ before: 60 })), "You're winning less than usual");
+  assert.equal(weekAnswer(week({ back: 1, before: 40 })), 'You won more than usual');
+  assert.equal(weekAnswer(week({ compared: false })), 'You won 10 of 20 games and drew 2');
+  assert.equal(weekAnswer(week({ n: 0 })), 'No games this week');
+});
+test('and in wins, losses and draws', () => {
+  assert.equal(weekWords(week()), "You won 10 of 20 games this week, lost 8 and drew 2. That's 50%, and it was 51% in the month before.");
+  assert.equal(weekWords(week({ before: 50, record: { n: 20, wins: 10, losses: 10, draws: 0 } })), "You won 10 of 20 games this week, lost 10. That's 50%, the same as in the month before.");
+  assert.equal(weekWords(week({ before: null, n: 1, record: { n: 1, wins: 1, losses: 0, draws: 0 } })), 'You won 1 of 1 game this week, lost none.');
 });
 
 /* ---------- The one message ---------- */

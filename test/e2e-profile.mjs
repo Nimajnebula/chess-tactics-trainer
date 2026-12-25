@@ -69,8 +69,12 @@ try {
   check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'the page is You in the menu');
 
   await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
-  const picked = () => page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site);
-  const offered = () => page.$$eval('#view-profile .site-seg button', (bs) => bs.map((b) => b.dataset.site).join());
+  // Which games count is one page. Every page about your games follows it, and says so when some are left out.
+  const go = async (v, sel) => { await page.goto(URL_ + '#' + v); await page.waitForSelector(sel); };
+  const picked = () => page.$eval('[data-which-site][aria-pressed="true"]', (b) => b.dataset.whichSite);
+  const offered = () => page.$$eval('[data-which-site]', (bs) => bs.map((b) => b.dataset.whichSite).join());
+  const pick = async (site) => { await go('which', '[data-which-site]'); await page.click(`[data-which-site="${site}"]`); };
+  const counted = async () => { await go('weaknesses', '#yo-habits'); return +/last (\d+) games/.exec(await page.textContent('#ha-sub'))[1]; };
 
   // The switch opens on Chess.com, and offers All games only with both accounts linked.
   for (const [who, acc, want, sites, n] of [
@@ -80,21 +84,24 @@ try {
   ]) {
     await page.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), JSON.stringify({ ...state, accounts: acc }));
     await page.reload();
-    await page.waitForSelector('#yo-body .yo-two');
-    check(await picked() === want && await offered() === sites && new RegExp(`Your last ${n} games`).test(await page.textContent('#pf-sub')), `${who}: opens on ${await picked()} from ${await offered()}, ${n} games`);
+    const total = await counted();
+    const said = (await page.textContent('#view-weaknesses .which-at')).trim();
+    await go('which', '[data-which-site]');
+    check(await picked() === want && await offered() === sites && total === n && said.startsWith(want === 'lichess' ? 'Lichess games only' : 'Chess.com games only'), `${who}: opens on ${await picked()} from ${await offered()}, ${total} games, and says so: ${said}`);
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/switch.png`, clip: { x: 0, y: 0, width: 1440, height: 620 } });
-  await page.click('#view-profile .site-seg button[data-site="all"]');
-  await page.waitForFunction(() => /last 30 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
+  await pick('all');
   await page.reload();
-  await page.waitForSelector('#yo-body .yo-two');
+  await page.waitForSelector('[data-which-site]');
   check(await picked() === 'all', 'a pick is kept on the next visit');
-  check(await page.textContent('#me-link') === 'Nimajnebula', 'the header carries your username, not the last player imported: ' + await page.textContent('#me-link'));
-  check(await page.textContent('#pf-name') === 'Missing knight forks cost you the most', 'the headline is what cost the most points: ' + await page.textContent('#pf-name'));
+  check(await counted() === 30 && (await page.textContent('#view-weaknesses .which-at')).trim() === '', 'your 30 games, not your brother\'s 12, and nothing to say while every game counts');
+  await go('profile', '#yo-work');
+  check(/^(You're (winning|holding)|You won|No games)/.test(await page.textContent('#pf-name')), 'the headline is how your week went: ' + await page.textContent('#pf-name') + '. ' + await page.textContent('#pf-lede'));
+  check(await page.textContent('#yo-work') === 'Missing knight forks cost you the most', 'then what cost you the most games: ' + await page.textContent('#yo-work'));
   check(await page.locator('#pf-acts .btn.primary').count() === 1 && await page.locator('#view-profile .btn.primary:visible').count() === 1, 'with the one main button of the page');
   check(await page.locator('#pf-boards .pc-board').count() > 0, 'and the positions it plays: ' + await page.textContent('#pf-acts'));
   check(await page.locator('.yo-weeks li').count() === 6, 'the last six weeks are drawn');
-  check(/last 30 games, .* together/.test(await page.textContent('#pf-sub')), 'your 30 games, not your brother\'s 12: ' + await page.textContent('#pf-sub'));
+  await go('ratings', '#pf-ratings > *');
   check(!/900|bullet/i.test(await page.textContent('#pf-ratings')), 'his rating and time control are not on your page');
   const rates = await page.textContent('#pf-ratings');
   check(/1\d{3}rapid, Lichess/.test(rates) && /1\d{3}blitz, Chess\.com/.test(rates), 'latest rating on each site: ' + rates);
@@ -108,10 +115,9 @@ try {
   check(/1 game was analyzed before/.test(await page.textContent('.pf-older')) && await page.isVisible('.pf-older a[href="#import"]'), 'an older game asks to be imported again');
   check(!/play like|style like|learn from|Bluebaum/i.test(await page.textContent('#view-profile') + await page.textContent('#view-weaknesses')), 'no comparisons with named players');
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('.yo-top');
-  check(await page.$eval('.side .mute', (e) => { const c = getComputedStyle(e); return c.color === 'rgb(255, 255, 255)'; }), 'the sound button is white on the black top');
-  const tabs = await page.$$eval('#view-profile .you-tabs a', (as) => as.map((a) => a.textContent + (a.classList.contains('on') ? '*' : '')));
-  check(tabs.join() === 'Overview*,Habits,Tactics,Openings,Clock', 'the tabs of You: ' + tabs.join());
+  await page.waitForSelector('#yo-more .item');
+  const more = await page.$$eval('#yo-more .item-main b', (as) => as.map((a) => a.textContent));
+  check(more.join() === 'Habits,Tactics,Your clock,Ratings,Friends,Which games count,Settings', 'the rest of You is one row each: ' + more.join());
 
   // The Winning Side look.
   const look = await page.evaluate(() => ({
@@ -125,51 +131,43 @@ try {
   check(look.nav.left > look.brand.right && look.nav.top < look.brand.bottom, 'the name and the pages share one row');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/profile-desktop.png`, fullPage: true });
 
-  // Chess.com or Lichess: the switch narrows the card to one account, and the choice holds on the other tabs.
-  check(await page.isVisible('#view-profile .site-seg'), 'games from both sites show the account switch');
-  // Every choice can be read without pointing at it, and the one you are on looks different.
-  await page.mouse.move(0, 0);
-  for (const v of ['profile', 'scorecard', 'openings']) {
-    for (const scheme of ['light', 'dark']) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(URL_ + '#' + v);
-      await page.waitForTimeout(250);
-      const looks = await page.$$eval(`#view-${v} .site-seg button`, (bs) => bs.map((b) => {
-        const rgb = (c) => c.match(/[\d.]+/g).map(Number), lum = (c) => { const [r, g, bl] = rgb(c).map((x) => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * bl; };
-        const own = getComputedStyle(b).backgroundColor, bg = rgb(own)[3] === 0 ? getComputedStyle(b.parentElement).backgroundColor : own;
-        const [x, y] = [lum(getComputedStyle(b).color), lum(bg)].sort((m, n) => n - m);
-        return { on: b.getAttribute('aria-pressed') === 'true', bg, contrast: Math.round((x + .05) / (y + .05)) };
-      }));
-      const on = looks.filter((l) => l.on);
-      check(looks.length === 3 && looks.every((l) => l.contrast >= 7) && on.length === 1 && looks.every((l) => l.on || l.bg !== on[0].bg), `${v}, ${scheme}: the account switch reads without the mouse on it: ${looks.map((l) => l.contrast)}`);
-    }
+  // Chess.com or Lichess: one pick narrows every page.
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await go('which', '[data-which-time]');
+    const on = await page.$$eval('#wh-body [aria-pressed=true]', (bs) => bs.map((b) => [getComputedStyle(b, '::after').content, getComputedStyle(b, '::after').display].join(' ')));
+    const off = await page.$$eval('#wh-body [aria-pressed=false]', (bs) => bs.map((b) => getComputedStyle(b, '::after').display));
+    check(on.length === 2 && on.every((x) => /\u2713/.test(x) && !/none/.test(x)) && off.every((x) => x === 'none'), `${scheme}: a check mark says what is picked, one for the site and one for the time control`);
   }
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto(URL_ + '#profile');
-  await page.click('#view-profile .site-seg button[data-site="lichess"]');
-  await page.waitForFunction(() => /last 10 games/.test(document.querySelector('#pf-sub')?.textContent || ''));
+  await pick('lichess');
+  await go('ratings', '#pf-ratings > *');
   const li = await page.textContent('#pf-ratings');
   check(/rapid, Lichess/.test(li) && !/Chess\.com/.test(li), 'Lichess only: its rating alone, from its 10 games');
-  check(await page.$eval('#view-profile .site-seg button[aria-pressed="true"]', (b) => b.dataset.site) === 'lichess', 'the switch marks Lichess');
-  await page.click('#view-profile .you-tabs a[href="#weaknesses"]');
-  await page.waitForSelector('#view-weaknesses:not([hidden]) #yo-habits');
-  check(/In your last 10 games/.test(await page.textContent('#ha-sub')), 'what keeps happening counts the same 10 Lichess games');
-  await page.click('#view-weaknesses .site-seg button[data-site="all"]');
-  await page.waitForFunction(() => /In your last 30 games/.test(document.querySelector('#ha-sub')?.textContent || ''));
-  check(true, 'All games brings back all 30');
+  check(await counted() === 10, 'what keeps happening counts the same 10 Lichess games');
+  for (const v of ['profile', 'scorecard', 'openings', 'analysis']) {
+    await go(v, `#view-${v} .which`);
+    check(/^Lichess games only/.test((await page.textContent(`#view-${v} .which`)).trim()), `${v} says it counts Lichess games only`);
+  }
+  await go('which', '[data-which-time]');
+  await page.click('[data-which-time=blitz]');
+  await go('weaknesses', '#view-weaknesses .empty-page');
+  check(/None of the games you picked/.test(await page.textContent('#ha-body')), 'with nothing left it says so');
+  await page.click('#ha-body a[href="#which"]');
+  await page.click('[data-which-time=all]'); await page.click('[data-which-site=all]');
+  check(await counted() === 30, 'and picking every game brings back all 30');
 
   // Old addresses still work.
   await page.goto(URL_ + '#weaknesses');
   await page.waitForSelector('#view-weaknesses:not([hidden]) #yo-habits');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.textContent('#view-weaknesses .you-tabs .on') === 'Habits', '#weaknesses is the Habits tab of You');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.getAttribute('#view-weaknesses .back', 'href') === '#profile', '#weaknesses is Habits, under You');
   await page.click('.pf-behind summary');
   check(await page.locator('.pf-behind dl > div:visible').count() === 8, 'the numbers behind the eight areas open under them');
   await page.goto(URL_ + '#week');
   await page.waitForFunction(() => location.hash === '#profile');
   check(true, 'and #week opens You');
-  await page.click('#view-profile .you-tabs a[href="#openings"]');
-  await page.waitForSelector('#view-openings:not([hidden])');
-  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'you' && await page.isVisible('#view-openings'), 'Opening results is a tab of You');
+  await go('openings', '#op-list .item');
+  check(await page.$eval('nav a.on', (a) => a.dataset.view) === 'practice', 'your openings are under Practice, with the lessons');
 
   if (SHOTS) {
     for (const v of ['home', 'train']) {
@@ -181,7 +179,7 @@ try {
 
   // The top of You is one black field with the menu.
   await page.goto(URL_ + '#profile');
-  await page.waitForSelector('#yo-body .yo-two');
+  await page.waitForSelector('#yo-work');
   for (const w of [1440, 1200, 900]) {
     await page.setViewportSize({ width: w, height: 800 });
     const m = await page.evaluate(() => {
@@ -207,17 +205,13 @@ try {
   await p2.goto(URL_ + '#profile');
   await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
   await p2.reload();
-  await p2.waitForSelector('#yo-body .yo-two');
+  await p2.waitForSelector('#yo-work');
   check(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll on Profile');
-  const order = await p2.evaluate(() => ['#pf-name', '#pf-acts', '#pf-boards', '#yo-week', '#pf-ratings', '#pf-chart'].map((s) => document.querySelector(s).getBoundingClientRect().top));
-  check(order.every((y, i) => !i || y > order[i - 1]), 'phone: the headline, its button, the positions, the week, then your ratings');
+  const order = await p2.evaluate(() => ['#pf-name', '#pf-weeks', '#yo-work', '#pf-boards', '#pf-acts', '#yo-see', '#yo-yours'].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  check(order.every((y, i) => !i || y > order[i - 1]), 'phone: your week, its bars, what to work on with its positions and button, then the rest');
   check(await p2.$eval('nav a.on', (a) => a.dataset.view) === 'you', 'phone: the bar marks You');
   if (SHOTS) {
     await p2.screenshot({ path: `${SHOTS}/profile-phone-1.png` });
-    await p2.evaluate(() => scrollTo(0, document.querySelector('#yo-week').getBoundingClientRect().top + scrollY - 20));
-    await p2.screenshot({ path: `${SHOTS}/profile-phone-2.png` });
-    await p2.evaluate(() => scrollTo(0, document.querySelector('#yo-ratings').getBoundingClientRect().top + scrollY - 20));
-    await p2.screenshot({ path: `${SHOTS}/profile-phone-3.png` });
     for (const v of ['home', 'train']) {
       await p2.goto(URL_ + '#' + v);
       await p2.waitForTimeout(1500);

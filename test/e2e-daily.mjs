@@ -36,8 +36,8 @@ try {
   // 1. No database and no games of your own: no card at all (it never shows master games).
   await page.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
     body: "export const SUPABASE_URL = ''; export const SUPABASE_KEY = '';" }));
-  await page.goto(URL0 + '#practice');
-  await page.waitForSelector('.pr-row[data-quad]');
+  await page.goto(URL0 + '#puzzles');
+  await page.waitForSelector('#pz-games .item');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'with no imported games there is no move of the day');
   check(!/ vs .*(Morphy|Kasparov|Anderssen)/.test(await page.textContent('#potw')), 'no famous game stands in');
@@ -45,7 +45,7 @@ try {
   // 2. No database, even with a standout move in your own games: only shared moves are featured.
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
   await page.reload();
-  await page.waitForSelector('.pr-row[data-quad]');
+  await page.waitForSelector('#pz-games .item');
   await page.waitForTimeout(300);
   check(await page.$eval('#potw', (e) => e.hidden), 'without the shared database your own games are not featured');
   check(!/SecretRival/.test(await page.textContent('#potw')), 'none of your own game details appear');
@@ -75,7 +75,7 @@ try {
   const capture = { ...shared, fen: '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1', solution: ['d1d5'], themes: [], best_win: 95, played_win: 20, created_at: new Date(now - 2 * 86400000).toISOString() };
   rows = [masterRow, dull, capture];
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('tactics-trainer.v1', s); }, saved);
-  await page.goto(URL0 + '#practice');
+  await page.goto(URL0 + '#puzzles');
   await page.reload();
   await page.waitForSelector('#potw .potw-card');
   await page.waitForTimeout(600);
@@ -113,14 +113,13 @@ try {
   check(savedPick?.day === todayKey && savedPick.puzzle.id === `daily:${todayKey}`, 'the pick is saved for today only');
   check(posted.length === 0, 'shares nothing before opting in');
 
-  // It is in the Practice menu, and the link goes right to it.
+  // The link goes right to it, on Puzzles.
   await page.goto(URL0 + '#home');
-  await page.click('nav [data-menu=practice]');
-  await page.click('#menu-daily');
+  await page.goto(URL0 + '#daily');
   await page.waitForFunction(() => location.hash === '#daily' && document.querySelector('#potw')?.getBoundingClientRect().top < innerHeight - 100);
   // The address changes a moment before the page is drawn.
-  await page.waitForFunction(() => document.querySelector('.menu a.on')?.id === 'menu-daily' && document.querySelector('#potw [data-solve]')?.offsetWidth, null, { timeout: 5000 }).catch(() => {});
-  check(await page.isVisible('#potw [data-solve]') && await page.$eval('.menu a.on', (a) => a.id) === 'menu-daily', 'Move of the day is in the Practice menu while there is one');
+  await page.waitForFunction(() => document.querySelector('#potw [data-solve]')?.offsetWidth, null, { timeout: 5000 }).catch(() => {});
+  check(await page.isVisible('#potw [data-solve]') && await page.isVisible('#view-puzzles') && await page.locator('nav a[data-view=practice].on').count() === 1, 'Move of the day is on Puzzles, under Practice');
   await page.click('#potw [data-solve]');
   await page.waitForSelector('#puzzle-card .card');
   check(/Move of the day: find the strongest move/.test(await page.textContent('#p-about')), 'shared pick plays as a puzzle');
@@ -136,9 +135,9 @@ try {
   check(await page.isVisible('#p-next') && /^Nc7\+ it is$/.test(await page.textContent('#puzzle-card .say')), 'solving it works: ' + (await page.textContent('#puzzle-card .say')));
   const after = (await page.textContent('#p-about .pz-players')).replace(/\s+/g, ' ');
   check(/1812/.test(after) && /1755/.test(after) && /3\+2/.test(after), 'solved: the ratings and time control show: ' + after);
-  await page.goto(URL0 + '#practice');
+  await page.goto(URL0 + '#puzzles');
   await page.waitForSelector('#potw .potw-card');
-  check(/Solved/.test(await page.textContent('#potw')), 'the card on Practice says solved');
+  check(/Solved/.test(await page.textContent('#potw')), 'the card on Puzzles says solved');
 
   // 3. Opting in shares the best puzzle, with the players' names but no game link.
   await page.check('#potw-share');
@@ -172,7 +171,7 @@ try {
   check(/SecretRival/.test(ownNames), 'an unnamed share of your own position takes the names from your puzzle: ' + ownNames);
   const savedNames = await page.evaluate((k) => JSON.parse(localStorage.getItem('tactics-trainer.v1')).puzzles[`daily:${k}`].players, todayKey);
   check(savedNames?.b?.name === 'SecretRival', 'the saved move of the day keeps the names');
-  await page.goto(URL0 + '#practice');
+  await page.goto(URL0 + '#puzzles');
   await page.waitForSelector('#potw .potw-card');
 
   // 4. Phone width: the card fits.
@@ -193,7 +192,7 @@ try {
     await p2.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
       body: "export const SUPABASE_URL = 'https://demo.supabase.co'; export const SUPABASE_KEY = 'sb_publishable_test';" }));
     await p2.route('https://demo.supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ ...shared, created_at: '2026-12-01T10:00:00Z' }]) }));
-    await p2.goto(URL0 + '#practice');
+    await p2.goto(URL0 + '#puzzles');
     await p2.evaluate((s) => localStorage.setItem('tactics-trainer.v1', s), saved);
     await p2.reload();
     await p2.waitForFunction(() => /Move of the day.*Dec/.test(document.querySelector('#potw')?.textContent || ''));

@@ -64,7 +64,7 @@ try {
   const a = await open(both);
   check(await a.page.isHidden('#i-user') && await a.page.isHidden('input[name=site] >> nth=0'), 'with accounts linked there is no name to type and no site to pick');
   const seg = await a.page.$$eval('#i-mine .site-seg button', (bs) => bs.map((b) => b.textContent));
-  check(seg.join() === 'All games,Chess.com,Lichess', 'the same switch as on Analysis: ' + seg.join());
+  check(seg.join() === 'All games,Chess.com,Lichess', 'a switch with each site: ' + seg.join());
   check(await a.page.textContent('.i-from') .then((t) => /Ann/.test(t) && !/ann_li/.test(t)), 'it opens on Chess.com and names the account');
   await a.page.evaluate(() => {
     window.moods = [];
@@ -85,8 +85,8 @@ try {
   log = await run(a.page);
   check(/LiRival/.test(log) && /CcRival/.test(log), 'All games brings in both: ' + log);
   await a.page.goto(URL_ + '#analysis');
-  await a.page.waitForSelector('#rv-site');
-  check(await a.page.$eval('#rv-site [aria-pressed=true]', (b) => b.dataset.site) === 'all', 'the pick carries over to Analysis');
+  await a.page.waitForSelector('#rv-pick .gl-row');
+  check(await a.page.locator('#view-analysis .which').count() === 0, 'the pick carries over to Your games: every game counts');
 
   // Another player's games.
   await a.page.goto(URL_ + '#import');

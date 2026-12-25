@@ -239,8 +239,9 @@ test('Masters has no rows of filter buttons left', () => {
   assert.match(html, /<select id="m-shelves"><\/select>/);
   assert.doesNotMatch(html, /id="m-players"/);
 });
-test('the speaker button takes the color of the header', () => {
-  assert.match(css, /\.side \.mute\.txt \{ color: var\(--ink\); \}/);
+test('sounds are switched in Settings, and with M, not in the header', () => {
+  assert.doesNotMatch(css, /\.side \.mute/);
+  assert.match(read('js/app.js'), /data-pref="sound"|'sound'/);
 });
 
 /* ---------- On the home screen ---------- */
@@ -275,5 +276,5 @@ test('iPhones are told that the app keeps its own puzzles', () => {
   assert.match(installHtml('button'), /id="app-add"/);
 });
 test('American spelling in the new files', () => {
-  for (const f of ['punish', 'playout', 'playout-view', 'week', 'you-view', 'settings-view', 'menu', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
+  for (const f of ['punish', 'playout', 'playout-view', 'week', 'you-view', 'settings-view', 'which', 'puzzles-view', 'results', 'app-install']) assert.doesNotMatch(read(`js/${f}.js`), /\b(colour|practise|favourite|centre|defence|analysed)\b/i, f);
 });

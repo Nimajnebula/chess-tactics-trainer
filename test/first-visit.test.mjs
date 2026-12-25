@@ -167,10 +167,13 @@ test('the database function takes no arguments and only deletes its caller', () 
 });
 
 /* ---------- The page ---------- */
-test('your name is in the header of every page and opens Friends, Settings and How it works', () => {
-  assert.match(html, /<a class="me" id="me-link" href="#settings" data-view="settings" data-menu="me" role="button" aria-expanded="false" aria-controls="menu-me">/);
-  const menu = html.slice(html.indexOf('id="menu-me"'), html.indexOf('</div>\n</div>', html.indexOf('id="menu-me"')));
-  assert.deepEqual([...menu.matchAll(/<a href="#(\w+)"/g)].map((m) => m[1]), ['friends', 'settings', 'how']);
+test('the header is the four words and nothing else: Friends and Settings are on You, How it works in Settings', () => {
+  const header = html.slice(html.indexOf('<header class="side">'), html.indexOf('</header>'));
+  assert.deepEqual([...header.matchAll(/href="(#\w+)"/g)].map((m) => m[1]), ['#home', '#home', '#practice', '#analysis', '#profile']);
+  assert.doesNotMatch(html, /data-menu|class="menu"/);
+  const you = readFileSync(new URL('../js/you-view.js', import.meta.url), 'utf8');
+  for (const v of ['friends', 'which', 'settings']) assert.match(you, new RegExp(`href: '#${v}'`), v);
+  assert.match(readFileSync(new URL('../js/settings-view.js', import.meta.url), 'utf8'), /<a href="#how"><b>How it works<\/b>/);
 });
 test('no id is used twice', () => {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);

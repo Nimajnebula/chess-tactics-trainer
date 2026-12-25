@@ -108,9 +108,9 @@ try {
   check(true, 'My games shows your own puzzle again');
 
   // 2. Survival.
-  await page.click('nav a[data-menu="practice"]'); await page.click('.menu a[data-sub="survival"]');
+  await page.click('nav a[data-view="practice"]'); await page.click('#pr-three a[href="#puzzles"]'); await page.click('#pz-others a[href="#survival"]');
   await page.waitForSelector('#sv-start');
-  check(await page.$eval('.menu a.on', (a) => a.dataset.sub) === 'survival', 'Survival is in the Practice menu');
+  check(await page.locator('nav a[data-view=practice].on').count() === 1, 'Survival is one of the Puzzles, under Practice');
   await page.waitForFunction(() => /Lichess puzzles/.test(document.querySelector('#sv-pool')?.textContent || ''));
   const pool = await page.textContent('#sv-pool');
   check(/^\d+ Lichess puzzles, rated \d+ to \d+\.$/.test(pool), 'only Lichess puzzles, with their ratings: ' + pool);

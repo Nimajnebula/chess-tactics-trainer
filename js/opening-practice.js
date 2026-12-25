@@ -36,12 +36,15 @@ export function startLine(book, name, line) {
   return line.slice(0, 6);
 }
 
-// Your openings, the most played first: { color, name, line, games, wins }. stats: openingStats().
+// Your openings, the most played first: { key, color, name, line, games, wins }. stats: openingStats().
 export const yourLines = (book, stats, max = 8) => stats.filter((s) => s.line.length >= 2).slice(0, max)
-  .map((s) => ({ color: s.color, name: s.name, line: startLine(book, s.name, s.line), games: s.n, wins: s.wins }));
+  .map((s) => ({ key: s.key, color: s.color, name: s.name, line: startLine(book, s.name, s.line), games: s.n, wins: s.wins }));
 
 // The common ones that aren't among yours already.
 export const otherLines = (yours) => COMMON.filter((c) => !yours.some((y) => y.color === c.color && family(y.name) === family(c.name)));
+
+// The page of one opening of yours: its lessons, a way to play it, and how your games with it went.
+export const openingHref = (key) => `#openings/${encodeURIComponent(key)}`;
 
 // "#lines/b/e4_c5" and back. see: only looking around, not practicing.
 export const lineHref = (color, line, see = false) => `#lines/${see ? 'see-' : ''}${color}/${line.map(encodeURIComponent).join('_')}`;

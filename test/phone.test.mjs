@@ -39,9 +39,9 @@ test('the More menu dims the page behind it on phones', () => {
   assert.match(phone, /\.side:has\(\.more-sheet:not\(\[hidden\]\)\)::before \{[^}]*position: fixed; inset: 0;/);
 });
 
-test('the pages in the menus are at least 44px tall to tap on phones', () => {
-  assert.match(css, /\.menu :is\(a, \.menu-fb\) \{ min-height: 58px;/);
-  assert.match(css, /\.menu > div > \.menu-fb \{ min-height: 48px; \}/);
+test('the way back and every row are at least 44px tall to tap', () => {
+  assert.match(css, /\.head \.back, \.sv \.back, \.ll-hero \.back \{[^}]*min-height: 44px;/);
+  assert.match(css, /\.item, button\.item[^{]*\{[^}]*min-height: 68px;/);
 });
 
 test('boards have no frame, so on a phone the squares get all the room', () => {
