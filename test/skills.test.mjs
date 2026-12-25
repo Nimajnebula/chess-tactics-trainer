@@ -173,7 +173,7 @@ test('profile: openings from your winning chances after move 15', () => {
 test('profile: endgames only from games that reached one', () => {
   const e = areaIn(skGames(10, (i) => (i < 4 ? { end: [i < 3 ? 1 : 0, 0.5] } : {})), 'endgame');
   assert.equal(e.sample, 4);
-  assert.match(e.line, /^You scored 75% in 4 endgames that were worth 50% to you when they began\.$/);
+  assert.match(e.line, /^You won 75% of 4 endgames, a draw counting half\. From how they began, 50% was expected\.$/);
 });
 
 test('profile: converting and defense from the winning-chances curve of older games', () => {
@@ -182,8 +182,8 @@ test('profile: converting and defense from the winning-chances curve of older ga
     result: i < 3 ? 'win' : i < 4 ? 'draw' : i < 5 ? 'draw' : i < 8 ? 'loss' : 'draw',
   }));
   const p = skillProfile(gs, []);
-  assert.match(p.areas.find((a) => a.key === 'converting').line, /^You scored 88% in the 4 games where you were winning/);
-  assert.match(p.areas.find((a) => a.key === 'defense').line, /^You scored 13% in the 4 games where you were losing/);
+  assert.match(p.areas.find((a) => a.key === 'converting').line, /^You turned 88% of your winning positions into wins, a draw counting half .* in 4 games\.$/);
+  assert.match(p.areas.find((a) => a.key === 'defense').line, /^You saved 13% of your losing positions, a draw counting half .* in 4 games\.$/);
   assert.equal(p.older, 10);
 });
 

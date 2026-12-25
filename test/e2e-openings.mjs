@@ -70,7 +70,7 @@ try {
   check(names[0].startsWith('Ruy Lopez'), 'most played opening first: ' + names.join(' | '));
   check(names.some((n) => /Queen's Gambit Declined\s*As Black/.test(n)), 'black opening labelled');
   const high = await page.textContent('#op-high');
-  check(/You play it most/.test(high) && /\d+%/.test(high) && !/Click/.test(high), 'the three at the top say what they are, with your score');
+  check(/You play it most/.test(high) && /\d+ of \d+ won/.test(high) && !/score|points/i.test(high) && !/Click/.test(high), 'the three at the top say what they are, with how many games you won');
   const nhl = await page.locator('#op-high .hl').count();
   check(nhl >= 1, `rows at the top (${nhl})`);
   check((await page.locator('#op-high .mini').count()) === nhl && (await page.locator('#op-high .mini >> nth=0 >> .ms').count()) === 64, 'each with a board');

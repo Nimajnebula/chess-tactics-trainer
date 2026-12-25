@@ -2,7 +2,7 @@
 // games of seven days next to those of the four weeks before. Pure, so it can be tested in Node;
 // js/week-view.js draws it.
 import { puzzleMotifs, phaseOf, PATTERNS } from './weaknesses.js';
-import { pointsShare } from './profile.js';
+import { tally, winShare, wonText } from './results.js';
 import { isPlayable } from './analyzer.js';
 import { dayKey } from './lounge.js';
 
@@ -70,8 +70,8 @@ const one = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
 // The numbers a week is compared by: value(games, puzzles) or null, the smallest change worth
 // naming, and the words.
 const MEASURES = [
-  { key: 'points', min: 5, up: true, value: (gs) => pointsShare(gs),
-    title: 'More points', text: (a, b) => `You took ${a}% of them, up from ${b}%.` },
+  { key: 'wins', min: 5, up: true, value: (gs) => winShare(gs),
+    title: 'More wins', text: (a, b) => `You won ${a}% of your games, up from ${b}%.` },
   { key: 'mistakes', min: 0.3, up: false, value: (gs, ps) => (gs.length ? ps.filter((p) => MISTAKES.includes(p.category)).length / gs.length : null),
     title: 'Fewer big mistakes', text: (a, b) => `${one(a)} a game, down from ${one(b)}.` },
   { key: 'opening', min: 4, up: true, value: (gs) => { const x = gs.filter((g) => g.at15 != null); return x.length >= WEEK.minGames ? Math.round(mean(x.map((g) => g.at15))) : null; },
@@ -124,14 +124,13 @@ export function weekReport({ games, puzzles, rating = null, back = 0, now = Date
     return { games: gs, puzzles: own.filter((p) => ids.has(p.gameId)) };
   };
   const week = pick(range.from, range.to), before = pick(range.base, range.from);
-  const count = (r) => week.games.filter((g) => g.result === r).length;
   const cost = costs(week.games, week.puzzles);
   return {
     range, back,
     n: week.games.length,
-    record: { win: count('win'), loss: count('loss'), draw: count('draw') },
-    share: pointsShare(week.games),
-    before: before.games.length >= WEEK.minGames ? pointsShare(before.games) : null,
+    record: tally(week.games),
+    share: winShare(week.games), // of 100 games, how many you won
+    before: before.games.length >= WEEK.minGames ? winShare(before.games) : null,
     compared: week.games.length >= WEEK.minGames && before.games.length >= WEEK.minGames,
     better: improvements(week, before),
     costs: cost,
@@ -144,16 +143,15 @@ export function weekReport({ games, puzzles, rating = null, back = 0, now = Date
 }
 
 const plural = (n, a, b = `${a}s`) => `${n} ${n === 1 ? a : b}`;
-export const pointsText = (x) => (x === 0.5 ? 'half a point' : `${String(x).replace('.5', '½')} point${x === 1 ? '' : 's'}`);
 
 // The headline and the line under it.
 export function weekTitle(r) {
   if (!r.n) return r.back ? 'No games that week' : 'No games this week';
-  return `${r.share}% of the points`;
+  return `You ${wonText(r.record)}`;
 }
 export function weekLine(r) {
   if (!r.n) return `${rangeText(r.range)}. ${r.earlier ? 'The report covers seven days at a time. Look at the week before, or add your latest games.' : 'Games you play turn up here with what they cost you.'}`;
-  const { win, loss, draw } = r.record;
-  const vs = r.before == null ? '' : r.share === r.before ? ', the same as in the four weeks before' : `, against ${r.before}% in the four weeks before`;
-  return `${rangeText(r.range)}${vs}. ${plural(r.n, 'game')}: ${win} won, ${loss} lost, ${draw} drawn.`;
+  const { wins, losses, draws } = r.record;
+  const vs = r.before == null ? '' : ` In the four weeks before, you won ${r.before}% of your games.`;
+  return `${rangeText(r.range)}. ${plural(r.n, 'game')}: ${wins} won, ${losses} lost, ${draws} drawn.${vs}`;
 }

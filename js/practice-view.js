@@ -10,7 +10,8 @@ import { BEST_KEY } from './survival-view.js';
 import { openingStats } from './openings.js';
 import { COMMON } from './opening-practice.js';
 import { OPENER } from './survival.js';
-import { weekReport, pointsText } from './week.js';
+import { weekReport } from './week.js';
+import { notWonText } from './results.js';
 import { missedPattern, patternText } from './set-end.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -49,10 +50,10 @@ export function practiceTop({ puzzles = [], games = [], waiting = null, now = Da
     return { title: 'Your own games come next', text: `Winning Side finds the moves you missed and turns them into puzzles.${waiting ? ' Until then there is always one from Lichess.' : ''}`,
       cta: 'Find my moves', href: '#account/link', ...(waiting ? { more: ['#train', 'Play this one'] } : {}), boards: [waiting || puzzles[0]].filter(Boolean) };
   }
-  const { costs, fix } = weekReport({ games, puzzles, now });
+  const { costs, fix, record } = weekReport({ games, puzzles, now });
   if (costs[0] && fix.length) {
-    const gone = costs.reduce((sum, c) => sum + c.points, 0), { title, points } = costs[0];
-    return { title: `Work on ${title.charAt(0).toLowerCase()}${title.slice(1)}`, text: points === gone ? 'They cost you every point you dropped this week.' : `They cost you ${pointsText(points)} this week, more than anything else.`,
+    const { title, games: hit } = costs[0];
+    return { title: `Work on ${title.charAt(0).toLowerCase()}${title.slice(1)}`, text: `The main reason in ${notWonText(hit.length, record)} this week.`,
       cta: fix.length === 1 ? 'Solve it' : `Solve ${['', '', 'two', 'three'][fix.length] || 'them'}`, set: { title, ids: fix.map((p) => p.id) }, boards: fix };
   }
   const left = sortPuzzles(own.filter((p) => !isSolved(p)));

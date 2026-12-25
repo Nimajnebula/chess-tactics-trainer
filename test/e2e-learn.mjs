@@ -128,7 +128,7 @@ try {
   await drag(page, 'b7b5');
   await says(page, /Not b5/);
   check(await page.locator('#ol-board .tried').count() === 1 && await piece(page, 'b5') === 'bP', 'a move that isn\'t it stays on the board, marked');
-  await says(page, /costs you \d+ points.*White's best answer is \w+/, 30000);
+  await says(page, /takes \d+% off your winning chances.*White's best answer is \w+/, 30000);
   check(!/e5/.test(await text(page, '#ol-say')), 'it says what it costs and what White answers, without the solution: ' + await text(page, '#ol-say p'));
   check(/Take space in the center/.test(await text(page, '#ol-say')), 'and the idea is still there');
   check(!(await cut(page)).length, 'the edge stays out of these words too');

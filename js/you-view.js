@@ -1,11 +1,12 @@
-// The You page: what costs you the most points, with the positions to fix it, then how your week went
+// The You page: what costs you the most games, with the positions to fix it, then how your week went
 // and your ratings. Habits (#weaknesses) is the next tab: what keeps happening in your games, and how
 // you compare with players of your rating. Tactics, Openings and Clock are the others.
 import * as store from './store.js';
 import { yourPlay } from './your-play.js';
 import { loadMotifs, saveMotifs, focusFor } from './weaknesses-view.js';
-import { weekReport, weekRange, rangeText, pointsText, costs, fixes } from './week.js';
-import { bandOf, pointsShare } from './profile.js';
+import { weekReport, weekRange, rangeText, costs, fixes } from './week.js';
+import { bandOf } from './profile.js';
+import { tally, winShare, wonText, notWonText } from './results.js';
 import { coreWeaknesses } from './weaknesses.js';
 import { coreStrengths } from './strengths.js';
 import { trendText, skillProfile, scaleText } from './skills.js';
@@ -32,27 +33,27 @@ export function youTabs(view) {
   document.querySelectorAll('[data-you-tabs]').forEach((el) => { el.innerHTML = html; });
 }
 
-// The share of the points in each of the last weeks, oldest first: [{ back, share, n }].
+// Of 100 games, how many you won in each of the last weeks, oldest first: [{ back, share, n }].
 export function weeklyShares(games, now = Date.now(), weeks = WEEKS) {
   return Array.from({ length: weeks }, (_, i) => {
     const back = weeks - 1 - i, { from, to } = weekRange(back, now);
     const gs = games.filter((g) => g.date >= from && g.date < to);
-    return { back, n: gs.length, share: gs.length ? pointsShare(gs) : null, range: { from, to } };
+    return { back, n: gs.length, share: gs.length ? winShare(gs) : null, range: { from, to } };
   });
 }
 
-// The mistake behind most of the points you dropped: in the week shown, or in all your games when
-// nothing in that week cost any. { cost, gone, when, fix } or null.
+// The mistake that cost you the most games: in the week shown, or in all your games when
+// nothing in that week cost any. { cost, record, when, fix } or null.
 export function mostCostly(report, games, puzzles) {
-  const from = (list, when, fix) => (list.length ? { cost: list[0], gone: list.reduce((s, c) => s + c.points, 0), when, fix } : null);
+  const from = (list, record, when, fix) => (list.length ? { cost: list[0], record, when, fix } : null);
   const { back, range } = report;
-  const week = from(report.costs, back ? `from ${rangeText(range)}` : 'this week', report.fix);
+  const week = from(report.costs, report.record, back ? `from ${rangeText(range)}` : 'this week', report.fix);
   if (week || back) return week;
   const all = costs(games, puzzles);
-  return from(all, `in your last ${games.length} games`, fixes(all[0], { puzzles }, puzzles.filter((p) => p.gameId && !['master', 'basic'].includes(p.category))));
+  return from(all, tally(games), `out of your last ${games.length}`, fixes(all[0], { puzzles }, puzzles.filter((p) => p.gameId && !['master', 'basic'].includes(p.category))));
 }
-// "Every point you dropped this week.", "4 of the 7 points you dropped this week."
-export const costText = ({ cost, gone, when }) => (cost.points === gone ? `Every point you dropped ${when}.` : `${pointsText(cost.points).replace(/ points?$/, '')} of the ${pointsText(gone)} you dropped ${when}.`);
+// "The main reason in 4 of the 7 games you lost this week."
+export const costText = ({ cost, record, when }) => `The main reason in ${notWonText(cost.games.length, record)} ${when}.`;
 
 export function renderYou(arg, onPractice) {
   if (onPractice) practice = onPractice;
@@ -63,22 +64,22 @@ export function renderYou(arg, onPractice) {
   const r = weekReport({ games, puzzles, rating, back });
 
   // The one message: what costs the most, and the button that works on it.
-  const top = mostCostly(r, games, puzzles), share = pointsShare(games);
+  const top = mostCostly(r, games, puzzles), all = tally(games);
   if (top?.fix.length) sets.set('week', { title: top.cost.title, ids: top.fix.map((p) => p.id) });
-  $('pf-name').textContent = top ? `${top.cost.title} cost you the most` : share == null ? 'You' : `You take ${share}% of the points`;
+  $('pf-name').textContent = top ? `${top.cost.title} cost you the most` : !all.n ? 'You' : `You ${wonText(all, true)}`;
   $('pf-lede').textContent = top ? costText(top) : 'No single mistake decided your games.';
   $('pf-acts').innerHTML = top?.fix.length ? `<button type="button" class="btn primary" data-you="week">${top.fix.length === 1 ? 'Solve it' : `Solve these ${['', '', 'two', 'three'][top.fix.length]}`}</button>` : '<a class="btn primary" href="#practice">Practice</a>';
   $('pf-boards').innerHTML = (top?.fix || []).map((p) => `<button type="button" class="pc-board" data-you="week" data-first="${esc(p.id)}" aria-label="Play the position from your game against ${esc(p.opponent || 'your opponent')}">${miniBoardHtml(p.fen, p.userColor, p.lastMove)}<span>${esc(p.opponent || 'Your game')}</span></button>`).join('');
 
   const shares = weeklyShares(games);
-  const chart = `<ol class="yo-weeks" aria-label="Share of the points, week by week">${shares.map((w) => `<li${w.back === back ? ' class="on"' : ''}><a href="#profile${w.back ? `/${w.back}` : ''}" aria-label="${esc(rangeText(w.range))}: ${w.share == null ? 'no games' : `${w.share}% from ${w.n} games`}"${w.back === back ? ' aria-current="true"' : ''}>
+  const chart = `<ol class="yo-weeks" aria-label="How many of your games you won, week by week">${shares.map((w) => `<li${w.back === back ? ' class="on"' : ''}><a href="#profile${w.back ? `/${w.back}` : ''}" aria-label="${esc(rangeText(w.range))}: ${w.share == null ? 'no games' : `${w.share}% of ${w.n} game${w.n === 1 ? '' : 's'} won`}"${w.back === back ? ' aria-current="true"' : ''}>
       <i>${w.share == null ? '' : `<em style="height:${w.share}%"></em>`}</i><span>${w.back ? new Date(w.range.from).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '<u class="wide">This week</u><u class="slim">Now</u>'}</span></a></li>`).join('')}</ol>`;
-  const { win, loss, draw } = r.record;
-  const line = !r.n ? (back ? 'No games that week.' : 'No games yet.') : `${win} won, ${loss} lost${draw ? `, ${draw} drawn` : ''}.${r.before == null ? '' : r.share > r.before ? ` Up from ${r.before}% in the month before.` : r.share < r.before ? ` Down from ${r.before}% in the month before.` : ' The same as the month before.'}`;
+  const { wins, losses, draws } = r.record;
+  const line = !r.n ? (back ? 'No games that week.' : 'No games yet.') : `${losses || 'None'} lost${draws ? `, ${draws} drawn` : ''}.${r.before == null ? '' : ` You won ${r.share}% of your games, ${r.share > r.before ? `up from ${r.before}% in the month before` : r.share < r.before ? `down from ${r.before}% in the month before` : 'the same as the month before'}.`}`;
   const better = r.better.map((b) => `<li><b>${esc(b.title)}</b> ${esc(b.text)}</li>`).join('');
   $('yo-body').innerHTML = `
     <div class="yo-two yo-top">
-      <section aria-labelledby="yo-week"><h2 id="yo-week">${back ? esc(rangeText(r.range)) : 'This week'}${r.share == null || !r.n ? '' : `<span class="sr">: </span><b class="yo-big">${r.share}%</b>`}</h2><p>${r.share == null || !r.n ? '' : 'of the points. '}${esc(line)}</p>${chart}${better ? `<ul class="yo-better">${better}</ul>` : ''}</section>
+      <section aria-labelledby="yo-week"><h2 id="yo-week">${back ? esc(rangeText(r.range)) : 'This week'}${r.share == null || !r.n ? '' : `<span class="sr">: </span><b class="yo-big">${wins} of ${r.n} won</b>`}</h2><p>${esc(line)}</p>${chart}${better ? `<ul class="yo-better">${better}</ul>` : ''}</section>
       <section aria-labelledby="yo-ratings"><h2 id="yo-ratings">Your ratings</h2><p id="pf-sub">${esc(sourceText())}</p><div id="pf-ratings" class="nums">${ratingsHtml()}</div><div id="pf-chart">${ratingChartHtml(rating)}</div></section>
     </div>`;
   wireRatingChart($('pf-chart'));

@@ -15,6 +15,7 @@ import { loadMasters } from './master-moves.js';
 import { loadBook } from './opening-book.js';
 import { mastersHtml, creditHtml, askedPositions, isAsked } from './master-table.js';
 import { rowsHtml } from './rows.js';
+import { wonText } from './results.js';
 import { startLine, lineHref, partsAt, partsText } from './opening-practice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -91,8 +92,7 @@ function renderHighlights(stats) {
   tellPage(title, text);
   const rows = [['fav', 'You play it most', h.favorite], ['best', 'Your best results', h.best], ['worst', 'Your worst results', h.worst]]
     .filter(([kind, , s]) => s && (kind === 'fav' || s !== h.favorite));
-  $('op-high').innerHTML = rowsHtml(rows.map(([kind, what, s]) => ({ title: s.name, text: `${what}. ${played(s)}`, end: `${s.score}%`, lead: thumb(s), data: { open: s.key }, cls: `hl ${kind}`, label: `${what}: ${s.name}, ${s.score}%. Show details` })))
-    + '<p class="meta">Your share of the points: a win is 1 and a draw is a half.</p>';
+  $('op-high').innerHTML = rowsHtml(rows.map(([kind, what, s]) => ({ title: s.name, text: `${what}. As ${sideName(s.color)}`, end: `${s.wins} of ${s.n} won`, lead: thumb(s), data: { open: s.key }, cls: `hl ${kind}`, label: `${what}: ${s.name}, ${wonText(s)}. Show details` })));
 }
 
 let shown = []; // the openings in the list, to fill in what masters play once one is open
@@ -128,7 +128,7 @@ function renderOpening(s) {
   return `<details class="op" data-key="${esc(s.key)}">
     <summary>
       <span class="op-name">${thumb(s)}<span><b>${esc(s.name)}</b><small>${played(s)}</small></span></span>
-      <span class="op-score"><span class="sr">Score </span><b>${s.score}%</b></span>
+      <span class="op-score"><b>${s.wins} of ${s.n} won</b></span>
     </summary>
     <div class="op-body">
       <div class="op-facts">

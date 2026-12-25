@@ -101,7 +101,7 @@ function openingRow(o) {
   const { fen, lastMove } = positionAfter(o.line);
   const run = runsOf(o.color, o.line);
   const how = n ? `${n} of ${plan.length} lessons done` : run ? runText(run) : '';
-  return { title: o.name, text: `As ${SIDE[o.color]}${o.games ? `, ${o.games} game${o.games === 1 ? '' : 's'}, ${o.score}% score` : ''}${how ? `. ${how}` : ''}`, lead: miniBoardHtml(fen, o.color, lastMove), cls: 'ol-card',
+  return { title: o.name, text: `As ${SIDE[o.color]}${o.games ? `. You won ${o.wins} of ${o.games}` : ''}${how ? `. ${how}` : ''}`, lead: miniBoardHtml(fen, o.color, lastMove), cls: 'ol-card',
     href: learn ? learnHref(learn.id) : lineHref(o.color, o.line), label: `${learn ? 'Learn and practice' : 'Practice'} the ${o.name} as ${SIDE[o.color]}` };
 }
 // The lessons by name, so typing "Najdorf" finds it. They only show once you search.
@@ -317,7 +317,7 @@ function render() {
     const now = last();
     const were = now && mastersAt(data.db, now.before)?.moves.find((m) => m.uci === now.lan);
     head = title;
-    body = text(line) + text(were ? `Masters scored ${s.color === now.color ? were.points : 100 - were.points}% from here with your side.` : '')
+    body = text(line) + text(were ? `From here, masters playing your side won ${Math.round((100 * (s.color === 'w' ? were.white : were.black)) / were.games)}% of their games and drew ${Math.round((100 * were.draw) / were.games)}%.` : '')
       + text(plan ? `<b>What to play for:</b> ${esc(plan)}` : '') + text(s.saved ? `${runText(s.saved)}.` : '');
     acts = '<button type="button" id="ol-again" class="btn primary">Play it again</button><button type="button" id="ol-look" class="txt">Look around</button>';
     follows = now && { until: movesText([now.san], s.follow?.ply) };

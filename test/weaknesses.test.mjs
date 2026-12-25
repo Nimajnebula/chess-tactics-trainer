@@ -153,7 +153,7 @@ test('weaker with Black', () => {
   const f = find(coreWeaknesses(games, []), 'color');
   assert.ok(f);
   assert.equal(f.title, 'Weaker with Black');
-  assert.equal(f.stat, 'You score 0%, and 100% with White');
+  assert.equal(f.stat, '0 of 5 won, and 5 of 5 with White');
   assert.equal(f.rate, 1);
 });
 

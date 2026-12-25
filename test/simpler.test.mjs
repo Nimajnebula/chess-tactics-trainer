@@ -78,10 +78,10 @@ test('a hurried mistake comes before one with time taken, and two marks never co
   assert.deepEqual(worstMoments([D(60, 0.1, 90)], 40), []);
 });
 
-const O = (name, score, n = 5, color = 'w') => ({ name, score, n, color });
+const O = (name, score, n = 5, color = 'w') => ({ name, score, n, color, wins: Math.floor((score * n) / 100), draws: 1 });
 test('Openings starts with the answer', () => {
   const best = O('Ruy Lopez', 70), worst = O('French Defense', 30, 4, 'b');
-  assert.deepEqual(openingsAnswer({ favorite: best, best, worst }), { title: 'Your best opening: Ruy Lopez', text: 'You score 70% with it in 5 games.' });
+  assert.deepEqual(openingsAnswer({ favorite: best, best, worst }), { title: 'Your best opening: Ruy Lopez', text: 'You won 3 of 5 games and drew 1 with it.' });
   assert.equal(openingsAnswer({ favorite: O('Ruy Lopez', 50, 1), best: null, worst: null }).title, 'You play the Ruy Lopez most');
 });
 test('a record is in words', () => {
