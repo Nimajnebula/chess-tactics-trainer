@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dayStart, nextDayStart, ZONE, START_HOUR, dayKey, dayLabel, isSacrifice, interest, hash, best,
-  standout, STANDOUT, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, poolEnd, MAX_SOLUTION,
+  standout, STANDOUT, toShared, fromShared, sharedOfDay, asTrainPuzzle, toShare, poolEnd, MAX_SOLUTION, AUTO_SINCE,
 } from '../js/daily.js';
 import { sharedConfig, dailyUrl, fetchDailyPool, share } from '../js/shared.js';
 
@@ -280,11 +280,24 @@ test('toShare sends standout moves first', () => {
   const star = mk({ id: 'star', fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], category: 'blunder', bestWin: 85, playedWin: 30 });
   assert.equal(toShare([big, star], new Set())[0].id, 'star');
 });
-test('toShare sends a standout even with a low score', () => {
+test('toShare sends a standout, however plain it scores', () => {
   const star = mk({ id: 'star', fen: QUIET, solution: ['a1a5'], themes: ['quiet move'], category: 'blunder', bestWin: 72, playedWin: 40 });
-  assert.equal(toShare([star], new Set(), 5, 999).length, 1);
+  assert.equal(toShare([star], new Set()).length, 1);
 });
-test('toShare skips dull ones', () => assert.equal(toShare([mk({ category: 'blunder', themes: ['capture'], bestWin: 60, playedWin: 50 })], new Set()).length, 0));
+test('toShare sends plain ones too: every puzzle has a chance of being seen', () => assert.equal(toShare([mk({ category: 'blunder', themes: ['capture'], bestWin: 60, playedWin: 50 })], new Set()).length, 1));
+test('toShare sends them all at once', () => assert.equal(toShare(Array.from({ length: 300 }, (_, i) => mk({ id: `p${i}` })), new Set()).length, 300));
+test('toShare leaves out what the database or another player\'s browser would refuse', () => {
+  assert.deepEqual(toShare([mk({ category: 'basic' }), mk({ solution: [] }), mk({ solution: ['a1a1'] }), mk({ userColor: 'b' }), mk({ fen: 'x' })], new Set()), []);
+});
+test('unnamed puzzles shared since sharing became automatic are not behind named ones', () => {
+  const at = (t, o) => ({ ...toShared(mk(o)), white: null, black: null, created_at: new Date(t).toISOString() });
+  const later = AUTO_SINCE + 3 * DAY;
+  const named = { ...at(AUTO_SINCE + HOUR, { bestWin: 90 }), white: 'A', black: 'B' };
+  const plain = at(AUTO_SINCE + HOUR, { fen: 'q3kb1r/7p/8/1N6/8/8/8/1RB1K2R w - - 0 20', bestWin: 95, solution: ['b5c7', 'e8d8', 'c7a8'] });
+  const first = sharedOfDay([named, plain], AUTO_SINCE + DAY);
+  assert.equal(first.fen, plain.fen);
+  assert.ok(sharedOfDay([named, plain], later));
+});
 test('toShare sends at most n', () => {
   const list = Array.from({ length: 9 }, (_, i) => mk({ id: `p${i}` }));
   assert.equal(toShare(list, new Set(), 5).length, 5);
@@ -327,7 +340,7 @@ test('fetchDailyPool copes with a non-list answer', async () => {
 });
 test('share posts only the shared fields and skips duplicates', async () => {
   let url, opts;
-  const n = await share(cfg, [own], async (u, o) => { url = u; opts = o; return { ok: true }; });
+  const n = await share(cfg, [own], async (u, o) => { url = u; opts = o; return { ok: true }; }, null, { names: true });
   assert.equal(n, 1);
   assert.equal(opts.method, 'POST');
   assert.ok(url.endsWith('/rest/v1/shared_puzzles?on_conflict=fen'));

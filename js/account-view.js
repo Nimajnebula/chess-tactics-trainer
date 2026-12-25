@@ -222,7 +222,7 @@ const signInHtml = () => {
 const linkHtml = () => {
   const n = linkedSites(importAccounts()).length;
   return `<h1>${ownGamesOnly() ? 'Connect your chess account' : 'Where do you play?'}</h1>
-    <p class="lede">${ownGamesOnly() ? 'One site or both. You show that the account is yours, and only your own games come in. We never see your password there.' : 'Type your username for one site or both. Your games are public there, so no password is needed.'}</p>
+    <p class="lede">${ownGamesOnly() ? 'One site or both. You show that the account is yours, and only your own games come in. We never see your password there. Puzzles from your games also go to other players, without your name or your opponent\'s.' : 'Type your username for one site or both. Your games are public there, so no password is needed.'}</p>
     <div class="acct-sites"></div>
     <div class="row setup-next">${n ? '<a class="btn primary" href="#account/import">Continue</a>' : '<button type="button" class="primary" disabled>Continue</button>'}
       ${n ? '' : '<a class="btn ghost" href="#home" data-skip>Look around first</a>'}</div>`;

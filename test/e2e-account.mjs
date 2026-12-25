@@ -261,7 +261,6 @@ try {
   // A puzzle shared while signed in goes up under the account; one another player shared is not theirs.
   sb.shared.push({ id: 900, fen: 'another player', owner: null, created_at: new Date().toISOString() });
   await page.evaluate(() => {
-    localStorage.setItem('tactics-trainer.share', '1');
     const s = JSON.parse(localStorage.getItem('tactics-trainer.v1'));
     for (const p of Object.values(s.puzzles)) p.added = Date.now();
     localStorage.setItem('tactics-trainer.v1', JSON.stringify(s));

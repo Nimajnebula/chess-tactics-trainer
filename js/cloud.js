@@ -6,7 +6,6 @@
 // Signed out, nothing here runs and the site keeps everything in the browser as before.
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { SHARE_KEY } from './shared.js';
 import { FRIEND_ERRORS } from './friends.js';
 
 export const SESSION_KEY = 'tactics-trainer.session';
@@ -203,7 +202,7 @@ export class Cloud {
 
   // A fresh access token, renewing the session when it is about to run out.
   // A refused renewal (the account was deleted, or signed out everywhere) signs this browser out.
-  // It also stops sharing here: a deleted account's puzzles must not go back up without an owner.
+  // Sharing stops with it (shareNew in js/app.js): a deleted account's puzzles must not go back up without an owner.
   async token({ force = false } = {}) {
     const s = this.session;
     if (!s) throw new Error('Not signed in.');
@@ -211,7 +210,7 @@ export class Cloud {
     try {
       return this.keep(await this.auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token })).access_token;
     } catch (err) {
-      if (err.status >= 400 && err.status < 500) { this.session = null; this.storage.removeItem(SHARE_KEY); err.signedOut = true; }
+      if (err.status >= 400 && err.status < 500) { this.session = null; err.signedOut = true; }
       throw err;
     }
   }
