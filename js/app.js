@@ -50,7 +50,7 @@ import { setWin, swingWin, waitWin, showWinBar, puzzleWin, winFor, sayFor } from
 import { toTop, stayHere } from './to-top.js';
 import { stats, titleFor, lineFor, miniBoardHtml, dayText, dayKey as localDay } from './lounge.js';
 import { dayKey, dayLabel, nextDayStart, interest, standout, sharedOfDay, fromShared, asTrainPuzzle, toShare } from './daily.js';
-import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, mayShare, SHARE_KEY, SHARE_NAMES, SHARE_CHUNK } from './shared.js';
+import { sharedConfig, fetchDailyPool, share, fetchAllShared, addNames, mayShare, SHARE_KEY, SHARE_CHUNK } from './shared.js';
 import { puzzleLink, readPuzzle, sentLine, sentDone, shareText } from './share-link.js';
 import { communityPuzzles, recordCommunity } from './survival.js';
 import { difficulty, ESTIMATE_RD } from './difficulty.js';
@@ -413,7 +413,7 @@ function renderDone() {
       <p class="week" role="img" aria-label="${last7.filter((d) => d.on).length} of the last 7 days">${last7.map((d) => `<i class="${d.on ? 'on' : ''}">${d.letter}</i>`).join('')}</p>
       <div class="acts">${cta}<a class="txt" href="#home">Done for today</a></div></div></div></div>
     <div class="done-board">${one && !one.href ? `<button type="button" class="ht-board" data-replay="${esc(one.id)}" aria-label="Try the move that got away once more">${mini}</button>` : one ? `<a class="ht-board" href="${one.href}" aria-label="Try it once more">${mini}</a>` : mini}</div>
-    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : p.community ? 'Another player' : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
+    <details class="done-more"><summary>See all ${lower(rows)}</summary><ul class="done-list">${list.map((p) => `<li class="${set.res[p.id] ? 'found' : 'gone'}"><button type="button" data-replay="${esc(p.id)}" aria-label="Play ${esc(moveLabel(p, p.bestSan))} again"><b>${esc(moveLabel(p, p.bestSan))}</b><span>${esc(isBasic(p) ? p.name : p.level ? 'Lichess puzzle' : p.community ? `${p.players?.[p.userColor]?.name || 'Another player'}'s game` : oppText(p))}</span><em>${set.res[p.id] ? 'Found' : 'Missed'}</em></button></li>`).join('')}${day.steps.filter((x) => x.kind !== 'moves').map(stepRow).join('')}</ul></details>`;
 }
 // The threat and the endgame, under the moves.
 function stepRow(x) {
@@ -623,8 +623,8 @@ function showLoading(title, text) {
   $('puzzle-card').innerHTML = `<div class="card"><h2>${title}</h2><p class="meta">${text}</p></div>`;
 }
 
-// Every puzzle from your own games goes to the shared table, for other players to find: nothing to
-// turn on. Only signed in with a connected chess account (supabase/connect.sql), so deleting the
+// Every puzzle from your own games goes to the shared table with both players' names, for other
+// players to find: nothing to turn on. Only signed in with a connected chess account (supabase/connect.sql), so deleting the
 // account deletes them too. After an import, a background check, and each visit to Today.
 let sharing = false;
 const canShare = () => !!cloud.user && linkedSites(importAccounts()).length > 0;
@@ -641,7 +641,7 @@ async function shareNew() {
       some.forEach((p) => ids.add(p.id));
       localStorage.setItem(SHARED_IDS, JSON.stringify([...ids]));
     }
-    if (SHARE_NAMES) await nameOld(ids, list);
+    await nameOld(ids, list);
   } catch (e) { console.warn(e); } finally { sharing = false; }
 }
 // Puzzles shared before names were kept: add the players' names to them.
@@ -1057,7 +1057,7 @@ function renderCard() {
 ${focus?.side === 'missed' ? `      <p class="good"><b>${esc(focus.text)}</b><span>Find it on the board.</span></p>` : ''}
     </div>` : '';
   // One line under the headline: what happened in the game, then what your last move did.
-  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : p.source === 'community' ? 'From another player\'s game. Find the best move.' : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
+  const line = done ? doneLine(p, { master, cls, alt }) : msg || (p.sent ? sentLine(p) : p.friend ? foundLine(p) : p.source === 'community' ? `From ${esc(p.players?.[p.userColor]?.name || 'another player')}'s game. Find the best move.` : cur.starter || ((master || !p.playedSan) && p.category !== 'basic') ? 'Find the best move.' : p.category === 'basic' ? lineFor(p) : playedLine(p, focus));
   $('puzzle-card').innerHTML = `<div class="card cat-${p.category}${done ? ` over ${cls}` : cur.why ? ' why' : ''}" data-id="${esc(p.id)}">
     <h2 class="say">${esc(sayFor(p, { done, cls, mate: cur.chess.isCheckmate() || (done && p.mate === 1), step: cur.step, moves: userMoves, tried: cur.tried, alt, beat: !master && !cur.starter && p.playedSan }))}</h2>
     <p class="status ${cls}" aria-live="polite">${esc(line)}</p>

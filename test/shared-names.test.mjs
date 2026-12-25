@@ -150,7 +150,7 @@ test('database: reads every column, so new ones come back when they exist', () =
 });
 test('database: shares with the names', async () => {
   const bodies = [];
-  await share(cfg, [mine], async (u, o) => { bodies.push(JSON.parse(o.body)); return { ok: true }; }, null, { names: true });
+  await share(cfg, [mine], async (u, o) => { bodies.push(JSON.parse(o.body)); return { ok: true }; });
   assert.equal(bodies.length, 1);
   assert.equal(bodies[0][0].white, 'Ben');
 });
@@ -207,7 +207,7 @@ test('tags: the name columns win over tags', () => {
 });
 test('tags: a table without the name columns gets the names as tags', async () => {
   const bodies = [];
-  await share(cfg, [mine], async (u, o) => { bodies.push(JSON.parse(o.body)); return bodies.length === 1 ? { ok: false, status: 400 } : { ok: true }; }, null, { names: true });
+  await share(cfg, [mine], async (u, o) => { bodies.push(JSON.parse(o.body)); return bodies.length === 1 ? { ok: false, status: 400 } : { ok: true }; });
   assert.ok(bodies[1][0].themes.includes('@b|Rival|2400|GM'));
   assert.equal(bodies[1][0].white, undefined);
 });

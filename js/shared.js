@@ -7,9 +7,6 @@ const TABLE = 'shared_puzzles';
 // Puzzles from a player's own games are shared by themselves. There used to be a box to tick, saved
 // under this key: a player who had turned it off ('0') only shares what is added from AUTO_SINCE on.
 export const SHARE_KEY = 'tactics-trainer.share';
-// Nobody is asked first, so the two players are not named. (Rows from the days of the box have names.)
-export const SHARE_NAMES = false;
-const NO_NAMES = { white: null, black: null, white_elo: null, black_elo: null, white_title: null, black_title: null };
 export const SHARE_CHUNK = 100; // puzzles in one request
 // Every column ("*"): the players' names and ratings came later, and a database set up
 // before them still answers with the columns it has.
@@ -64,14 +61,14 @@ export async function fetchDailyPool(cfg, t = Date.now(), fetchFn = fetch) {
 // row, so the puzzles are sent again in the old columns, with the players as theme tags.
 // With a signed-in player's token the database also notes whose puzzles they are, privately,
 // so deleting the account deletes them (supabase/accounts.sql).
-export async function share(cfg, puzzles, fetchFn = fetch, token = null, { names = SHARE_NAMES } = {}) {
+export async function share(cfg, puzzles, fetchFn = fetch, token = null) {
   if (!puzzles.length) return 0;
   const send = (rows) => fetchFn(`${cfg.url}/rest/v1/${TABLE}?on_conflict=fen`, {
     method: 'POST',
     headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, token),
     body: JSON.stringify(rows),
   });
-  const rows = puzzles.map((p) => ({ ...toShared(p), ...(names ? {} : NO_NAMES) }));
+  const rows = puzzles.map(toShared);
   let res = await send(rows);
   if (!res.ok && (res.status === 400 || res.status === 401 || res.status === 403)) {
     res = await send(rows.map(withPlayerTags));
@@ -95,7 +92,7 @@ export async function fetchAllShared(cfg, fetchFn = fetch) {
 // sharing off when there was a box for it.
 export const mayShare = (p, choice = null) => p.added >= (choice === '0' ? AUTO_SINCE : SHARED_SINCE);
 
-// Only with SHARE_NAMES on. Puzzles shared before names were kept: fill in the players' names on their rows, only where
+// Puzzles shared before names were kept: fill in the players' names on their rows, only where
 // the row has none (the table allows nothing else; see supabase/setup.sql). Returns how many
 // requests went through; a table that doesn't allow it yet just refuses.
 export async function addNames(cfg, puzzles, fetchFn = fetch) {

@@ -1,6 +1,7 @@
-// Sharing by itself: what goes up, without names, and the one puzzle a day from another player.
+// Sharing by itself: what goes up, with the names, and the one puzzle a day from another player.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { share, mayShare, fetchAllShared, fetchDailyPool, PAGE, SHARED_SINCE } from '../js/shared.js';
 import { AUTO_SINCE } from '../js/daily.js';
 import { todaySet, loadToday, markToday, todayLine, doneText } from '../js/today.js';
@@ -9,18 +10,15 @@ const cfg = { url: 'https://demo.supabase.co', key: 'k' };
 const FEN = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
 const mine = { id: 'a', fen: FEN, solution: ['b5c7'], category: 'blunder', themes: [], userColor: 'w', moveNo: 20, user: 'Me', opponent: 'Rival', myRating: 1500, oppRating: 1600, userTitle: 'FM', timeControl: '180+2', site: 'Lichess' };
 
-test('a shared puzzle names neither player and gives no rating or title', async () => {
+test('a shared puzzle credits both players, with their ratings and titles', async () => {
   let row;
   await share(cfg, [mine], async (u, o) => { [row] = JSON.parse(o.body); return { ok: true }; });
-  for (const k of ['white', 'black', 'white_elo', 'black_elo', 'white_title', 'black_title']) assert.equal(row[k], null, k);
-  assert.equal(row.time_control, '180+2');
+  assert.deepEqual([row.white, row.black, row.white_elo, row.black_elo, row.white_title], ['Me', 'Rival', 1500, 1600, 'FM']);
   assert.equal(row.fen, FEN);
 });
-test('nor when an older table refuses the name columns', async () => {
-  const sent = [];
-  await share(cfg, [mine], async (u, o) => { sent.push(o.body); return { ok: sent.length > 1, status: 400 }; });
-  assert.equal(sent.length, 2);
-  assert.doesNotMatch(sent.join(), /Rival|"Me"|\|Me\||1500|1600/);
+test('the page where you connect your account says so', () => {
+  const src = readFileSync(new URL('../js/account-view.js', import.meta.url), 'utf8');
+  assert.match(src, /Puzzles from your games also go to other players, with your name and your opponent/);
 });
 test('puzzles from before the clear-out are never shared', () => {
   assert.equal(mayShare({ added: SHARED_SINCE - 1 }), false);

@@ -139,12 +139,12 @@ try {
   await page.waitForSelector('#potw .potw-card');
   check(/Solved/.test(await page.textContent('#potw')), 'the card on Practice says solved');
 
-  // 3. Your puzzles are shared by themselves, with no box to tick, no names and no game link.
+  // 3. Your puzzles are shared by themselves, with no box to tick, with the players' names but no game link.
   check(!(await page.$('#potw input')), 'there is no box to tick');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tactics-trainer.shared-ids') || '[]').length === 1);
   check(posted.length === 1 && posted[0].fen === FORK, 'your puzzle is shared, none from before the clear-out and none from another player\'s game');
   check(tokens[0] === 'Bearer mine', 'under the account that connected it');
-  check(!/SecretRival|"Me"/.test(JSON.stringify(posted)) && posted[0].white === null, 'neither player is named');
+  check(posted[0].white === 'Me' && posted[0].black === 'SecretRival', 'the players\' names are sent with it');
   check(!JSON.stringify(posted).includes('lichess.org'), 'no game link is sent');
   await page.goto(URL0 + '#home');
   await page.reload();

@@ -286,14 +286,12 @@ function readTags(themes) {
 // Positions shared with the players' names win over unnamed ones of about the same interest,
 // so the move of the day can say who played it. (Only rows shared since names were kept have
 // them, and a day's pool is fixed before it starts, so earlier days never change.)
-// Rows shared since AUTO_SINCE never have names (js/shared.js), so they don't lose out for it.
 export const NAMED_BONUS = 25;
-export const AUTO_SINCE = Date.UTC(2026, 11, 25, 2); // sharing without a box to tick
+export const AUTO_SINCE = Date.UTC(2026, 11, 25, 3, 30); // sharing without a box to tick
 export function sharedOfDay(rows, t = Date.now()) {
   const today = dayStart(t);
   const puzzles = rows.map(fromShared).filter((p) => p && standout(p))
-    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0 }))
-    .map((x) => ({ ...x, score: interest(x.p).score + (x.p.players || x.at >= AUTO_SINCE ? NAMED_BONUS : 0) }))
+    .map((p) => ({ p, at: Date.parse(p.sharedAt) || 0, score: interest(p).score + (p.players ? NAMED_BONUS : 0) }))
     .filter((x) => x.at < today)
     .sort((a, b) => a.at - b.at || (a.p.fen < b.p.fen ? -1 : 1));
   if (!puzzles.length) return null;

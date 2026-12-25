@@ -40,7 +40,7 @@
   node test/e2e-menu.mjs        # the Practice menu and the one under your name: mouse, keyboard, phones, every page in them
   node test/e2e-looks.mjs       # Settings: site colors, boards and pieces
   node test/e2e-carry-over.mjs  # Does practice carry over: before and since, too few games, the practice log
-  node test/e2e-sharing.mjs     # your puzzles go to other players by themselves, unnamed, and one a day is another player's (mocked database), phones
+  node test/e2e-sharing.mjs     # your puzzles go to other players by themselves, with the names, and one a day is another player's (mocked database), phones
   node test/e2e-share.mjs       # Share on a finished puzzle, and the link opened by a friend
   node test/e2e-clock.mjs       # Clock management: rushed mistakes, time trouble, looking up older games, phones
   node test/e2e-feedback.mjs    # Feedback: sending a message signed in or out, a failed send, phones

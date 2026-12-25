@@ -1,10 +1,11 @@
 // Browser test for sharing by itself: puzzles from your own games go up on a visit to Today with no
-// box to tick and no names, and one puzzle of Today's set comes from another player's game.
+// box to tick and both players' names, and one puzzle of Today's set comes from another player's game.
 // The shared database is mocked. A picture of both widths goes to /tmp/e2e-sharing-*.png.
 // Run: node test/e2e-sharing.mjs   (needs playwright and Chrome; starts python's http.server on :8740)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { AUTO_SINCE } from '../js/daily.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const server = spawn('python3', ['-m', 'http.server', '8740', '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
@@ -16,13 +17,13 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 const NOW = Date.now(), OLD = Date.UTC(2026, 11, 20), BOX = Date.UTC(2026, 11, 24);
 // Seven puzzles of your own, each a different position.
 const FENS = ['6k1/5ppp/8/8/8/8/8/R5K1', '6k1/5ppp/8/8/8/8/6P1/R5K1', '6k1/5ppp/8/8/8/8/1P6/R5K1', '6k1/5ppp/8/8/8/8/2P5/R5K1', '6k1/5ppp/8/8/8/8/3P4/R5K1', '6k1/5ppp/8/8/8/8/4P3/R5K1', '6k1/5ppp/8/8/8/8/5P2/R5K1'];
-const NEW = Math.max(NOW, Date.UTC(2026, 11, 25, 3)); // since sharing became automatic
+const NEW = Math.max(NOW, AUTO_SINCE); // since sharing became automatic
 const added = [NEW, NEW, NEW, NEW, NEW, BOX, OLD];
 const P = (i) => ({ id: `chesscom:g${i}#13`, gameId: `chesscom:g${i}`, site: 'Chess.com', date: NOW - i * 3600000, user: 'TestUser', opponent: `Rival${i}`, myRating: 1234, oppRating: 1321, userColor: 'w', ply: 12, moveNo: 7,
   fen: `${FENS[i]} w - - 0 1`, solution: ['a1a8'], bestSan: 'Ra8#', playedSan: 'Kh1', lastMove: null, category: 'blunder', themes: [], playedWin: 40, bestWin: 100, mate: 1, box: 0, due: 0, attempts: 0, solved: 0, added: added[i] });
 const state = { puzzles: Object.fromEntries(FENS.map((_, i) => [P(i).id, P(i)])), games: {}, analysed: {}, lastImport: null, autoCheck: false };
 const FORK = 'q3kb1r/8/8/1N6/8/8/8/1RB1K2R w - - 0 20';
-const theirs = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: [], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(NOW - 3600000).toISOString(), white: null, black: null, site: 'Lichess' };
+const theirs = { fen: FORK, solution: ['b5c7', 'e8d8', 'c7a8'], category: 'missed_win', themes: [], move_no: 20, side: 'w', last_move: null, mate: null, best_win: 95, played_win: 30, time_class: 'blitz', created_at: new Date(NOW - 3600000).toISOString(), white: 'Brother', black: 'Beaten', white_elo: 1400, black_elo: 1390, site: 'Lichess' };
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 const errors = [];
@@ -57,7 +58,7 @@ try {
   await page.waitForFunction(() => /One is from another player/.test(document.querySelector('#t-sub').textContent));
   for (let i = 0; i < 40 && posted.length < 6; i++) await page.waitForTimeout(100);
   check(posted.length === 6, `everything goes up at once, but for the one from before the clear-out: ${posted.length}`);
-  check(!/Rival|TestUser|1234|1321|chesscom:/.test(JSON.stringify(posted)), 'with no names, ratings or game ids');
+  check(posted.every((r) => r.white === 'TestUser' && /^Rival\d$/.test(r.black) && r.white_elo === 1234) && !/chesscom:/.test(JSON.stringify(posted)), 'with both players named, and no game ids');
   const s = await set(page);
   check(s.ids.length === 5 && /^community:/.test(s.ids[2]), 'the third of today\'s five is another player\'s');
   await page.screenshot({ path: '/tmp/e2e-sharing-today.png' });
@@ -68,8 +69,8 @@ try {
   for (let i = 0; i < 5; i++) {
     await page.waitForFunction((id) => document.querySelector('#puzzle-card .card')?.dataset.id === id, s.ids[i]);
     if (i === 2) {
-      check(/A player missed something here/.test(await page.textContent('#p-about')), 'the card says it is another player\'s');
-      check(/From another player's game\. Find the best move\./.test(await page.textContent('#puzzle-card')), 'and so does the line under the headline');
+      check(/Brother missed something here/.test(await page.textContent('#p-about')), 'the card names the player');
+      check(/From Brother's game\. Find the best move\./.test(await page.textContent('#puzzle-card')), 'and so does the line under the headline');
       await page.screenshot({ path: '/tmp/e2e-sharing-puzzle.png' });
       await page.reload(); // the set keeps it, before the shared list has been downloaded again
       await page.waitForFunction((id) => document.querySelector('#puzzle-card .card')?.dataset.id === id, s.ids[2]);
