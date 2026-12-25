@@ -287,6 +287,7 @@ function readTags(themes) {
 // so the move of the day can say who played it. (Only rows shared since names were kept have
 // them, and a day's pool is fixed before it starts, so earlier days never change.)
 export const NAMED_BONUS = 25;
+export const AUTO_SINCE = Date.UTC(2026, 11, 25, 3, 30); // sharing without a box to tick
 export function sharedOfDay(rows, t = Date.now()) {
   const today = dayStart(t);
   const puzzles = rows.map(fromShared).filter((p) => p && standout(p))
@@ -324,13 +325,12 @@ export function asTrainPuzzle(p, t = Date.now(), own = null) {
   };
 }
 
-// Which of a player's puzzles to share: standout moves first (the ones that can be the move
-// of the day), then the most interesting others, none shared before.
-export function toShare(puzzles, sharedIds, n = 5, minScore = 40) {
+// Which of a player's puzzles to share: every one not shared before that others could play, standout
+// moves first (the ones that can be the move of the day), then the most interesting others.
+export function toShare(puzzles, sharedIds, n = Infinity) {
   return puzzles
-    .filter((p) => p.category !== 'master' && p.category !== 'basic' && !sharedIds.has(p.id) && Array.isArray(p.solution) && p.solution.length)
+    .filter((p) => !sharedIds.has(p.id) && fromShared(toShared(p)))
     .map((p) => ({ p, s: interest(p).score, star: standout(p) ? 1 : 0 }))
-    .filter((x) => x.star || x.s >= minScore)
     .sort((a, b) => b.star - a.star || b.s - a.s)
     .slice(0, n)
     .map((x) => x.p);
